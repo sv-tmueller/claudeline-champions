@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_MATCH, orFail, waitForPhase, watchProblems } from './support';
+import { orFail, waitForPhase, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
 // The slots in the order of SLOTS in the sim, which is the order on screen.
 const SLOT_NAMES = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'];
@@ -122,7 +122,7 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
 
   try {
-    await page.goto(DEFAULT_MATCH);
+    await page.goto(WHOLE_ARENA_MATCH);
     // data-arena is set after the first HUD write.
     await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
 
@@ -220,7 +220,7 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
 test('starts as Quillon from the launch address', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?champion=quillon');
+    await page.goto('/?champion=quillon&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
     expect((await readHud(page)).healthText).toBe('120 / 120');
   } finally {
@@ -254,7 +254,7 @@ for (const [id, health, name, shot] of LAUNCHES) {
       if (match) models.add(match[1] as string);
     });
     try {
-      await page.goto(`/?champion=${id}`);
+      await page.goto(`/?champion=${id}&zoom=1`);
       await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
       expect((await readHud(page)).healthText).toBe(health);
       expect(await page.locator('[data-hud="scoreboard"] [data-row="0"] [data-part="name"]').textContent()).toBe(name);
@@ -277,7 +277,7 @@ for (const [id, health, name, shot] of LAUNCHES) {
 test('starts on arena02 from the launch address', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?arena=arena02');
+    await page.goto('/?arena=arena02&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena02"]'), failed);
     // The sim got arena02, not only the hook: the human stands on its first team A spawn, (-11, 2).
     const canvas = page.locator('canvas');
@@ -310,7 +310,7 @@ test('starts on arena02 from the launch address', async ({ page }, testInfo) => 
 test('starts on arena03 from the launch address', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?arena=arena03');
+    await page.goto('/?arena=arena03&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena03"]'), failed);
     // The sim got arena03, not only the hook: the human stands on its first team A spawn, (-11, 2).
     const canvas = page.locator('canvas');
@@ -343,7 +343,7 @@ test('starts on arena03 from the launch address', async ({ page }, testInfo) => 
 test('starts a 3v3 from the launch address', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?teamsize=3');
+    await page.goto('/?teamsize=3&zoom=1');
     // Every bar is written once, so data-bar5 is there after the first frame.
     await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-bar5]'), failed);
     const canvas = page.locator('canvas');
@@ -388,7 +388,7 @@ test('starts a 3v3 from the launch address', async ({ page }) => {
 test('starts on the hard tier from the launch address, and reads an unknown tier as normal', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3');
+    await page.goto('/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
     // Hard is the current tier, and every link outside the difficulty row carries it, with the
     // rest of the setup.
@@ -408,7 +408,7 @@ test('starts on the hard tier from the launch address, and reads an unknown tier
       '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3',
     ]);
 
-    await page.goto('/?difficulty=brutal');
+    await page.goto('/?difficulty=brutal&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
     const unknown = await readHud(page);
     expect(unknown.result.difficulties.map((entry) => [entry.tier, entry.current])).toEqual([

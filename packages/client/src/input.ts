@@ -179,3 +179,21 @@ export function bindInput(win: InputTarget, canvas: EventTarget, core: InputCore
     for (const [target, type, listener] of listeners) target.removeEventListener(type, listener);
   };
 }
+
+/**
+ * Listens for the mouse wheel, for the zoom (client.md, Camera). `onWheel` gets the event's
+ * `deltaY` and returns whether it took the event: the page is then kept from scrolling.
+ * A wheel with Ctrl or Cmd held is the browser's own zoom or the trackpad pinch, and goes
+ * past. The listener is not passive, since a passive one on the window cannot prevent the
+ * default. Bound apart from `bindInput` because `main.ts` binds it after the menu exists,
+ * whose `isOpen` the handler reads. Returns a function that removes the listener.
+ */
+export function bindWheel(win: EventTarget, onWheel: (deltaY: number) => boolean): () => void {
+  const listener = (event: Event): void => {
+    const wheel = event as WheelEvent;
+    if (wheel.ctrlKey || wheel.metaKey) return;
+    if (onWheel(wheel.deltaY)) event.preventDefault();
+  };
+  win.addEventListener('wheel', listener, { passive: false });
+  return () => win.removeEventListener('wheel', listener);
+}

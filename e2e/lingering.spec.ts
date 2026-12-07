@@ -85,7 +85,7 @@ test('draws the one lingering area of Ondrel\'s Reed Fence for its life and then
 
   try {
     await page.clock.install({ time: 0 });
-    await page.goto('/?champion=ondrel&difficulty=normal&arena=arena01&teamsize=2');
+    await page.goto('/?champion=ondrel&difficulty=normal&arena=arena01&teamsize=2&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     await page.clock.pauseAt(PAUSE_AT_MS);
     await page.setViewportSize(PROBE_VIEWPORT);

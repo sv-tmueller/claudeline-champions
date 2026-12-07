@@ -18,7 +18,9 @@ frames. A production page always runs at scale 1.
 ## Input
 
 Keyboard and mouse map to a `PlayerInput` each tick. Mouse aim is a ray from
-the camera to the ground plane, quantized to centimeters. The record is
+the camera to the ground plane, quantized to centimeters. The camera follows
+the champion (see Camera), so the aim is taken after the camera moves and a
+resting pointer aims at new ground as she walks. The record is
 defined in [simulation](simulation.md). `toPlayerInput` fills one shared
 object per input core and returns it, so a frame allocates nothing; a caller
 that keeps inputs (a replay, a bot) must copy them. `step` copies it through
@@ -307,8 +309,48 @@ model without one of the clips is a page error at load.
 
 ## Camera
 
-Fixed, tilted about 55 degrees from horizontal, positioned so the whole arena
-fits the viewport with margin. No rotation, no zoom in v1.
+Tilted about 55 degrees from horizontal, with a vertical field of view of 40
+degrees, and it follows the local champion (spec section 5, amended 2026-12-07,
+[#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)). No
+rotation and no free panning. The view has one number, the zoom, from 0 to 1:
+
+- The look-at point is the champion's drawn (interpolated) position times
+  `1 - zoom`, so zoom 1 looks at the arena centre.
+- The distance from the look-at point runs from `CLOSE_DISTANCE` (12 m) at zoom
+  0 to the whole-arena distance at zoom 1, the one `fitCamera` gives the
+  viewport: `fitDistance * zoom + CLOSE_DISTANCE * (1 - zoom)`. The tilt and the
+  field of view do not change.
+- At zoom 1 the camera, its matrices and so the pointer aim are `fitCamera`'s,
+  to the last bit (`camera.test.ts` compares them with `Object.is`, and keeps the
+  old aim functions as the oracle above it).
+- A match starts at `START_ZOOM` 0.4, about 25 m of ground across at 16:9. The
+  address parameter `zoom` (0 to 1, a plain decimal; anything else reads as the
+  start zoom) sets it, and the e2e specs that map pixels to ground points
+  launch with `zoom=1`. The zoom is the session's: nothing stores it, there is
+  no menu row and no zoom key.
+- The wheel steps the zoom by `ZOOM_STEP` (0.1) per event, whatever the size of
+  the delta (`zoomAfterWheel`): wheel up zooms in, wheel down zooms out, clamped
+  to 0 and 1 and rounded to hundredths, so ten steps from 0 land on exactly 1.
+  `bindWheel` in `input.ts` skips a wheel with Ctrl or Cmd held (the browser's
+  zoom and the trackpad pinch), and `main.ts` ignores it while the menu is open.
+  The canvas carries the zoom as `data-zoom`, written by the wheel handler and
+  not per frame, and the camera's mode as `data-view`: `follow`, or `arena` at
+  zoom 1 and while she is dead. `writeHooks` writes it on a change, from a
+  table of two texts.
+- While the local champion is dead the view is the whole arena (the zoom is 1
+  for the follow), and the session zoom is back from the round that revives her.
+
+The module keeps the session zoom and the whole-arena distance in a `CameraRig`.
+`fitCameraRig` is the resize path (`fitCamera`, plus the distance), and
+`followCamera` is the frame path. It allocates nothing: the rig and the pose are
+records whose fields are read inside, and the look-at point is a module-level
+vector passed to `lookAt` as a vector, so no raw double crosses a call (see
+Input). `main.ts` calls it twice in a frame: at the top of `sampleAim`, with the
+pose drawn last frame, so the aim is the ground under the pointer for a camera
+that already has this frame's zoom and life state, also while the pointer rests;
+and in `draw` right after `interpolatePoses`, so the picture is centred on the
+pose it draws. The resize handler refits and puts the camera back on the
+champion.
 
 ## Scene
 

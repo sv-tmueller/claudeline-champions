@@ -5,14 +5,23 @@ import arena01Json from '../../../data/arenas/arena01.json';
 import {
   CAMERA_TILT_DEG,
   CAMERA_VERTICAL_FOV_DEG,
+  CLOSE_DISTANCE,
   FIT_MARGIN,
+  START_ZOOM,
+  ZOOM_STEP,
   cameraPosition,
+  createCameraRig,
   createCanvasRect,
   fitCamera,
   fitCameraDistance,
+  fitCameraRig,
+  followCamera,
   groundAimFromPointer,
+  parseZoom,
   refreshCanvasRect,
   simToThree,
+  zoomAfterWheel,
+  type CameraRig,
   type CanvasRect,
   type GroundAim,
 } from './camera';
@@ -300,5 +309,217 @@ describe('the canvas rect', () => {
     const after: GroundAim = { x: NaN, y: NaN };
     expect(groundAimFromPointer(camera, pointer, rect, after)).toBe(true);
     expect(after).not.toEqual(before);
+  });
+});
+
+// The follow camera (#336). `fitCameraRig` is the resize path: it fits the camera as `fitCamera` does and keeps the
+// whole-arena distance; `followCamera` is the frame path.
+describe('the follow camera', () => {
+  const arena = parseArenaDef(arena01Json);
+  const viewports: [string, number, number][] = [
+    ['16:9', 1280, 720],
+    ['4:3', 800, 600],
+    ['21:9', 2100, 900],
+  ];
+  const poses: [string, number, number][] = [
+    ['the centre', 0, 0],
+    ['a negative corner', -12.3, -7.7],
+    ['a positive corner', 14.9, 9.9],
+  ];
+
+  function rigged(width: number, height: number, zoom: number): { camera: PerspectiveCamera; rig: CameraRig } {
+    const camera = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
+    const rig = createCameraRig(zoom);
+    fitCameraRig(rig, camera, width, height, arena);
+    return { camera, rig };
+  }
+
+  function sameBits(a: ArrayLike<number>, b: ArrayLike<number>, what: string): void {
+    expect(a.length, what).toBe(b.length);
+    for (let i = 0; i < a.length; i++) expect(Object.is(a[i], b[i]), `${what}[${i}] ${a[i]} vs ${b[i]}`).toBe(true);
+  }
+
+  function expectSameCamera(actual: PerspectiveCamera, expected: PerspectiveCamera): void {
+    sameBits(actual.position.toArray(), expected.position.toArray(), 'position');
+    sameBits(actual.quaternion.toArray(), expected.quaternion.toArray(), 'quaternion');
+    sameBits(actual.matrixWorld.elements, expected.matrixWorld.elements, 'matrixWorld');
+    sameBits(actual.matrixWorldInverse.elements, expected.matrixWorldInverse.elements, 'matrixWorldInverse');
+    sameBits(actual.projectionMatrix.elements, expected.projectionMatrix.elements, 'projectionMatrix');
+    expect(Object.is(actual.aspect, expected.aspect)).toBe(true);
+  }
+
+  // Leaves the camera somewhere else: followed at zoom 0.4 on a pose that no oracle below uses. `fitCameraRig` leaves
+  // the camera fitted already, so without this a `followCamera` that wrote nothing would still pass them.
+  function moveAway(camera: PerspectiveCamera, rig: CameraRig): void {
+    followCamera(camera, { zoom: 0.4, fitDistance: rig.fitDistance }, { x: 7, y: -5 }, true);
+  }
+
+  it.each(viewports)('at zoom 1 the camera is exactly the fitted one at %s, wherever the champion is', (_name, w, h) => {
+    const fitted = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
+    fitCamera(fitted, w, h, arena);
+    for (const [, x, y] of poses) {
+      const { camera, rig } = rigged(w, h, 1);
+      moveAway(camera, rig);
+      followCamera(camera, rig, { x, y }, true);
+      expectSameCamera(camera, fitted);
+    }
+  });
+
+  it('keeps the pointer aim of the fitted camera at zoom 1, bit for bit, whatever the champion does', () => {
+    const fitted = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
+    fitCamera(fitted, 1280, 720, arena);
+    const { camera, rig } = rigged(1280, 720, 1);
+    const rect: CanvasRect = { left: 0, top: 0, width: 1280, height: 720 };
+    const want: GroundAim = { x: NaN, y: NaN };
+    const got: GroundAim = { x: NaN, y: NaN };
+    for (const [, x, y] of poses) {
+      moveAway(camera, rig);
+      followCamera(camera, rig, { x, y }, true);
+      for (let px = 0; px <= 1280; px += 160) {
+        for (let py = 0; py <= 720; py += 90) {
+          const pointer = { clientX: px + 0.37, clientY: py + 0.61 };
+          const hit = groundAimFromPointer(fitted, pointer, rect, want);
+          expect(groundAimFromPointer(camera, pointer, rect, got)).toBe(hit);
+          if (hit) {
+            expect(Object.is(got.x, want.x)).toBe(true);
+            expect(Object.is(got.y, want.y)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('at zoom 0 the camera is 12 m from the champion and looks at her', () => {
+    const { camera, rig } = rigged(1280, 720, 0);
+    followCamera(camera, rig, { x: -6, y: 4 }, true);
+    expect(CLOSE_DISTANCE).toBe(12);
+    expect(camera.position.distanceTo(simToThree(-6, 4))).toBeCloseTo(12, 9);
+    const ndc = simToThree(-6, 4).project(camera);
+    expect(Math.hypot(ndc.x, ndc.y)).toBeCloseTo(0, 9);
+  });
+
+  it('keeps the tilt and the field of view at every zoom', () => {
+    for (const zoom of [0, 0.3, 0.4, 0.75, 1]) {
+      const { camera, rig } = rigged(1280, 720, zoom);
+      followCamera(camera, rig, { x: 5, y: -3 }, true);
+      const offset = camera.position.clone().sub(simToThree(5 * (1 - zoom), -3 * (1 - zoom)));
+      const tiltDeg = (Math.atan2(offset.y, Math.hypot(offset.x, offset.z)) * 180) / Math.PI;
+      expect(tiltDeg, `tilt at ${zoom}`).toBeCloseTo(CAMERA_TILT_DEG, 9);
+      expect(camera.fov).toBe(CAMERA_VERTICAL_FOV_DEG);
+    }
+  });
+
+  it('looks at the champion times (1 - zoom)', () => {
+    const { camera, rig } = rigged(1280, 720, 0.25);
+    followCamera(camera, rig, { x: 8, y: -4 }, true);
+    const ndc = simToThree(8 * 0.75, -4 * 0.75).project(camera);
+    expect(Math.hypot(ndc.x, ndc.y)).toBeCloseTo(0, 9);
+  });
+
+  // The ground under a pixel of a 1280 x 720 canvas, for the camera as it is after the follow update.
+  function aimAt(camera: PerspectiveCamera, clientX: number, clientY: number): GroundAim {
+    const out: GroundAim = { x: NaN, y: NaN };
+    const rect: CanvasRect = { left: 0, top: 0, width: 1280, height: 720 };
+    expect(groundAimFromPointer(camera, { clientX, clientY }, rect, out)).toBe(true);
+    return out;
+  }
+
+  it('the start zoom shows about 25 m of ground across at 16:9', () => {
+    expect(START_ZOOM).toBe(0.4);
+    const { camera, rig } = rigged(1280, 720, START_ZOOM);
+    followCamera(camera, rig, { x: 0, y: 0 }, true);
+    const across = (aimAt(camera, 1280, 360).x - aimAt(camera, 0, 360).x) / 100;
+    expect(across).toBeGreaterThan(24);
+    expect(across).toBeLessThan(26);
+  });
+
+  it('the view moves with the champion, so a resting pointer aims at the ground of that frame', () => {
+    const { camera, rig } = rigged(1280, 720, 0.4);
+    followCamera(camera, rig, { x: -3, y: 1 }, true);
+    const before = aimAt(camera, 400, 250);
+    // The champion walks 2.5 m east and 1.5 m north; the pointer does not move.
+    followCamera(camera, rig, { x: -0.5, y: 2.5 }, true);
+    const after = aimAt(camera, 400, 250);
+    // The camera moves by (1 - zoom) of that, and the ground under the pixel with it.
+    expect(Math.abs(after.x - before.x - 2.5 * 0.6 * 100)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.y - before.y - 1.5 * 0.6 * 100)).toBeLessThanOrEqual(1);
+    // The centred pixel is the look-at point.
+    const centre = aimAt(camera, 640, 360);
+    expect(Math.abs(centre.x - -0.5 * 0.6 * 100)).toBeLessThanOrEqual(1);
+    expect(Math.abs(centre.y - 2.5 * 0.6 * 100)).toBeLessThanOrEqual(1);
+  });
+
+  it('shows the whole arena while the champion is dead, at any zoom, and returns to the zoom when she is alive', () => {
+    const fitted = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
+    fitCamera(fitted, 1280, 720, arena);
+    const { camera, rig } = rigged(1280, 720, 0.2);
+    moveAway(camera, rig);
+    followCamera(camera, rig, { x: -9, y: 5 }, false);
+    expectSameCamera(camera, fitted);
+    expect(rig.zoom, 'the session zoom is kept').toBe(0.2);
+    followCamera(camera, rig, { x: -9, y: 5 }, true);
+    const want = 0.2 * rig.fitDistance + 0.8 * 12;
+    expect(camera.position.distanceTo(simToThree(-9 * 0.8, 5 * 0.8))).toBeCloseTo(want, 9);
+  });
+
+  it('refits on a resize and keeps the zoom', () => {
+    const { camera, rig } = rigged(1280, 720, 0.4);
+    const wide = rig.fitDistance;
+    fitCameraRig(rig, camera, 800, 600, arena);
+    expect(rig.fitDistance).toBeGreaterThan(wide);
+    expect(rig.zoom).toBe(0.4);
+    expect(camera.aspect).toBeCloseTo(800 / 600, 12);
+  });
+});
+
+describe('the wheel', () => {
+  it('a wheel up zooms in by one step and a wheel down zooms out by one step', () => {
+    expect(ZOOM_STEP).toBe(0.1);
+    expect(zoomAfterWheel(0.4, -100)).toBe(0.3);
+    expect(zoomAfterWheel(0.4, 100)).toBe(0.5);
+  });
+
+  it('is one step whatever the size of the delta', () => {
+    expect(zoomAfterWheel(0.4, 1)).toBe(0.5);
+    expect(zoomAfterWheel(0.4, 4000)).toBe(0.5);
+    expect(zoomAfterWheel(0.4, -0.5)).toBe(0.3);
+  });
+
+  it('clamps to 0 and 1', () => {
+    expect(zoomAfterWheel(0, -100)).toBe(0);
+    expect(zoomAfterWheel(1, 100)).toBe(1);
+    expect(zoomAfterWheel(0.05, -100)).toBe(0);
+    expect(zoomAfterWheel(0.95, 100)).toBe(1);
+  });
+
+  it('reaches exactly 1 and exactly 0 by steps, with no rounding drift', () => {
+    let zoom = 0.4;
+    for (let i = 0; i < 6; i++) zoom = zoomAfterWheel(zoom, 100);
+    expect(zoom).toBe(1);
+    for (let i = 0; i < 10; i++) zoom = zoomAfterWheel(zoom, -100);
+    expect(zoom).toBe(0);
+    zoom = 0.7;
+    for (let i = 0; i < 3; i++) zoom = zoomAfterWheel(zoom, 100);
+    expect(zoom).toBe(1);
+  });
+
+  it('leaves the zoom alone for a delta of 0 or no number', () => {
+    expect(zoomAfterWheel(0.4, 0)).toBe(0.4);
+    expect(zoomAfterWheel(0.4, NaN)).toBe(0.4);
+  });
+});
+
+describe('parseZoom', () => {
+  it('reads the zoom parameter from 0 to 1', () => {
+    expect(parseZoom('?zoom=1')).toBe(1);
+    expect(parseZoom('?champion=hargrim&zoom=0')).toBe(0);
+    expect(parseZoom('zoom=0.25')).toBe(0.25);
+    expect(parseZoom('?zoom=1.0')).toBe(1);
+    expect(parseZoom('?zoom=.5')).toBe(0.5);
+  });
+
+  it('starts at 0.4 without a usable value', () => {
+    const unusable = ['', '?', '?zoom=', '?zoom=2', '?zoom=-0.5', '?zoom=abc', '?zoom=1e0', '?zoom=0.5x', '?zoom=Infinity', '?zoom=%201'];
+    for (const search of unusable) expect(parseZoom(search), search).toBe(START_ZOOM);
   });
 });

@@ -7,7 +7,18 @@ export const CAMERA_VERTICAL_FOV_DEG = 40;
 // leaves an empty border around the ground plane.
 export const FIT_MARGIN = 1.06;
 
+// The follow camera's numbers (#336). They are starting values, for the owner to tune by eye.
+/** Distance from the look-at point at zoom 0, in metres. */
+export const CLOSE_DISTANCE = 12;
+/** The zoom a match starts at, about 25 m of ground across at 16:9. */
+export const START_ZOOM = 0.4;
+/** What one wheel step changes the zoom by. */
+export const ZOOM_STEP = 0.1;
+
 const DEG = Math.PI / 180;
+// Computed as `cameraPosition` does, so the follow camera at zoom 1 is the fitted one to the last bit.
+const SIN_TILT = Math.sin(CAMERA_TILT_DEG * DEG);
+const COS_TILT = Math.cos(CAMERA_TILT_DEG * DEG);
 
 /** Sim (x, y) on the ground maps to three (x, 0, -y), so screen-up is sim +y. */
 export function simToThree(x: number, y: number): Vector3 {
@@ -57,6 +68,18 @@ export function fitCameraDistance(input: FitInput): number {
   return distance;
 }
 
+/** The distance at which the whole arena fits a viewport of this aspect: the view at zoom 1. */
+function arenaFitDistance(aspect: number, arena: ArenaDef): number {
+  return fitCameraDistance({
+    aspect,
+    verticalFovDeg: CAMERA_VERTICAL_FOV_DEG,
+    tiltDeg: CAMERA_TILT_DEG,
+    halfWidth: arena.size.width / 2,
+    halfDepth: arena.size.height / 2,
+    margin: FIT_MARGIN,
+  });
+}
+
 /**
  * Frames the whole arena for a viewport of the given CSS size. The camera is
  * not in the scene, so its world matrix is updated here for the raycaster.
@@ -68,18 +91,99 @@ export function fitCamera(
   arena: ArenaDef,
 ): void {
   camera.aspect = width / height;
-  const distance = fitCameraDistance({
-    aspect: camera.aspect,
-    verticalFovDeg: CAMERA_VERTICAL_FOV_DEG,
-    tiltDeg: CAMERA_TILT_DEG,
-    halfWidth: arena.size.width / 2,
-    halfDepth: arena.size.height / 2,
-    margin: FIT_MARGIN,
-  });
+  const distance = arenaFitDistance(camera.aspect, arena);
   camera.position.copy(cameraPosition(distance, CAMERA_TILT_DEG));
   camera.lookAt(0, 0, 0);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+}
+
+/**
+ * What the follow camera keeps between frames: the session zoom, from 0 (close) to 1
+ * (the whole arena), and the whole-arena distance of the current viewport. Fields of an
+ * object, so a frame passes the record and reads the doubles inside (client.md, Input).
+ */
+export interface CameraRig {
+  zoom: number;
+  fitDistance: number;
+}
+
+/** A rig at `zoom`. Its fit distance stays NaN until `fitCameraRig` runs for a viewport. */
+export function createCameraRig(zoom: number): CameraRig {
+  return { zoom, fitDistance: NaN };
+}
+
+/** `fitCamera` for the resize handler, which also keeps the whole-arena distance of this viewport in the rig. */
+export function fitCameraRig(
+  rig: CameraRig,
+  camera: PerspectiveCamera,
+  width: number,
+  height: number,
+  arena: ArenaDef,
+): void {
+  fitCamera(camera, width, height, arena);
+  rig.fitDistance = arenaFitDistance(camera.aspect, arena);
+}
+
+/** A point on the ground in sim metres: a champion's drawn pose. */
+export interface GroundPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+const lookAtPoint = new Vector3();
+
+/**
+ * Puts the camera on the champion. The look-at point is her position times (1 - zoom), so
+ * zoom 1 looks at the arena centre, and the distance runs from `CLOSE_DISTANCE` at zoom 0
+ * to the fitted one at zoom 1; the tilt and the field of view stay. While she is dead the
+ * zoom is 1, whatever the session zoom, and `rig.zoom` is kept for her next round.
+ *
+ * It runs every frame and allocates nothing: `target` and `rig` are records whose fields
+ * are read here, the look-at point is a module-level vector written in place and passed to
+ * `lookAt` as a vector, so no raw double crosses a call. At zoom 1 each number is the one
+ * `fitCamera` gives: the `+ 0` turns -0 into 0 and `a * 1 + b * 0` is `a` (camera.test.ts).
+ * The aspect and the projection matrix are the resize's (`fitCameraRig`); only the pose moves.
+ */
+export function followCamera(camera: PerspectiveCamera, rig: CameraRig, target: GroundPoint, alive: boolean): void {
+  const zoom = alive ? rig.zoom : 1;
+  const keep = 1 - zoom;
+  lookAtPoint.x = target.x * keep + 0;
+  lookAtPoint.z = -target.y * keep + 0;
+  const distance = rig.fitDistance * zoom + CLOSE_DISTANCE * keep;
+  const position = camera.position;
+  position.x = lookAtPoint.x;
+  position.y = distance * SIN_TILT;
+  position.z = lookAtPoint.z + distance * COS_TILT;
+  camera.lookAt(lookAtPoint);
+  camera.updateMatrixWorld();
+}
+
+/**
+ * The zoom after one wheel event: a step toward the close view for a negative delta (wheel
+ * up) and toward the whole arena for a positive one, clamped to 0 and 1. The size of the
+ * delta does not count, since browsers and trackpads report it in different units. The
+ * result is rounded to hundredths, so ten steps from 0 land on exactly 1.
+ */
+export function zoomAfterWheel(zoom: number, deltaY: number): number {
+  if (!(deltaY > 0 || deltaY < 0)) return zoom;
+  const next = Math.round((zoom + (deltaY > 0 ? ZOOM_STEP : -ZOOM_STEP)) * 100) / 100;
+  return Math.min(1, Math.max(0, next));
+}
+
+// A plain decimal from 0 to 1: digits with an optional fraction, or a fraction alone.
+const PLAIN_DECIMAL = /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
+
+/**
+ * The start zoom of the address: `?zoom=<0 to 1>`. A value that is not a plain decimal in
+ * that range reads as `START_ZOOM`, as the dev launch reads its own parameter. The e2e specs
+ * that map pixels to ground points pass `zoom=1`, where the view is the whole arena.
+ */
+export function parseZoom(search: string): number {
+  const asked = new URLSearchParams(search).get('zoom') ?? '';
+  if (!PLAIN_DECIMAL.test(asked)) return START_ZOOM;
+  const zoom = Number(asked);
+  return zoom <= 1 ? zoom : START_ZOOM;
 }
 
 /** The canvas's client rect, copied once per resize into fields, so a frame reads numbers and makes no DOMRect. */

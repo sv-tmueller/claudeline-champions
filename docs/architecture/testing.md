@@ -675,6 +675,16 @@ match, the bots, the seeds and the ticks are the same. Only `select.spec.ts`
 enters on a bare `/`, through a constant, so a grep for `goto('/')` finds no
 other spec.
 
+The camera follows the local champion and a match starts zoomed in
+([client](client.md#camera)). A spec that maps pixels to ground points, or whose
+picture is the whole arena, launches with `zoom=1`, where the view is the former
+fixed one: `WHOLE_ARENA_MATCH` is `DEFAULT_MATCH` with `&zoom=1`, and the other
+addresses carry `&zoom=1` themselves (`arena`, `scene`, `match`, `orb`,
+`lingering`, `walk`, `fuse`, `self-cast`, `live-probe` and `combat`). The one
+spec that plays the follow camera is `camera.spec.ts`, and `combat.spec.ts`
+wheels in to the start zoom before its heap probe, so the measured windows run
+the follow update on a zoomed camera.
+
 - `select.spec.ts`: the pre-match select (`select.png`, at 1280x720). On `/` the
   panel shows and no canvas exists; the champion row is the nine roster ids in
   order, all available, on one line inside the panel's padding, the panel inside the 1280 x
@@ -823,8 +833,23 @@ other spec.
   load on the runner (2.0 to 2.7 s locally); the 45 s timeout is more than
   twice that. The once-per-step mapping of `main.ts` is not pinned here (see
   client.md, Input).
+- `camera.spec.ts`: the follow camera (`camera.png`, the zoomed-in match at
+  1280x720), on the default match without `zoom`, so it starts at 0.4. The hooks
+  are `data-zoom` (the session zoom, written by the wheel handler) and
+  `data-view` (`follow`, or `arena` at zoom 1 and while the champion is dead).
+  It checks the start zoom, the wheel's steps (0.4, 0.5, 0.3, down to 0, up to
+  1, one step for any delta) and that the view is `arena` at zoom 1, that the
+  wheel does nothing while the menu is open, that a resting pointer keeps its
+  offset from the champion as she walks (her facing, which follows the aim,
+  stays east of her for a pixel 2 m east on the close view, where a fixed
+  camera would have her turn west after 2 m) and turns east on the whole arena
+  for a pixel that is west of the camera at zoom 0, and that the view is
+  `arena` while she is dead (bar hidden) with the session zoom kept and
+  `follow` again in the next round. The death is the idle human's on the hard
+  tier at `?timescale=10`, which the bots decide, so a match that ends with her
+  dead fails by that name. The units are `camera.test.ts` and `input.test.ts`.
 - `walk.spec.ts`: input and the camera (`walk.png`), on the dev-only sandbox
-  scene `/?scene=sandbox`, after the round phase begins. The sandbox has one bot
+  scene `/?scene=sandbox&zoom=1`, after the round phase begins. The sandbox has one bot
   that never comes near, so the exact-position assertions do not depend on bots.
 - `combat.spec.ts`: the F4 debug shot, flashes, rings and kills (`combat.png`),
   the clips (`data-anim0` to `data-anim3`, see client.md, Animation) and the

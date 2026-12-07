@@ -91,10 +91,13 @@ lists are candidates, sliced batch by batch at dispatch time.
   nine-kit report is in, [#327](https://github.com/sv-tmueller/claudeline-champions/issues/327); the rules candidates
   [#214](https://github.com/sv-tmueller/claudeline-champions/issues/214) to [#217](https://github.com/sv-tmueller/claudeline-champions/issues/217) are open, and
   so is any balance change the report suggests).
-- The presentation pass, needs design and a spec section 5 amendment (not
-  started, and no package is filed before its design is approved). Candidates:
-  a camera that follows the champion with wheel zoom out to today's
-  whole-arena view (no rotation, no free panning); lighting and ability
+- The presentation pass, needs design and a spec section 5 amendment (no
+  package is filed before its design is approved). The camera that follows the
+  champion, with wheel zoom out to the former whole-arena view (no rotation, no
+  free panning), is designed and approved on 2026-12-03 and built in [#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)
+  (batch [#357](https://github.com/sv-tmueller/claudeline-champions/issues/357)), with the
+  spec section 5 amendment of 2026-12-07; a stored zoom follows with the settings
+  version 3 package. Candidates still open: lighting and ability
   effects; distinct champion silhouettes from the Blender scripts (the art
   stays script-generated); a redesign of the menu and the select.
 

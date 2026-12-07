@@ -322,6 +322,7 @@ Default controls `[spec]`:
 |-------|--------|
 | W, A, S, D | Move. W is screen-up, which is `+y` in the sim. |
 | Mouse | Aim. The aim point is where the mouse ray hits the ground plane. |
+| Mouse wheel | Zoom. Wheel up zooms in, wheel down zooms out, one step of 0.1 per event, from 0 (close) to 1 (the whole arena). Not while the menu is open. Section 7. |
 | Left mouse button | M1 |
 | Right mouse button | M2 |
 | Space | Mobility |
@@ -364,10 +365,13 @@ Default controls `[spec]`:
 
 ## 7. Camera
 
-- The camera is fixed `[spec]`.
-- It is tilted about 55 degrees from horizontal `[spec]`.
-- It is placed so the whole arena fits the viewport with margin `[spec]`.
-- There is no rotation and no zoom in v1 `[spec]`.
+- The camera follows the local champion `[spec]` (amended 2026-12-07 by #336). There is no rotation and no free panning `[spec]`.
+- It is tilted about 55 degrees from horizontal, with a vertical field of view of 40 degrees, at every zoom `[spec]`.
+- Zoom is a number from 0 to 1. At 1 the camera is the former fixed one, placed so the whole arena fits the viewport with margin. At 0 it is 12 m from its look-at point, which is the champion's drawn position. In between, the look-at point is her position times (1 - zoom) and the distance runs linearly between the two `[spec]`.
+- A match starts at zoom 0.4, about 25 m of ground across at 16:9 `[tuned]`. The address parameter `zoom` (0 to 1) sets the start zoom `[tuned]`. The zoom is not saved, and there is no menu row or zoom key for it `[tuned]`.
+- The mouse wheel steps the zoom by 0.1 per event, clamped to 0 and 1, whatever the size of the wheel's delta, and does nothing while the menu is open `[tuned]`. A wheel with Ctrl or Cmd held is the browser's own zoom `[tuned]`.
+- While the local champion is dead the view is the whole arena, and the zoom is back from the round that revives her `[tuned]`.
+- The pointer aim is the ground under the pointer for the camera of that frame `[spec]`.
 - Rendering uses resolution-independent camera framing and a device-pixel-ratio aware canvas, so it scales from a browser tab to a fullscreen 4K window `[spec]`.
 
 ## 8. HUD
