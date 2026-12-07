@@ -1277,26 +1277,26 @@ The rule, in order, for each row:
 
 E is the mean reading per think of the worst bot over the windows of the row's own stint (readings
 of 0 to 300 B; plan thinks and collections left out, and where plans rise the row says so), less the
-mean of the rule's reference: the 5 steady windows after the function is optimized again, or else
-the 5 before the drop. A reference window needs the bot alive: where the windows after do not exist
-because the bot is dead, the reference is the 5 before. Where a round ends or the bot dies inside a
-stint, only the ticks in the round with the bot alive count in T and E is the mean over those
-windows (the same S as a diluted E over the whole stint). Where the reference holds class U, E is
-given against it and against zero; a clean valid reference decides. Where no valid reference is
-clean, the row is undetermined, and goes to the class U investigation, only if the two S values fall
-on either side of 8 B (as C1's do); otherwise the decision both values agree on stands. Where two
-measurements of a row lie on either side of 8 B, the higher decides. S takes E and T from the same
-stint, with the upper T; a stint that crosses the warm-up end uses the part after it for T, and
-persistence is judged on the whole stint. T comes from the hook-free trace, at best one window of 30
-ticks, so it is a range where the tier reads give a shorter one (the compile finishes in the
-background, so T grows with the load; the load average was 4.8 to 17.5, above 6 in most runs). "x of
-n" counts hook-free runs.
+mean of the rule's reference: the 5 steady windows (a round, the bot alive at both ends) after the
+function is optimized again, or else the 5 before the drop. A reference window needs the bot alive:
+where the windows after do not exist because the bot is dead, the reference is the 5 before. Where a
+round ends or the bot dies inside a stint, only the ticks in the round with the bot alive count in T
+and E is the mean over those windows (the same S as a diluted E over the whole stint). Where the
+reference holds class U, E is given against it and against zero; a clean valid reference decides.
+Where no valid reference is clean, the row is undetermined, and goes to the class U investigation,
+only if the two S values fall on either side of 8 B (as C1's do); otherwise the decision both values
+agree on stands. Where two measurements of a row lie on either side of 8 B, the higher decides. S
+takes E and T from the same stint, with the upper T; a stint that crosses the warm-up end uses the
+part after it for T, and persistence is judged on the whole stint. T comes from the hook-free trace,
+at best one window of 30 ticks, so it is a range where the tier reads give a shorter one (the
+compile finishes in the background, so T grows with the load; the load average was 4.8 to 17.5,
+above 6 in most runs). "x of n" counts hook-free runs.
 
 The first column of the table is the configuration, with its warm-up end and match end in ticks.
 
 | Cfg | Row | Drop tick | T | E (B) | S (B) | Decision |
 |---|---|---|---|---|---|---|
-| C0 (3029, 4289) | `dodgeInto @806`, `decide @51`, `chooseCast @236` | 2519 to 2759 | 330 to 540, back at 3059 to 3089 | 0 (per bot over the 35 windows from 3029: 0.7 to 2.4) | 0 | accept (3) |
+| C0 (3029, 4289) | `dodgeInto @806`, `decide @51`, `chooseCast @236` (type feedback) | 2519 to 2759 | 330 to 540, back at 3059 to 3089 | 0 (per bot over the 35 windows from 3029: 0.7 to 2.4) | 0 | accept (3) |
 | C0 | `orbUpInto @51` | 2759 to 2789 | open, 1500 to the end, Sparkplug | same | 0 | accept (3; 1530 ticks left) |
 | C0 | `needsPlan @94` (out of bounds, private) | 1289 to 1319 | whole stint 1950 to 2010, back at 3269 (5 of 6 runs) or 3299 (1); 240 to 270 after the warm-up end | 11.4 (bot 2, 24 B on 103 of 216 thinks; 11.1 in run B) | 4.6 to 5.1 (T 240 to 270) | fix by the rule (persistent on the whole stint): the owner's question |
 | C0 | `segmentHitsBox @228` (wrong map, private) | 209 to 239 | no compile line after the drop in 2 of 4 hook-free runs (1 of 2 in each measurement) and in the traced instrumented run of each measurement (open, 4050); back in TurboFan at once in the other 2 (a compile queued before the drop completes in its window or the next, at 239) | not separable | - | fix by the rule where persistent: the owner's question (a compile race) |
@@ -1348,13 +1348,12 @@ one tell the two apart, not a trace line.
   before the warm-up end (C3 2 of 3, C5 1 of 3; 0 of 4 and 0 of 4 in the second measurement); after
   it only in instrumented runs, which use `gc()` and heap flags. It depends on collection timing.
 - **X, prototype chain.** Fix, one investigation (#303 slice 5), whose exit may be "no source fix":
-  the wave of C3 at 9749 (126 B a think for 600 ticks, and all thinks read plan-sized bytes in its
-  first windows), `chooseEscape` (joint with `dodgeInto @806` where the stints overlap; 11.4 B,
-  8.8 B without those windows) and `enemyInReach` with `nearerThanEnemies`. `move` is back in the same
-  window after the wave, so the Node-only rows (Wrenna's scene as its own test, bots that think
-  before the scene list) are accepted as test constraints (#302's figures stand). The default
-  match's `think` drop at 3269 is not reproduced: its only `think` deopt is at tick 599 (2 hook-free
-  runs and 1 traced instrumented run), so the 3269 one was the instrument.
+  the wave of C3 at 9749, `chooseEscape` (joint with `dodgeInto @806` where the stints overlap) and
+  `enemyInReach` with `nearerThanEnemies`. `move` is back in the same window after the wave, so the
+  Node-only rows (Wrenna's scene as its own test, bots that think before the scene list) are
+  accepted as test constraints (#302's figures stand). The default match's `think` drop at 3269 is
+  not reproduced: its only `think` deopt is at tick 599 (2 hook-free runs and 1 traced instrumented
+  run), so the 3269 one was the instrument.
 - **U, the unattributed 24 to 48 B.** After the warm-up of C0 it is 9.6% of the thinks (255 of
   2670), nearly all in the windows 3059 to 3239 (8 to 72% of a window) and 0 to 6% after 3269, where
   `needsPlan`'s Maglev code is back (a match in time only, not an attribution). Elsewhere it is 9.7%
@@ -1370,22 +1369,20 @@ the default match (2 of 2 hook-free runs; 2 hook-free runs and 1 traced instrume
 second measurement), but two stints that began in the warm-up reach past it, and the rule gives such
 a row to the owner. `needsPlan @94` is back in Maglev at tick 3269 to 3299: 1950 to 2010 ticks in
 all, over the 1800 of the persistence clause, and 240 to 270 after the warm-up end, at about 11.3 B
-a think for bot 2 (11.4 in run A, 11.1 in run B; 24 B on 103 of 216 thinks), so S is 4.6 to 5.1 B (T
-240 to 270); the class U of C0 coincides with its end. `segmentHitsBox @228` (dropped at 209 to 239)
-stays in baseline code or is inlined for 4050 ticks to the match end in 2 of 4 hook-free runs, and
-is back in optimized code at once in the other 2 (a compile queued before the drop completes in the
-window of the drop or the next, at tick 239: a compile race, no cost separable). The question: are
-such rows inside what the rule promises for the default match after its warm-up, that is, is 240 to
-270 ticks at 11 B inside it? If so, both rows are accepted. If not, the `needsPlan` slice is
-accepted when a hook-free trace of C0 shows it back in Maglev or TurboFan by tick 3029, and the
-`segmentHitsBox` slice when it shows no deopt of `segmentHitsBox` after tick 179 (its `@228` drop
-gone), in every run.
+a think for bot 2, so S is 4.6 to 5.1 B (T 240 to 270); the class U of C0 coincides with its end.
+`segmentHitsBox @228` stays in baseline code or is inlined for 4050 ticks to the match end in 2 of 4
+hook-free runs, and is back in optimized code at once in the other 2 (a compile race, no cost
+separable). The question: are such rows inside what the rule promises for the default match after
+its warm-up, that is, is 240 to 270 ticks at 11 B inside it? If so, both rows are accepted. If not,
+the `needsPlan` slice is accepted when a hook-free trace of C0 shows it back in Maglev or TurboFan
+by tick 3029, and the `segmentHitsBox` slice when it shows no deopt of `segmentHitsBox` after tick
+179 (its `@228` drop gone), in every run.
 
 **Not measured.** The other six picks (Ysmeer included) and the easy and hard tiers have never been
 traced; a forced-tier replay on a frozen state was cut, so joint rows stay joint and class U is
 unattributed; class W has ticks and T and no bytes per window. The persistent rows are fix by the
-letter of the rule, though most have a measured upper bound under 8 B (the worst: 10.8 B in C1, 8.8 B
-in C4, 8.1 B in C2 in the second measurement); they are one slice on #303, except the two of C0.
+letter of the rule, though most have a measured upper bound under 8 B; they are one slice on #303,
+except the two of C0.
 
 **Method and steps to reproduce** (the scripts are scratch and not committed).
 
@@ -1409,25 +1406,23 @@ in C4, 8.1 B in C2 in the second measurement); they are one slice on #303, excep
    `packages/bots/src` plus `think` and `inspect`. Against the tier reads the ticks have a median
    lag of 0 and extremes of 60 (20 to 27 matched deopts a run).
 4. Instrumented run: the hooked copy, flags `--expose-gc --min-semi-space-size=64
-   --max-semi-space-size=64 --allow-natives-syntax --enable-precise-memory-info`. A wrapper installed
-   once before tick 0 records `usedJSHeapSize` after less before each `bot.think`, less 16 B (readings
-   over 300 B are plan thinks, over 5000 B or under 0 a collection; a row reports the dominant reading
-   and its share, as 168 B on 105 of 120 thinks). Between windows only: `gc({ type: 'minor' })`, then
-   the records and `%GetOptimizationStatus` of every exported function of the bots modules (69
-   exports of 19 modules plus one `think` per driven bot: 72 or 74 reads; 25 is Maglev, 41 TurboFan,
-   65 Ignition, 16385 Sparkplug), each module imported from the real path of the copy (through a
-   symlink the page gets a second module instance). A stint read from the tiers is the run of windows
-   in Sparkplug or Ignition after one in Maglev or TurboFan; otherwise it is the trace. Status 1 and
-   131073 (no code, not called) are not baseline. A second run per configuration adds the trace flags,
-   for an own timeline and the artifact check.
-5. Controls and runs. The wrapper reads 16 B for a no-op think in 3000 of 3000 calls (2994 in the
-   first run, with 6 tier-up outliers), 32 B (+16) for a `{a:1}` think and 60 B (+44) for one that
-   makes an array of one double; steady windows of C0 read a median of 0 B. Positive control, 5a95dfa
-   (main before #302), C0: `computeCues` in Sparkplug for 17 steady windows from tick 3509 (18 with the
-   window of the drop, as the second measurement counted), 962 of 1080 thinks (89%) at 156 or 168 B;
-   on 02dc630 there is none. Module identity: every function named in a row reads Maglev or TurboFan
-   in at least one window; 38 to 39 of the 72 reads never do (constructors, helpers the think does
-   not call). Hook-free: C0, C1, C2, C4 twice, C3 and C5 three times. Instrumented: two per
+   --max-semi-space-size=64 --allow-natives-syntax --enable-precise-memory-info`. A wrapper
+   installed once before tick 0 records `usedJSHeapSize` after less before each `bot.think`, less 16
+   B (readings over 300 B are plan thinks, over 5000 B or under 0 a collection; a row reports the
+   dominant reading and its share, as 168 B on 105 of 120 thinks). Between windows only: `gc({ type:
+   'minor' })`, then the records and `%GetOptimizationStatus` of every exported function of the bots
+   modules (69 exports of 19 modules plus one `think` per driven bot: 72 or 74 reads), each module
+   imported from the real path of the copy (through a symlink the page gets a second module
+   instance). A stint read from the tiers is the run of windows in Sparkplug or Ignition after one
+   in Maglev or TurboFan; otherwise it is the trace. Status 1 and 131073 (no code, not called) are
+   not baseline. A second run per configuration adds the trace flags, for an own timeline and the
+   artifact check.
+5. Controls and runs. The wrapper reads 16 B for a no-op think in 3000 of 3000 calls; steady windows
+   of C0 read a median of 0 B. Positive control, 5a95dfa (main before #302), C0: `computeCues` in
+   Sparkplug for 17 steady windows from tick 3509, 962 of 1080 thinks (89%) at 156 or 168 B; on
+   02dc630 there is none. Module identity: every function named in a row reads Maglev or TurboFan in
+   at least one window; 38 to 39 of the 72 reads never do (constructors, helpers the think does not
+   call). Hook-free: C0, C1, C2, C4 twice, C3 and C5 three times. Instrumented: two per
    configuration, with the same E to within 1 B and the same T from the tier reads, so no third run.
    A third run is due if E differs by more than 12 B or T by more than one window.
 
