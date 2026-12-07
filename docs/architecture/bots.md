@@ -1245,7 +1245,8 @@ Two independent measurements were made; the figures are the first one's, and the
 cited where they differ. The run-by-run record is in PR #324 and on #303.
 
 Terms. A hook-free trace is a run of the unmodified client with only `--trace-opt --trace-deopt`,
-which places each deopt and compile line of a bots function in the 30-tick window that printed it.
+which places each deopt and compile line of a bots function in the 30-tick window that printed it;
+`npm run trace` runs one for a named configuration (`tools/trace`, #328).
 An instrumented run is a run of a copy with a dev-only hook, which reads the heap around every
 think and the tier of each exported bots function between windows (a tier read); run A and run B are
 the first measurement's two of a configuration, with and without the trace flags. A stint is the
@@ -1296,7 +1297,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 
 | Cfg | Row | Drop tick | T | E (B) | S (B) | Decision |
 |---|---|---|---|---|---|---|
-| C0 (3029, 4289) | `dodgeInto @806`, `decide @51`, `chooseCast @236` (type feedback) | 2519 to 2759 | 330 to 540, back at 3059 to 3089 | 0 (per bot over the 35 windows from 3029: 0.7 to 2.4) | 0 | accept (3) |
+| C0 (3029, 4289) | `dodgeInto @806`, `decide @51`, `chooseCast @236` (type feedback) | 2519 to 2759 | 330 to 540, back at 3059 to 3089 (`chooseCast @236` also reads back in TurboFan at its drop tick when a TurboFan compile in flight at the deopt finishes in the drop's window: #328's c0-run1) | 0 (per bot over the 35 windows from 3029: 0.7 to 2.4) | 0 | accept (3) |
 | C0 | `orbUpInto @51` | 2759 to 2789 | open, 1500 to the end, Sparkplug | same | 0 | accept (3; 1530 ticks left) |
 | C0 | `needsPlan @94` (out of bounds, private) | 1289 to 1319 | whole stint 1950 to 2010, back at 3269 (5 of 6 runs) or 3299 (1); 240 to 270 after the warm-up end | 11.4 (bot 2, 24 B on 103 of 216 thinks; 11.1 in run B) | 4.6 to 5.1 (T 240 to 270) | fix by the rule (persistent on the whole stint): the owner's question |
 | C0 | `segmentHitsBox @228` (wrong map, private) | 209 to 239 | no compile line after the drop in 2 of 4 hook-free runs (1 of 2 in each measurement) and in the traced instrumented run of each measurement (open, 4050); back in TurboFan at once in the other 2 (a compile queued before the drop completes in its window or the next, at 239) | not separable | - | fix by the rule where persistent: the owner's question (a compile race) |
@@ -1384,7 +1385,8 @@ unattributed; class W has ticks and T and no bytes per window. The persistent ro
 letter of the rule, though most have a measured upper bound under 8 B; they are one slice on #303,
 except the two of C0.
 
-**Method and steps to reproduce** (the scripts are scratch and not committed).
+**Method and steps to reproduce** (steps 2 and 3 are `npm run trace`, `tools/trace`, #328; the
+instrumented run's hooks and wrapper are scratch and not committed).
 
 1. Two scratch copies of the commit from `git archive`, `node_modules` copied: plain (hook-free
    traces) and hooked (instrumented runs; `bot-driver.ts` calls `globalThis.__p290Measure(bot,
