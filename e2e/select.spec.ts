@@ -1,3 +1,4 @@
+import { EX_ENERGY_COST } from '@claudeline/sim';
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_MATCH, expectChampionRowFits, orFail, watchProblems } from './support';
 
@@ -178,6 +179,121 @@ test('keeps the keyboard focus on the picked entry after the rows are rebuilt', 
     }));
     expect(hard).toEqual({ tier: 'hard', current: 'true' });
     expect(new URL(page.url()).search).toBe('');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+// The kit panel: the ability names and sentences of the champion being picked, beside the rows.
+const KIT = `${PANEL} [data-part="kit-panel"]`;
+
+interface AbilityRead {
+  slot: string | null;
+  ex: string | null;
+  key: string | null;
+  name: string | null;
+  cost: string | null;
+  text: string | null;
+}
+
+/** The kit panel under the select panel: the champion it shows and its ability lines, by their hooks. */
+async function readKit(page: Page): Promise<{ kit: string | null; abilities: AbilityRead[] }> {
+  return page.evaluate((selector) => {
+    const part = (entry: Element, name: string): string | null =>
+      entry.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
+    return {
+      kit: document.querySelector(selector)?.getAttribute('data-kit') ?? null,
+      abilities: [...document.querySelectorAll(`${selector} [data-part="ability"]`)].map((entry) => ({
+        slot: entry.getAttribute('data-slot'),
+        ex: entry.getAttribute('data-ex'),
+        key: part(entry, 'key'),
+        name: part(entry, 'name'),
+        cost: part(entry, 'cost'),
+        text: part(entry, 'text'),
+      })),
+    };
+  }, KIT);
+}
+
+test('shows the kit panel of the picked champion, and rewrites it on a pick', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(BARE);
+    await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
+
+    const hargrim = await readKit(page);
+    expect(hargrim.kit).toBe('hargrim');
+    // Seven slots in HUD order, and an EX line under each of the two EX slots of Hargrim's kit.
+    expect(hargrim.abilities.map((line) => line.key)).toEqual([
+      'M1',
+      'M2',
+      'Shift + M2',
+      'SPACE',
+      'Shift + SPACE',
+      'Q',
+      'E',
+      'R',
+      'F',
+    ]);
+    expect(hargrim.abilities.filter((line) => line.ex === 'false').map((line) => line.name)).toEqual([
+      'Maul Swing',
+      'Ground Slam',
+      'Rush',
+      'Rally Cry',
+      'Chain Hook',
+      'Iron Hide',
+      'Quarry Break',
+    ]);
+    for (const line of hargrim.abilities) {
+      expect(line.text?.trim(), `${line.key} has a sentence`).toBeTruthy();
+      // No number in a sentence, and a cost only on an EX line.
+      expect(line.text, `${line.key} sentence`).not.toMatch(/\d/);
+      if (line.ex === 'true') {
+        expect(line.name, `${line.key} name`).toMatch(/ EX$/);
+        // The cost is the sim's EX cost, the one the cast takes and the HUD's EX mark waits for.
+        expect(line.cost, `${line.key} cost`).toBe(`${EX_ENERGY_COST} energy`);
+      } else {
+        expect(line.cost, `${line.key} cost`).toBeNull();
+      }
+    }
+
+    // A pick rewrites the panel: Quillon's kit, with her EX slots, not Hargrim's.
+    await page.click(`${PANEL} [data-champion="quillon"]`);
+    const quillon = await readKit(page);
+    expect(quillon.kit).toBe('quillon');
+    expect(quillon.abilities.map((line) => line.key)).toEqual([
+      'M1',
+      'M2',
+      'Shift + M2',
+      'SPACE',
+      'Q',
+      'E',
+      'Shift + E',
+      'R',
+      'F',
+    ]);
+    expect(quillon.abilities[0]?.name).toBe('Rod Bolt');
+    // The panel is built again, not added to: there is one.
+    expect(await page.locator(KIT).count()).toBe(1);
+
+    // Every champion's kit panel has its seven slots and two EX lines, and the select panel stays
+    // whole inside the viewport with the longest of them, since the kit panel sets its height.
+    const heights: string[] = [];
+    for (const id of ROSTER) {
+      await page.click(`${PANEL} [data-champion="${id}"]`);
+      const read = await readKit(page);
+      expect(read.kit, id).toBe(id);
+      expect(read.abilities.filter((line) => line.ex === 'false'), id).toHaveLength(7);
+      expect(read.abilities.filter((line) => line.ex === 'true'), id).toHaveLength(2);
+      const box = await page.locator(PANEL).boundingBox();
+      expect(box, id).not.toBeNull();
+      expect(box?.y ?? -1, `${id} panel top`).toBeGreaterThanOrEqual(0);
+      expect((box?.y ?? -1) + (box?.height ?? 0), `${id} panel bottom`).toBeLessThanOrEqual(720);
+      expect(box?.x ?? -1, `${id} panel left`).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? -1) + (box?.width ?? 0), `${id} panel right`).toBeLessThanOrEqual(1280);
+      heights.push(`${id} ${Math.round(box?.height ?? 0)}`);
+    }
+    console.log(`select panel height by kit, px: ${heights.join(', ')}`);
   } finally {
     expect(problems).toEqual([]);
   }

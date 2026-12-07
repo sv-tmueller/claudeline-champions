@@ -689,7 +689,7 @@ the follow update on a zoomed camera.
   panel shows and no canvas exists; the champion row is the nine roster ids in
   order, all available, on one line inside the panel's padding, the panel inside the 1280 x
   720 viewport (`expectChampionRowFits` of `support.ts`: the select panel measures
-  1216 x 665 px with a row of 1114 px; `match-end.spec.ts` and `menu.spec.ts` call it for the
+  1216 x 664 px with a row of 1114 px, and at most 683 px with the longest kit panel; `match-end.spec.ts` and `menu.spec.ts` call it for the
   result panel, 1208 x 679 px with a row of 1106 px, and the menu's select, 1208 x 666 px with the same row;
   the helper also reads the computed gap and entry padding of the champion row against the arena row's, 1.0u
   of 1.5u and 0.8u of 1.2u, which fails when a later shared rule of the same specificity overrides them: it
@@ -704,7 +704,11 @@ the follow update on a zoomed camera.
   `/?champion=quillon` and `/?difficulty=brutal` show no panel and a canvas
   while `/?foo=1` shows the panel. A keyboard pick (focus an entry, press
   Enter), on Quillon and then on Hard, leaves the focus on the rebuilt entry,
-  now current, and the address search stays empty.
+  now current, and the address search stays empty. The kit panel (`data-part="kit-panel"`)
+  shows Hargrim's seven slots in HUD order with an EX line under M2 and SPACE (`Shift + M2`,
+  cost `EX_ENERGY_COST` energy, name ending in EX), no digit in any sentence, and Quillon's
+  after a pick, with her EX lines under M2 and E; picking each of the nine keeps seven plain
+  lines and two EX lines, and the select panel inside the viewport.
 - `arena.spec.ts`: the arena and the F3 overlay render (`arena.png`,
   `arena-overlay.png`), and `data-arena` is set only after the first draw.
 - `scene.spec.ts`: the default match's HUD (`scene.png`): health, the round

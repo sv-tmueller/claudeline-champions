@@ -228,7 +228,8 @@ roster entry is not on it until the client registers it (batch #147 decision 3,
 part 3). The roster is frozen at nine (roadmap, 2026-11-13), so the champion row of the select, the result
 panel and the menu is one line of nine, the final case: the entries take 0.8u of horizontal
 padding (1.2u for the arena, team and difficulty entries) and the row a gap of 1.0u (1.5u), in
-`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 665 px with a
+`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 664 px (683 px with
+the longest kit panel, see Pre-match select) with a
 row of 1114 px, the result panel 1208 x 679 (a row of 1106 px) and the menu's select 1208 x 666 (the same row), so the panels keep their
 heights (a 3x3 grid would have added at least 104 px to panels with 56 and 40 px to spare). `e2e`
 (`expectChampionRowFits` in `support.ts`, called by `select.spec`, `match-end.spec` and `menu.spec`)
@@ -772,6 +773,19 @@ Back from the match leaves the site, as `/` always did. A reload Start would
 need a top-level await that never settles in `main.ts`, and moving the match out
 of `main.ts` would move the heap probe's `^main\.ts:` key.
 
+The rows are a grid of two columns in `select.css`: the champion row and its label span both, the
+arena, team size and difficulty rows are the left column, and the kit panel of the picked champion is
+the right one (`data-part="kit"` in the rows, the last child, built by `buildKitPanel` from
+`kit-panel.ts`; see Ability text). A pick builds the rows again, so it writes the panel again for
+`choice.champion`. The kit panel has no `data-champion` hook, which belongs to the row's entries, but
+`data-kit` with the id. The panel is a column of lines, the key label (`M1` ... `F`, and `Shift + M2`
+for an EX line) left of the name, the cost of an EX line (`EX_ENERGY_COST` energy) and the sentence, which
+wrap inside the column the champion row sets (`contain: inline-size`, so a long sentence never widens
+the panel). The select panel is 664 px tall at Hargrim and 683 px at most, over the nine kits, inside
+the 720 px of the viewport; `e2e/select.spec.ts` picks each of the nine and measures it, so a longer
+sentence that pushes a kit out of the viewport fails there. Its title, gaps and padding are a little
+tighter than before the panel (`select.css`).
+
 The last choice is not stored: the settings stay
 `{ version: 2, bindings, muted }` and the select opens on the defaults on every
 visit. A stored choice added later may only pre-fill the select, never skip it
@@ -935,6 +949,36 @@ the menu over the running match, and the menu offers Leave in place of Restart
 ([batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441), designed in the
 [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering);
 not built yet).
+
+## Ability text
+
+`ability-text.ts` is the table of what each ability is called and does, for the nine
+champions of `ROSTER_IDS`: `ABILITY_TEXT[id]` holds `slots`, a name and one sentence for each of the
+seven slots (M1, M2, SPACE, Q, E, R, F), and `ex`, a sentence for each of the two slots of the kit's
+`ex` (an EX variant keeps the name of its base ability and shows as `<name> EX`). `abilityText(id)` reads
+it and returns nothing for an id it does not know. The names are those of the three roster docs and the
+sentences are worded from them.
+
+**The no-digits rule.** A sentence has no digit and no number written out as a digit; it says what
+the ability does in words that stay true when a value moves ("a short way", "hits harder", "slows more,
+for longer"). Every number a player sees (cooldown, damage, range, a status strength) is read from kit data
+by the stat rows, so a balance change cannot leave a sentence stale. `ability-text.test.ts` enforces
+it with `digitsIn`, which lists the places of a digit and which the test also runs on a table with a
+planted one, so the rule cannot pass by checking nothing. The same test reads the three roster docs,
+takes the first table row of each slot in each champion's section, and fails when a name differs from the
+document's, when a champion lacks a slot, and when the EX slots are not exactly the kit's `ex`. A
+balance change that renames nothing needs no change here.
+
+`kit-panel.ts` is the panel built from the table. `kitPanelLines(id)` is the pure model, one line per
+slot with an EX line right under its base ability: `key` (the HUD's label, or `Shift + <label>`),
+`name`, `text` and `cost`, which is `${EX_ENERGY_COST} energy` read from the sim for an EX line and
+null otherwise; an unknown id has no lines. `buildKitPanel(root, id)` is the DOM builder over it, with
+`data-part="kit-panel"`, `data-kit`, one `data-part="ability"` per line (`data-slot`, `data-ex`) and
+`key`, `name`, `cost` and `text` parts, and no title, state or listener. It takes the root and the id
+so the Escape menu, the line under the HUD boxes and the hover tooltip can build the same panel in
+a later package; today only the select does, once per pick, never in a frame (like the select, outside
+the counted heap code). The panel carries no number but the EX cost: cooldown, damage and range come
+from the stat rows, joined to it later.
 
 ## Ability stat rows
 

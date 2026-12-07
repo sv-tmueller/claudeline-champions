@@ -1,5 +1,6 @@
 import type { ArenaDef } from '@claudeline/sim';
 import { make } from './hud-dom';
+import { buildKitPanel } from './kit-panel';
 import { parseLaunch, relaunch, type Launch } from './launch';
 import { buildSelect } from './result-dom';
 
@@ -17,7 +18,9 @@ function isPlainClick(event: MouseEvent): boolean {
  * `data-select="panel"` with `data-visible`, holding a title, the select of
  * the result panel and the menu (`buildSelect`, so there is no third copy of
  * the rows) and the Start link, `data-action="start"`, whose `href` is the
- * setup, a relative query string like every other link.
+ * setup, a relative query string like every other link. The rows hold the kit
+ * panel of the champion being picked (`data-part="kit"`, built by `buildKitPanel`),
+ * after the entries, so a pick that builds the rows again writes it again.
  *
  * A pick is a plain click on a row entry. The entry's href already is the next
  * whole setup, so the click is read back by `parseLaunch` from it (a greyed entry
@@ -45,6 +48,7 @@ export function runSelect(
   function show(): void {
     rows.replaceChildren();
     buildSelect(rows, kitIds, arenas, choice, 'Play as');
+    buildKitPanel(make(rows, 'div', { 'data-part': 'kit' }), choice.champion);
     start.setAttribute('href', relaunch(choice.champion, choice.difficulty, choice.arena, choice.teamSize));
   }
   show();
