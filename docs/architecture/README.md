@@ -134,7 +134,9 @@ first.
   at 28 seeds a 2v2 config and 4 a 3v3 config. The committed block is that
   nine-kit report (#327), which took 7511.9 s locally on a shared 6-core Linux
   host under load (measured, see [balance.md](../design/balance.md#7-how-to-regenerate)),
-  and `--check` and the manual workflow compare a fresh run with it. The seven-kit
+  and `--check` and the manual workflow compare a fresh run with it; on the
+  runner its check steps took 47 min 56 s (2v2) and 97 min 48 s (3v3), measured
+  in run 45402308044 (see [Testing](testing.md)). The seven-kit
   report of #244 (126 cells, 25 200 matches) was estimated at about 31 minutes
   on Apple silicon by match count, not measured.
 - `tools/fixtures`: the scripted roster fixture search. `npm run

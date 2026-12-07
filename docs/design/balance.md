@@ -1540,23 +1540,41 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   2v2 match and 92 ms a 3v3 match before the orb, which is 7.8 and 13.2 minutes
   over the six-kit three-arena 9000 and 8640 matches; the 8.0 and 13.4 minutes
   that run gave scale by the seven-kit match counts to 2v2 11.2 and 3v3 19.5).
+  **Runner time, measured (the one run of #327, run
+  [45402308044](https://github.com/sv-tmueller/claudeline-champions/actions/runs/45402308044),
+  `workflow_dispatch` on `7f4d51b`, both jobs successful):** the
+  `--check --mode 2v2` check step logged `played 21168 matches in 2876.1 s`
+  (47 min 56 s; the job
+  [138473829722](https://github.com/sv-tmueller/claudeline-champions/actions/runs/45402308044/job/138473829722)
+  ran 13:19:57 to 14:08:22 UTC, 48 min 25 s, timeout 150) and the
+  `--check --mode 3v3` check step `played 18144 matches in 5868.4 s` (97 min
+  48 s; the job
+  [138473829386](https://github.com/sv-tmueller/claudeline-champions/actions/runs/45402308044/job/138473829386)
+  ran 13:19:56 to 14:57:59 UTC, 98 min 3 s, timeout 250 after the decision
+  below). Both printed `reproduces in <mode>` and skipped the failure step. The
+  jobs ran side by side, so the wall time of the run was that of the 3v3 job.
   On the runner of the manual
   workflow the four-kit run took 12 to 16 minutes in one job (runs 38990892639
   at 933 s, 38997052269 at 953 s and 39005677735 at 737 s) and 6 min 28 s (2v2)
   and 11 min 26 s (3v3) in the check steps of the split (run 40461329366), 2.9
-  to 3.1 times the local time in 3v3. At nine kits with the orb and three arenas
-  the same factor projects to about 55 to 58 minutes for 2v2 and about 82 to 87
-  for 3v3, one mode a job: an estimate by match count, not a measurement. The
-  six-kit three-arena 8.0 and 13.4 minutes (from the 52 and 92 ms a match
-  above, over 9000 and 8640 matches, about 7.8 and 13.2 minutes) scale by the nine-kit counts, 21 168 in 2v2
-  and 18 144 in 3v3, to 18.8 and 28.1 minutes locally (about 47 together), and
-  the runner factor 2.9 to 3.1 takes those to the two ranges. The factor holds
-  at seven kits: the two check jobs of the seven-kit block's PR (#257, jobs
+  to 3.1 times the local time in 3v3.
+  **The estimate made before the nine-kit run, by match count and not a
+  measurement:** the same factor projected about 55 to 58 minutes for 2v2 and
+  about 82 to 87 for 3v3, one mode a job. The six-kit three-arena 8.0 and 13.4
+  minutes (from the 52 and 92 ms a match above, over 9000 and 8640 matches,
+  about 7.8 and 13.2 minutes) scale by the nine-kit counts, 21 168 in 2v2 and
+  18 144 in 3v3, to 18.8 and 28.1 minutes locally (about 47 together), and the
+  runner factor 2.9 to 3.1 takes those to the two ranges. The factor held at
+  seven kits: the two check jobs of the seven-kit block's PR (#257, jobs
   128743268960 and 128743268704) took 34 min 18 s (2v2) and 57 min 55 s (3v3) on
   the runner, 3.06 and 2.97 times the 11.2 and 19.5 minute local estimates (the
-  projection then was about 34 and 59). Scaled by the nine-kit match counts
-  those two jobs give 57.6 and 83.4 minutes, inside the two ranges. The wall time
-  goes to stdout and never into the file.
+  projection then was about 34 and 59); scaled by the nine-kit match counts
+  those two jobs give 57.6 and 83.4 minutes, which are estimates too. It did not
+  hold at nine kits: the measured 47.9 and 97.8 minutes are 2.55 and 3.48 times
+  the 18.8 and 28.1 minute local estimates, so 2v2 came in below its range and
+  3v3 above its range. Against the 57.6 and 83.4 minutes of the seven-kit
+  scaling the 2v2 run is 17 percent under and the 3v3 run 17 percent over. The
+  wall time goes to stdout and never into the file.
 - It refuses to write when `data/`, `packages/sim/src`, `packages/bots/src` or
   `tools/balance` differ from HEAD, because the head line would then name a
   commit that does not hold the sources. Commit the change first.
@@ -1582,16 +1600,25 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   `gh workflow run balance.yml --ref <branch>`. It runs `npm ci` and
   `npm run balance -- --check --mode <mode>` on ubuntu, as two jobs side by
   side, one for 2v2 and one for 3v3 (a matrix by mode, so each stays inside its
-  `timeout-minutes`: 150 for 2v2 and 220 for 3v3, set from the projection of the
-  runner above, twice the check time of the mode at the factor 3.1 (117 and 175
-  minutes, because the failure step plays the mode again) and a margin of at
-  least 25 percent, then rounded up to the next multiple of 10 minutes (117 times
-  1.25 is 146.25 and 175 times 1.25 is 218.75 before rounding); both are under the 6 hours
-  GitHub allows a hosted job. The run below confirmed the two-arena four-kit
-  pair at 45 and 75, arena03 raised both by a third, the seven-kit orb block
-  raised them to 90 and 150, and the nine-kit counts (#307) raise them again, to
-  150 and 220. The nine-kit pair is an estimate by match count; the manual run of
-  the nine-kit report will be the measurement). The seeds are
+  `timeout-minutes`: 150 for 2v2 and 250 for 3v3). The sizing rule: twice the
+  measured check time of the mode (the failure step plays the mode again), plus
+  a margin of at least 25 percent, rounded up to the next multiple of 10
+  minutes, and under the 6 hours (360 minutes) GitHub allows a hosted job. With the
+  nine-kit run above: 3v3 is 97.8 x 2 x 1.25 = 244.5, so 250; 2v2 is 47.9 x 2 x
+  1.25 = 119.8, so the rule gives 120, and 150 stays, which is above the rule
+  (a failure replay of 2v2 would take about 96 of 150 minutes, one of 3v3 about
+  196 of 250). The pair was an estimate by match count before that run (twice
+  the check time at 3.1, 117 and 175 minutes, times 1.25, which is 146.25 and
+  218.75 before rounding, so 150 and 220); the 3v3 check step, at 97.8 minutes
+  against the 82 to 87 estimated, broke the premise of 220 (a failure replay
+  of about 196 of 220 minutes is a margin of 12 percent, not 25), so the
+  timeout of 3v3 was raised to 250 (owner-delegated decision of 2026-12-07,
+  #327). It took the measurement of the nine-kit report to size it, and a
+  timeout value does not change what the run computes, so the run above stays
+  valid for the block. Earlier pairs: 45 and 75 for the two-arena four-kit
+  report, raised by a third for arena03, then 90 and 150 for the seven-kit orb
+  block, then 150 and 220 for the nine-kit counts (#307), all estimates by
+  match count until the run above. The seeds are
   never lowered to fit the runner: they set the noise of section 3, and a
   timeout is raised instead. On a difference a job prints the differing rows of
   its mode (its cell rows and budget-hit lines, from a fresh `--out` against the
