@@ -20,8 +20,8 @@ the icons. Neither part refers to a decision of the other. Each decision has its
 options, one recommendation and the consequences of each option, and each part
 ends with a package map with sizes and blockers. Every claim about the code
 names the file it comes from. Counts of kit data were made by reading
-`data/kits/*.json` at commit `ae72bb9` (the head of `main` when this was
-written) with the script printed in section 15, which reproduces every one of them.
+`data/kits/*.json` at commit `fa84931` (the head of `main` when this was last
+revised) with the script printed in section 15, which reproduces every one of them.
 A figure that is an estimate says so; none was measured on a browser, because
 nothing is built.
 Numbers that are starting values (opacities, heights, box sizes) are for the
@@ -49,9 +49,10 @@ Non-goals:
 - Code, icons, models. This pull request is one new Markdown file.
 - The rest of the presentation pass: lighting and ability effects, champion
   silhouettes, the redesign of the menu and the select. The kit panel of the
-  select (#337, pull request 362) is open in a fix round and is not on `main`;
-  the text of its names is named as a blocker where it is one.
-- Fog of war, which has its own design (#340).
+  select (#337, pull request 362) is merged (`fa84931`): the table of ability
+  names and the panel are on `main`, and Part 2 reads them there.
+- Fog of war, which has its own design (#340, in pull request 363, open and not
+  merged when this was revised).
 - Balance. No option changes a cooldown, a windup, a range or a number of any
   kit.
 
@@ -60,10 +61,10 @@ Non-goals:
 | # | Part | Decision | Recommendation | Main cost of it |
 |---|------|----------|----------------|-----------------|
 | 1 | 1 | What is drawn for each effect | The footprint the sim will make, from kit data: a lane, a circle, a wedge, a landing ring; nothing for the four effect types that have no place (status, shield, heal, counter spend) | A lane does not stop at a pillar (the sim's bolt does); a teleport marker does turn red when the sim would block it |
-| 2 | 1 | When it shows | During the windup of a cast in progress (no rule change), and while a new preview key is held | A new rebindable key: saved key settings must migrate, and a ready slot cannot be cast while the key is held |
-| 3 | 1 | How it is drawn | Pooled flat meshes made at startup, in the style of `entity-views.ts` | 16 meshes and 6 materials; a new module for the heap probe to count |
+| 2 | 1 | When it shows | During the windup of a cast in progress (no rule change), and while a new preview key is held | A new rebindable key: saved key settings need a rule for it (fill, with a collision on `KeyV`, or reset), and a ready slot cannot be cast while the key is held |
+| 3 | 1 | How it is drawn | Pooled flat meshes made at startup, in the style of `entity-views.ts` | 16 meshes and 6 materials; three new modules for the heap probe to count |
 | 4 | 2 | How the icons are made | Glyphs generated at startup from the effect types of each ability, in the HUD text colour | Abilities of one shape look alike: Quillon's seven slots show 3 different glyphs |
-| 5 | 2 | The HUD box | Six units wide: the glyph, the key label (following the bindings) and the name | The row grows from 32 to 49.5 HUD units wide and 2 units taller |
+| 5 | 2 | The HUD box | 6.5 units wide: the glyph, the key label (following the bindings) and the name | The row grows from 32 to 49.5 HUD units wide and 2 units taller |
 
 The package map of Part 1 is section 8 (five packages, each M) and of Part 2
 section 12 (four packages, S to M). Sizes are estimates, defined there.
@@ -190,23 +191,55 @@ Two smaller choices sit inside this decision.
 | | Clipped: the lane stops where the sim's bolt would | Right for a straight bolt, and needs the sweep tests of `packages/sim/src/geometry.ts`, which the sim does not export, so the sim would export one function and the client would call it per frame with at most eight obstacles that block projectiles (7 on arena01 and arena03, 8 on arena02, `data/arenas/`). It cannot predict a champion hit (that depends on where the other bodies are next tick). A later package (V5 of section 8) |
 
 The teleport marker is the exception to "nominal": a blocked teleport costs the
-slot's cooldown, 9 to 16 s for the four teleports of the nine kits, and does
-nothing (the event carries `blocked`), so the red marker
-is worth the one `hasLineOfSight` call. It may allocate a loop iterator in the
-lower tiers (`for...of` over the obstacle list), so the heap probe decides it:
-if the probe reads any bytes there, the client keeps its own copy of the test,
-as the bots do (`packages/bots/src/sight.ts`).
+slot's cooldown, 9 to 16 s for the four teleports of the nine kits (Brimwick's and
+Quillon's SPACE, Skerrow's R and F), and does nothing (the event carries
+`blocked`), so the red marker is worth one block test per frame. The sim's
+test, `hasLineOfSight`, is a poor fit for a frame that allocates nothing, and the
+heap probe as it stands could not tell. The comment of the bots' copy of it says
+the sim's allocates about 128 B a call on arena01, because each sweep it calls
+returns a double that V8 boxes (`packages/bots/src/sight.ts`). The probe would not
+see it: `summarise` in
+`e2e/heap-probe.ts` counts only the client modules of `COMBAT_CODE` and files the
+sim's bytes under `sim/` (`tests/heap-probe.test.ts`, "nothing from the sim or the
+bots"); both scenes hold M1 (`e2e/combat.spec.ts`, `e2e/live-probe.spec.ts`), which
+no kit makes a teleport; and of the four teleports only Skerrow's F has a windup
+(18 ticks), so under option 1 of decision 2 the marker shows for that one, and for
+the other three only under option 2. So package V1 plans the client's own copy now:
+a block test over a flat table of the obstacles that block projectiles, written like
+`lineOfSight` in `packages/bots/src/sight.ts` (which `packages/bots/src/index.ts`
+does not export, and whose bytes would count against the probe's bots limit), in a
+module `COMBAT_CODE` counts, with a unit test that compares it with the sim's
+`hasLineOfSight` on random segments on every arena, as the bots' test does. A copy is
+a second statement of the rule, and that test is what keeps the two equal. The
+measurement that would let the sim's function be used instead: a probe window in
+which a teleport preview is drawn, reading the `sim/sight.ts` and `sim/geometry.ts`
+bytes next to the counted ones, which no scene does today.
 
-The preview also has a state, the same one the cast has. It is ready when
-`startCast` would start the slot now: cooldown 0, energy at least the cost (25
-for an EX variant, 100 for F), not stunned or silenced, no windup in progress,
-not rooted for an ability that holds a dash, the match in its `round` phase (or
-free play), and she is alive. A preview that is not ready is drawn dimmed, still
-an aiming aid. This is a fourth reader of the rule, after `startCast`,
+The preview also has a state, the same one the cast has, and "ready" is defined
+against the order of `step` (`packages/sim/src/step.ts`): in a champion's turn,
+`tickCooldowns` runs first, then `advanceWindup` (which fires a windup that ends
+this step), then `startCast`, which reads the buttons of that step. A frame
+reads the state after a step, so the preview of a slot is ready when a held
+button for that slot would start a cast in the next step: the match is in its
+`round` phase (or free play) and she is alive; the slot's cooldown is at most 1,
+since `tickCooldowns` takes 1 off first; no windup is in progress, or its
+`windupLeft` is at most 1, since `advanceWindup` ends it before `startCast` looks;
+energy is at least the cost (25 for an EX variant, 100 for F); she is not stunned
+or silenced; and she is not rooted when the ability holds a dash. A windup that
+ends in that step fires first and can change two of those reads before
+`startCast` sees them: a counter spend can cut a cooldown, and a hit its arc lands
+can add energy (`fire` in `cast.ts`, `landHit` in `energy.ts`). A stun that another
+champion lands earlier in the same step is not known either. The preview does not
+model them, and the oracle below excludes them (a lone champion, no counter spend),
+so the preview can be wrong for one step in those cases. A preview that is
+not ready is drawn dimmed, still an aiming aid. The preview of a windup in progress
+(option 1) is of a cast that has started and will fire, so it is drawn in the ready
+look and is not subject to this test. "Ready" is a fourth reader of the rule, after `startCast`,
 `readSlotViews` in `packages/client/src/hud-views.ts` (cooldown, windup, the
 ultimate's energy and silence) and the bots; a test plays the real sim and
 checks that the preview is ready exactly when a held button starts a cast in the
-next step (decision 3, tests).
+next step, on every tick of a cooldown and of a windup, including the ticks where
+the cooldown or `windupLeft` is 1 (decision 3, tests).
 
 ## 6. Decision 2: when it shows
 
@@ -216,9 +249,27 @@ that needs a key held cannot use the slot's own key.
 | # | Option | Changes the rules? | Consequences |
 |---|--------|--------------------|--------------|
 | 1 | **Windup:** while a cast is in its windup (`champion.cast` is not null), draw the preview of that ability, with the live aim | No | Shows the effects' place during the 60 of 81 abilities that wind up (0.1 to 1 s), when the aim still counts, and is the preview closest to the truth about the next tick. Nothing for the 21 instant abilities, and nothing before the player commits. No key, no setting. The probe's two scenes hold M1, so it is drawn in counted frames |
-| 2 | **A preview key:** a new rebindable action `preview` (default `V`, free in `rules.md` section 6; the owner may choose another). While it is held, the slot keys and the two mouse buttons do not cast: the slot the sim would try first among those held (the order of 2.3) is previewed, and Shift selects its EX variant | **Change to `docs/design/rules.md` section 6, not to when a cast starts.** The keys table gains a row; "ten keys can be rebound" becomes eleven; one sentence in 2.3 says that a held preview key stops the client sending slot buttons. The sim, the protocol, the server and the bots are unchanged: the input mapper only drops the slot bits (`packages/client/src/input.ts`) | Previews any slot before committing, ready or on cooldown. Costs a key. Adding the action to `ACTIONS` (`packages/client/src/bindings.ts`) makes every saved settings text fail `parseBindings` and reset to the defaults, so the read must default the missing action (and keep the ten saved ones); `menu.ts` (its `shown` record), `menu-dom.ts` (a row), and the tests that pin the ten (`bindings.test.ts`, `menu.test.ts`, `menu-dom.test.ts`, `platform.test.ts`, `e2e/menu.spec.ts`) change. A ready slot cannot be cast while the key is held, which is the point and the risk (a player who forgets it holds `V` and nothing fires) |
+| 2 | **A preview key:** a new rebindable action `preview` (default `V`, free in `rules.md` section 6; the owner may choose another). While it is held, the slot keys and the two mouse buttons do not cast: the slot the sim would try first among those held (the order of 2.3) is previewed, and Shift selects its EX variant | **Change to `docs/design/rules.md` section 6, not to when a cast starts.** The keys table gains a row; "ten keys can be rebound" becomes eleven; one sentence in 2.3 says that a held preview key stops the client sending slot buttons. The sim, the protocol, the server and the bots are unchanged: the input mapper only drops the slot bits (`packages/client/src/input.ts`) | Previews any slot before committing, ready or on cooldown. Costs a key. Adding the action to `ACTIONS` (`packages/client/src/bindings.ts`) makes every saved settings text fail `parseBindings` (it refuses a set that lacks any action) and reset to the defaults, and the choice of what the read does about it is a consequence of this option (below). `menu.ts` (its `shown` record) and `menu-dom.ts` (a row) change, and so do the tests that pin the ten or build them from the defaults: `bindings.test.ts` (the list of ten and the ten distinct codes), the ten key texts of `menu.test.ts`, and `platform.test.ts` (its `CUSTOM` set and the nine-key case); `menu-dom.test.ts` and `e2e/menu.spec.ts` pin no count and change only to add a row case. A ready slot cannot be cast while the key is held, which is the point and the risk (a player who forgets it holds `V` and nothing fires) |
 | 3 | **Always, for one slot:** M1's preview is drawn whenever she is alive in a round | No | Nothing to learn and nothing to hold: a laser sight. It is on all the time, also while the M1 is on cooldown, so the floor carries one more shape in every frame of a fight, and nothing shows for the other six slots. The probe's scenes would draw it in every counted frame |
 | 4 | **Cast on release:** hold the slot's key to preview, release to cast | **Change to `docs/design/rules.md` sections 2.3 and 6, and it changes when a cast starts.** See below | The only option where the preview is also the aiming step. The strongest change of feel |
+
+What option 2 does to saved key settings, as consequences of its choice. A set
+saved today holds the ten actions and no `preview`; `V` is not reserved, so a player
+may have bound it to another action (`input.test.ts` binds the self-cast to `KeyV`,
+and `rebind` accepts it). Filling the missing action with the default would then put
+`KeyV` on two actions, which is exactly the duplicate `parseBindings` refuses and the
+reason its comment gives for reading the defaults whole ("a per-field merge could
+create a duplicate"; `platform.test.ts` pins both a missing action and a shared code).
+The two ways to read such a set:
+
+| Rule | What it does | Consequences |
+|------|--------------|--------------|
+| Fill, with a collision rule (recommended for V4) | The read keeps the ten saved actions and sets `preview` to `KeyV` when no saved action holds `KeyV`; when one does, the set reads as the defaults whole, as any other duplicate does | Only a player who moved a key onto `V` loses their bindings, and the mute is kept for everyone else. It needs new read code and a case for each branch in `platform.test.ts`, and the case that now reads "a missing action reads the defaults" changes for `preview` |
+| Reset, as #162 chose for the self-cast key | No fill: a set without `preview` reads as the defaults whole and the mute resets to false, with no version bump (`docs/architecture/client.md`, Platform; `platform.test.ts`, "a set saved before the self-cast key existed") | No new read code, and no collision to decide. Every player who rebound any key loses all of them once, and loses the mute |
+
+Pull request 364 (#339, open and not merged when this was revised) changes the same
+read (`Settings` version 3 with a volume, and a version 1 or 2 text migrates), so V4
+is written against whichever is on `main` when it starts, with the same two rules.
 
 What option 4 does to the cast rules and the bindings, in full, because it is the
 one the issue asks to mark:
@@ -305,9 +356,17 @@ Option A in detail, so that the package is bounded.
   `aimX` and `aimY`. The sim steps with the champion's position of its own tick,
   so the preview and the cast can differ by the walk of one tick, about 0.09 m at
   the base speed of 5.5 m/s (`packages/sim/src/constants.ts`). While the
-  self-cast key is held the aim is her own position and the preview shows what the
-  sim then does: the team's forward lane for a non-ally projectile, the self ring
-  for an ally projectile, a circle at her feet for an `aim` area.
+  self-cast key is held the aim is her own position rounded to the centimetre
+  (`toPlayerInput` in `packages/client/src/input.ts`), so the sim's direction is
+  the rounding residue: an arbitrary direction under a centimetre, and the team's
+  forward direction only when the residue is exactly 0 (`fireFrom` in `cast.ts`;
+  `docs/architecture/client.md`, "Known effects of holding C"). The client cannot
+  know which, so the preview draws what does not depend on the direction as the sim
+  does it: the self ring for an ally projectile (nothing spawns), a circle at her
+  feet for an `aim` area, and a ring at her feet for a teleport that is not `fixed`
+  (the aim distance is under a centimetre). For every shape whose place depends on
+  the direction (a lane, a wedge, a dash, an `ahead` area, a `fixed` teleport) it
+  draws no shape but the self ring.
 - **Hook.** A `data-preview` attribute with the number of drawn shapes, written
   from a table only on a change (the rule of `main.ts` for hooks), for the e2e
   spec.
@@ -340,10 +399,10 @@ of decision 2, and pooled meshes.
 
 | # | Package | Size | Blocked by |
 |---|---------|------|------------|
-| V1 | `client`: `preview-plan.ts`, the walk of an ability to shape records for the local champion's kit (all ten members, the dash and teleport origins, the aim clamp, the self ring), the ready test, unit tests including the stat-row comparison, the sim oracles and the roster test | M | this spec |
+| V1 | `client`: `preview-plan.ts`, the walk of an ability to shape records for the local champion's kit (all ten members, the dash and teleport origins, the aim clamp, the self ring), the ready test (against the order of `step`, section 5), `preview-sight.ts` (the allocation-free block test of section 5, with its comparison against `hasLineOfSight` on every arena), unit tests including the stat-row comparison, the sim oracles and the roster test | M | this spec |
 | V2 | `client`: `preview-views.ts`, the pools, geometries and materials, the per-frame placement by field, tests in the style of `entity-views.test.ts` (counts, no new object after startup) | M | V1 (the shape record) |
-| V3 | `client`: the wiring of option 1: `main.ts` (`scene.add`, the call in `draw` after `followCamera`, the `data-preview` hook), `COMBAT_CODE` in `e2e/heap-probe.ts` gains `preview-plan` and `preview-views` (its user `summarise` is covered by `tests/heap-probe.test.ts`), `e2e/preview.spec.ts` with a screenshot `preview.png` (added to the list in `CLAUDE.md`), `client.md`, spec section 5 amendment (section 13), `rules.md` is unchanged | M | V1, V2. #336 is merged (`ae72bb9`), so the camera is not a blocker |
-| V4 | `client`: option 2: the `preview` action in `bindings.ts` and its default, the defaulting read of saved bindings in `platform.ts` (the case of `platform.test.ts` that a missing action reads the defaults whole changes for the new action), the `Menu` and menu DOM rows, `toPlayerInput` dropping the slot bits while the key is held and `InputCore` exposing the previewed slot (callers: `main.ts`, `self-cast-scene.test.ts`, `input.test.ts`; `menu.test.ts` and `menu-dom.test.ts` create the core), the tests that pin the ten actions, `e2e/menu.spec.ts`, a probe window that holds the key, `rules.md` section 6 and one sentence of 2.3 | M | V3, and the owner's choice of the default key |
+| V3 | `client`: the wiring of option 1: `main.ts` (`scene.add`, the call in `draw` after `followCamera`, the `data-preview` hook), `COMBAT_CODE` in `e2e/heap-probe.ts` gains `preview-plan`, `preview-views` and `preview-sight` (its user `summarise` is covered by `tests/heap-probe.test.ts`), a probe window in which a teleport preview is drawn (Skerrow's F, the one teleport with a windup), so that `preview-sight` is measured, `e2e/preview.spec.ts` with a screenshot `preview.png` (added to the list in `CLAUDE.md`), `client.md`, spec section 5 amendment (section 13), `rules.md` is unchanged | M | V1, V2. #336 is merged (`ae72bb9`), so the camera is not a blocker |
+| V4 | `client`: option 2: the `preview` action in `bindings.ts` and its default, the read of saved bindings in `platform.ts` by the rule the owner picks in section 6 (fill with the `KeyV` collision rule, or reset as #162 did) with a case for each branch (the case of `platform.test.ts` that a missing action reads the defaults whole changes for the new action under the fill rule), the `Menu` and menu DOM rows, `toPlayerInput` dropping the slot bits while the key is held and `InputCore` exposing the previewed slot (callers: `main.ts`, `self-cast-scene.test.ts`, `input.test.ts`; `menu.test.ts` and `menu-dom.test.ts` create the core), the tests that pin the ten actions (`bindings.test.ts`, `menu.test.ts`, `platform.test.ts`), an e2e row case in `e2e/menu.spec.ts`, a probe window that holds the key on a teleport slot, `rules.md` section 6 and one sentence of 2.3 | M | V3, and the owner's choice of the default key and of the settings rule. Pull request 364 (#339, open) edits `platform.ts`, `menu.ts`, `menu-dom.ts`, `main.ts` and their tests, so V4 starts from whichever is on `main` |
 | V5 | `sim` and `client`: the clipped lane (decision 1): one exported sweep function and its per-frame use, with a probe window | M | V3. Optional: only if the owner wants it after seeing V3 |
 
 Order: V1, V2, V3, then V4 and V5 in either order. Without option 2, V4 is dropped
@@ -384,19 +443,27 @@ These are the facts the options of Part 2 rest on.
   `docs/design/roster-v1.md`, `roster-v2.md` and `roster-v3.md` (counted by the second
   script of section 15 over their ability tables). The longest are 14 characters
   (Soothing Surge, Throwing Knife, Reaper's Dance, Drowned Ground); 24 are longer
-  than 10 characters and 10 longer than 12. The table of names in code is in
-  pull request 362 (#337), which is open in a fix round and not on `main`;
-  `packages/client/src/roster.ts` names the champions only.
+  than 10 characters and 10 longer than 12. The table of names in code is on `main`
+  (pull request 362, #337, merged as `fa84931`): `abilityText(id)` in
+  `packages/client/src/ability-text.ts` returns a name and a sentence for each
+  slot of the nine champions, and `ability-text.test.ts` pins the 63 names against
+  the roster documents. `packages/client/src/roster.ts` names the champions only.
 - `ability-stats.ts` on `main` (#338) turns a slot into stat rows and has no
   reader yet; its own comment says the kit panel and a tooltip are later packages.
+  The kit panel of the select is on `main` (`packages/client/src/kit-panel.ts`,
+  #337): `kitPanelLines(id)` gives one line per slot with the slot name as its key
+  and the name and sentence from `abilityText`, and `buildKitPanel(root, id)` builds
+  the DOM once per pick. It carries no number but the EX cost and does not read the
+  stat rows.
 - The art of the repo is script-generated and is all models: 13 `.glb` files
   under `assets/models`, no picture or SVG anywhere under `assets/` or
   `packages/`. The generators are Blender scripts in `tools/blender`, run locally
   through `tools/blender/run.sh`, which looks for Blender at
   `/Applications/Blender.app` (`docs/architecture/assets.md`); `which blender`
   finds nothing on the host this was written on. The validators are Python
-  standard library and run in CI. `preview.py`, the only script that renders, is
-  "local-only, not deterministic and not run in CI" (`tools/blender/README.md`).
+  standard library and run in CI. `preview.py`, the only script that renders, is for
+  local eyeballing, and "its renders are not deterministic and not in CI"
+  (`tools/blender/README.md`).
   The client serves `assets/` as its public folder
   (`packages/client/vite.config.ts`, `publicDir`) and loads by relative URL
   (`packages/client/src/models.ts`), so an `assets/icons/` folder would be served
@@ -418,7 +485,7 @@ count below is 63, and a kit added later is 7.
 | # | Option | How the 63 are made | Consequences |
 |---|--------|---------------------|--------------|
 | 0 | No picture | Names and keys in the boxes, nothing drawn | Nothing to make or keep. The HUD stays what it is with a name; the owner asked for icons |
-| A | **Glyphs generated at startup** (recommended) | One function reads an ability's effects with the walk of section 5 and returns a few pieces: a primary glyph for the first drawable effect (a bolt for a projectile; a ring for an area around her, a circle ahead of her or a circle with a cross at the aim; a wedge; a dash arrow; a teleport pair; a shield; a status mark; a counter spend) and up to two badges (pierces, heals allies, leaves an area where it ends, the status family). The pieces become inline SVG elements, built once for the local kit in `buildHud` | 0 files. A kit added later costs 0 pictures. No Blender, so it is built and checked on any host and in CI. It scales with `--hud-u` at any window size. The weakness is sameness: the glyph is the effect type, and a kit repeats types. Counted over `data/kits/*.json`: with the type and the placement alone, a kit's seven slots show 3 (Quillon) to 7 (Hargrim) different glyphs, 44 of 63 in total; with the marks of pierce, ally effects, end area and area targets added, 48. Five of Quillon's seven slots (M1, M2, Q, E and F) are a bolt. The key and the name are in the box, so a box is never ambiguous, only plain. About ten primary glyphs and a few badges, an estimate |
+| A | **Glyphs generated at startup** (recommended) | One function reads an ability's effects with a walk of its own over the ten members of `AbilityEffect` (`packages/sim/src/kit.ts`; package I1: an `unreachable` default, like `abilityStats` in `ability-stats.ts`) and returns a few pieces: a primary glyph for the first drawable effect (a bolt for a projectile; a ring for an area around her, a circle ahead of her or a circle with a cross at the aim; a wedge; a dash arrow; a teleport pair; a shield; a status mark; a counter spend) and up to two badges (pierces, heals allies, leaves an area where it ends, the status family). The pieces become inline SVG elements, built once for the local kit in `buildHud` | 0 files. A kit added later costs 0 pictures. No Blender, so it is built and checked on any host and in CI. It scales with `--hud-u` at any window size. The weakness is sameness: the glyph is the effect type, and a kit repeats types. Counted over `data/kits/*.json`: with the type and the placement alone, a kit's seven slots show 3 (Quillon) to 7 (Hargrim) different glyphs, 44 of 63 in total; with the marks of pierce, ally effects, end area and area targets added, 48. Five of Quillon's seven slots (M1, M2, Q, E and F) are a bolt. The key and the name are in the box, so a box is never ambiguous, only plain. About ten primary glyphs and a few badges, an estimate |
 | B | A scripted SVG set, one drawing per ability | 63 files `assets/icons/<kit>/<slot>.svg`, each a drawing of its ability, painted with `currentColor`; a test checks the viewBox, that nothing but `currentColor` and no script or link is in a file, and a size cap. The drawings are code or hand-written paths, so a person or an agent can write them on any host; a contact sheet (all 63 rendered by the Chromium that e2e already needs, `CLAUDE.md`) is what the owner looks at | 63 drawings now and 7 for every kit added later (9 if the EX variants got their own). Each can say what its ability is, so two bolts differ. Nobody sees a drawing until it is rendered, so the quality is only known at the contact sheet and is the owner's call on 63 pictures. Estimated at 0.4 to 1.5 KB a file, 25 to 95 KB in all (not measured, none exists). Scales with the window |
 | C | Blender renders | A Blender script renders each ability from a small scene to a PNG, committed like the models | Needs the owner's Mac for every render: this host has no Blender, so an agent run cannot make or refresh one, and each kit added later leaves a follow-up for the owner with the commands. Renders are not deterministic (`preview.py`'s own note), so a committed PNG cannot be rebuilt bit for bit and CI can check only its size and format (the validators are Python standard library). A PNG must be about 160 px to stay sharp where the HUD is largest (a 4 unit glyph is 154 px at 3840 by 2160), and a raster does not scale with the window. Estimated at 4 to 14 KB a file at that size, 0.25 to 0.9 MB for 63, against 424 KB for all the champion models (`du -sh assets/models/champions` on this host, disk use). 63 renders now, 7 for each later kit |
 
@@ -434,14 +501,14 @@ What a kit added later costs, in one place:
 A third and a fourth path are not separate options. B can override A for one
 ability (an SVG file for a kit and slot replaces its glyph), which is how the
 owner would fix a glyph that is too alike without drawing 63; and the glyphs of A
-can be reused by the kit panel of the select once it is on `main` (package I4).
+can be reused by the kit panel of the select, which is on `main` (package I4).
 
 A small choice inside A is the colour.
 
 | Choice | Option | Consequences |
 |--------|--------|--------------|
 | Colour of the glyph | The HUD text colour (recommended) | Already in the palette (`--hud-text`, 17.3:1 against black), checked by `hud-palette.test.ts`, no table. The champion is told by the key and the name, and the model |
-| | The champion's body colour | The owner's own wording. The client has no colour table, so a table of nine hex values joins the client with a test that ties it to `gen_champion.py`, and one row for each later kit. Against pure black (WCAG relative luminance, computed from the nine hex values; the HUD panel is black at 65 percent alpha over the floor, so real contrast is a little higher), Skerrow's `#303030` reads 1.59:1 and Ysmeer's `#004571` 2.09:1, both under the 3:1 that graphics need, and Hargrim's `#a63027` 3.07:1; the other six read 4.4 to 10.6. It also paints colours the palette test rejects by rule ("at least 80 from every body colour", which keeps the HUD from confusing the e2e pixel counts), through an inline style it cannot see, so the rule would need a new test. A tint of the box's border only, not the glyph, avoids the contrast and keeps the colour table |
+| | The champion's body colour | The owner's own wording. The client has no colour table, so a table of nine hex values joins the client with a test that ties it to `gen_champion.py`, and one row for each later kit. Against pure black (WCAG relative luminance, computed from the nine hex values; the row panel is black at 65 percent alpha and the box track at 60 over the floor, `--hud-panel` and `--hud-track` in `hud.css`, so the real contrast is a little lower: a background lighter than black only lowers these ratios, which are the highest the colours can reach), Skerrow's `#303030` reads 1.59:1 and Ysmeer's `#004571` 2.09:1, both under the 3:1 that graphics need, and Hargrim's `#a63027` 3.07:1; the other six read 4.4 to 10.6. It also paints colours the palette test rejects by rule ("at least 80 from every body colour", which keeps the HUD from confusing the e2e pixel counts), through an inline style it cannot see, so the rule would need a new test. A tint of the box's border only, not the glyph, avoids the contrast and keeps the colour table |
 
 Recommendation: option A with the HUD text colour. It is the only option that
 costs nothing per kit, needs nothing from the Mac, can be checked in CI and scales
@@ -458,7 +525,7 @@ character width, not measured), and the longest name is 14.
 | # | Option | Layout | Consequences |
 |---|--------|--------|--------------|
 | H1 | **A larger box with the name under the picture** (recommended) | 6.5 units wide, 6 tall (starting values). The glyph, 4 units square, is centred; the key label stays in the top left corner at 0.9 units; the name sits under the glyph at 0.75 units, one line, centred; the cooldown seconds sit over the glyph, which the existing opacity rules already dim | The row is 49.5 units wide (7 boxes of 6.5, 6 gaps of 0.5, a padding of 0.5 each side): 634 px at 1280 by 720 and 950 px at 1920 by 1080, at most 49.5 percent of the window width at any aspect ratio, since a unit is at most 1vw. It is 7 units tall against 5, so it rises 2 units (26 px at 720p). The longest name, 14 characters, is estimated at 5.5 units (14 times 0.52 of an em times 0.75 units, the 0.52 an assumed average for a sans font and not measured) in 6.2 units of inner width; the build package measures with the real font (an e2e check that no name's `scrollWidth` exceeds its width) and shrinks the font if one does |
-| H2 | **The 4 unit box and a caption** | The box stays 4 units: glyph and key. The name of the slot last cast, previewed or pressed shows in a line above the row | The row is unchanged (32 units, 5 tall). A name shows only for a slot that has been used, so a player learns a kit by casting it, and a new player sees pictures without names. The caption needs one more element and a table of names, written on a change |
+| H2 | **The 4 unit box and a caption** | The box stays 4 units: glyph and key. The name of the slot last cast or pressed shows in a line above the row | The row is unchanged (32 units, 5 tall). A name shows only for a slot that has been used, so a player learns a kit by casting it, and a new player sees pictures without names. The caption needs one more element and a table of names, written on a change |
 | H3 | **Today's box, the picture inside, no name** | The glyph fills the 4 unit box, key in the corner, seconds over it | The smallest change. The name is only in the kit panel of the select, which is not in a match |
 
 Common to all three:
@@ -466,14 +533,27 @@ Common to all three:
 - **Key label.** The label shows the key bound to the slot (`keyLabel` in
   `packages/client/src/bindings.ts`) for SPACE, Q, E, R and F, and `M1` and `M2`
   for the two mouse buttons, which cannot be rebound. It is rewritten when the
-  bindings change, which is event code (the menu closing or `Menu.capture`), not the
-  frame path. Today's label is the slot name, so after a rebinding the HUD names a
-  key the player no longer presses; this fixes that.
+  bindings change, which is event code, not the frame path. Today's label is the
+  slot name, so after a rebinding the HUD names a key the player no longer presses;
+  this fixes that. The link between the two does not exist: `Menu` takes only
+  `Pick<InputCore, 'bindings' | 'setBindings'>` (`menu.ts`) and no handle of the
+  HUD, and `main.ts` builds the HUD before it applies the saved bindings
+  (`input.setBindings(settings.bindings)`, after `await platform.loadSettings()`).
+  It lives in `MenuActions`, the object the page already hands the menu for what the
+  menu must not hold itself (`setPaused`, `restart`, `releaseInput`): a new member
+  `bindingsChanged(bindings)`, called by `Menu.capture` after `setBindings` and by
+  `Menu.resetBindings`, which `main.ts` wires to a `Hud` method that writes the seven
+  labels when one differs from what it last wrote. `main.ts` calls the same method
+  once after it applies the saved bindings. The callers that change are the ones in
+  package I3. The kit panel of the select (`kit-panel.ts`) keeps the slot names;
+  its doc comment "as the HUD boxes show it" is reworded in I3, because the HUD then
+  shows the bound keys.
 - **EX.** The two boxes of a kit with an EX variant carry a small static EX pip,
   and there is no second picture (decision 4).
-- **Name text.** From the table of pull request 362, which holds the 63 names read
-  from the roster documents and a test against them. Part 2 cannot show a name
-  before that pull request is merged; it can show a glyph.
+- **Name text.** From `abilityText(id)` in `packages/client/src/ability-text.ts`
+  (#337, on `main`), which holds the 63 names read from the roster documents and a
+  test against them. An EX variant has no name of its own: the table keeps the name of
+  its base ability, and the kit panel shows it as `<name> EX`.
 - **Colours.** Only the HUD palette; sizes only in `--hud-u`; nothing takes the
   pointer. The rule that the silenced style is the last slot rule keeps.
 - **The picture is built once.** The local champion's kit is fixed for the match
@@ -486,15 +566,18 @@ names are not wanted in the match.
 
 ## 12. Package map, part 2
 
-The sizes are estimates, as in section 8. The rows are for the recommended options:
-glyphs generated at startup in the HUD text colour, and the larger box H1.
+Sizes are estimates on a planning scale and were not measured: S is one module and
+its test, M is two to four modules with tests and a document, L is more than that
+or needs an owner decision on the way. Each package is one pull request. The rows are
+for the recommended options: glyphs generated at startup in the HUD text colour, and
+the larger box H1.
 
 | # | Package | Size | Blocked by |
 |---|---------|------|------------|
 | I1 | `client`: `ability-glyphs.ts`, the walk of an ability to glyph pieces (all ten members of the union, an `unreachable` default), a table test over the 63 slots and 18 EX variants of the real kits (each makes a piece, the EX variants match their slot's primary glyph), a pinned distinct-glyph count per kit, no shared state | M | this spec |
 | I2 | `client`: the SVG builder (`createElementNS`, once at startup) and the glyph CSS in `hud.css` (stroke and fill from `--hud-text`, sizes in `--hud-u`), the pure part (pieces to SVG attribute text) unit-tested, and the DOM part by `e2e/scene.spec.ts`, since the unit tests run in the node environment with fakes (`vitest.config.ts`, `hud.test.ts`) and no DOM | S | I1 |
-| I3 | `client`: the box: `buildHud` gains the local kit (its one caller is `main.ts`; `hud.test.ts`, `hud-scene.test.ts` and `hud-ring.test.ts` build a `Hud` from handles and change only if `HudHandles` does), the sizes and layout in `hud.css`, the key labels following the bindings, the name from the table of pull request 362, the EX pips, `e2e/scene.spec.ts` (the slot width test at two viewports, a name-fits check, `scene.png` regenerated), `rules.md` section 8 (the Cooldown icons row), `client.md`, the amendment of section 13 | M | I2, and pull request 362 merged for the names (without it the box ships with glyph and key, and the name follows) |
-| I4 | `client`: the kit panel of the select shows the same glyphs beside each ability's text | S | I2, and pull request 362 merged. Optional |
+| I3 | `client`: the box: `buildHud` gains the local kit (its one caller is `main.ts`), the sizes and layout in `hud.css`, the name from `abilityText` (`ability-text.ts`), the EX pips, and the key labels following the bindings, which is a link that does not exist yet (section 11, "Key label"): `HudHandles` gains the key element of each slot (`hud-dom.ts`), and `hud.test.ts`, `hud-scene.test.ts` and `hud-ring.test.ts`, which build a `Hud` from handles, change with it; `Hud` gains a method that writes the labels on a change (`hud.ts`); `MenuActions` in `menu.ts` gains `bindingsChanged`, called by `Menu.capture` and `Menu.resetBindings`; `main.ts` supplies it, and also writes the labels once after it applies the saved bindings; `menu.test.ts` and `menu-dom.test.ts` build the actions object by hand and gain the member; `e2e/menu.spec.ts` gains a case that a rebound key shows in its box; the comment of `kit-panel.ts` is reworded; `e2e/scene.spec.ts` (the slot width test at two viewports, a name-fits check, `scene.png` regenerated), `rules.md` section 8 (the Cooldown icons row), `client.md`, the amendment of section 13 | M | I2. Pull request 364 (#339, open) edits `menu.ts`, `menu-dom.ts`, `main.ts` and their tests, so I3 starts from whichever is on `main` |
+| I4 | `client`: `kit-panel.ts` (`kitPanelLines` and `buildKitPanel`) shows the same glyphs beside each ability's text, and `kit-panel.test.ts` and `e2e/select.spec.ts` with it | S | I2. Optional |
 
 Order: I1, I2, I3, then I4. If the owner picks B instead of A, I1 and I2 are
 replaced by an SVG validator with a contact-sheet script (S) and one package of
@@ -509,7 +592,10 @@ Nothing is amended by this pull request. When the owner has approved a part, its
 first build package writes the block below into section 5 of the design spec, in
 the form of the camera amendment already there, with the date it lands and the
 batch and issue links. The two blocks are independent: the first is written only
-if Part 1 is approved, the second only if Part 2 is.
+if Part 1 is approved, the second only if Part 2 is. In both, the first
+`YYYY-MM-DD` is the date the package lands and the second is the date of the owner's
+approval, which is the merge of this pull request; the dates are filled in when
+they are known, and the date the owner asked for the feature (2026-12-03) is neither.
 
 The block for Part 1, after the Camera bullet of section 5 (the words in square
 brackets follow the option chosen):
@@ -517,8 +603,9 @@ brackets follow the option chosen):
 > - Aim and range preview: the local champion's casts are previewed on the floor.
 >   Amended YYYY-MM-DD by [batch #359](https://github.com/sv-tmueller/claudeline-champions/issues/359)
 >   ([#341](https://github.com/sv-tmueller/claudeline-champions/issues/341)), on the
->   owner's design approval of 2026-12-03: a pool of flat, translucent shapes made at
->   startup from the local kit's data draws what a cast will make, in the
+>   owner's design approval of YYYY-MM-DD (the merge of the design pull request,
+>   #365): a pool of flat, translucent shapes made at startup from the local kit's
+>   data draws what a cast will make, in the
 >   footprints of the kit data: a lane for a projectile, a circle for an area, a
 >   wedge for a melee arc, a lane and a ring for a dash, a ring for a teleport, and
 >   nothing for the effects that land on the caster. It shows during the windup of a
@@ -533,8 +620,8 @@ per slot":
 > - HUD: ... one box per slot (the former cooldown icons), each with a glyph
 >   generated from the ability's effects, the key bound to the slot and the name of
 >   the ability. Amended YYYY-MM-DD by batch #359 (#341), on the owner's design
->   approval of 2026-12-03. The glyph is built once at startup from the kit data in
->   the HUD text colour; there is no icon file. The box shows the cooldown, the
+>   approval of YYYY-MM-DD (the merge of the design pull request, #365). The glyph
+>   is built once at startup from the kit data in the HUD text colour; there is no icon file. The box shows the cooldown, the
 >   windup, the silence and the energy block as before.
 
 Other documents each part's packages change, so that none goes stale:
@@ -542,7 +629,7 @@ Other documents each part's packages change, so that none goes stale:
 - Part 1: `docs/design/rules.md` section 6 (only with the preview key: the keys
   table, the ten rebindable keys become eleven) and one sentence of 2.3;
   `docs/architecture/client.md` (Scene: the preview views; Input: the held slot);
-  `docs/architecture/testing.md` (the counted code of the probe gains two modules);
+  `docs/architecture/testing.md` (the counted code of the probe gains three modules);
   `CLAUDE.md` (the `npm run e2e` screenshot list gains `preview.png`).
   Decision 2, option 4, were it chosen, would change `rules.md` sections 2.3 and 6
   in the way section 6 describes and nothing else outside the client.
@@ -566,7 +653,7 @@ the pull request, and the other part's packages are not filed.
 The choices that are cheap to reverse by eye, and not worth blocking on: the sizes,
 opacities and heights of the preview, the 6.5 by 6 unit box, the font of the names,
 the glyph vocabulary, the colour of a glyph. The ones that are not cheap: the
-preview key of decision 2 (a new binding and a migration of the saved settings, which
+preview key of decision 2 (a new binding and a rule for the saved settings, which
 is why V4 is its own package and can be dropped), and, much more, cast on release
 (decision 2, option 4), which this design does not recommend because it changes
 when every cast starts. Of the icon options, A can be mixed with B per ability later
@@ -575,7 +662,7 @@ at the price of that ability's drawing; C cannot be reversed without the owner's
 ## 15. How the counts were made
 
 Every count of kit data in this document comes from the first script below, saved
-as a file and run with Node from the repository root at `ae72bb9`
+as a file and run with Node from the repository root at `fa84931`
 (`node counts.mjs`). It prints, in order: 81 abilities (63 slots and 18 EX
 variants); 21 with a windup of 0 and 60 above it, from 6 to 60 ticks; shapes per
 ability `{ 0: 3, 1: 68, 2: 10 }` with Hargrim R, Quillon R and Wrenna R as the
