@@ -211,10 +211,11 @@ function browserStorage(): SettingsStorage | undefined {
 
 const input = createInputCore();
 const platform = createBrowserPlatform(browserStorage());
-// The saved keys and the mute apply before the first key is read; the first gesture unlocks the sound.
+// The saved keys, the mute and the volume apply before the first key is read; the first gesture unlocks the sound.
 const settings = await platform.loadSettings();
 input.setBindings(settings.bindings);
 platform.sound.setMuted(settings.muted);
+platform.sound.setVolume(settings.volume);
 bindSoundUnlock(window, platform.sound);
 bindInput(window, renderer.domElement, input);
 // Dev builds only: Vite replaces the flag with false in a build, and the module
@@ -523,7 +524,7 @@ const menu = new Menu(menuDom.handles, input, platform, {
     input.releaseAll();
     scoreboard.hide();
   },
-}, settings.muted);
+}, settings.muted, settings.volume);
 bindMenu(window, menu, menuDom.buttons);
 // The wheel zooms, while the menu is closed. The session zoom is on the canvas for the e2e specs,
 // written here and not per frame: only a wheel changes it.
