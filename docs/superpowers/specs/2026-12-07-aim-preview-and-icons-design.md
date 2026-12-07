@@ -21,15 +21,17 @@ options, one recommendation and the consequences of each option, and each part
 ends with a package map with sizes and blockers. Every claim about the code
 names the file it comes from. Counts of kit data were made by reading
 `data/kits/*.json` at commit `ae72bb9` (the head of `main` when this was
-written) with a throwaway script that is not committed. A figure that is an
-estimate says so; none was measured on a browser, because nothing is built.
+written) with the script printed in section 15, which reproduces every one of them.
+A figure that is an estimate says so; none was measured on a browser, because
+nothing is built.
 Numbers that are starting values (opacities, heights, box sizes) are for the
 owner to tune by eye, as the camera package does, and become named constants
 when built.
 
-The decisions that change the cast rules are marked **Change to
-`docs/design/rules.md`**, with the sections and what they do to the bindings.
-Only one option does, and it is not recommended (decision 2, option 4).
+The options that change `docs/design/rules.md` are marked **Change to
+`docs/design/rules.md`**, with the sections and what they do to the bindings. Two
+do (decision 2, options 2 and 4). Option 2 adds a binding and does not change when
+any cast starts; only option 4 does, and it is not recommended.
 
 ## 1. Intent and non-goals
 
@@ -57,11 +59,11 @@ Non-goals:
 
 | # | Part | Decision | Recommendation | Main cost of it |
 |---|------|----------|----------------|-----------------|
-| 1 | 1 | What is drawn for each effect | The footprint the sim will make, from kit data: a lane, a circle, a wedge, a landing ring; nothing for the four effects that land on the caster only | A lane does not stop at a pillar (the sim's bolt does); a teleport marker does turn red when the sim would block it |
+| 1 | 1 | What is drawn for each effect | The footprint the sim will make, from kit data: a lane, a circle, a wedge, a landing ring; nothing for the four effect types that have no place (status, shield, heal, counter spend) | A lane does not stop at a pillar (the sim's bolt does); a teleport marker does turn red when the sim would block it |
 | 2 | 1 | When it shows | During the windup of a cast in progress (no rule change), and while a new preview key is held | A new rebindable key: saved key settings must migrate, and a ready slot cannot be cast while the key is held |
 | 3 | 1 | How it is drawn | Pooled flat meshes made at startup, in the style of `entity-views.ts` | 16 meshes and 6 materials; a new module for the heap probe to count |
 | 4 | 2 | How the icons are made | Glyphs generated at startup from the effect types of each ability, in the HUD text colour | Abilities of one shape look alike: Quillon's seven slots show 3 different glyphs |
-| 5 | 2 | The HUD box | Six units wide: the glyph, the key label (following the bindings) and the name | The row grows from 32 to 46 HUD units wide and 2 units taller |
+| 5 | 2 | The HUD box | Six units wide: the glyph, the key label (following the bindings) and the name | The row grows from 32 to 49.5 HUD units wide and 2 units taller |
 
 The package map of Part 1 is section 8 (five packages, each M) and of Part 2
 section 12 (four packages, S to M). Sizes are estimates, defined there.
@@ -116,7 +118,7 @@ These are the facts the options of Part 1 rest on.
   stat rows of the HUD text (`packages/client/src/ability-stats.ts`, #338: the
   Range of a projectile is `speed * lifetimeTicks / TICK_RATE`), and in the
   bots' reach bands (`packages/bots/src/reach.ts`, `effectReach`). Each walks the
-  union of effects with a `switch` that covers every member and no default
+  union of effects with a `switch` over its members
   (`ability-stats.ts` ends its switches in an `unreachable` that fails to compile
   for a new member, and `effectReach` in `reach.ts` has a return type without
   `undefined`, so it fails the same way; `cast.ts` says in a comment that its
@@ -185,7 +187,7 @@ Two smaller choices sit inside this decision.
 | Footprint or hit zone | Footprint (recommended): the sizes of the stat rows and of the discs | The preview is what appears after the cast, so no number disagrees with a panel. A champion whose body touches the edge is hit (0.5 m past the edge), which the player sees because the body is drawn with its own size |
 | | Hit zone: every size grown by 0.5 m | Answers "will a champion standing here be hit", but the lane of Rod Bolt (radius 0.25 m) would be drawn 1.5 m wide where the bolt is drawn 0.5 m wide, and a Radius of 2 m in a panel would be a 2.5 m circle on the floor |
 | Nominal or clipped | Nominal (recommended for the first package): a lane and a dash are drawn at full length | A lane through a pillar is wrong: the sim stops a bolt at the first obstacle that blocks projectiles or at the arena edge (`sweep` in `projectile.ts`) and a dash at the first push (`stepForcedMotion` in `motion.ts`). The player sees that the lane ends in the pillar and learns it. Cheap and allocation free |
-| | Clipped: the lane stops where the sim's bolt would | Right for a straight bolt, and needs the sweep tests of `packages/sim/src/geometry.ts`, which the sim does not export, so the sim would export one function and the client would call it per frame with at most eight obstacles. It cannot predict a champion hit (that depends on where the other bodies are next tick). A later package (V5 of section 8) |
+| | Clipped: the lane stops where the sim's bolt would | Right for a straight bolt, and needs the sweep tests of `packages/sim/src/geometry.ts`, which the sim does not export, so the sim would export one function and the client would call it per frame with at most eight obstacles that block projectiles (7 on arena01 and arena03, 8 on arena02, `data/arenas/`). It cannot predict a champion hit (that depends on where the other bodies are next tick). A later package (V5 of section 8) |
 
 The teleport marker is the exception to "nominal": a blocked teleport costs the
 slot's cooldown, 9 to 16 s for the four teleports of the nine kits, and does
@@ -243,8 +245,8 @@ one the issue asks to mark:
   `buttons` cleared when its queue is empty (`docs/superpowers/specs/2026-10-17-online-design.md`
   section 7), so the latch has to span more than one input.
 - A cast then cannot start in the tick the key goes down, so every reaction cast
-  (a stun to interrupt, a dash to dodge) is slower by the length of a hold. A
-  window of 1 tick to 1 s is the player's, but a fast player taps.
+  (a stun to interrupt, a dash to dodge) comes later by however long the key was
+  held; a quick tap keeps it short, and the latch above is what makes a tap work.
 
 Recommendation: options 1 and 2, as two packages (V3 and V4 of section 8). Option
 1 is free of rules and is the truthful part. Option 2 gives the cue before the
@@ -258,7 +260,7 @@ and drops V4.
 
 | Option | How | Consequences |
 |--------|-----|--------------|
-| A (recommended) | Pooled flat meshes made at startup, as `entity-views.ts` does: fills and outlines with `MeshBasicMaterial`, laid flat on the ground | Steady state allocates nothing. Fill, outline and lane width are drawn. 16 meshes, 6 materials, 4 geometries and a wedge geometry per distinct arc angle of the kit |
+| A (recommended) | Pooled flat meshes made at startup, as `entity-views.ts` does: fills and outlines with `MeshBasicMaterial`, laid flat on the ground | Steady state allocates nothing. Fill, outline and lane width are drawn. 16 meshes, 6 materials, 3 geometries (disc, ring, lane) and a wedge geometry per distinct arc angle of the kit |
 | B | Line loops only, as `debug-overlay.ts` does (`LineLoop`, 1 px lines) | Cheapest. A WebGL line is one pixel wide at every zoom: no lane width, no fill, and a faint shape on a bright floor at the far zoom. The debug overlay is switched off by default and styled as a debugging aid |
 | C | An HTML or canvas layer over the scene, projecting the points through the camera | Crisp lines, but a projection per point each frame (`Vector3.project` writes into a vector, so it can be made allocation free, with effort), the pixel ratio and resize to keep in step with `main.ts`, and a second drawing system next to the three scene. The HUD takes no pointer events (`hud.css`), so a canvas would have to as well |
 
@@ -340,9 +342,338 @@ of decision 2, and pooled meshes.
 |---|---------|------|------------|
 | V1 | `client`: `preview-plan.ts`, the walk of an ability to shape records for the local champion's kit (all ten members, the dash and teleport origins, the aim clamp, the self ring), the ready test, unit tests including the stat-row comparison, the sim oracles and the roster test | M | this spec |
 | V2 | `client`: `preview-views.ts`, the pools, geometries and materials, the per-frame placement by field, tests in the style of `entity-views.test.ts` (counts, no new object after startup) | M | V1 (the shape record) |
-| V3 | `client`: the wiring of option 1: `main.ts` (`scene.add`, the call in `draw` after `followCamera`, the `data-preview` hook), `COMBAT_CODE` in `e2e/heap-probe.ts` gains `preview-plan` and `preview-views` (pinned by `tests/heap-probe.test.ts`), `e2e/preview.spec.ts` with a screenshot `preview.png` (added to the list in `CLAUDE.md`), `client.md`, spec section 5 amendment (section 13), `rules.md` is unchanged | M | V1, V2. #336 is merged (`ae72bb9`), so the camera is not a blocker |
-| V4 | `client`: option 2: the `preview` action in `bindings.ts` and its default, the defaulting read of saved bindings in `platform.ts`, the `Menu` and menu DOM rows, `toPlayerInput` dropping the slot bits while the key is held and `InputCore` exposing the previewed slot (callers: `main.ts`, `self-cast-scene.test.ts`, `input.test.ts`; `menu.test.ts` and `menu-dom.test.ts` create the core), the tests that pin the ten actions, `e2e/menu.spec.ts`, a probe window that holds the key, `rules.md` section 6 and one sentence of 2.3 | M | V3, and the owner's choice of the default key |
+| V3 | `client`: the wiring of option 1: `main.ts` (`scene.add`, the call in `draw` after `followCamera`, the `data-preview` hook), `COMBAT_CODE` in `e2e/heap-probe.ts` gains `preview-plan` and `preview-views` (its user `summarise` is covered by `tests/heap-probe.test.ts`), `e2e/preview.spec.ts` with a screenshot `preview.png` (added to the list in `CLAUDE.md`), `client.md`, spec section 5 amendment (section 13), `rules.md` is unchanged | M | V1, V2. #336 is merged (`ae72bb9`), so the camera is not a blocker |
+| V4 | `client`: option 2: the `preview` action in `bindings.ts` and its default, the defaulting read of saved bindings in `platform.ts` (the case of `platform.test.ts` that a missing action reads the defaults whole changes for the new action), the `Menu` and menu DOM rows, `toPlayerInput` dropping the slot bits while the key is held and `InputCore` exposing the previewed slot (callers: `main.ts`, `self-cast-scene.test.ts`, `input.test.ts`; `menu.test.ts` and `menu-dom.test.ts` create the core), the tests that pin the ten actions, `e2e/menu.spec.ts`, a probe window that holds the key, `rules.md` section 6 and one sentence of 2.3 | M | V3, and the owner's choice of the default key |
 | V5 | `sim` and `client`: the clipped lane (decision 1): one exported sweep function and its per-frame use, with a probe window | M | V3. Optional: only if the owner wants it after seeing V3 |
 
 Order: V1, V2, V3, then V4 and V5 in either order. Without option 2, V4 is dropped
 and the preview is the windup preview alone.
+
+# Part 2: the ability icons
+
+## 9. What the code does today
+
+These are the facts the options of Part 2 rest on.
+
+- The HUD has seven ability boxes, one per slot, built once by `buildHud` in
+  `packages/client/src/hud-dom.ts`: a `data-slot` box with a key span and a
+  seconds span, and no picture. The key span shows the slot's own name (`M1`,
+  `M2`, `SPACE`, `Q`, `E`, `R`, `F`), not the key bound to it, and nothing
+  rewrites it when a key is rebound (`Menu.capture` in `menu.ts` calls
+  `input.setBindings` and has no link to the HUD).
+- A box is 4 HUD units square, the row of seven is 32 units wide (`hud.css`: seven
+  boxes of 4, six gaps of 0.5, a padding of 0.5 on each side), centred, 6.8 units
+  above the bottom, over the health bar, which is 36 units wide. One unit is
+  `min(1vw, 1.78vh)`: 12.8 px at 1280 by 720, 19.2 px at 1920 by 1080 and 38.4 px
+  at 3840 by 2160.
+- A box carries four states as attributes, written by `Hud` in
+  `packages/client/src/hud.ts` from `readSlotViews` in `hud-views.ts`:
+  `data-ready`, `data-windup`, `data-blocked` and `data-silenced`, styled by
+  opacity and border colour in `hud.css`. The e2e specs read them
+  (`e2e/scene.spec.ts`, `e2e/combat.spec.ts`, `e2e/hud.spec.ts`,
+  `e2e/self-cast.spec.ts`, `e2e/live-probe.spec.ts`).
+- The HUD style is checked by `packages/client/src/hud-palette.test.ts`: colours
+  are hex literals only in the custom properties of `#hud`, the text colour stays
+  under 250 in every channel, every colour stays at least 80 (RGB distance) from
+  every champion body colour, sizes derive from `--hud-u` and never use pixels,
+  the silenced rule is the last slot rule, and nothing takes pointer events
+  (`e2e/scene.spec.ts` checks that a right click on a box reaches the canvas). So
+  the HUD can show no hover tooltip, and a picture must be painted in a colour of
+  the palette.
+- The names exist, in the roster documents: 63 ability names in
+  `docs/design/roster-v1.md`, `roster-v2.md` and `roster-v3.md` (counted by the second
+  script of section 15 over their ability tables). The longest are 14 characters
+  (Soothing Surge, Throwing Knife, Reaper's Dance, Drowned Ground); 24 are longer
+  than 10 characters and 10 longer than 12. The table of names in code is in
+  pull request 362 (#337), which is open in a fix round and not on `main`;
+  `packages/client/src/roster.ts` names the champions only.
+- `ability-stats.ts` on `main` (#338) turns a slot into stat rows and has no
+  reader yet; its own comment says the kit panel and a tooltip are later packages.
+- The art of the repo is script-generated and is all models: 13 `.glb` files
+  under `assets/models`, no picture or SVG anywhere under `assets/` or
+  `packages/`. The generators are Blender scripts in `tools/blender`, run locally
+  through `tools/blender/run.sh`, which looks for Blender at
+  `/Applications/Blender.app` (`docs/architecture/assets.md`); `which blender`
+  finds nothing on the host this was written on. The validators are Python
+  standard library and run in CI. `preview.py`, the only script that renders, is
+  "local-only, not deterministic and not run in CI" (`tools/blender/README.md`).
+  The client serves `assets/` as its public folder
+  (`packages/client/vite.config.ts`, `publicDir`) and loads by relative URL
+  (`packages/client/src/models.ts`), so an `assets/icons/` folder would be served
+  at `icons/` as `models/` is.
+- A champion's colour exists in three places and not in the client: `BODY_COLOURS`
+  in `tools/blender/gen_champion.py`, the table of `tools/blender/README.md`, and
+  a copy in `hud-palette.test.ts`. The kit files in `data/kits/` have no colour.
+
+## 10. Decision 4: how the icons are made
+
+How many. The nine kits have 9 times 7 = 63 slots, so 63 icons. The 18 EX
+variants would make 81 if each had its own. They need none: an EX variant is the
+same kind of ability as its slot (it changes numbers; of the 18, 9 change a
+radius, a range, a distance or a landing, and 17 have exactly the effect types of
+their slot; Wrenna's E EX only leaves out the counter spend), so it takes the slot's
+icon and a mark (a static EX pip on the two boxes of a kit that have one). Every
+count below is 63, and a kit added later is 7.
+
+| # | Option | How the 63 are made | Consequences |
+|---|--------|---------------------|--------------|
+| 0 | No picture | Names and keys in the boxes, nothing drawn | Nothing to make or keep. The HUD stays what it is with a name; the owner asked for icons |
+| A | **Glyphs generated at startup** (recommended) | One function reads an ability's effects with the walk of section 5 and returns a few pieces: a primary glyph for the first drawable effect (a bolt for a projectile; a ring for an area around her, a circle ahead of her or a circle with a cross at the aim; a wedge; a dash arrow; a teleport pair; a shield; a status mark; a counter spend) and up to two badges (pierces, heals allies, leaves an area where it ends, the status family). The pieces become inline SVG elements, built once for the local kit in `buildHud` | 0 files. A kit added later costs 0 pictures. No Blender, so it is built and checked on any host and in CI. It scales with `--hud-u` at any window size. The weakness is sameness: the glyph is the effect type, and a kit repeats types. Counted over `data/kits/*.json`: with the type and the placement alone, a kit's seven slots show 3 (Quillon) to 7 (Hargrim) different glyphs, 44 of 63 in total; with the marks of pierce, ally effects, end area and area targets added, 48. Five of Quillon's seven slots (M1, M2, Q, E and F) are a bolt. The key and the name are in the box, so a box is never ambiguous, only plain. About ten primary glyphs and a few badges, an estimate |
+| B | A scripted SVG set, one drawing per ability | 63 files `assets/icons/<kit>/<slot>.svg`, each a drawing of its ability, painted with `currentColor`; a test checks the viewBox, that nothing but `currentColor` and no script or link is in a file, and a size cap. The drawings are code or hand-written paths, so a person or an agent can write them on any host; a contact sheet (all 63 rendered by the Chromium that e2e already needs, `CLAUDE.md`) is what the owner looks at | 63 drawings now and 7 for every kit added later (9 if the EX variants got their own). Each can say what its ability is, so two bolts differ. Nobody sees a drawing until it is rendered, so the quality is only known at the contact sheet and is the owner's call on 63 pictures. Estimated at 0.4 to 1.5 KB a file, 25 to 95 KB in all (not measured, none exists). Scales with the window |
+| C | Blender renders | A Blender script renders each ability from a small scene to a PNG, committed like the models | Needs the owner's Mac for every render: this host has no Blender, so an agent run cannot make or refresh one, and each kit added later leaves a follow-up for the owner with the commands. Renders are not deterministic (`preview.py`'s own note), so a committed PNG cannot be rebuilt bit for bit and CI can check only its size and format (the validators are Python standard library). A PNG must be about 160 px to stay sharp where the HUD is largest (a 4 unit glyph is 154 px at 3840 by 2160), and a raster does not scale with the window. Estimated at 4 to 14 KB a file at that size, 0.25 to 0.9 MB for 63, against 424 KB for all the champion models (`du -sh assets/models/champions` on this host, disk use). 63 renders now, 7 for each later kit |
+
+What a kit added later costs, in one place:
+
+| Option | Pictures | Anything else |
+|--------|----------|---------------|
+| 0 | 0 | 0 |
+| A | 0 | 0 code unless the kit uses a new effect type, which fails the compile of the walk until a glyph piece exists; a roster test checks that every slot of every kit makes a glyph |
+| B | 7 drawings, reviewed on the contact sheet | The validator test passes or fails the file |
+| C | 7 renders on the owner's Mac | A follow-up issue with the generation commands, since an agent run cannot render |
+
+A third and a fourth path are not separate options. B can override A for one
+ability (an SVG file for a kit and slot replaces its glyph), which is how the
+owner would fix a glyph that is too alike without drawing 63; and the glyphs of A
+can be reused by the kit panel of the select once it is on `main` (package I4).
+
+A small choice inside A is the colour.
+
+| Choice | Option | Consequences |
+|--------|--------|--------------|
+| Colour of the glyph | The HUD text colour (recommended) | Already in the palette (`--hud-text`, 17.3:1 against black), checked by `hud-palette.test.ts`, no table. The champion is told by the key and the name, and the model |
+| | The champion's body colour | The owner's own wording. The client has no colour table, so a table of nine hex values joins the client with a test that ties it to `gen_champion.py`, and one row for each later kit. Against pure black (WCAG relative luminance, computed from the nine hex values; the HUD panel is black at 65 percent alpha over the floor, so real contrast is a little higher), Skerrow's `#303030` reads 1.59:1 and Ysmeer's `#004571` 2.09:1, both under the 3:1 that graphics need, and Hargrim's `#a63027` 3.07:1; the other six read 4.4 to 10.6. It also paints colours the palette test rejects by rule ("at least 80 from every body colour", which keeps the HUD from confusing the e2e pixel counts), through an inline style it cannot see, so the rule would need a new test. A tint of the box's border only, not the glyph, avoids the contrast and keeps the colour table |
+
+Recommendation: option A with the HUD text colour. It is the only option that
+costs nothing per kit, needs nothing from the Mac, can be checked in CI and scales
+with the window; its weakness (sameness) is real and is the reason B stays open as
+a per-ability override. If the owner wants a hand-made look for every ability, B is
+the next best, and C is the one to avoid for 63 small pictures that a Mac must make.
+
+## 11. Decision 5: the HUD box
+
+The box has to carry a picture, the key and the name, and the name is the hard
+part: a 4 unit box is about 8 characters wide at the 0.9 unit key font (an assumed average
+character width, not measured), and the longest name is 14.
+
+| # | Option | Layout | Consequences |
+|---|--------|--------|--------------|
+| H1 | **A larger box with the name under the picture** (recommended) | 6.5 units wide, 6 tall (starting values). The glyph, 4 units square, is centred; the key label stays in the top left corner at 0.9 units; the name sits under the glyph at 0.75 units, one line, centred; the cooldown seconds sit over the glyph, which the existing opacity rules already dim | The row is 49.5 units wide (7 boxes of 6.5, 6 gaps of 0.5, a padding of 0.5 each side): 634 px at 1280 by 720 and 950 px at 1920 by 1080, at most 49.5 percent of the window width at any aspect ratio, since a unit is at most 1vw. It is 7 units tall against 5, so it rises 2 units (26 px at 720p). The longest name, 14 characters, is estimated at 5.5 units (14 times 0.52 of an em times 0.75 units, the 0.52 an assumed average for a sans font and not measured) in 6.2 units of inner width; the build package measures with the real font (an e2e check that no name's `scrollWidth` exceeds its width) and shrinks the font if one does |
+| H2 | **The 4 unit box and a caption** | The box stays 4 units: glyph and key. The name of the slot last cast, previewed or pressed shows in a line above the row | The row is unchanged (32 units, 5 tall). A name shows only for a slot that has been used, so a player learns a kit by casting it, and a new player sees pictures without names. The caption needs one more element and a table of names, written on a change |
+| H3 | **Today's box, the picture inside, no name** | The glyph fills the 4 unit box, key in the corner, seconds over it | The smallest change. The name is only in the kit panel of the select, which is not in a match |
+
+Common to all three:
+
+- **Key label.** The label shows the key bound to the slot (`keyLabel` in
+  `packages/client/src/bindings.ts`) for SPACE, Q, E, R and F, and `M1` and `M2`
+  for the two mouse buttons, which cannot be rebound. It is rewritten when the
+  bindings change, which is event code (the menu closing or `Menu.capture`), not the
+  frame path. Today's label is the slot name, so after a rebinding the HUD names a
+  key the player no longer presses; this fixes that.
+- **EX.** The two boxes of a kit with an EX variant carry a small static EX pip,
+  and there is no second picture (decision 4).
+- **Name text.** From the table of pull request 362, which holds the 63 names read
+  from the roster documents and a test against them. Part 2 cannot show a name
+  before that pull request is merged; it can show a glyph.
+- **Colours.** Only the HUD palette; sizes only in `--hud-u`; nothing takes the
+  pointer. The rule that the silenced style is the last slot rule keeps.
+- **The picture is built once.** The local champion's kit is fixed for the match
+  (as `localCounterCap` is in `main.ts`), so the seven glyphs are built in
+  `buildHud`, not in a frame.
+
+Recommendation: H1, because the owner named the icon, the key and the name together.
+H2 is the answer if the owner finds the larger row too much HUD for the names; H3 if
+names are not wanted in the match.
+
+## 12. Package map, part 2
+
+The sizes are estimates, as in section 8. The rows are for the recommended options:
+glyphs generated at startup in the HUD text colour, and the larger box H1.
+
+| # | Package | Size | Blocked by |
+|---|---------|------|------------|
+| I1 | `client`: `ability-glyphs.ts`, the walk of an ability to glyph pieces (all ten members of the union, an `unreachable` default), a table test over the 63 slots and 18 EX variants of the real kits (each makes a piece, the EX variants match their slot's primary glyph), a pinned distinct-glyph count per kit, no shared state | M | this spec |
+| I2 | `client`: the SVG builder (`createElementNS`, once at startup) and the glyph CSS in `hud.css` (stroke and fill from `--hud-text`, sizes in `--hud-u`), the pure part (pieces to SVG attribute text) unit-tested, and the DOM part by `e2e/scene.spec.ts`, since the unit tests run in the node environment with fakes (`vitest.config.ts`, `hud.test.ts`) and no DOM | S | I1 |
+| I3 | `client`: the box: `buildHud` gains the local kit (its one caller is `main.ts`; `hud.test.ts`, `hud-scene.test.ts` and `hud-ring.test.ts` build a `Hud` from handles and change only if `HudHandles` does), the sizes and layout in `hud.css`, the key labels following the bindings, the name from the table of pull request 362, the EX pips, `e2e/scene.spec.ts` (the slot width test at two viewports, a name-fits check, `scene.png` regenerated), `rules.md` section 8 (the Cooldown icons row), `client.md`, the amendment of section 13 | M | I2, and pull request 362 merged for the names (without it the box ships with glyph and key, and the name follows) |
+| I4 | `client`: the kit panel of the select shows the same glyphs beside each ability's text | S | I2, and pull request 362 merged. Optional |
+
+Order: I1, I2, I3, then I4. If the owner picks B instead of A, I1 and I2 are
+replaced by an SVG validator with a contact-sheet script (S) and one package of
+seven drawings for each of the nine champions (S each, nine in parallel), and I3
+reads files in place of glyph pieces. If the owner picks C, they are replaced by a
+Blender script (M, run on the owner's Mac), 63 renders (the owner's, one follow-up
+issue), a PNG validator (S), and the same I3.
+
+## 13. The amendment of section 5, drafted
+
+Nothing is amended by this pull request. When the owner has approved a part, its
+first build package writes the block below into section 5 of the design spec, in
+the form of the camera amendment already there, with the date it lands and the
+batch and issue links. The two blocks are independent: the first is written only
+if Part 1 is approved, the second only if Part 2 is.
+
+The block for Part 1, after the Camera bullet of section 5 (the words in square
+brackets follow the option chosen):
+
+> - Aim and range preview: the local champion's casts are previewed on the floor.
+>   Amended YYYY-MM-DD by [batch #359](https://github.com/sv-tmueller/claudeline-champions/issues/359)
+>   ([#341](https://github.com/sv-tmueller/claudeline-champions/issues/341)), on the
+>   owner's design approval of 2026-12-03: a pool of flat, translucent shapes made at
+>   startup from the local kit's data draws what a cast will make, in the
+>   footprints of the kit data: a lane for a projectile, a circle for an area, a
+>   wedge for a melee arc, a lane and a ring for a dash, a ring for a teleport, and
+>   nothing for the effects that land on the caster. It shows during the windup of a
+>   cast in progress [and while the preview key is held]. It is drawn from the pose
+>   and the aim of the frame, never steps the sim, sends nothing and changes no
+>   rule; the frame path allocates nothing. [The preview key is a rebindable
+>   action; while it is held the slot buttons are not sent.]
+
+The block for Part 2, which replaces the clause of the HUD bullet "cooldown icons
+per slot":
+
+> - HUD: ... one box per slot (the former cooldown icons), each with a glyph
+>   generated from the ability's effects, the key bound to the slot and the name of
+>   the ability. Amended YYYY-MM-DD by batch #359 (#341), on the owner's design
+>   approval of 2026-12-03. The glyph is built once at startup from the kit data in
+>   the HUD text colour; there is no icon file. The box shows the cooldown, the
+>   windup, the silence and the energy block as before.
+
+Other documents each part's packages change, so that none goes stale:
+
+- Part 1: `docs/design/rules.md` section 6 (only with the preview key: the keys
+  table, the ten rebindable keys become eleven) and one sentence of 2.3;
+  `docs/architecture/client.md` (Scene: the preview views; Input: the held slot);
+  `docs/architecture/testing.md` (the counted code of the probe gains two modules);
+  `CLAUDE.md` (the `npm run e2e` screenshot list gains `preview.png`).
+  Decision 2, option 4, were it chosen, would change `rules.md` sections 2.3 and 6
+  in the way section 6 describes and nothing else outside the client.
+- Part 2: `docs/design/rules.md` section 8 (the Cooldown icons row);
+  `docs/architecture/client.md` (HUD); `tools/blender/README.md` and
+  `docs/architecture/assets.md` only if option B or C is chosen; and, for B or C, the
+  `assets:validate` or `assets:test` scripts of `package.json`.
+- No option amends the online design: the preview is local, the HUD is local, and
+  option 4 alone would touch how the client turns keys into the existing `input`
+  message (its section 7), not the message.
+
+## 14. What merging approves
+
+Merging this pull request approves the recommendations of section 2 as the design of
+the preview and of the icons, and permits the packages of sections 8 and 12 to be
+filed. It changes no behaviour and no other file. If the owner prefers another
+option, the consequences above are the list of what changes, and the pull request is
+the place to say so before it is merged. A part can also be approved alone: say so on
+the pull request, and the other part's packages are not filed.
+
+The choices that are cheap to reverse by eye, and not worth blocking on: the sizes,
+opacities and heights of the preview, the 6.5 by 6 unit box, the font of the names,
+the glyph vocabulary, the colour of a glyph. The ones that are not cheap: the
+preview key of decision 2 (a new binding and a migration of the saved settings, which
+is why V4 is its own package and can be dropped), and, much more, cast on release
+(decision 2, option 4), which this design does not recommend because it changes
+when every cast starts. Of the icon options, A can be mixed with B per ability later
+at the price of that ability's drawing; C cannot be reversed without the owner's Mac.
+
+## 15. How the counts were made
+
+Every count of kit data in this document comes from the first script below, saved
+as a file and run with Node from the repository root at `ae72bb9`
+(`node counts.mjs`). It prints, in order: 81 abilities (63 slots and 18 EX
+variants); 21 with a windup of 0 and 60 above it, from 6 to 60 ticks; shapes per
+ability `{ 0: 3, 1: 68, 2: 10 }` with Hargrim R, Quillon R and Wrenna R as the
+three with none; 9 of the 18 EX variants differing in geometry and 17 with the
+effect types of their slot; 3 distinct arc angles and teleport cooldowns of 540 to
+960 ticks; 3 (Quillon) to 7 (Hargrim) distinct glyphs per kit, 44 in all, 48 with
+the marks. A shape is one for each effect that has a place (the four types that do
+not, five union members, are in section 5), one more for a projectile's `endArea`, and a dash's `then`
+list added. The glyph signatures are the effect types with an area's placement
+(44), and with an area's targets and a projectile's pierce, ally effects and end
+area added (48).
+
+```js
+import fs from 'node:fs';
+
+const SLOTS = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'];
+const kits = fs.readdirSync('data/kits').sort().map((f) => JSON.parse(fs.readFileSync(`data/kits/${f}`, 'utf8')));
+const NONE = new Set(['applyStatus', 'shield', 'heal', 'consumeCounter']);
+const shapes = (list) =>
+  list.reduce((n, e) => (NONE.has(e.type) ? n : n + 1 + (e.endArea ? 1 : 0) + (e.then ? shapes(e.then) : 0)), 0);
+const coarse = (a) => a.effects.map((e) => e.type + (e.placement ? ':' + e.placement.type : '')).join('+');
+const fine = (a) =>
+  a.effects.map((e) => [e.type, e.placement?.type, e.targets, e.pierce, !!e.allyEffects, !!e.endArea].join(':')).join('+');
+const geo = (e) => [e.type, e.speed, e.lifetimeTicks, e.radius, e.endArea?.radius, e.placement, e.distance, e.range, e.fixed, e.cosHalfAngle, e.then?.map(geo)];
+
+const abilities = [];
+let exCount = 0;
+let exGeoDiffers = 0;
+let exTypesSame = 0;
+const arcs = new Set();
+const teleportCooldowns = [];
+for (const kit of kits) {
+  for (const slot of SLOTS) {
+    const spec = kit.slots[slot];
+    abilities.push({ ...spec, id: `${kit.id}.${slot}` });
+    if (spec.ex) {
+      exCount++;
+      abilities.push({ ...spec.ex, id: `${kit.id}.${slot}.ex` });
+      if (JSON.stringify(spec.effects.map(geo)) !== JSON.stringify(spec.ex.effects.map(geo))) exGeoDiffers++;
+      if (spec.effects.map((e) => e.type).join() === spec.ex.effects.map((e) => e.type).join()) exTypesSame++;
+    }
+    for (const e of spec.effects) {
+      if (e.type === 'teleport') teleportCooldowns.push(spec.cooldownTicks);
+      if (e.type === 'meleeArc') arcs.add(e.cosHalfAngle);
+    }
+  }
+}
+const histogram = {};
+for (const a of abilities) histogram[shapes(a.effects)] = (histogram[shapes(a.effects)] ?? 0) + 1;
+const windups = abilities.map((a) => a.windupTicks).filter((t) => t > 0);
+console.log('abilities', abilities.length, 'EX variants', exCount);
+console.log('windup 0:', abilities.length - windups.length, 'windup above 0:', windups.length, 'range', Math.min(...windups), Math.max(...windups));
+console.log('shapes per ability', histogram, 'none:', abilities.filter((a) => shapes(a.effects) === 0 && !a.id.endsWith('.ex')).map((a) => a.id).join(' '));
+console.log('EX: geometry differs', exGeoDiffers, 'same effect types', exTypesSame, 'of', exCount);
+console.log('distinct arc angles', arcs.size, 'teleport cooldowns (ticks)', Math.min(...teleportCooldowns), Math.max(...teleportCooldowns));
+let totalCoarse = 0;
+let totalFine = 0;
+const perKit = kits.map((kit) => {
+  const base = SLOTS.map((slot) => kit.slots[slot]);
+  const c = new Set(base.map(coarse)).size;
+  totalCoarse += c;
+  totalFine += new Set(base.map(fine)).size;
+  return `${kit.id} ${c}`;
+});
+console.log('distinct glyphs per kit (type and placement):', perKit.join(', '));
+console.log('total', totalCoarse, 'with marks', totalFine);
+```
+
+The names (63, the longest 14 characters, 24 above 10 and 10 above 12) come from the
+second script, run the same way. It reads the first table cell of each ability row of
+`docs/design/roster-v1.md`, `roster-v2.md` and `roster-v3.md`, skipping the EX tables.
+
+```js
+import fs from 'node:fs';
+
+const names = [];
+for (const file of ['roster-v1.md', 'roster-v2.md', 'roster-v3.md']) {
+  let inEx = false;
+  for (const line of fs.readFileSync(`docs/design/${file}`, 'utf8').split('\n')) {
+    if (/EX variants/.test(line)) inEx = true;
+    if (/^\*\*Abilities/.test(line) || /^## /.test(line)) inEx = false;
+    const m = /^\| (M1|M2|SPACE|Q|E|R|F) \| ([A-Z][^:|(`]+?)(?: \(ultimate\))?(?::| \|)/.exec(line);
+    if (m && !inEx) names.push(m[2].trim());
+  }
+}
+const lengths = names.map((n) => n.length);
+console.log(names.length, 'names, longest', Math.max(...lengths), 'above 10:', lengths.filter((l) => l > 10).length, 'above 12:', lengths.filter((l) => l > 12).length);
+```
+
+The contrast figures are the WCAG relative luminance of each body colour of
+`tools/blender/README.md` against pure black, `(L + 0.05) / 0.05` with `L` the sum of
+0.2126, 0.7152 and 0.0722 times the linearised red, green and blue
+(`c / 12.92` up to 0.03928, else `((c + 0.055) / 1.055) ** 2.4`): Hargrim 3.07,
+Quillon 5.66, Lumeth 10.57, Skerrow 1.59, Ondrel 5.47, Brimwick 5.85, Durnhal 4.40,
+Wrenna 4.48, Ysmeer 2.09, and the HUD text colour `#e6e9ee` 17.25. The HUD unit
+sizes are `min(1vw, 1.78vh)` of each viewport: 12.8 px at 1280 by 720, 19.2 px at
+1920 by 1080 and 38.4 px at 3840 by 2160. Row widths are the units of section 9 and
+section 11 times that. The 424 KB is `du -sh assets/models/champions` on the host this
+was written on (disk use, so it rounds up to blocks). The estimates (SVG and PNG file
+sizes, the width of 14 characters, the sizes S, M and L) were not measured and are
+marked where they are used.
