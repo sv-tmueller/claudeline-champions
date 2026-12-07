@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, loadavg, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +89,31 @@ function sourceTexts(directory: string): string[] {
 
 function currentNames() {
   return botsNames(sourceTexts('packages/bots/src'), [...sourceTexts('packages/sim/src'), ...sourceTexts('packages/client/src')]);
+}
+
+/**
+ * Chromium block-buffers its stdout at 4096 bytes when it is a pipe, so V8's trace lines would reach
+ * this process late and be attributed to a later window (#328). coreutils' libstdbuf.so, preloaded
+ * with _STDBUF_O=L, makes the lines arrive one by one. It is a Linux path and a host dependency.
+ */
+function findStdbuf(): string {
+  if (process.platform !== 'linux') {
+    throw new Error(`npm run trace is Linux-only (it line-buffers Chromium's output with coreutils' libstdbuf.so), and this is ${process.platform}`);
+  }
+  const triplet = process.arch === 'arm64' ? 'aarch64-linux-gnu' : 'x86_64-linux-gnu';
+  const candidates = [
+    '/usr/libexec/coreutils/libstdbuf.so', // Debian 12+, Ubuntu 22.04+, Fedora
+    `/usr/lib/${triplet}/coreutils/libstdbuf.so`, // older Debian and Ubuntu
+    '/usr/lib/coreutils/libstdbuf.so', // Arch
+    '/usr/lib64/coreutils/libstdbuf.so',
+  ];
+  const found = candidates.find((path) => existsSync(path));
+  if (found === undefined) {
+    throw new Error(
+      `npm run trace needs coreutils' libstdbuf.so to line-buffer Chromium's output, and it is in none of:\n  ${candidates.join('\n  ')}\ninstall coreutils (it ships with it) or fix the list in tools/trace/run.ts`,
+    );
+  }
+  return found;
 }
 
 function load(): string {
@@ -194,6 +219,7 @@ async function run(options: Options): Promise<void> {
       `something already answers at ${origin}. It may serve another checkout's code, so the trace refuses it: stop it or pick another CLAUDELINE_PORT`,
     );
   }
+  const stdbuf = findStdbuf();
   const url = `/?champion=${options.champion}&difficulty=${options.difficulty}&arena=${options.arena}&teamsize=${options.teamsize}`;
   const config = `${options.champion}-${options.teamsize}v${options.teamsize}-${options.arena}-${options.difficulty}`;
   const logPath = resolve(options.log ?? join(tmpdir(), 'claudeline-trace', `${config}-${new Date().toISOString().replace(/[:.]/g, '-')}.log`));
@@ -221,7 +247,14 @@ async function run(options: Options): Promise<void> {
   });
   try {
     await waitForServer(origin, server);
-    browserServer = await chromium.launchServer({ headless: true, args: ['--js-flags=--trace-opt --trace-deopt'] });
+    // The preload goes after any value the environment has already. It reaches the renderer too,
+    // which inherits the environment.
+    const preload = [process.env['LD_PRELOAD'], stdbuf].filter((part) => part !== undefined && part !== '').join(':');
+    browserServer = await chromium.launchServer({
+      headless: true,
+      args: ['--js-flags=--trace-opt --trace-deopt'],
+      env: { ...process.env, LD_PRELOAD: preload, _STDBUF_O: 'L', _STDBUF_E: 'L' },
+    });
     // V8 prints a trace line to the stdout of the process that runs the function. The renderer
     // inherits the browser's pipes, so its lines come through the launched server's streams, in
     // arrival order with the markers that this process appends.
@@ -242,7 +275,7 @@ async function run(options: Options): Promise<void> {
       });
     }
     const browser = await chromium.connect(browserServer.wsEndpoint());
-    header(`chromium ${browser.version()}, flags --trace-opt --trace-deopt, ${availableParallelism()} cores`);
+    header(`chromium ${browser.version()}, flags --trace-opt --trace-deopt, output line-buffered (LD_PRELOAD ${stdbuf}, _STDBUF_O=L, _STDBUF_E=L), ${availableParallelism()} cores`);
     header(`load at start ${load()}`);
     process.stderr.write(`${log.join('\n')}\n`);
 

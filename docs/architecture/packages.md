@@ -83,7 +83,9 @@ docs/superpowers/specs/     approved designs (the design spec)
   `e2e/port.ts` by relative path, and imports no package. `parse.ts` imports
   nothing. It reads `packages/bots/src`, `packages/sim/src` and
   `packages/client/src` as text, to name the functions of the bots, and the
-  dev server it starts is the client's. It has no lint block, since it
+  dev server it starts is the client's. It is Linux-only: it preloads coreutils'
+  `libstdbuf.so` (`LD_PRELOAD`, `_STDBUF_O=L`) into Chromium to line-buffer
+  its output, and refuses to run when the library is missing. It has no lint block, since it
   imports no package and a block would protect nothing; `tsconfig.tools.json`
   typechecks it.
 - Lint enforces these boundaries. A violation fails `npm run check`. Today

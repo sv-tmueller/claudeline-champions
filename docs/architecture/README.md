@@ -152,7 +152,8 @@ first.
   optimized code and its return, in ticks of the 30-tick windows (the method of
   [Bots](bots.md), "The drops of #303, measured (#318)"). `npm run trace --
   --parse <log>` prints the same from a saved log, with no browser. It is
-  manual: CI neither runs nor builds it, and only its parser's tests run in the
+  manual and Linux-only (it needs coreutils' `libstdbuf.so`, to line-buffer
+  Chromium's output): CI neither runs nor builds it, and only its parser's tests run in the
   unit job (see [Testing](testing.md)).
 - `protocol`: the message types of the online design, `PROTOCOL_VERSION`, three
   total decoders (first message, session message, server message), the
