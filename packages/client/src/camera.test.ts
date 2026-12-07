@@ -348,11 +348,18 @@ describe('the follow camera', () => {
     expect(Object.is(actual.aspect, expected.aspect)).toBe(true);
   }
 
+  // Leaves the camera somewhere else: followed at zoom 0.4 on a pose that no oracle below uses. `fitCameraRig` leaves
+  // the camera fitted already, so without this a `followCamera` that wrote nothing would still pass them.
+  function moveAway(camera: PerspectiveCamera, rig: CameraRig): void {
+    followCamera(camera, { zoom: 0.4, fitDistance: rig.fitDistance }, { x: 7, y: -5 }, true);
+  }
+
   it.each(viewports)('at zoom 1 the camera is exactly the fitted one at %s, wherever the champion is', (_name, w, h) => {
     const fitted = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
     fitCamera(fitted, w, h, arena);
     for (const [, x, y] of poses) {
       const { camera, rig } = rigged(w, h, 1);
+      moveAway(camera, rig);
       followCamera(camera, rig, { x, y }, true);
       expectSameCamera(camera, fitted);
     }
@@ -366,6 +373,7 @@ describe('the follow camera', () => {
     const want: GroundAim = { x: NaN, y: NaN };
     const got: GroundAim = { x: NaN, y: NaN };
     for (const [, x, y] of poses) {
+      moveAway(camera, rig);
       followCamera(camera, rig, { x, y }, true);
       for (let px = 0; px <= 1280; px += 160) {
         for (let py = 0; py <= 720; py += 90) {
@@ -445,6 +453,7 @@ describe('the follow camera', () => {
     const fitted = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
     fitCamera(fitted, 1280, 720, arena);
     const { camera, rig } = rigged(1280, 720, 0.2);
+    moveAway(camera, rig);
     followCamera(camera, rig, { x: -9, y: 5 }, false);
     expectSameCamera(camera, fitted);
     expect(rig.zoom, 'the session zoom is kept').toBe(0.2);

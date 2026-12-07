@@ -259,8 +259,8 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   never steps the sim.
 - Input: keyboard and mouse map to a `PlayerInput` each tick. Mouse aim is a
   ray from the camera to the ground plane, quantized to centimeters.
-- Camera: tilted about 55 degrees from horizontal. No rotation, no free
-  panning.
+- Camera: fixed, tilted about 55 degrees from horizontal, positioned so the
+  whole arena fits the viewport with margin. No rotation, no zoom in v1.
   Amended 2026-12-07 by [batch #357](https://github.com/sv-tmueller/claudeline-champions/issues/357)
   ([#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)), on the
   owner's design approval of 2026-12-03: the camera follows the local
