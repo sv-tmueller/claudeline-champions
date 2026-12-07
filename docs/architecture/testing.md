@@ -521,8 +521,9 @@ and budget-hit lines only. It needs Node 22.15 or later, for
 `module.registerHooks` (see `tools/balance/register.ts`), which is why the
 `engines` field of `package.json` reads `^22.15.0 || >=24`. It is not in
 `npm run check`: the full run of the nine kits now listed plays 39 312 matches
-(216 cells, at 28 seeds a 2v2 config and 4 a 3v3 config), about 47 minutes by
-match count on Apple silicon, not measured. It plays every kit of `HARNESS_KITS` in
+(216 cells, at 28 seeds a 2v2 config and 4 a 3v3 config), which took 7511.9 s
+(125 minutes) on a shared 6-core Linux host under load, measured for #327
+(balance.md section 7 has the host and the load). It plays every kit of `HARNESS_KITS` in
 `tools/balance/inputs.ts` (the kits it lists, so a kit file added to the
 directory joins the report by being listed there; Durnhal joined them at his
 step 1.3, #244, Wrenna at her step 3.4, #281, and Ysmeer at her step 4.3, #307,
@@ -534,22 +535,35 @@ point from `data/orbs.json` (spec section 6).
 on a runner, one job per mode (`workflow_dispatch` only, so it never runs on a
 pull request or a push). It can be dispatched with
 `gh workflow run balance.yml --ref <branch>` once the file is on the default
-branch. The whole run was 12 to 16 minutes at four kits (measured). At seven
-kits with the orb and three arenas it is about 31 minutes locally by match
+branch. The whole run was 12 to 16 minutes at four kits (measured on the runner). At seven
+kits with the orb and three arenas it was about 31 minutes locally by match
 count, not measured (2v2 11.2, 3v3 19.5, 12 600 matches each), and the two
-runner jobs of its PR (#257) took 34 min 18 s and 57 min 55 s. At nine kits
-(#307) the six-kit three-arena 8.0 and 13.4 minutes, scaled by the match counts
-(21 168 in 2v2, 18 144 in 3v3), give 18.8 (2v2) and 28.1 (3v3) locally, about 47
-together, and 2.9 to 3.1 times that on a runner is about 55 to 58 (2v2) and 82
-to 87 (3v3). These are estimates by match count, not measurements. The jobs have
-`timeout-minutes` of 150 and 220, up from 90 and 150 at seven kits: twice the
-check time at 3.1 (117 and 175, the failure step plays the mode again) and a
-margin of at least 25 percent, then rounded up to the next multiple of 10
-minutes (146 and 218 before rounding), under the 6 hours GitHub allows a hosted
-job. The committed block is
-still the seven-kit report, so `npm run balance -- --check` and the manual
-workflow fail on purpose (216 cells against the committed 126) until the
-nine-kit report of a later package rewrites the block. The
+runner jobs of its PR (#257) took 34 min 18 s and 57 min 55 s.
+
+Measured at nine kits (#327, run 45402308044, one dispatch on `7f4d51b`, both
+jobs successful): the 2v2 check step `played 21168 matches in 2876.1 s` (47 min
+56 s, the job 48 min 25 s) and the 3v3 check step `played 18144 matches in
+5868.4 s` (97 min 48 s, the job 98 min 3 s). The two jobs run side by side, so
+the run took as long as the 3v3 job. Before that run the nine-kit time was an
+estimate by match count, not a measurement: the six-kit three-arena 8.0 and
+13.4 minutes, scaled by the match counts (21 168 in 2v2, 18 144 in 3v3), give
+18.8 (2v2) and 28.1 (3v3) locally, about 47 together, and 2.9 to 3.1 times that
+on a runner was about 55 to 58 (2v2) and 82 to 87 (3v3). The measurement fell
+outside both ranges (2v2 below, 3v3 above), so the factor of 2.9 to 3.1 does
+not hold at nine kits (2.55 and 3.48 against the local estimates). The local
+run of the block took 7511.9 s on a shared host and is in balance.md section 7.
+
+The jobs have `timeout-minutes` of 150 (2v2) and 250 (3v3). The sizing rule is
+twice the measured check time (the failure step plays the mode again), plus a
+margin of at least 25 percent, rounded up to the next multiple of 10 minutes,
+under the 6 hours GitHub allows a hosted job: 3v3 is 97.8 x 2 x 1.25 = 244.5, so
+250 (up from 220, which was sized from the estimate: 175 x 1.25 is 218.75 before
+rounding, and the measurement broke it), and 2v2 is 47.9 x 2 x 1.25 = 119.8, so
+the rule gives 120 and 150 stays, above the rule. A timeout value does not
+change what the run computes, so the run stays valid for the block.
+The committed block is the
+nine-kit report (#327), so `npm run balance -- --check` and the manual workflow
+compare a fresh run of the nine kits with it. The
 seeds are never lowered to fit the runner. The runs on record are in
 [balance.md](../design/balance.md#7-how-to-regenerate).
 
