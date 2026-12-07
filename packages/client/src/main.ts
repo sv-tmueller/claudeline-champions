@@ -16,10 +16,14 @@ import { bindSoundUnlock, routeSounds } from './audio';
 import { createBotDriver } from './bot-driver';
 import {
   CAMERA_VERTICAL_FOV_DEG,
+  createCameraRig,
   createCanvasRect,
-  fitCamera,
+  fitCameraRig,
+  followCamera,
   groundAimFromPointer,
+  parseZoom,
   refreshCanvasRect,
+  zoomAfterWheel,
   type GroundAim,
 } from './camera';
 import { ANIM_TEXTS, createAnims, updateAnims } from './champion-anim';
@@ -39,8 +43,8 @@ import { createKillFeed } from './kill-feed';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import { opensSelect, parseLaunch } from './launch';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
-import { bindInput, createInputCore } from './input';
-import { capturePoses, createPoses, interpolatePoses, placeChampion } from './interpolate';
+import { bindInput, bindWheel, createInputCore } from './input';
+import { capturePoses, createPoses, interpolatePoses, placeChampion, type Pose } from './interpolate';
 import { createFixedStepClock, STEP_MS } from './loop';
 import { Menu } from './menu';
 import { bindMenu, buildMenu } from './menu-dom';
@@ -125,6 +129,8 @@ scene.add(overlay.group);
 
 const human = state.champions[HUMAN_ID];
 if (!human) throw new Error('match has no human champion');
+// `human` narrows only where the guard runs, not inside the functions below.
+const localChampion = human;
 // The per-champion pip slots of the on-hit counter (rules.md section 2.6). The cap is kit
 // data, fixed for the match, so it is read once here and passed into the two views; the
 // frame path only reads the count out of the state. Champion 0 is the local one.
@@ -160,6 +166,9 @@ const camera = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
 // which already runs below. The hit starts as integers (Smis) and stays integer.
 const canvasRect = createCanvasRect();
 const aimHit: GroundAim = { x: 0, y: 0 };
+// The session zoom (the address's `zoom`, else the start zoom) and the whole-arena distance of the
+// viewport, which the resize fills. The wheel changes the zoom; nothing stores it.
+const cameraRig = createCameraRig(parseZoom(location.search));
 
 function render(): void {
   renderer.render(scene, camera);
@@ -170,7 +179,9 @@ function resize(): void {
   renderer.setSize(window.innerWidth, window.innerHeight);
   // The canvas fills #app, so only a resize moves its rect.
   refreshCanvasRect(canvasRect, renderer.domElement);
-  fitCamera(camera, window.innerWidth, window.innerHeight, arena);
+  fitCameraRig(cameraRig, camera, window.innerWidth, window.innerHeight, arena);
+  // The frame path moves the camera to the champion; a resize only refits it, so put it back on her.
+  followCamera(camera, cameraRig, localChampion, localChampion.alive);
   render();
 }
 
@@ -217,11 +228,18 @@ const clock = createFixedStepClock(devLaunch?.timeScale ?? 1);
 const previousPoses = createPoses(state.champions.length);
 const drawnPoses = createPoses(state.champions.length);
 const inputs: (PlayerInput | undefined)[] = state.champions.map(() => undefined);
+// The local champion's drawn pose, which the camera follows.
+const drawnHuman = drawnPoses[HUMAN_ID];
+if (!drawnHuman) throw new Error('no drawn pose for the human champion');
+const humanPose: Pose = drawnHuman;
 let aimX = human.aimX;
 let aimY = human.aimY;
 
 /** Reads the pointer into the aim point. No pointer or no ground hit keeps the last aim. */
 function sampleAim(): void {
+  // The camera first, so the pointer's ground point is the one under the camera of this frame: the zoom
+  // may have changed since the last draw, and the pose is the one drawn last (draw moves it again).
+  followCamera(camera, cameraRig, humanPose, localChampion.alive);
   const pointer = input.pointer;
   if (!pointer) return;
   if (!groundAimFromPointer(camera, pointer, canvasRect, aimHit)) return;
@@ -358,6 +376,7 @@ const rigs: ClipRig[] = [];
  */
 function draw(): void {
   interpolatePoses(previousPoses, state.champions, clock, drawnPoses);
+  followCamera(camera, cameraRig, humanPose, localChampion.alive);
   for (let i = 0; i < drawnPoses.length; i++) {
     const pose = drawnPoses[i];
     const view = champions.children[i];
@@ -497,6 +516,15 @@ const menu = new Menu(menuDom.handles, input, platform, {
   },
 }, settings.muted);
 bindMenu(window, menu, menuDom.buttons);
+// The wheel zooms, while the menu is closed. The session zoom is on the canvas for the e2e specs,
+// written here and not per frame: only a wheel changes it.
+canvas.setAttribute('data-zoom', String(cameraRig.zoom));
+bindWheel(window, (deltaY) => {
+  if (menu.isOpen) return false;
+  cameraRig.zoom = zoomAfterWheel(cameraRig.zoom, deltaY);
+  canvas.setAttribute('data-zoom', String(cameraRig.zoom));
+  return true;
+});
 // Tab, while the menu is closed.
 bindScoreboard(window, scoreboard, () => menu.isOpen);
 renderer.setAnimationLoop(frame);
