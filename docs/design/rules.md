@@ -344,6 +344,12 @@ Default controls `[spec]`:
   `[tuned]`. The menu's sound toggle mutes all of it, and the mute is saved
   through the platform with the bindings and read back on the next launch
   `[tuned]`.
+  The menu also has a volume slider for the master volume, from 0
+  to 1 and 1 by default `[tuned]` (amended 2026-12-07 by #339). The sound
+  follows the slider while it moves, and the volume is saved with the
+  bindings and the mute when the slider is released `[tuned]`. The mute is a
+  separate switch: a muted sound is silent at any volume, and unmuting
+  returns to the slider's volume `[tuned]`.
 - Tab shows the scoreboard while it is held `[tuned]`. The scoreboard lists every champion with its team, its champion, alive or dead, kills and deaths.
   The kills and deaths are totals of the match, not of the round `[tuned]`. A
   death always counts for the champion that died; a kill counts for the

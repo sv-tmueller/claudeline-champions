@@ -88,6 +88,21 @@
   min-width: calc(var(--menu-u) * 24);
 }
 
+/* The volume row: a label and the slider, as wide as the buttons of the main view. */
+#menu [data-part='volume'] {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--menu-u) * 1.5);
+  width: calc(var(--menu-u) * 24);
+}
+
+#menu [data-part='volume'] input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--menu-text);
+  cursor: pointer;
+}
+
 #menu [data-part='select-label'] {
   margin-top: calc(var(--menu-u) * 1);
   font-size: calc(var(--menu-u) * 1.4);

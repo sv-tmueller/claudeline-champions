@@ -787,9 +787,9 @@ sentence that pushes a kit out of the viewport fails there. Its title, gaps and 
 tighter than before the panel (`select.css`).
 
 The last choice is not stored: the settings stay
-`{ version: 2, bindings, muted }` and the select opens on the defaults on every
+`{ version: 3, bindings, muted, volume }` and the select opens on the defaults on every
 visit. A stored choice added later may only pre-fill the select, never skip it
-or override the address, and needs version 3 with a migration. The online
+or override the address, and needs a later version with a migration. The online
 design's lobby follows this screen (section 9), which is why it is built in the
 page from the shared row builder and not as reload-only links.
 
@@ -922,15 +922,30 @@ the key of a capture) and a plain DOM click on each button.
   follows a link and reloads.
 - **Views.** The panel carries `data-visible` and `data-view` (`main`, `select` or
   `keys`), the sections are `data-section`, and the buttons carry `data-action`
-  (`resume`, `restart`, `select`, `keys`, `mute`, `back`, `reset`). The panel
+  (`resume`, `restart`, `select`, `keys`, `mute`, `volume`, `back`, `reset`). The panel
   always opens on the main view.
 - **Sound.** The main view has a button, `data-action="mute"`, whose
   `data-muted` and text ("Sound: on" or "Sound: off") the `Menu` constructor
   writes from the stored mute, since the DOM is built before the settings load.
   `toggleMute()` works only while the menu is open: it flips the mute, calls
   `platform.sound.setMuted`, rewrites the button and saves once, with the
-  current bindings. Every save carries both `bindings` and `muted`, so a rebind
-  after a mute keeps it.
+  current bindings and volume. Every save carries `bindings`, `muted` and
+  `volume`, so a rebind after a mute keeps the mute and a rebind after the slider
+  keeps the volume.
+- **Volume.** Under the mute button the main view has a row (`data-part="volume"`)
+  with a label and a range input, `data-action="volume"`, from 0 to 1 in steps of
+  0.01. The `Menu` constructor writes the slider's `value` from the stored volume
+  (the DOM is built before the settings load) and `main.ts` gives the sound the
+  same volume before the first gesture. `bindMenu` connects two events: `input`
+  calls `Menu.setVolume`, which tells `platform.sound.setVolume` at once, so the
+  gain follows the slider while it moves, and saves nothing; `change`, the
+  release, calls `Menu.commitVolume`, which saves once if the volume moved since
+  the last save. Closing the menu commits a move that was not released, so
+  Escape in the middle of a drag loses nothing. The volume is a separate switch
+  from the mute: `setMuted` and `setVolume` touch different state, a muted sound
+  is silent at any volume, and the unmute returns to the slider's volume. A
+  value that is not a number from 0 to 1 is ignored, and both methods do
+  nothing while the menu is closed.
 - **Keys view.** One row per action (`data-binding=<action>`, `data-part="key"`
   and a `data-rebind` button) built at startup and written only when its text
   changes. A click on a rebind button waits for the next key (`data-capturing` on
@@ -1035,22 +1050,27 @@ settings methods return Promises, so an Electron renderer reaches files over IPC
 with no change of signature. `sound` is a sub-object, `SoundOutput` (see Audio),
 so a desktop build can swap it; it is an amendment under spec section 5, and
 `createBrowserPlatform(storage, makeContext = browserAudioContext)` builds the
-browser one. `Settings` is `{ version: 2, bindings, muted }`.
+browser one. `Settings` is `{ version: 3, bindings, muted, volume }`, `volume` a number from 0 to 1 (the master volume, 1 by default).
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
-written only on a rebind, a reset or a mute toggle, and `main.ts` awaits
-`loadSettings` and applies the bindings and the mute before it binds the input.
-`readSettings` reads the defaults, whole (`muted: false`), when the stored text
-is unusable, since a per-field merge could create a duplicate: no text, bad
-JSON, a version other than the numbers 1 and 2, a version 2 text whose `muted`
-is not a boolean (`"true"` and `1` are refused), a missing action, or a code
-that is not a string, is reserved or is shared. A version 1 text, which has
-bindings only, migrates: its bindings stay and `muted` is false. A set saved
+written only on a rebind, a reset, a mute toggle or the release of the volume
+slider, and `main.ts` awaits `loadSettings` and applies the bindings, the mute
+and the volume before it binds the input.
+`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`), when the
+stored text is unusable, since a per-field merge could create a duplicate: no
+text, bad JSON, a version other than the numbers 1, 2 and 3, a version 2 or 3
+text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
+text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
+range and an overflowing literal such as `1e999` are refused), a missing action,
+or a code that is not a string, is reserved or is shared. A version 1 text, which
+has bindings only, migrates: its bindings stay, `muted` is false and `volume` is
+1. A version 2 text migrates with its bindings and its mute, and `volume` is 1
+(`platform.test.ts` pins both: a player's rebinds and mute survive). A set saved
 before the self-cast key (nine actions) has a missing action, so it loads as
 the defaults whole and `muted` resets to false too, with no version bump
 (`platform.test.ts` pins it); a saved rebinding is lost once. Loading never
-writes, so a version 1 store becomes version 2 on its first change. A throwing
+writes, so a version 1 or 2 store becomes version 3 on its first change. A throwing
 `getItem` reads the defaults, and a throwing `setItem` resolves after a
 `console.warn`, because a console error fails every e2e.
 
@@ -1058,7 +1078,7 @@ writes, so a version 1 store becomes version 2 on its first change. A throwing
 
 The first-pass sound is generated in code, with Web Audio oscillators and no
 sound files, so there is no license question. It lives in `audio.ts`, behind the
-`SoundOutput { unlock(), setMuted(on), play(sound) }` of `Platform.sound`.
+`SoundOutput { unlock(), setMuted(on), setVolume(volume), play(sound) }` of `Platform.sound`.
 What plays (tuned values, rules.md section 6; no music, and nothing on
 `matchEnded`, which follows the last `roundEnded`, or on `orbTaken`):
 
@@ -1073,7 +1093,11 @@ What plays (tuned values, rules.md section 6; no music, and nothing on
 
 The warning plays once a round, 3 s before the orb can be taken; the pickup
 has no sound, its cue is the feed line. The cast is the local champion's only,
-which keeps a 3v3 from turning into noise. The master gain is 0.2 and a voice peaks at 0.6.
+which keeps a 3v3 from turning into noise. The master gain is 0.2 times the volume (the
+menu's slider, 0 to 1, 1 by default) and a voice peaks at 0.6. `setVolume` sets the master's
+`gain.value` at once, creates no node, and is kept across the unlock (a volume set before the
+first gesture is the gain the master is built with). A value outside 0 to 1, NaN included, is
+ignored. The mute stays a separate switch checked inside `play`, so a muted sound is silent at any volume.
 
 - **The second event pass.** `routeSounds(state, sound, localId)` is an indexed
   loop over `state.events` with a switch, called by `stepSim` right after
