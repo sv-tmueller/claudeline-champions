@@ -131,10 +131,14 @@ first.
   22.15 or later. It plays the `HARNESS_KITS` of `tools/balance/inputs.ts`
   (nine since #307, every kit file), with the standard match (the arena's orb
   point of `data/orbs.json`): 216 cells and 39 312 matches over three arenas,
-  at 28 seeds a 2v2 config and 4 a 3v3 config. The committed block is still the
-  seven-kit report of #244 (126 cells, 25 200 matches, about 31 minutes on Apple
-  silicon), so `--check` and the manual workflow fail on purpose until the
-  nine-kit report of a later package rewrites it.
+  at 28 seeds a 2v2 config and 4 a 3v3 config. The committed block is that
+  nine-kit report (#327), which took 7511.9 s locally on a shared 6-core Linux
+  host under load (measured, see [balance.md](../design/balance.md#7-how-to-regenerate)),
+  and `--check` and the manual workflow compare a fresh run with it; on the
+  runner its check steps took 47 min 56 s (2v2) and 97 min 48 s (3v3), measured
+  in run 45402308044 (see [Testing](testing.md)). The seven-kit
+  report of #244 (126 cells, 25 200 matches) was estimated at about 31 minutes
+  on Apple silicon by match count, not measured.
 - `tools/fixtures`: the scripted roster fixture search. `npm run
   fixtures:search -- <kit>` plays the seeded random player of the header of
   `roster-fixtures.test.ts` until an attempt covers everything the test
@@ -240,8 +244,8 @@ Batch decisions that shaped the structure (none of them is a new ADR):
   [the lead's decisions on the developer's report](https://github.com/sv-tmueller/claudeline-champions/issues/294#issuecomment-6884318728).
   Measured by #318 (the drops of #303, a rule that sorts them into fix and accept, the figures per
   configuration; no drop begins after the warm-up of the default match, but one that began in it lasts
-  240 ticks into the steady state at about 11.3 B a think (`needsPlan @94`), and `segmentHitsBox @228`
-  may too (a compile race: 2 of 4 hook-free runs), the owner's question): [the rule decided on #318](https://github.com/sv-tmueller/claudeline-champions/issues/318#issuecomment-6894158392),
+  240 to 270 ticks into the steady state at about 11.3 B a think (`needsPlan @94`), and
+  `segmentHitsBox @228` may too (a compile race: 2 of 4 hook-free runs), the owner's question): [the rule decided on #318](https://github.com/sv-tmueller/claudeline-champions/issues/318#issuecomment-6894158392),
   recorded in [Bots](bots.md#the-drops-of-303-measured-318).
   Recorded in [Bots](bots.md#allocation) and its [API](bots.md#api).
 - The `Platform` settings methods are asynchronous, so the Electron port reaches

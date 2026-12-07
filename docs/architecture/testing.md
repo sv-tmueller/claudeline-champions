@@ -534,8 +534,9 @@ and budget-hit lines only. It needs Node 22.15 or later, for
 `module.registerHooks` (see `tools/balance/register.ts`), which is why the
 `engines` field of `package.json` reads `^22.15.0 || >=24`. It is not in
 `npm run check`: the full run of the nine kits now listed plays 39 312 matches
-(216 cells, at 28 seeds a 2v2 config and 4 a 3v3 config), about 47 minutes by
-match count on Apple silicon, not measured. It plays every kit of `HARNESS_KITS` in
+(216 cells, at 28 seeds a 2v2 config and 4 a 3v3 config), which took 7511.9 s
+(125 minutes) on a shared 6-core Linux host under load, measured for #327
+(balance.md section 7 has the host and the load). It plays every kit of `HARNESS_KITS` in
 `tools/balance/inputs.ts` (the kits it lists, so a kit file added to the
 directory joins the report by being listed there; Durnhal joined them at his
 step 1.3, #244, Wrenna at her step 3.4, #281, and Ysmeer at her step 4.3, #307,
@@ -547,22 +548,35 @@ point from `data/orbs.json` (spec section 6).
 on a runner, one job per mode (`workflow_dispatch` only, so it never runs on a
 pull request or a push). It can be dispatched with
 `gh workflow run balance.yml --ref <branch>` once the file is on the default
-branch. The whole run was 12 to 16 minutes at four kits (measured). At seven
-kits with the orb and three arenas it is about 31 minutes locally by match
+branch. The whole run was 12 to 16 minutes at four kits (measured on the runner). At seven
+kits with the orb and three arenas it was about 31 minutes locally by match
 count, not measured (2v2 11.2, 3v3 19.5, 12 600 matches each), and the two
-runner jobs of its PR (#257) took 34 min 18 s and 57 min 55 s. At nine kits
-(#307) the six-kit three-arena 8.0 and 13.4 minutes, scaled by the match counts
-(21 168 in 2v2, 18 144 in 3v3), give 18.8 (2v2) and 28.1 (3v3) locally, about 47
-together, and 2.9 to 3.1 times that on a runner is about 55 to 58 (2v2) and 82
-to 87 (3v3). These are estimates by match count, not measurements. The jobs have
-`timeout-minutes` of 150 and 220, up from 90 and 150 at seven kits: twice the
-check time at 3.1 (117 and 175, the failure step plays the mode again) and a
-margin of at least 25 percent, then rounded up to the next multiple of 10
-minutes (146 and 218 before rounding), under the 6 hours GitHub allows a hosted
-job. The committed block is
-still the seven-kit report, so `npm run balance -- --check` and the manual
-workflow fail on purpose (216 cells against the committed 126) until the
-nine-kit report of a later package rewrites the block. The
+runner jobs of its PR (#257) took 34 min 18 s and 57 min 55 s.
+
+Measured at nine kits (#327, run 45402308044, one dispatch on `7f4d51b`, both
+jobs successful): the 2v2 check step `played 21168 matches in 2876.1 s` (47 min
+56 s, the job 48 min 25 s) and the 3v3 check step `played 18144 matches in
+5868.4 s` (97 min 48 s, the job 98 min 3 s). The two jobs run side by side, so
+the run took as long as the 3v3 job. Before that run the nine-kit time was an
+estimate by match count, not a measurement: the six-kit three-arena 8.0 and
+13.4 minutes, scaled by the match counts (21 168 in 2v2, 18 144 in 3v3), give
+18.8 (2v2) and 28.1 (3v3) locally, about 47 together, and 2.9 to 3.1 times that
+on a runner was about 55 to 58 (2v2) and 82 to 87 (3v3). The measurement fell
+outside both ranges (2v2 below, 3v3 above), so the factor of 2.9 to 3.1 does
+not hold at nine kits (2.55 and 3.48 against the local estimates). The local
+run of the block took 7511.9 s on a shared host and is in balance.md section 7.
+
+The jobs have `timeout-minutes` of 150 (2v2) and 250 (3v3). The sizing rule is
+twice the measured check time (the failure step plays the mode again), plus a
+margin of at least 25 percent, rounded up to the next multiple of 10 minutes,
+under the 6 hours GitHub allows a hosted job: 3v3 is 97.8 x 2 x 1.25 = 244.5, so
+250 (up from 220, which was sized from the estimate: 175 x 1.25 is 218.75 before
+rounding, and the measurement broke it), and 2v2 is 47.9 x 2 x 1.25 = 119.8, so
+the rule gives 120 and 150 stays, above the rule. A timeout value does not
+change what the run computes, so the run stays valid for the block.
+The committed block is the
+nine-kit report (#327), so `npm run balance -- --check` and the manual workflow
+compare a fresh run of the nine kits with it. The
 seeds are never lowered to fit the runner. The runs on record are in
 [balance.md](../design/balance.md#7-how-to-regenerate).
 
@@ -674,11 +688,21 @@ match, the bots, the seeds and the ticks are the same. Only `select.spec.ts`
 enters on a bare `/`, through a constant, so a grep for `goto('/')` finds no
 other spec.
 
+The camera follows the local champion and a match starts zoomed in
+([client](client.md#camera)). A spec that maps pixels to ground points, or whose
+picture is the whole arena, launches with `zoom=1`, where the view is the former
+fixed one: `WHOLE_ARENA_MATCH` is `DEFAULT_MATCH` with `&zoom=1`, and the other
+addresses carry `&zoom=1` themselves (`arena`, `scene`, `match`, `orb`,
+`lingering`, `walk`, `fuse`, `self-cast`, `live-probe` and `combat`). The one
+spec that plays the follow camera is `camera.spec.ts`, and `combat.spec.ts`
+wheels in to the start zoom before its heap probe, so the measured windows run
+the follow update on a zoomed camera.
+
 - `select.spec.ts`: the pre-match select (`select.png`, at 1280x720). On `/` the
   panel shows and no canvas exists; the champion row is the nine roster ids in
   order, all available, on one line inside the panel's padding, the panel inside the 1280 x
   720 viewport (`expectChampionRowFits` of `support.ts`: the select panel measures
-  1216 x 665 px with a row of 1114 px; `match-end.spec.ts` and `menu.spec.ts` call it for the
+  1216 x 664 px with a row of 1114 px, and at most 683 px with the longest kit panel; `match-end.spec.ts` and `menu.spec.ts` call it for the
   result panel, 1208 x 679 px with a row of 1106 px, and the menu's select, 1208 x 666 px with the same row;
   the helper also reads the computed gap and entry padding of the champion row against the arena row's, 1.0u
   of 1.5u and 0.8u of 1.2u, which fails when a later shared rule of the same specificity overrides them: it
@@ -693,7 +717,11 @@ other spec.
   `/?champion=quillon` and `/?difficulty=brutal` show no panel and a canvas
   while `/?foo=1` shows the panel. A keyboard pick (focus an entry, press
   Enter), on Quillon and then on Hard, leaves the focus on the rebuilt entry,
-  now current, and the address search stays empty.
+  now current, and the address search stays empty. The kit panel (`data-part="kit-panel"`)
+  shows Hargrim's seven slots in HUD order with an EX line under M2 and SPACE (`Shift + M2`,
+  cost `EX_ENERGY_COST` energy, name ending in EX), no digit in any sentence, and Quillon's
+  after a pick, with her EX lines under M2 and E; picking each of the nine keeps seven plain
+  lines and two EX lines, and the select panel inside the viewport.
 - `arena.spec.ts`: the arena and the F3 overlay render (`arena.png`,
   `arena-overlay.png`), and `data-arena` is set only after the first draw.
 - `scene.spec.ts`: the default match's HUD (`scene.png`): health, the round
@@ -822,8 +850,23 @@ other spec.
   load on the runner (2.0 to 2.7 s locally); the 45 s timeout is more than
   twice that. The once-per-step mapping of `main.ts` is not pinned here (see
   client.md, Input).
+- `camera.spec.ts`: the follow camera (`camera.png`, the zoomed-in match at
+  1280x720), on the default match without `zoom`, so it starts at 0.4. The hooks
+  are `data-zoom` (the session zoom, written by the wheel handler) and
+  `data-view` (`follow`, or `arena` at zoom 1 and while the champion is dead).
+  It checks the start zoom, the wheel's steps (0.4, 0.5, 0.3, down to 0, up to
+  1, one step for any delta) and that the view is `arena` at zoom 1, that the
+  wheel does nothing while the menu is open, that a resting pointer keeps its
+  offset from the champion as she walks (her facing, which follows the aim,
+  stays east of her for a pixel 2 m east on the close view, where a fixed
+  camera would have her turn west after 2 m) and turns east on the whole arena
+  for a pixel that is west of the camera at zoom 0, and that the view is
+  `arena` while she is dead (bar hidden) with the session zoom kept and
+  `follow` again in the next round. The death is the idle human's on the hard
+  tier at `?timescale=10`, which the bots decide, so a match that ends with her
+  dead fails by that name. The units are `camera.test.ts` and `input.test.ts`.
 - `walk.spec.ts`: input and the camera (`walk.png`), on the dev-only sandbox
-  scene `/?scene=sandbox`, after the round phase begins. The sandbox has one bot
+  scene `/?scene=sandbox&zoom=1`, after the round phase begins. The sandbox has one bot
   that never comes near, so the exact-position assertions do not depend on bots.
 - `combat.spec.ts`: the F4 debug shot, flashes, rings and kills (`combat.png`),
   the clips (`data-anim0` to `data-anim3`, see client.md, Animation) and the
@@ -917,8 +960,15 @@ other spec.
   the hit plays are at least `data-hits` and more than 0, and the cast plays at
   least 1. Mute from the menu: the button reads "Sound: off" and no count moves
   through the next round start. After `page.reload()` the settings hold
-  version 2 and a true `muted`, the button reads muted and the round start is
+  version 3 and a true `muted`, the button reads muted and the round start is
   silent; unmuting plays the next round start once and the round end before it.
+  A volume test uses the same fake, whose master gain records its `value`: the
+  gain is 0.2 at the default volume and follows `input` events of the slider at
+  once (0.2 times the volume), nothing is stored until its `change` event, and the
+  mute and a rebind save the volume with them. A new page builds the master at the
+  stored volume and the slider shows it. A migration test seeds a version 2 text
+  (a rebind and a true mute) before the page loads: the button reads muted, the
+  slider reads 1, the rebind shows, and the first save is version 3 with all three.
 
 - Run them with `CI=1`. Without it Playwright reuses whatever listens on the
   port, which can be a sibling session's dev server serving other code. With

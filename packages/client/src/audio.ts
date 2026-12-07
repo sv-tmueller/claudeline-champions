@@ -17,6 +17,12 @@ export interface SoundOutput {
   unlock(): boolean;
   /** A muted sound plays nothing. The state is kept across `unlock`. */
   setMuted(on: boolean): void;
+  /**
+   * The master volume, from 0 to 1 (1 is the default). The master gain is its constant times the
+   * volume, set at once. A value that is not a number from 0 to 1 is ignored. The volume is kept
+   * across `unlock`, and the mute stays a separate switch: a muted sound is silent at any volume.
+   */
+  setVolume(volume: number): void;
   /** Plays voice `sound`, one of `SOUNDS`. Does nothing before `unlock` or while muted. No allocation. */
   play(sound: number): void;
 }
@@ -64,13 +70,15 @@ export function createWebSound(makeContext: () => AudioContext): SoundOutput {
   let gains: readonly AudioParam[] = [];
   let failed = false;
   let muted = false;
+  let volume = 1;
+  let masterGain: AudioParam | undefined;
 
   function build(): void {
     let made: AudioContext | undefined;
     try {
       made = makeContext();
       const master = made.createGain();
-      master.gain.value = MASTER_GAIN;
+      master.gain.value = MASTER_GAIN * volume;
       master.connect(made.destination);
       const built: AudioParam[] = [];
       for (const voice of VOICES) {
@@ -86,6 +94,7 @@ export function createWebSound(makeContext: () => AudioContext): SoundOutput {
       }
       context = made;
       gains = built;
+      masterGain = master.gain;
     } catch (error) {
       failed = true;
       console.warn('the sound is off', error);
@@ -114,6 +123,11 @@ export function createWebSound(makeContext: () => AudioContext): SoundOutput {
     },
     setMuted(on: boolean): void {
       muted = on;
+    },
+    setVolume(next: number): void {
+      if (!(next >= 0 && next <= 1)) return;
+      volume = next;
+      if (masterGain !== undefined) masterGain.value = MASTER_GAIN * volume;
     },
     play(sound: number): void {
       if (muted) return;

@@ -16,6 +16,8 @@ export interface MenuHandles {
   rows: Readonly<Record<Action, { row: HudElement; key: HudElement }>>;
   /** The mute button of the main view: `data-muted` and the text "Sound: on" or "Sound: off". */
   mute: HudElement;
+  /** The volume slider of the main view: its `value` is the volume, written from the stored one when the menu is built. */
+  volume: HudElement & { value: string };
 }
 
 /** What the page does for the menu. The menu holds no renderer, clock or location itself. */
@@ -43,6 +45,8 @@ export class Menu {
   private open = false;
   private current: MenuView = 'main';
   private activeCapture: Action | undefined;
+  // Whether the slider moved since the last save: the store is written on release, not on every step.
+  private volumeUnsaved = false;
   // The text last written to each key element, so a row is written only when it changes.
   private readonly shown: Record<Action, string> = {
     up: '',
@@ -64,8 +68,11 @@ export class Menu {
     private readonly actions: MenuActions,
     /** Whether the sound is off: the stored value at startup, then what the toggle flips. Every save carries it. */
     private muted: boolean,
+    /** The master volume, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
+    private volume: number,
   ) {
     this.writeMute();
+    this.handles.volume.value = String(volume);
   }
 
   get isOpen(): boolean {
@@ -100,6 +107,7 @@ export class Menu {
     if (!this.open) return;
     this.endCapture();
     this.open = false;
+    this.commitVolume();
     this.handles.panel.setAttribute('data-visible', FALSE);
     this.actions.releaseInput();
     this.actions.setPaused(false);
@@ -170,6 +178,23 @@ export class Menu {
     this.save();
   }
 
+  /**
+   * The slider moving (its `input` event): tells the sound at once and keeps the volume for the
+   * next save, which `commitVolume` makes on release. The mute is untouched. Ignores a value that is
+   * not a number from 0 to 1, and does nothing while the menu is closed.
+   */
+  setVolume(volume: number): void {
+    if (!this.open || !(volume >= 0 && volume <= 1)) return;
+    this.volume = volume;
+    this.volumeUnsaved = true;
+    this.platform.sound.setVolume(volume);
+  }
+
+  /** The slider released (its `change` event), or the menu closing: saves a volume that moved and is not saved yet. */
+  commitVolume(): void {
+    if (this.volumeUnsaved) this.save();
+  }
+
   /** Puts the default keys back and saves them. */
   resetBindings(): void {
     this.endCapture();
@@ -224,6 +249,7 @@ export class Menu {
   }
 
   private save(): void {
-    void this.platform.saveSettings({ version: 2, bindings: this.input.bindings, muted: this.muted });
+    this.volumeUnsaved = false;
+    void this.platform.saveSettings({ version: 3, bindings: this.input.bindings, muted: this.muted, volume: this.volume });
   }
 }

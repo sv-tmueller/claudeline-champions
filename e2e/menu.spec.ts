@@ -4,8 +4,9 @@ import { DEFAULT_MATCH, expectChampionRowFits, orFail, watchProblems } from './s
 // The Escape menu: the pause, restart, the champion, arena, team and difficulty select (the
 // team row, the 3v3 relaunch and a Restart that keeps it, the hard-tier relaunch likewise),
 // a rebinding that survives a reload, and the sound: the six sounds on their events against
-// a counting fake AudioContext, and the mute toggle with its round trip through the saved
-// settings. Like match.spec.ts the clock is paused and the test runs it in 16 ms frames,
+// a counting fake AudioContext, the mute toggle with its round trip through the saved
+// settings, and the volume slider with its gain and its round trip, and the migration of a
+// stored version 2 text. Like match.spec.ts the clock is paused and the test runs it in 16 ms frames,
 // reading the hooks between steps, so a slow machine changes the time a test takes and never
 // what it sees. A frame is one tick, about: the sim ticks every 16.67 ms and the fake
 // clock fires a frame every 16 ms; the sound test runs on the dev-only time scale of
@@ -414,6 +415,8 @@ test('relaunches on the hard tier from the menu select, and a restart keeps the 
 });
 
 interface FakeAudio {
+  /** The master gain's value now: the gain constant times the volume, or -1 before the master is made. */
+  master: number;
   contexts: number;
   resumes: number;
   /** One count per voice, in SOUNDS order: hit, cast, death, round start, round end, orb warning. */
@@ -429,11 +432,18 @@ interface FakeAudio {
  */
 async function installFakeAudio(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const fake: FakeAudio = { contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] };
+    const fake: FakeAudio = { master: -1, contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] };
     (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio = fake;
     class FakeParam {
-      value = 0;
+      private current = 0;
       constructor(private readonly voice: number) {}
+      get value(): number {
+        return this.current;
+      }
+      set value(next: number) {
+        this.current = next;
+        if (this.voice < 0) fake.master = next;
+      }
       cancelScheduledValues(): void {
         if (this.voice >= 0) fake.plays[this.voice] = (fake.plays[this.voice] ?? 0) + 1;
       }
@@ -470,7 +480,7 @@ async function installFakeAudio(page: Page): Promise<void> {
 async function readAudio(page: Page): Promise<FakeAudio> {
   return page.evaluate(() => {
     const fake = (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio;
-    return { contexts: fake.contexts, resumes: fake.resumes, plays: [...fake.plays] };
+    return { master: fake.master, contexts: fake.contexts, resumes: fake.resumes, plays: [...fake.plays] };
   });
 }
 
@@ -508,7 +518,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     await open(page, `/?timescale=${SOUND_SCALE}`, failed);
     // Nothing is built before a gesture. A key press in the warmup is one, and the warmup runs
     // on to round 1.
-    expect(await readAudio(page), 'no context before a gesture').toEqual({ contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] });
+    expect(await readAudio(page), 'no context before a gesture').toEqual({ master: -1, contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] });
     await page.keyboard.press('KeyW');
     let audio = await readAudio(page);
     expect(audio.contexts, 'the gesture made the context').toBe(1);
@@ -553,7 +563,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     await page.reload();
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     const saved = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
-    expect(saved, 'the settings were saved at version 2 with the mute').toMatchObject({ version: 2, muted: true });
+    expect(saved, 'the settings were saved at version 3 with the mute').toMatchObject({ version: 3, muted: true, volume: 1 });
     await page.keyboard.press('KeyW');
     expect((await readAudio(page)).contexts, 'the gesture made the context of the new page').toBe(1);
     await runFramesUntil(page, 'round 1 to begin after the reload', (read) => read.phase === 'round');
@@ -573,7 +583,120 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     expect(after[3], 'the next round start plays once').toBe(1);
     expect(after[4], 'and so did the round end before it').toBe(1);
     const saved2 = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
-    expect(saved2, 'the unmute is saved').toMatchObject({ version: 2, muted: false });
+    expect(saved2, 'the unmute is saved').toMatchObject({ version: 3, muted: false, volume: 1 });
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+/** The stored settings text, parsed, or null. */
+async function readSaved(page: Page): Promise<unknown> {
+  return JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
+}
+
+/** Moves the slider the way a drag does: an `input` event per step, and no `change` until the release. */
+async function dragSlider(page: Page, value: string): Promise<void> {
+  await page.evaluate((next) => {
+    const slider = document.querySelector<HTMLInputElement>('[data-menu="panel"] [data-action="volume"]');
+    if (!slider) throw new Error('no volume slider');
+    slider.value = next;
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
+async function releaseSlider(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelector('[data-menu="panel"] [data-action="volume"]')?.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+test('sets the volume from the menu slider at once, saves it on release, and keeps it across a reload', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  const slider = page.locator('[data-menu="panel"] [data-action="volume"]');
+  const mute = page.locator('[data-menu="panel"] [data-action="mute"]');
+  // The master gain is 0.2 at the volume 1 (audio.ts).
+  const MASTER_AT_1 = 0.2;
+  try {
+    await installFakeAudio(page);
+    await open(page, DEFAULT_MATCH, failed);
+    await page.keyboard.press('KeyW');
+    expect((await readAudio(page)).master, 'the master gain at the default volume').toBeCloseTo(MASTER_AT_1, 6);
+    await openMenu(page);
+    await expect(slider).toHaveValue('1');
+
+    // The gain follows the slider while it moves, and the store is not written until the release.
+    await dragSlider(page, '0.5');
+    expect((await readAudio(page)).master, 'the gain follows the slider').toBeCloseTo(MASTER_AT_1 * 0.5, 6);
+    await dragSlider(page, '0.25');
+    expect((await readAudio(page)).master, 'and follows it again').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
+    expect(await readSaved(page), 'nothing saved while the slider moves').toBeNull();
+    await releaseSlider(page);
+    expect(await readSaved(page), 'saved on the release').toMatchObject({ version: 3, muted: false, volume: 0.25 });
+
+    // The mute is a separate switch: it keeps the volume in the store and in the slider, and the
+    // unmute returns to it.
+    await mute.click();
+    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 3, muted: true, volume: 0.25 });
+    await expect(slider).toHaveValue('0.25');
+    await mute.click();
+    expect(await readSaved(page)).toMatchObject({ version: 3, muted: false, volume: 0.25 });
+    expect((await readAudio(page)).master, 'the unmute returns to the slider volume').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
+
+    // A rebind does not reset the volume.
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    await page.locator('[data-menu="panel"] [data-rebind="right"]').click();
+    await page.keyboard.press('KeyL');
+    expect(await readSaved(page), 'the rebind save carries the volume').toMatchObject({ version: 3, volume: 0.25 });
+
+    // A new page reads the volume back: the slider shows it, and the first gesture builds the sound at it.
+    await page.reload();
+    await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    await page.keyboard.press('KeyW');
+    expect((await readAudio(page)).master, 'the new page builds the master at the stored volume').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
+    await openMenu(page);
+    await expect(slider).toHaveValue('0.25');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('migrates a stored version 2 text: the rebind and the mute survive, the volume is 1', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  const slider = page.locator('[data-menu="panel"] [data-action="volume"]');
+  try {
+    await installFakeAudio(page);
+    // The settings a player of the version before this one has: a rebind and the mute. Seeded before the
+    // page's scripts run, and only once, so the reload below reads what the page wrote.
+    await page.addInitScript(
+      ([key, text]) => {
+        if (window.localStorage.getItem(key as string) === null) window.localStorage.setItem(key as string, text as string);
+      },
+      [
+        SETTINGS_KEY,
+        JSON.stringify({
+          version: 2,
+          bindings: {
+            up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyL', SPACE: 'Space',
+            Q: 'KeyQ', E: 'KeyE', R: 'KeyR', F: 'KeyF', selfCast: 'KeyC',
+          },
+          muted: true,
+        }),
+      ],
+    );
+    await open(page, '/?scene=sandbox', failed);
+    await openMenu(page);
+    await expect(page.locator('[data-menu="panel"] [data-action="mute"]')).toHaveText('Sound: off');
+    await expect(slider).toHaveValue('1');
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    await expect(page.locator('[data-menu="panel"] [data-binding="right"] [data-part="key"]')).toHaveText('L');
+    await page.locator('[data-menu="panel"] [data-action="back"]').last().click();
+
+    // The first save writes version 3 with what was stored and the new volume.
+    await dragSlider(page, '0.6');
+    await releaseSlider(page);
+    expect(await readSaved(page)).toMatchObject({ version: 3, muted: true, volume: 0.6, bindings: { right: 'KeyL' } });
   } finally {
     expect(problems).toEqual([]);
   }

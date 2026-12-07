@@ -261,6 +261,17 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   ray from the camera to the ground plane, quantized to centimeters.
 - Camera: fixed, tilted about 55 degrees from horizontal, positioned so the
   whole arena fits the viewport with margin. No rotation, no zoom in v1.
+  Amended 2026-12-07 by [batch #357](https://github.com/sv-tmueller/claudeline-champions/issues/357)
+  ([#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)), on the
+  owner's design approval of 2026-12-03: the camera follows the local
+  champion, and the mouse wheel zooms between a close view and the former
+  fixed view. Zoom is a number from 0 to 1. At 1 the camera is the former
+  one, positioned so the whole arena fits the viewport with margin; at 0 it
+  is 12 m from its look-at point. The look-at point is the champion's drawn
+  position times (1 - zoom). The tilt and the field of view do not change. A
+  match starts at 0.4 (an address parameter sets it), the wheel steps it, and
+  while the local champion is dead the view is the whole arena. The pointer
+  aim is the ray of that frame's camera.
 - Scene: arena model and champion models loaded from glTF under
   `assets/models/`. Projectiles and areas are simple meshes. Effects start as
   meshes and billboards. Animations come from glTF clips once rigs exist.
@@ -275,6 +286,13 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   `Platform` also has a `sound` sub-object (`SoundOutput { unlock(),
   setMuted(on), play(sound) }`), so a desktop build can swap the sound, and
   `Settings` carries the mute.
+  Amended 2026-12-07 by [batch #357](https://github.com/sv-tmueller/claudeline-champions/issues/357)
+  ([#339](https://github.com/sv-tmueller/claudeline-champions/issues/339)),
+  in the form of the amendment above: `SoundOutput` also has
+  `setVolume(volume)`, the master volume from 0 to 1 (1 by default), and
+  `Settings` carries it as `volume`, which makes the settings version 3. A
+  version 1 or version 2 text migrates with its bindings and its mute and
+  reads the volume 1. The mute stays a separate switch.
 - Assets load relative to the app base path, never from absolute URLs.
 - Rendering scales from a browser tab to a fullscreen 4K desktop window:
   resolution-independent camera framing, device-pixel-ratio aware canvas.

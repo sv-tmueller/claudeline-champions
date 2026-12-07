@@ -18,7 +18,9 @@ frames. A production page always runs at scale 1.
 ## Input
 
 Keyboard and mouse map to a `PlayerInput` each tick. Mouse aim is a ray from
-the camera to the ground plane, quantized to centimeters. The record is
+the camera to the ground plane, quantized to centimeters. The camera follows
+the champion (see Camera), so the aim is taken after the camera moves and a
+resting pointer aims at new ground as she walks. The record is
 defined in [simulation](simulation.md). `toPlayerInput` fills one shared
 object per input core and returns it, so a frame allocates nothing; a caller
 that keeps inputs (a replay, a bot) must copy them. `step` copies it through
@@ -226,7 +228,8 @@ roster entry is not on it until the client registers it (batch #147 decision 3,
 part 3). The roster is frozen at nine (roadmap, 2026-11-13), so the champion row of the select, the result
 panel and the menu is one line of nine, the final case: the entries take 0.8u of horizontal
 padding (1.2u for the arena, team and difficulty entries) and the row a gap of 1.0u (1.5u), in
-`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 665 px with a
+`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 664 px (683 px with
+the longest kit panel, see Pre-match select) with a
 row of 1114 px, the result panel 1208 x 679 (a row of 1106 px) and the menu's select 1208 x 666 (the same row), so the panels keep their
 heights (a 3x3 grid would have added at least 104 px to panels with 56 and 40 px to spare). `e2e`
 (`expectChampionRowFits` in `support.ts`, called by `select.spec`, `match-end.spec` and `menu.spec`)
@@ -307,8 +310,48 @@ model without one of the clips is a page error at load.
 
 ## Camera
 
-Fixed, tilted about 55 degrees from horizontal, positioned so the whole arena
-fits the viewport with margin. No rotation, no zoom in v1.
+Tilted about 55 degrees from horizontal, with a vertical field of view of 40
+degrees, and it follows the local champion (spec section 5, amended 2026-12-07,
+[#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)). No
+rotation and no free panning. The view has one number, the zoom, from 0 to 1:
+
+- The look-at point is the champion's drawn (interpolated) position times
+  `1 - zoom`, so zoom 1 looks at the arena centre.
+- The distance from the look-at point runs from `CLOSE_DISTANCE` (12 m) at zoom
+  0 to the whole-arena distance at zoom 1, the one `fitCamera` gives the
+  viewport: `fitDistance * zoom + CLOSE_DISTANCE * (1 - zoom)`. The tilt and the
+  field of view do not change.
+- At zoom 1 the camera, its matrices and so the pointer aim are `fitCamera`'s,
+  to the last bit (`camera.test.ts` compares them with `Object.is`, and keeps the
+  old aim functions as the oracle above it).
+- A match starts at `START_ZOOM` 0.4, about 25 m of ground across at 16:9. The
+  address parameter `zoom` (0 to 1, a plain decimal; anything else reads as the
+  start zoom) sets it, and the e2e specs that map pixels to ground points
+  launch with `zoom=1`. The zoom is the session's: nothing stores it, there is
+  no menu row and no zoom key.
+- The wheel steps the zoom by `ZOOM_STEP` (0.1) per event, whatever the size of
+  the delta (`zoomAfterWheel`): wheel up zooms in, wheel down zooms out, clamped
+  to 0 and 1 and rounded to hundredths, so ten steps from 0 land on exactly 1.
+  `bindWheel` in `input.ts` skips a wheel with Ctrl or Cmd held (the browser's
+  zoom and the trackpad pinch), and `main.ts` ignores it while the menu is open.
+  The canvas carries the zoom as `data-zoom`, written by the wheel handler and
+  not per frame, and the camera's mode as `data-view`: `follow`, or `arena` at
+  zoom 1 and while she is dead. `writeHooks` writes it on a change, from a
+  table of two texts.
+- While the local champion is dead the view is the whole arena (the zoom is 1
+  for the follow), and the session zoom is back from the round that revives her.
+
+The module keeps the session zoom and the whole-arena distance in a `CameraRig`.
+`fitCameraRig` is the resize path (`fitCamera`, plus the distance), and
+`followCamera` is the frame path. It allocates nothing: the rig and the pose are
+records whose fields are read inside, and the look-at point is a module-level
+vector passed to `lookAt` as a vector, so no raw double crosses a call (see
+Input). `main.ts` calls it twice in a frame: at the top of `sampleAim`, with the
+pose drawn last frame, so the aim is the ground under the pointer for a camera
+that already has this frame's zoom and life state, also while the pointer rests;
+and in `draw` right after `interpolatePoses`, so the picture is centred on the
+pose it draws. The resize handler refits and puts the camera back on the
+champion.
 
 ## Scene
 
@@ -730,10 +773,23 @@ Back from the match leaves the site, as `/` always did. A reload Start would
 need a top-level await that never settles in `main.ts`, and moving the match out
 of `main.ts` would move the heap probe's `^main\.ts:` key.
 
+The rows are a grid of two columns in `select.css`: the champion row and its label span both, the
+arena, team size and difficulty rows are the left column, and the kit panel of the picked champion is
+the right one (`data-part="kit"` in the rows, the last child, built by `buildKitPanel` from
+`kit-panel.ts`; see Ability text). A pick builds the rows again, so it writes the panel again for
+`choice.champion`. The kit panel has no `data-champion` hook, which belongs to the row's entries, but
+`data-kit` with the id. The panel is a column of lines, the key label (`M1` ... `F`, and `Shift + M2`
+for an EX line) left of the name, the cost of an EX line (`EX_ENERGY_COST` energy) and the sentence, which
+wrap inside the column the champion row sets (`contain: inline-size`, so a long sentence never widens
+the panel). The select panel is 664 px tall at Hargrim and 683 px at most, over the nine kits, inside
+the 720 px of the viewport; `e2e/select.spec.ts` picks each of the nine and measures it, so a longer
+sentence that pushes a kit out of the viewport fails there. Its title, gaps and padding are a little
+tighter than before the panel (`select.css`).
+
 The last choice is not stored: the settings stay
-`{ version: 2, bindings, muted }` and the select opens on the defaults on every
+`{ version: 3, bindings, muted, volume }` and the select opens on the defaults on every
 visit. A stored choice added later may only pre-fill the select, never skip it
-or override the address, and needs version 3 with a migration. The online
+or override the address, and needs a later version with a migration. The online
 design's lobby follows this screen (section 9), which is why it is built in the
 page from the shared row builder and not as reload-only links.
 
@@ -866,15 +922,30 @@ the key of a capture) and a plain DOM click on each button.
   follows a link and reloads.
 - **Views.** The panel carries `data-visible` and `data-view` (`main`, `select` or
   `keys`), the sections are `data-section`, and the buttons carry `data-action`
-  (`resume`, `restart`, `select`, `keys`, `mute`, `back`, `reset`). The panel
+  (`resume`, `restart`, `select`, `keys`, `mute`, `volume`, `back`, `reset`). The panel
   always opens on the main view.
 - **Sound.** The main view has a button, `data-action="mute"`, whose
   `data-muted` and text ("Sound: on" or "Sound: off") the `Menu` constructor
   writes from the stored mute, since the DOM is built before the settings load.
   `toggleMute()` works only while the menu is open: it flips the mute, calls
   `platform.sound.setMuted`, rewrites the button and saves once, with the
-  current bindings. Every save carries both `bindings` and `muted`, so a rebind
-  after a mute keeps it.
+  current bindings and volume. Every save carries `bindings`, `muted` and
+  `volume`, so a rebind after a mute keeps the mute and a rebind after the slider
+  keeps the volume.
+- **Volume.** Under the mute button the main view has a row (`data-part="volume"`)
+  with a label and a range input, `data-action="volume"`, from 0 to 1 in steps of
+  0.01. The `Menu` constructor writes the slider's `value` from the stored volume
+  (the DOM is built before the settings load) and `main.ts` gives the sound the
+  same volume before the first gesture. `bindMenu` connects two events: `input`
+  calls `Menu.setVolume`, which tells `platform.sound.setVolume` at once, so the
+  gain follows the slider while it moves, and saves nothing; `change`, the
+  release, calls `Menu.commitVolume`, which saves once if the volume moved since
+  the last save. Closing the menu commits a move that was not released, so
+  Escape in the middle of a drag loses nothing. The volume is a separate switch
+  from the mute: `setMuted` and `setVolume` touch different state, a muted sound
+  is silent at any volume, and the unmute returns to the slider's volume. A
+  value that is not a number from 0 to 1 is ignored, and both methods do
+  nothing while the menu is closed.
 - **Keys view.** One row per action (`data-binding=<action>`, `data-part="key"`
   and a `data-rebind` button) built at startup and written only when its text
   changes. A click on a rebind button waits for the next key (`data-capturing` on
@@ -894,6 +965,79 @@ the menu over the running match, and the menu offers Leave in place of Restart
 [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering);
 not built yet).
 
+## Ability text
+
+`ability-text.ts` is the table of what each ability is called and does, for the nine
+champions of `ROSTER_IDS`: `ABILITY_TEXT[id]` holds `slots`, a name and one sentence for each of the
+seven slots (M1, M2, SPACE, Q, E, R, F), and `ex`, a sentence for each of the two slots of the kit's
+`ex` (an EX variant keeps the name of its base ability and shows as `<name> EX`). `abilityText(id)` reads
+it and returns nothing for an id it does not know. The names are those of the three roster docs and the
+sentences are worded from them.
+
+**The no-digits rule.** A sentence has no digit and no number written out as a digit; it says what
+the ability does in words that stay true when a value moves ("a short way", "hits harder", "slows more,
+for longer"). Every number a player sees (cooldown, damage, range, a status strength) is read from kit data
+by the stat rows, so a balance change cannot leave a sentence stale. `ability-text.test.ts` enforces
+it with `digitsIn`, which lists the places of a digit and which the test also runs on a table with a
+planted one, so the rule cannot pass by checking nothing. The same test reads the three roster docs,
+takes the first table row of each slot in each champion's section, and fails when a name differs from the
+document's, when a champion lacks a slot, and when the EX slots are not exactly the kit's `ex`. A
+balance change that renames nothing needs no change here.
+
+`kit-panel.ts` is the panel built from the table. `kitPanelLines(id)` is the pure model, one line per
+slot with an EX line right under its base ability: `key` (the HUD's label, or `Shift + <label>`),
+`name`, `text` and `cost`, which is `${EX_ENERGY_COST} energy` read from the sim for an EX line and
+null otherwise; an unknown id has no lines. `buildKitPanel(root, id)` is the DOM builder over it, with
+`data-part="kit-panel"`, `data-kit`, one `data-part="ability"` per line (`data-slot`, `data-ex`) and
+`key`, `name`, `cost` and `text` parts, and no title, state or listener. It takes the root and the id
+so the Escape menu, the line under the HUD boxes and the hover tooltip can build the same panel in
+a later package; today only the select does, once per pick, never in a frame (like the select, outside
+the counted heap code). The panel carries no number but the EX cost: cooldown, damage and range come
+from the stat rows, joined to it later.
+
+## Ability stat rows
+
+`ability-stats.ts` turns one kit slot into display rows, with no DOM:
+`abilityStats(kit, slot, ex)` returns `{ label, value }` text rows for the slot,
+or for its EX variant (`ex` true; it throws for a slot without one). **Nothing
+reads it yet**: the kit panel and the hover tooltip are later packages, and the
+prose descriptions are another (the ability text package). Call it when a panel
+or a tooltip is built, never in a frame, since it allocates a row array and
+strings.
+
+No number is typed in the module. Every value is read from the kit data or from
+a sim constant, so the rows follow every balance change, and a row that
+disagreed with the sim would make the module useless, so `ability-stats.test.ts`
+holds the rows to the numbers of the roster docs (Hargrim's M1: 12 damage, 2.5
+m, 0.6 s cooldown, 0.15 s windup, slowed). The rows, in order:
+
+- **Cooldown and windup.** The cooldown of the slot (its EX variant shares it)
+  and the windup with its movement rule (`0.15 s, slowed`; `instant` for a windup
+  of 0). Then `Energy cost`: `EX_ENERGY_COST` on an EX variant,
+  `ULTIMATE_ENERGY_COST` on F, no row on the others.
+- **Seconds** are ticks over `TICK_RATE`, to two decimals with no trailing zeros
+  (36 ticks is `0.6 s`, 8 ticks `0.13 s`). A projectile's `Range` is its speed
+  times its lifetime over the tick rate (Rod Bolt: `13.93 m`), the reach the
+  roster docs list, not the rounded range they were tuned from.
+- **Effects**, in the order of the data. A projectile gives `Range`, `Speed`,
+  `Radius`, `Pierces`, its hit effects, the `Ally ...` rows of its `allyEffects`
+  and the `End area ...` rows of its `endArea`. An area gives `Centre`,
+  `Radius`, `Targets` (only when not enemies), `Fuse`, then, for a lingering
+  one, `Duration` and `Pulses` (`ceil(durationTicks / intervalTicks)`, as the
+  sim fires them) with its damage and heal as `... per pulse`. An arc gives
+  `Range` and `Arc` (degrees, from the cosine of the half-angle). A dash gives
+  `Dash` and then the rows of its `then` effects as `Dash end ...`. A teleport
+  gives `Teleport` (`up to` when it is not fixed). What lands on the caster at
+  the top of an ability reads `Self shield`, `Self haste`, `Self heal`. Hit
+  effects give `Damage`, `Heal`, `Shield`, `Knockback` (away from the hit, or
+  toward the caster), `Bonus energy` and one row per status with its strength and
+  duration; a damage or heal over time reads its pulse, its length and its total.
+  Both `consumeCounter` verbs give a `Spends counter` row. The rows that build
+  the counter, from `KitDef.counter`, are not part of the module.
+- **Closed by the type checker.** The `switch` statements cover every member of
+  `AbilityEffect`, `Effect`, `StatusSpec`, `AreaPlacement` and `AreaTargets` with
+  a `never` check, so a new effect type breaks the build until it has a row.
+
 ## Platform interface
 
 Steam readiness: `Platform { identity(), loadSettings(), saveSettings(),
@@ -906,22 +1050,27 @@ settings methods return Promises, so an Electron renderer reaches files over IPC
 with no change of signature. `sound` is a sub-object, `SoundOutput` (see Audio),
 so a desktop build can swap it; it is an amendment under spec section 5, and
 `createBrowserPlatform(storage, makeContext = browserAudioContext)` builds the
-browser one. `Settings` is `{ version: 2, bindings, muted }`.
+browser one. `Settings` is `{ version: 3, bindings, muted, volume }`, `volume` a number from 0 to 1 (the master volume, 1 by default).
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
-written only on a rebind, a reset or a mute toggle, and `main.ts` awaits
-`loadSettings` and applies the bindings and the mute before it binds the input.
-`readSettings` reads the defaults, whole (`muted: false`), when the stored text
-is unusable, since a per-field merge could create a duplicate: no text, bad
-JSON, a version other than the numbers 1 and 2, a version 2 text whose `muted`
-is not a boolean (`"true"` and `1` are refused), a missing action, or a code
-that is not a string, is reserved or is shared. A version 1 text, which has
-bindings only, migrates: its bindings stay and `muted` is false. A set saved
+written only on a rebind, a reset, a mute toggle or the release of the volume
+slider, and `main.ts` awaits `loadSettings` and applies the bindings, the mute
+and the volume before it binds the input.
+`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`), when the
+stored text is unusable, since a per-field merge could create a duplicate: no
+text, bad JSON, a version other than the numbers 1, 2 and 3, a version 2 or 3
+text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
+text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
+range and an overflowing literal such as `1e999` are refused), a missing action,
+or a code that is not a string, is reserved or is shared. A version 1 text, which
+has bindings only, migrates: its bindings stay, `muted` is false and `volume` is
+1. A version 2 text migrates with its bindings and its mute, and `volume` is 1
+(`platform.test.ts` pins both: a player's rebinds and mute survive). A set saved
 before the self-cast key (nine actions) has a missing action, so it loads as
 the defaults whole and `muted` resets to false too, with no version bump
 (`platform.test.ts` pins it); a saved rebinding is lost once. Loading never
-writes, so a version 1 store becomes version 2 on its first change. A throwing
+writes, so a version 1 or 2 store becomes version 3 on its first change. A throwing
 `getItem` reads the defaults, and a throwing `setItem` resolves after a
 `console.warn`, because a console error fails every e2e.
 
@@ -929,7 +1078,7 @@ writes, so a version 1 store becomes version 2 on its first change. A throwing
 
 The first-pass sound is generated in code, with Web Audio oscillators and no
 sound files, so there is no license question. It lives in `audio.ts`, behind the
-`SoundOutput { unlock(), setMuted(on), play(sound) }` of `Platform.sound`.
+`SoundOutput { unlock(), setMuted(on), setVolume(volume), play(sound) }` of `Platform.sound`.
 What plays (tuned values, rules.md section 6; no music, and nothing on
 `matchEnded`, which follows the last `roundEnded`, or on `orbTaken`):
 
@@ -944,7 +1093,11 @@ What plays (tuned values, rules.md section 6; no music, and nothing on
 
 The warning plays once a round, 3 s before the orb can be taken; the pickup
 has no sound, its cue is the feed line. The cast is the local champion's only,
-which keeps a 3v3 from turning into noise. The master gain is 0.2 and a voice peaks at 0.6.
+which keeps a 3v3 from turning into noise. The master gain is 0.2 times the volume (the
+menu's slider, 0 to 1, 1 by default) and a voice peaks at 0.6. `setVolume` sets the master's
+`gain.value` at once, creates no node, and is kept across the unlock (a volume set before the
+first gesture is the gain the master is built with). A value outside 0 to 1, NaN included, is
+ignored. The mute stays a separate switch checked inside `play`, so a muted sound is silent at any volume.
 
 - **The second event pass.** `routeSounds(state, sound, localId)` is an indexed
   loop over `state.events` with a switch, called by `stepSim` right after

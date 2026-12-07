@@ -13,13 +13,17 @@ function setup() {
     keys: fake(),
     rows: Object.fromEntries(ACTIONS.map((action) => [action, { row: fake(), key: fake() }])) as never,
     mute: fake(),
+    volume: Object.assign(fake(), { value: '' }),
   };
   const menu = new Menu(
     handles,
     input,
     {
-      saveSettings: () => Promise.resolve(),
-      sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), play: () => undefined },
+      saveSettings: () => {
+        calls.push('save');
+        return Promise.resolve();
+      },
+      sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), setVolume: (v) => calls.push(`setVolume:${v}`), play: () => undefined },
     },
     {
       setPaused: (on) => calls.push(`paused:${on}`),
@@ -27,21 +31,25 @@ function setup() {
       releaseInput: () => calls.push('release'),
     },
     false,
+    1,
   );
   const win = new EventTarget();
+  // An input element carries its position as `value`; a plain event target stands in for it.
+  const slider = Object.assign(new EventTarget(), { value: '1' });
   const buttons: MenuButtons = {
     resume: new EventTarget(),
     restart: new EventTarget(),
     select: new EventTarget(),
     keys: new EventTarget(),
     mute: new EventTarget(),
+    volume: slider,
     backFromSelect: new EventTarget(),
     backFromKeys: new EventTarget(),
     reset: new EventTarget(),
     rebind: Object.fromEntries(ACTIONS.map((action) => [action, new EventTarget()])) as Record<Action, EventTarget>,
   };
   const unbind = bindMenu(win, menu, buttons);
-  return { calls, input, menu, win, buttons, unbind };
+  return { calls, input, menu, win, buttons, slider, unbind };
 }
 
 function keydown(code: string, repeat = false): Event & { code: string; repeat: boolean } {
@@ -89,9 +97,22 @@ describe('bindMenu', () => {
     win.dispatchEvent(keydown('Escape'));
     calls.length = 0;
     buttons.mute.dispatchEvent(click());
-    expect(calls).toEqual(['setMuted:true']);
+    expect(calls).toEqual(['setMuted:true', 'save']);
     buttons.mute.dispatchEvent(click());
-    expect(calls).toEqual(['setMuted:true', 'setMuted:false']);
+    expect(calls).toEqual(['setMuted:true', 'save', 'setMuted:false', 'save']);
+  });
+
+  it('sets the volume on each input of the slider, and saves once on its change', () => {
+    const { calls, win, buttons, slider } = setup();
+    win.dispatchEvent(keydown('Escape'));
+    calls.length = 0;
+    for (const value of ['0.9', '0.5', '0.25']) {
+      slider.value = value;
+      buttons.volume.dispatchEvent(new Event('input'));
+    }
+    expect(calls).toEqual(['setVolume:0.9', 'setVolume:0.5', 'setVolume:0.25']);
+    buttons.volume.dispatchEvent(new Event('change'));
+    expect(calls).toEqual(['setVolume:0.9', 'setVolume:0.5', 'setVolume:0.25', 'save']);
   });
 
   it('shows the select and the keys views and goes back from each', () => {

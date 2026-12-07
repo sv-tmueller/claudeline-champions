@@ -1,0 +1,180 @@
+import { expect, test, type Page } from '@playwright/test';
+import { countPixels, orFail, waitForPhase, watchProblems, type Problems } from './support';
+
+// The camera that follows the local champion (client.md, Camera; spec section 5, amended 2026-12-07).
+// The launch has no `zoom`, so the match starts at the start zoom, 0.4. The hooks are `data-zoom`, the
+// session zoom, and `data-view`: `follow` while the camera is on the champion, `arena` while it shows the
+// whole arena (zoom 1, or the champion is dead). The pictures are `camera.png`, the zoomed-in match, and
+// the facing of the champion, which turns toward the ground under the pointer: a pixel 160 px from the
+// screen centre is ground about 2 m from her on the close view, whichever way she has walked, and about
+// 5 m from the arena centre on the whole-arena view, so the facing tells the cameras apart through the aim.
+//
+// The units behind it are camera.test.ts (the camera at every zoom, the oracle of the aim, the wheel
+// steps) and input.test.ts (bindWheel).
+const CHAMPION_ADDRESS = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
+const SCREEN_CENTRE = { x: 640, y: 360 };
+// A pixel 160 px from the centre on the middle row. At zoom 0 (12 m from her, about 15 m across 1280 px)
+// that is about 2 m from her, east or west. On the whole arena (about 40 m across at the centre) it is
+// about 5 m from the arena centre.
+const LEFT_OF_CENTRE = { x: SCREEN_CENTRE.x - 160, y: SCREEN_CENTRE.y };
+const RIGHT_OF_CENTRE = { x: SCREEN_CENTRE.x + 160, y: SCREEN_CENTRE.y };
+const TEST_TIMEOUT_MS = 60_000;
+
+async function canvasHook(page: Page, name: string): Promise<string | null> {
+  return page.evaluate((hook) => document.querySelector('canvas')?.getAttribute(hook) ?? null, name);
+}
+
+async function facing(page: Page): Promise<number> {
+  return Number(await canvasHook(page, 'data-f0'));
+}
+
+/** Waits for the hook to read `value`, and fails at once on a page problem. */
+async function waitForHook(page: Page, name: string, value: string, failed: Problems['failed']): Promise<void> {
+  await orFail(page.waitForSelector(`canvas[${name}="${value}"]`), failed);
+}
+
+async function openMatch(page: Page, failed: Problems['failed']): Promise<void> {
+  await page.goto(CHAMPION_ADDRESS);
+  await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
+}
+
+test('starts zoomed in on the champion, and the wheel steps the zoom between 0 and 1', async ({ page }, testInfo) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await openMatch(page, failed);
+    expect(await canvasHook(page, 'data-zoom'), 'the match starts at the start zoom').toBe('0.4');
+    expect(await canvasHook(page, 'data-view'), 'and follows the champion').toBe('follow');
+    await waitForPhase(page, 'round', failed);
+
+    // The picture of the zoomed-in match.
+    const zoomed = await page.screenshot({ path: testInfo.outputPath('camera.png') });
+    expect((await countPixels(page, zoomed, [])).distinctColours).toBeGreaterThan(16);
+
+    // Wheel down zooms out, wheel up zooms in, one step of 0.1 per event.
+    await page.mouse.wheel(0, 100);
+    await waitForHook(page, 'data-zoom', '0.5', failed);
+    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(0, -100);
+    await waitForHook(page, 'data-zoom', '0.3', failed);
+
+    // Clamped at the close view.
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100);
+    await waitForHook(page, 'data-zoom', '0', failed);
+    expect(await canvasHook(page, 'data-view')).toBe('follow');
+
+    // And at the whole arena, which is not following any more.
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 100);
+    await waitForHook(page, 'data-zoom', '1', failed);
+    await waitForHook(page, 'data-view', 'arena', failed);
+
+    // The size of the delta does not count, one event is one step.
+    await page.mouse.wheel(0, -4000);
+    await waitForHook(page, 'data-zoom', '0.9', failed);
+    await waitForHook(page, 'data-view', 'follow', failed);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('the wheel does nothing while the menu is open', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await openMatch(page, failed);
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await page.mouse.wheel(0, 100);
+    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(0, -100);
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+    await page.mouse.wheel(0, 100);
+    await waitForHook(page, 'data-zoom', '0.5', failed);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('the view moves with the champion, and a resting pointer aims at the ground of that frame', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await openMatch(page, failed);
+    await waitForPhase(page, 'round', failed);
+    // The close view, so the pointer pixel is a few metres from her.
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -100);
+    await waitForHook(page, 'data-zoom', '0', failed);
+
+    // At zoom 0 the pixel right of the centre is ground about 2 m east of her: she faces east.
+    await page.mouse.move(RIGHT_OF_CENTRE.x, RIGHT_OF_CENTRE.y);
+    await page.waitForFunction(() => Math.cos(Number(document.querySelector('canvas')?.getAttribute('data-f0'))) > 0.9);
+
+    // She walks 3 m east, at 5.5 m/s. The pointer rests and the view moves with her, so the pixel is still
+    // 2 m east of her and she keeps facing east. A camera that stood still would have the pixel on a fixed
+    // ground point, which she passes after 2 m, and she would turn west.
+    const startX = Number(await canvasHook(page, 'data-p0x'));
+    await page.keyboard.down('KeyD');
+    await page.waitForFunction((from) => Number(document.querySelector('canvas')?.getAttribute('data-p0x')) > from + 300, startX);
+    expect(Math.cos(await facing(page)), 'still facing east after walking 3 m east').toBeGreaterThan(0.9);
+    await page.keyboard.up('KeyD');
+
+    // The pixel left of the centre is 2 m west of her on the close view...
+    await page.mouse.move(LEFT_OF_CENTRE.x, LEFT_OF_CENTRE.y);
+    await page.waitForFunction(() => Math.cos(Number(document.querySelector('canvas')?.getAttribute('data-f0'))) < -0.9);
+
+    // ...and ground about 5 m west of the arena centre on the whole arena, at x = -5 against her x = -9: east
+    // of her, so she turns east (a facing within 37 degrees of east).
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 100);
+    await waitForHook(page, 'data-zoom', '1', failed);
+    await page.waitForFunction(() => Math.cos(Number(document.querySelector('canvas')?.getAttribute('data-f0'))) > 0.8);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('shows the whole arena while the champion is dead, and the zoom is back in the next round', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    // An idle human on the hard tier dies in a round (the second one, measured on main at 3cbe09c: she
+    // lives through the first, with deaths on both sides, and a third round follows). The dev time scale
+    // runs the sim 10 times as fast, so the rounds and the pauses take seconds. The bots decide when she
+    // dies, so the wait is for any death followed by a next round, and a match that ends first fails
+    // by name.
+    await page.goto('/?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2&timescale=10');
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
+    expect(await canvasHook(page, 'data-view')).toBe('follow');
+
+    // Dead: her bar is hidden ("x") and the view is the whole arena, with the session zoom kept.
+    await orFail(
+      page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas');
+        return canvas?.getAttribute('data-bar0') === 'x' && canvas.getAttribute('data-view') === 'arena';
+      }),
+      failed,
+    );
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+    const deadRound = Number(await canvasHook(page, 'data-round'));
+
+    // The next round revives her, and the camera is on her again, at the session zoom.
+    await orFail(
+      page.waitForFunction((round) => {
+        const canvas = document.querySelector('canvas');
+        return canvas?.getAttribute('data-phase') === 'matchEnd' || Number(canvas?.getAttribute('data-round')) > round;
+      }, deadRound),
+      failed,
+    );
+    expect(await canvasHook(page, 'data-phase'), 'the match ended with her dead: the bots changed, pick another death').not.toBe('matchEnd');
+    await waitForHook(page, 'data-view', 'follow', failed);
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});

@@ -2,16 +2,21 @@ name: Balance reproduction
 
 # A manual run only: it plays the bot matches of docs/design/balance.md and checks that the block
 # reproduces on linux/amd64. Two jobs run side by side, one per mode (--mode 2v2 and --mode 3v3),
-# each comparing that mode's cell rows and budget-hit lines with the committed block. The whole run
-# is about 47 minutes of matches on Apple silicon at nine kits with the orb, an estimate by match
-# count and not a measurement: the six-kit three-arena 2v2 8.0 and 3v3 13.4 minutes (from about 52
-# and 92 ms a match, over 9000 and 8640 matches) scaled by the nine-kit counts, 21 168 in 2v2 (28
-# seeds a config) and 18 144 in 3v3 (4 seeds), give 2v2 18.8 and 3v3 28.1. A runner takes 2.9 to 3.1
-# times that: 2v2 55 to 58 and 3v3 82 to 87 minutes. One job per mode keeps each inside its timeout.
+# each comparing that mode's cell rows and budget-hit lines with the committed block.
+# Measured, on the one run of the nine-kit block (run 45402308044, on 7f4d51b): the 2v2 check step
+# played 21 168 matches in 2876.1 s (47.9 minutes, the job 48 min 25 s) and the 3v3 check step 18 144
+# matches in 5868.4 s (97.8 minutes, the job 98 min 3 s). The estimate made before that run, by match
+# count and not a measurement, was 2v2 55 to 58 and 3v3 82 to 87 minutes (the six-kit three-arena 8.0
+# and 13.4 minutes local, scaled by the nine-kit counts to 18.8 and 28.1, times 2.9 to 3.1 for the
+# runner); 2v2 came in below it and 3v3 above it, so the factor does not hold at nine kits.
+# One job per mode keeps each inside its timeout.
 # A job that fails plays its mode again in a second step to print the differing rows, so each
-# timeout-minutes is twice that job's check time at 3.1 (2v2 117, 3v3 175) plus a margin of at least
-# 25 percent, then rounded up to the next multiple of 10 minutes (2v2 150, 3v3 220; both under the
-# 6 hours GitHub allows a job). The seeds are never lowered to fit, see balance.md section 7.
+# timeout-minutes is twice that job's measured check time plus a margin of at least 25 percent,
+# then rounded up to the next multiple of 10 minutes: 2v2 47.9 x 2 x 1.25 is 119.8, so 120, and 150
+# is kept, which is above the rule; 3v3 97.8 x 2 x 1.25 is 244.5, so 250. Both are under the
+# 6 hours GitHub allows a job. The 2v2 timeout was 150 and the 3v3 timeout 220 before the run (an
+# estimate of 175 x 1.25 = 218.75); 3v3 is raised to 250 because the measurement broke that
+# estimate. The seeds are never lowered to fit, see balance.md section 7.
 # Trigger it on a branch with
 #   gh workflow run balance.yml --ref <branch>
 # It never runs on pull requests or pushes. A newer run on the same ref cancels the older one.
@@ -37,7 +42,7 @@ jobs:
           - mode: 2v2
             timeout: 150
           - mode: 3v3
-            timeout: 220
+            timeout: 250
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

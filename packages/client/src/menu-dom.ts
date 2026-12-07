@@ -27,6 +27,8 @@ export interface MenuButtons {
   select: EventTarget;
   keys: EventTarget;
   mute: EventTarget;
+  /** The slider: an input element, whose `value` is read on `input`. */
+  volume: EventTarget & { value: string };
   backFromSelect: EventTarget;
   backFromKeys: EventTarget;
   reset: EventTarget;
@@ -37,7 +39,7 @@ export interface MenuButtons {
  * Builds the menu under `root`, once at startup, hidden. The panel is
  * `data-menu="panel"` with `data-visible` and `data-view` (`main`, `select` or
  * `keys`), and each view is a `data-section`. The buttons carry `data-action`
- * (`resume`, `restart`, `select`, `keys`, `mute`, `back`, `reset`), a binding row is
+ * (`resume`, `restart`, `select`, `keys`, `mute`, `back`, `reset`), the volume slider is a range input with `data-action="volume"`, a binding row is
  * `data-binding=<action>` with a `data-rebind` button, and the select view is
  * the select of the result panel, built by `buildSelect`. Nothing here is
  * written again except through `Menu`, on events.
@@ -58,6 +60,17 @@ export function buildMenu(
   const keys = make(main, 'button', { 'data-action': 'keys' }, 'Keys');
   // `Menu` writes its `data-muted` and its text, since the settings load after the build.
   const mute = make(main, 'button', { 'data-action': 'mute', 'data-muted': 'false' });
+  // The slider row: a label and a range input. `Menu` writes the slider's value from the stored volume.
+  const volumeRow = make(main, 'div', { 'data-part': 'volume' });
+  make(volumeRow, 'label', { for: 'menu-volume' }, 'Volume');
+  const volume = make(volumeRow, 'input', {
+    id: 'menu-volume',
+    type: 'range',
+    min: '0',
+    max: '1',
+    step: '0.01',
+    'data-action': 'volume',
+  }) as HTMLInputElement;
 
   const selectSection = make(panel, 'div', { 'data-section': 'select' });
   buildSelect(selectSection, kitIds, arenas, launch, 'Play as');
@@ -80,8 +93,8 @@ export function buildMenu(
   const backFromKeys = make(keysSection, 'button', { 'data-action': 'back' }, 'Back');
 
   return {
-    handles: { panel: panel as HudElement, keys: keysSection as HudElement, rows, mute: mute as HudElement },
-    buttons: { resume, restart, select, keys, mute, backFromSelect, backFromKeys, reset, rebind },
+    handles: { panel: panel as HudElement, keys: keysSection as HudElement, rows, mute: mute as HudElement, volume },
+    buttons: { resume, restart, select, keys, mute, volume, backFromSelect, backFromKeys, reset, rebind },
   };
 }
 
@@ -102,6 +115,8 @@ export function bindMenu(win: EventTarget, menu: Menu, buttons: MenuButtons): ()
     [buttons.select, 'click', () => menu.showSelect()],
     [buttons.keys, 'click', () => menu.showKeys()],
     [buttons.mute, 'click', () => menu.toggleMute()],
+    [buttons.volume, 'input', () => menu.setVolume(Number(buttons.volume.value))],
+    [buttons.volume, 'change', () => menu.commitVolume()],
     [buttons.backFromSelect, 'click', () => menu.showMain()],
     [buttons.backFromKeys, 'click', () => menu.showMain()],
     [buttons.reset, 'click', () => menu.resetBindings()],

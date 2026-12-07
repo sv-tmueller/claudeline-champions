@@ -11,12 +11,14 @@ interface Rig {
   keys: Fake;
   rows: Record<Action, { row: Fake; key: Fake }>;
   mute: Fake;
+  /** The slider: `value` is the text of its position, as an input element's is. */
+  volume: Fake & { value: string };
   calls: string[];
   saved: Settings[];
   input: ReturnType<typeof createInputCore>;
 }
 
-function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false): Rig {
+function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false, storedVolume = 1): Rig {
   const panel = fake();
   const keys = fake();
   const rows = Object.fromEntries(ACTIONS.map((action) => [action, { row: fake(), key: fake() }])) as Record<
@@ -24,11 +26,12 @@ function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false): Rig {
     { row: Fake; key: Fake }
   >;
   const mute = fake();
+  const volume = Object.assign(fake(), { value: '' });
   const calls: string[] = [];
   const saved: Settings[] = [];
   const input = createInputCore();
   input.setBindings(stored);
-  const handles: MenuHandles = { panel, keys, rows, mute };
+  const handles: MenuHandles = { panel, keys, rows, mute, volume };
   const menu = new Menu(
     handles,
     input,
@@ -38,7 +41,7 @@ function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false): Rig {
         saved.push(settings);
         return Promise.resolve();
       },
-      sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), play: () => undefined },
+      sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), setVolume: (v) => calls.push(`setVolume:${v}`), play: () => undefined },
     },
     {
       setPaused: (on) => calls.push(`paused:${on}`),
@@ -46,8 +49,9 @@ function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false): Rig {
       releaseInput: () => calls.push('release'),
     },
     muted,
+    storedVolume,
   );
-  return { menu, panel, keys, rows, mute, calls, saved, input };
+  return { menu, panel, keys, rows, mute, volume, calls, saved, input };
 }
 
 /** The last value written to an attribute, or undefined. */
@@ -174,7 +178,7 @@ describe('the keys view', () => {
     expect(attribute(rows.right.row, 'data-capturing')).toBe('true');
     menu.capture('KeyL');
     expect(input.bindings).toEqual({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    expect(saved).toEqual([{ version: 2, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: false }]);
+    expect(saved).toEqual([{ version: 3, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: false, volume: 1 }]);
     expect(rows.right.key.textContent).toBe('L');
     expect(menu.capturing).toBeUndefined();
     expect(attribute(keys, 'data-capturing')).toBe('none');
@@ -239,7 +243,7 @@ describe('the keys view', () => {
     expect(rows.right.key.textContent).toBe('L');
     menu.resetBindings();
     expect(input.bindings).toEqual(DEFAULT_BINDINGS);
-    expect(saved).toEqual([{ version: 2, bindings: DEFAULT_BINDINGS, muted: false }]);
+    expect(saved).toEqual([{ version: 3, bindings: DEFAULT_BINDINGS, muted: false, volume: 1 }]);
     expect(rows.right.key.textContent).toBe('D');
   });
 
@@ -251,8 +255,8 @@ describe('the keys view', () => {
     menu.capture('KeyL');
     menu.resetBindings();
     expect(saved).toEqual([
-      { version: 2, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true },
-      { version: 2, bindings: DEFAULT_BINDINGS, muted: true },
+      { version: 3, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1 },
+      { version: 3, bindings: DEFAULT_BINDINGS, muted: true, volume: 1 },
     ]);
   });
 
@@ -290,7 +294,7 @@ describe('the mute toggle', () => {
     calls.length = 0;
     menu.toggleMute();
     expect(calls).toEqual(['setMuted:true', 'save']);
-    expect(saved).toEqual([{ version: 2, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true }]);
+    expect(saved).toEqual([{ version: 3, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1 }]);
     expect(input.bindings.right).toBe('KeyL');
     expect(attribute(mute, 'data-muted')).toBe('true');
     expect(mute.textContent).toBe('Sound: off');
@@ -303,7 +307,7 @@ describe('the mute toggle', () => {
     calls.length = 0;
     menu.toggleMute();
     expect(calls).toEqual(['setMuted:false', 'save']);
-    expect(saved.at(-1)).toEqual({ version: 2, bindings: DEFAULT_BINDINGS, muted: false });
+    expect(saved.at(-1)).toEqual({ version: 3, bindings: DEFAULT_BINDINGS, muted: false, volume: 1 });
     expect(attribute(mute, 'data-muted')).toBe('false');
     expect(mute.textContent).toBe('Sound: on');
   });
@@ -368,6 +372,107 @@ describe('the keyboard', () => {
     menu.startCapture('right');
     expect(menu.onKeyDown('KeyL', true)).toBe(true);
     expect(menu.capturing).toBe('right');
+    expect(saved).toEqual([]);
+  });
+});
+
+describe('the volume slider', () => {
+  it('writes the slider from the stored volume when the menu is built, and calls nothing', () => {
+    const half = rig(DEFAULT_BINDINGS, false, 0.5);
+    expect(half.volume.value).toBe('0.5');
+    expect(half.calls).toEqual([]);
+    expect(half.saved).toEqual([]);
+    expect(rig().volume.value).toBe('1');
+  });
+
+  it('tells the sound at once while the slider moves, and saves nothing until it is released', () => {
+    const { menu, calls, saved } = rig();
+    menu.toggle();
+    calls.length = 0;
+    menu.setVolume(0.8);
+    menu.setVolume(0.6);
+    menu.setVolume(0.4);
+    expect(calls).toEqual(['setVolume:0.8', 'setVolume:0.6', 'setVolume:0.4']);
+    expect(saved).toEqual([]);
+  });
+
+  it('saves once on release, with the bindings, the mute and the volume', () => {
+    const { menu, saved, calls } = rig({ ...DEFAULT_BINDINGS, right: 'KeyL' }, true);
+    menu.toggle();
+    menu.setVolume(0.8);
+    menu.setVolume(0.3);
+    calls.length = 0;
+    menu.commitVolume();
+    expect(calls).toEqual(['save']);
+    expect(saved).toEqual([{ version: 3, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.3 }]);
+  });
+
+  it('saves nothing on a release that changed nothing', () => {
+    const { menu, saved } = rig();
+    menu.toggle();
+    menu.commitVolume();
+    menu.setVolume(0.5);
+    menu.commitVolume();
+    menu.commitVolume();
+    expect(saved).toHaveLength(1);
+  });
+
+  it('saves a volume still unsaved when the menu closes', () => {
+    const { menu, saved } = rig();
+    menu.toggle();
+    menu.setVolume(0.2);
+    menu.toggle();
+    expect(saved).toEqual([{ version: 3, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.2 }]);
+  });
+
+  it('keeps the stored volume in the settings a rebind, a reset and a mute save', () => {
+    const { menu, saved } = rig(DEFAULT_BINDINGS, false, 0.35);
+    menu.toggle();
+    menu.showKeys();
+    menu.startCapture('right');
+    menu.capture('KeyL');
+    menu.resetBindings();
+    menu.toggleMute();
+    expect(saved.map((settings) => settings.volume)).toEqual([0.35, 0.35, 0.35]);
+  });
+
+  it('keeps a moved volume in the settings the later saves carry', () => {
+    const { menu, saved } = rig();
+    menu.toggle();
+    menu.setVolume(0.45);
+    menu.commitVolume();
+    menu.showKeys();
+    menu.startCapture('right');
+    menu.capture('KeyL');
+    menu.toggleMute();
+    expect(saved.map((settings) => settings.volume)).toEqual([0.45, 0.45, 0.45]);
+  });
+
+  it('leaves the volume alone when the mute flips, and the mute alone when the volume moves', () => {
+    const { menu, calls } = rig(DEFAULT_BINDINGS, false, 0.5);
+    menu.toggle();
+    calls.length = 0;
+    menu.toggleMute();
+    menu.setVolume(0.9);
+    menu.toggleMute();
+    expect(calls).toEqual(['setMuted:true', 'save', 'setVolume:0.9', 'setMuted:false', 'save']);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.1])('ignores the volume %s', (bad) => {
+    const { menu, calls, saved } = rig();
+    menu.toggle();
+    calls.length = 0;
+    menu.setVolume(bad);
+    menu.commitVolume();
+    expect(calls).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
+  it('does nothing while the menu is closed', () => {
+    const { menu, calls, saved } = rig();
+    menu.setVolume(0.5);
+    menu.commitVolume();
+    expect(calls).toEqual([]);
     expect(saved).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { Button } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from './bindings';
-import { bindInput, createInputCore, type InputCore } from './input';
+import { bindInput, bindWheel, createInputCore, type InputCore } from './input';
 
 const NO_MODS = { ctrlKey: false, metaKey: false, altKey: false };
 
@@ -427,5 +427,56 @@ describe('bindInput', () => {
     unbind();
     win.dispatchEvent(fakeEvent('keydown', { code: 'KeyW', ...NO_MODS }));
     expect(core.toPlayerInput(0, 0).moveY).toBe(0);
+  });
+});
+
+describe('bindWheel', () => {
+  it('hands the delta to the handler and prevents the scroll when the handler took it', () => {
+    const win = new EventTarget();
+    const deltas: number[] = [];
+    bindWheel(win, (deltaY) => {
+      deltas.push(deltaY);
+      return true;
+    });
+    const up = fakeEvent('wheel', { deltaY: -100, ctrlKey: false, metaKey: false });
+    win.dispatchEvent(up);
+    expect(deltas).toEqual([-100]);
+    expect(up.defaultPrevented).toBe(true);
+  });
+
+  it('leaves the event alone when the handler did not take it, as while the menu is open', () => {
+    const win = new EventTarget();
+    bindWheel(win, () => false);
+    const wheel = fakeEvent('wheel', { deltaY: 100, ctrlKey: false, metaKey: false });
+    win.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+  });
+
+  it('ignores a wheel with Ctrl or Cmd held, which is the browser zoom and the trackpad pinch', () => {
+    const win = new EventTarget();
+    const deltas: number[] = [];
+    bindWheel(win, (deltaY) => {
+      deltas.push(deltaY);
+      return true;
+    });
+    const ctrl = fakeEvent('wheel', { deltaY: 100, ctrlKey: true, metaKey: false });
+    const meta = fakeEvent('wheel', { deltaY: 100, ctrlKey: false, metaKey: true });
+    win.dispatchEvent(ctrl);
+    win.dispatchEvent(meta);
+    expect(deltas).toEqual([]);
+    expect(ctrl.defaultPrevented).toBe(false);
+    expect(meta.defaultPrevented).toBe(false);
+  });
+
+  it('stops listening after unbind', () => {
+    const win = new EventTarget();
+    let calls = 0;
+    const unbind = bindWheel(win, () => {
+      calls += 1;
+      return true;
+    });
+    unbind();
+    win.dispatchEvent(fakeEvent('wheel', { deltaY: 100, ctrlKey: false, metaKey: false }));
+    expect(calls).toBe(0);
   });
 });

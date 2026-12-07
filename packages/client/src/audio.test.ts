@@ -14,6 +14,8 @@ interface Counts {
   cancels: number[];
   /** Every call on an envelope parameter, in order, as text. */
   calls: string[];
+  /** The master gain's value now, or undefined before the master is made. */
+  master: number | undefined;
 }
 
 interface FakeOptions {
@@ -24,7 +26,7 @@ interface FakeOptions {
 
 /** A stand-in for an AudioContext that counts what the sound code asks of it. Its currentTime throws. */
 function fakeContext(options: FakeOptions = {}): { counts: Counts; make: () => AudioContext } {
-  const counts: Counts = { contexts: 0, oscillators: 0, gains: 0, starts: 0, resumes: 0, closes: 0, cancels: [], calls: [] };
+  const counts: Counts = { contexts: 0, oscillators: 0, gains: 0, starts: 0, resumes: 0, closes: 0, cancels: [], calls: [], master: undefined };
   const make = (): AudioContext => {
     counts.contexts += 1;
     const context = {
@@ -48,22 +50,25 @@ function fakeContext(options: FakeOptions = {}): { counts: Counts; make: () => A
         counts.gains += 1;
         // The first gain is the master, the others are envelopes in voice order.
         const index = counts.gains - 2;
-        return {
-          gain: {
-            value: 1,
-            cancelScheduledValues() {
-              counts.cancels.push(index);
-              counts.calls.push(`cancel:${index}`);
-            },
-            setValueAtTime(value: number, time: number) {
-              counts.calls.push(`set:${index}:${value}:${time}`);
-            },
-            setTargetAtTime(target: number, start: number, constant: number) {
-              counts.calls.push(`target:${index}:${target}:${start}:${constant > 0}`);
-            },
+        const gain = {
+          get value(): number {
+            return index < 0 ? (counts.master ?? 1) : 1;
           },
-          connect() {},
+          set value(next: number) {
+            if (index < 0) counts.master = next;
+          },
+          cancelScheduledValues() {
+            counts.cancels.push(index);
+            counts.calls.push(`cancel:${index}`);
+          },
+          setValueAtTime(value: number, time: number) {
+            counts.calls.push(`set:${index}:${value}:${time}`);
+          },
+          setTargetAtTime(target: number, start: number, constant: number) {
+            counts.calls.push(`target:${index}:${target}:${start}:${constant > 0}`);
+          },
         };
+        return { gain, connect() {} };
       },
       close() {
         counts.closes += 1;
@@ -168,6 +173,67 @@ describe('createWebSound', () => {
     sound.unlock();
     sound.play(SOUNDS.hit);
     expect(counts.contexts).toBe(1);
+    expect(counts.calls).toEqual([]);
+  });
+
+  it('sets the master gain to its constant at the volume 1, and at once when the volume changes', () => {
+    const { counts, make } = fakeContext();
+    const sound = createWebSound(make);
+    sound.unlock();
+    expect(counts.master).toBeCloseTo(0.2, 10);
+    sound.setVolume(0.5);
+    expect(counts.master).toBeCloseTo(0.1, 10);
+    sound.setVolume(0);
+    expect(counts.master).toBe(0);
+    sound.setVolume(1);
+    expect(counts.master).toBeCloseTo(0.2, 10);
+  });
+
+  it('keeps a volume set before the unlock, and builds nothing for it', () => {
+    const { counts, make } = fakeContext();
+    const sound = createWebSound(make);
+    sound.setVolume(0.25);
+    expect(counts.contexts).toBe(0);
+    sound.unlock();
+    expect(counts.master).toBeCloseTo(0.05, 10);
+  });
+
+  it('ignores a volume that is not a number from 0 to 1, keeping the last one', () => {
+    const { counts, make } = fakeContext();
+    const sound = createWebSound(make);
+    sound.unlock();
+    sound.setVolume(0.5);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.1]) {
+      sound.setVolume(bad);
+      expect(counts.master, String(bad)).toBeCloseTo(0.1, 10);
+    }
+  });
+
+  it('plays nothing while muted at any volume, and unmuting returns to the volume', () => {
+    const { counts, make } = fakeContext();
+    const sound = createWebSound(make);
+    sound.unlock();
+    sound.setVolume(0.7);
+    sound.setMuted(true);
+    sound.setVolume(1);
+    sound.play(SOUNDS.hit);
+    expect(counts.calls).toEqual([]);
+    sound.setVolume(0.3);
+    sound.setMuted(false);
+    expect(counts.master).toBeCloseTo(0.06, 10);
+    sound.play(SOUNDS.hit);
+    expect(counts.cancels).toEqual([SOUNDS.hit]);
+  });
+
+  it('creates no node and plays nothing when the volume changes', () => {
+    const { counts, make } = fakeContext();
+    const sound = createWebSound(make);
+    sound.unlock();
+    const gains = counts.gains;
+    const oscillators = counts.oscillators;
+    sound.setVolume(0.4);
+    expect(counts.gains).toBe(gains);
+    expect(counts.oscillators).toBe(oscillators);
     expect(counts.calls).toEqual([]);
   });
 
@@ -330,6 +396,7 @@ function recorder(): { sound: SoundOutput; plays: number[] } {
     sound: {
       unlock: () => true,
       setMuted: () => undefined,
+      setVolume: () => undefined,
       play: (id: number) => void plays.push(id),
     },
   };

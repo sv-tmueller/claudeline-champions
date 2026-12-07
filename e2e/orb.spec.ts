@@ -88,7 +88,7 @@ async function open(page: Page, failed: Promise<never>): Promise<void> {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(PAUSE_AT_MS);
   await page.setViewportSize(PROBE_VIEWPORT);
-  await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&timescale=${SCALE}`);
+  await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&zoom=1&timescale=${SCALE}`);
   await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
 }
 

@@ -98,7 +98,7 @@ test('draws a fused area armed for its whole fuse, then detonates it on champion
     // 1. A paused clock and the dev-only sandbox, as in combat.spec.ts: champion 2 has no kit and no
     // bot, so nothing hurts anyone. The warmup runs at the small viewport.
     await page.clock.install({ time: 0 });
-    await page.goto('/?scene=sandbox');
+    await page.goto('/?scene=sandbox&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     await page.clock.pauseAt(PAUSE_AT_MS);
     await page.setViewportSize(PROBE_VIEWPORT);
