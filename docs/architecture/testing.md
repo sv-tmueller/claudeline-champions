@@ -947,8 +947,15 @@ the follow update on a zoomed camera.
   the hit plays are at least `data-hits` and more than 0, and the cast plays at
   least 1. Mute from the menu: the button reads "Sound: off" and no count moves
   through the next round start. After `page.reload()` the settings hold
-  version 2 and a true `muted`, the button reads muted and the round start is
+  version 3 and a true `muted`, the button reads muted and the round start is
   silent; unmuting plays the next round start once and the round end before it.
+  A volume test uses the same fake, whose master gain records its `value`: the
+  gain is 0.2 at the default volume and follows `input` events of the slider at
+  once (0.2 times the volume), nothing is stored until its `change` event, and the
+  mute and a rebind save the volume with them. A new page builds the master at the
+  stored volume and the slider shows it. A migration test seeds a version 2 text
+  (a rebind and a true mute) before the page loads: the button reads muted, the
+  slider reads 1, the rebind shows, and the first save is version 3 with all three.
 
 - Run them with `CI=1`. Without it Playwright reuses whatever listens on the
   port, which can be a sibling session's dev server serving other code. With
