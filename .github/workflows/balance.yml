@@ -15,7 +15,7 @@ name: Balance reproduction
 # then rounded up to the next multiple of 10 minutes: 2v2 47.9 x 2 x 1.25 is 119.8, so 120, and 150
 # is kept, which is above the rule; 3v3 97.8 x 2 x 1.25 is 244.5, so 250. Both are under the
 # 6 hours GitHub allows a job. The 2v2 timeout was 150 and the 3v3 timeout 220 before the run (an
-# estimate of 175 x 2 x 1.25 = 218.75); 3v3 is raised to 250 because the measurement broke that
+# estimate of 175 x 1.25 = 218.75); 3v3 is raised to 250 because the measurement broke that
 # estimate. The seeds are never lowered to fit, see balance.md section 7.
 # Trigger it on a branch with
 #   gh workflow run balance.yml --ref <branch>
