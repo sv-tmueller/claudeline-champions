@@ -37,7 +37,9 @@ const CLOSE_TIMEOUT_MS = 15_000;
 
 // A frozen copy of the drive of e2e/live-probe.spec.ts (`WALK`, `POINTERS` and `press`), as #318
 // measured it. The recorded rows of bots.md belong to this drive, and the live probe may change
-// later for its own reasons: change these only to re-measure.
+// later for its own reasons: change these only to re-measure. The pixels aim at ground points of the
+// whole-arena view, so the URL carries `&zoom=1`: the follow camera of #336 starts at zoom 0.4, where
+// the same pixels would aim elsewhere than #318's drive did.
 const WALK = [['KeyW', 'KeyD'], ['KeyA'], ['KeyD']] as const;
 const POINTERS = [
   { x: 63, y: 39 },
@@ -220,7 +222,7 @@ async function run(options: Options): Promise<void> {
     );
   }
   const stdbuf = findStdbuf();
-  const url = `/?champion=${options.champion}&difficulty=${options.difficulty}&arena=${options.arena}&teamsize=${options.teamsize}`;
+  const url = `/?champion=${options.champion}&difficulty=${options.difficulty}&arena=${options.arena}&teamsize=${options.teamsize}&zoom=1`;
   const config = `${options.champion}-${options.teamsize}v${options.teamsize}-${options.arena}-${options.difficulty}`;
   const logPath = resolve(options.log ?? join(tmpdir(), 'claudeline-trace', `${config}-${new Date().toISOString().replace(/[:.]/g, '-')}.log`));
 

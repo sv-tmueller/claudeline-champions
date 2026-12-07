@@ -87,6 +87,20 @@ describe('parseTrace', () => {
     });
   });
 
+  test('an eager bailout of a marked function does not join the stint: kind and offset come only from a lazy one', () => {
+    // Chromium 153.0.8010.12 lines of one C3 run: the mark of hasStatus, then, windows later, an
+    // eager wrong-map bailout of hasStatus at offset 2 (a drop of its own, not the mark's lazy deopt).
+    const mark =
+      '[marking dependent code 0x20f4011ce8f5 <Code MAGLEV> (0x1a28013c6e81 <SharedFunctionInfo hasStatus>) (opt id 464) for deoptimization, reason: dependent prototype chain changed]';
+    const eager =
+      '[bailout (kind: deopt-eager, reason: wrong map): begin. deoptimizing 0x1a280181cd05 <JSFunction hasStatus (sfi = 0x1a28013d9bd1)>, 0x20f40127db65 <Code TURBOFAN_JS>, opt id 848, bytecode offset 2, deopt exit 20, FP to SP delta 56, caller SP 0x7ffda592a5a8, pc 0x5bee6d9f3241]';
+    const report = parseTrace([mark, window(9749), eager, window(9779)], NAMES);
+    expect(report.stints).toHaveLength(1);
+    expect(report.stints[0]?.how).toBe('marked');
+    expect(report.stints[0]?.kind).toBeUndefined();
+    expect(report.stints[0]?.offset).toBeUndefined();
+  });
+
   test('a line takes the tick of the next marker, and lines after the last marker are kept apart', () => {
     const late = bailout('needsPlan', 94);
     const report = parseTrace(

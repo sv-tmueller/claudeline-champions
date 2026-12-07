@@ -164,8 +164,9 @@ export function parseTrace(
       return;
     }
     if (current) {
-      // A mark that a lazy bailout of the same function follows is one stint, dated at the mark.
-      if (event.type === 'bailout' && current.how === 'marked' && current.kind === undefined) {
+      // A mark that a lazy bailout of the same function follows is one stint, dated at the mark. An
+      // eager bailout is no part of the mark: it is a deopt of its own, which the open stint absorbs.
+      if (event.type === 'bailout' && event.kind === 'deopt-lazy' && current.how === 'marked' && current.kind === undefined) {
         current.kind = event.kind;
         if (event.offset !== undefined) current.offset = event.offset;
       }
