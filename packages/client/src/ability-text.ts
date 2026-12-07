@@ -26,7 +26,7 @@ const TEXT: Readonly<Record<string, ChampionAbilityText>> = {
   hargrim: {
     slots: {
       M1: { name: 'Maul Swing', text: 'Swings the maul in a wide arc in front of him.' },
-      M2: { name: 'Ground Slam', text: 'Slams the ground ahead of him, hurting and slowing everyone in the circle.' },
+      M2: { name: 'Ground Slam', text: 'Slams the ground ahead of him, hurting and slowing every enemy in the circle.' },
       SPACE: { name: 'Rush', text: 'Charges forward a short way and gains a burst of speed.' },
       Q: { name: 'Rally Cry', text: 'Rallies every ally close by, himself included, with a burst of speed.' },
       E: { name: 'Chain Hook', text: 'Throws a hook that hurts the first enemy it hits, drags them toward him and slows them.' },
@@ -61,7 +61,7 @@ const TEXT: Readonly<Record<string, ChampionAbilityText>> = {
       M1: { name: 'Mend Bolt', text: 'Fires a bolt that heals the ally it hits or hurts the enemy it hits.' },
       M2: {
         name: 'Soothing Surge',
-        text: 'Fires a wave that heals every ally it passes through, at once and over time, and ignores enemies.',
+        text: 'Fires a wave that passes through enemies and heals the first ally it hits, at once and over time.',
       },
       SPACE: { name: 'Glide', text: 'Glides a short way and gains a burst of speed.' },
       Q: { name: 'Binding Sigil', text: 'Marks the ground within reach, hurting and rooting the enemies caught in it.' },
@@ -103,9 +103,9 @@ const TEXT: Readonly<Record<string, ChampionAbilityText>> = {
         text: 'Turns the ground at the aim point into a mire that hurts and slows the enemies standing in it.',
       },
       SPACE: { name: 'Reed Step', text: 'Dashes a short way and leaves slowing reeds where she started.' },
-      Q: { name: 'Reed Fence', text: 'Raises a ring of reeds around her that hurts enemies and keeps pushing them out.' },
+      Q: { name: 'Reed Fence', text: 'Raises a ring of reeds where she stands that hurts enemies and keeps pushing them out.' },
       E: { name: 'Undertow', text: 'Throws a current that drags the enemy it hits toward her and slows them.' },
-      R: { name: 'Reed Screen', text: 'Shields herself while reeds around her slow every enemy that stays near.' },
+      R: { name: 'Reed Screen', text: 'Shields herself and leaves reeds where she stands that slow every enemy that stays near.' },
       F: {
         name: 'Drowned Ground',
         text: 'Floods a wide patch of ground at the aim point, hurting and slowing the enemies in it for a long time.',
@@ -174,7 +174,7 @@ const TEXT: Readonly<Record<string, ChampionAbilityText>> = {
       SPACE: { name: 'Drift', text: 'Drifts a short way and gains a burst of speed.' },
       Q: {
         name: 'Gravity Well',
-        text: 'Launches a slow orb that hurts the enemy it hits and, where it ends, leaves a well that hurts and slows.',
+        text: 'Launches a slow orb that hurts the enemy it hits, or, if it hits no one, leaves a well where it ends that hurts and slows.',
       },
       E: { name: 'Comet', text: 'Fires a comet that hurts the enemy it hits and knocks them back.' },
       R: { name: 'Eclipse', text: 'Shields herself and blasts every enemy close by away from her.' },
@@ -185,7 +185,7 @@ const TEXT: Readonly<Record<string, ChampionAbilityText>> = {
     },
     ex: {
       M2: 'A wider star that also stuns the enemies it hits.',
-      E: 'Where the comet ends it bursts, hurting the enemies around it.',
+      E: 'If the comet hits no one, it bursts where it ends, hurting the enemies around it.',
     },
   },
 };

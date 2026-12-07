@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SLOTS } from '@claudeline/sim';
-import type { KitDef, Slot } from '@claudeline/sim';
+import type { AbilityEffect, AbilitySpec, KitDef, Slot } from '@claudeline/sim';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import durnhalJson from '../../../data/kits/durnhal.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
@@ -112,6 +112,81 @@ describe('the ability table', () => {
     const docs = docNames();
     expect(Object.keys(docs).sort()).toEqual([...ROSTER_IDS].sort());
     for (const id of ROSTER_IDS) expect(Object.keys(docs[id] ?? {}).sort(), id).toEqual([...SLOTS].sort());
+  });
+});
+
+/** The text of a base slot or of an EX variant, with the ability of the kit it describes. */
+interface Described {
+  label: string;
+  text: string;
+  spec: AbilitySpec;
+}
+
+/** Every ability sentence of the table next to the kit ability it is about: 63 slots and 18 EX variants. */
+function described(): Described[] {
+  const all: Described[] = [];
+  for (const id of ROSTER_IDS) {
+    const kit = KITS[id] as KitDef;
+    const entry = ABILITY_TEXT[id] as ChampionAbilityText;
+    for (const slot of SLOTS) {
+      all.push({ label: `${id} ${slot}`, text: entry.slots[slot].text, spec: kit.slots[slot] });
+      const ex = kit.slots[slot].ex;
+      const exText = entry.ex[slot];
+      if (ex !== undefined && exText !== undefined) all.push({ label: `${id} ${slot} EX`, text: exText, spec: ex });
+    }
+  }
+  return all;
+}
+
+/** The effects of an ability with what a dash fires where it ends, which is part of the same cast. */
+function flat(spec: AbilitySpec): AbilityEffect[] {
+  return spec.effects.flatMap((effect) => (effect.type === 'dash' ? [effect, ...effect.then] : [effect]));
+}
+
+describe('the sentences against the kit data and the sim rules', () => {
+  it('reads 81 abilities, so the checks below cannot pass on an empty list', () => {
+    expect(described()).toHaveLength(81);
+  });
+
+  it('says every enemy, never everyone, since no area of any kit targets both teams', () => {
+    const targetsAll = described().filter(({ spec }) =>
+      flat(spec).some((e) => (e.type === 'area' && e.targets === 'all') || (e.type === 'projectile' && e.endArea?.targets === 'all')),
+    );
+    expect(targetsAll).toEqual([]);
+    for (const { label, text } of described()) expect(text, label).not.toMatch(/\beveryone\b/i);
+  });
+
+  it('says a projectile that has an end area leaves it only when it hits no one, as projectile.ts does', () => {
+    const withEndArea = described().filter(({ spec }) =>
+      flat(spec).some((e) => e.type === 'projectile' && e.endArea !== undefined),
+    );
+    expect(withEndArea.map((d) => d.label).sort()).toEqual(['ysmeer E EX', 'ysmeer Q']);
+    for (const { label, text } of withEndArea) expect(text, label).toMatch(/hits no one/);
+  });
+
+  it('says the first ally for a projectile that heals and does not pierce, and never every ally', () => {
+    const healers = described().filter(({ spec }) =>
+      flat(spec).some((e) => e.type === 'projectile' && e.effects.length === 0 && !e.pierce),
+    );
+    expect(healers.map((d) => d.label).sort()).toEqual(['lumeth M2', 'lumeth M2 EX']);
+    const base = healers.find((d) => d.label === 'lumeth M2') as Described;
+    expect(base.text).toMatch(/first ally/);
+    expect(base.text).not.toMatch(/every ally/);
+  });
+
+  it('says pierces for exactly the abilities whose projectile pierces', () => {
+    for (const { label, text, spec } of described()) {
+      const pierces = flat(spec).some((e) => e.type === 'projectile' && e.pierce);
+      expect(/\bpierces?\b/.test(text), label).toBe(pierces);
+    }
+  });
+
+  it('does not say around her or around him for an area that stays where it was placed for longer than a tick', () => {
+    const lasting = described().filter(({ spec }) =>
+      flat(spec).some((e) => e.type === 'area' && e.placement.type === 'self' && e.durationTicks > 1),
+    );
+    expect(lasting.map((d) => d.label).sort()).toEqual(['ondrel Q', 'ondrel R', 'ondrel SPACE']);
+    for (const { label, text } of lasting) expect(text, label).not.toMatch(/around (her|him)\b/);
   });
 });
 
