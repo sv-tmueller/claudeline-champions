@@ -133,20 +133,20 @@ const TEXT: Readonly<Record<string, ChampionAbilityText>> = {
   },
   durnhal: {
     slots: {
-      M1: { name: 'Warhammer', text: 'Swings the hammer in a wide arc, wounding the enemies it hits so they heal less.' },
-      M2: { name: 'Sundering Blow', text: 'Smashes the ground ahead of him, hurting and wounding every enemy in the circle.' },
-      SPACE: { name: 'Bulwark Charge', text: 'Charges forward a short way and shoves back the enemies where he stops.' },
-      Q: { name: 'Grounding Slam', text: 'Slams the ground around him, hurting and rooting nearby enemies.' },
-      E: { name: 'Breaker Throw', text: 'Throws his hammer, which hurts, wounds and slows the first enemy it hits.' },
-      R: { name: 'Aegis Line', text: 'Raises a shield over every ally close by, himself included.' },
+      M1: { name: 'Warhammer', text: 'Swings the hammer in a wide arc and wounds the enemies it hits.' },
+      M2: { name: 'Sundering Blow', text: 'Smashes the ground ahead, hurting and wounding every enemy there.' },
+      SPACE: { name: 'Bulwark Charge', text: 'Charges forward and shoves back the enemies where he stops.' },
+      Q: { name: 'Grounding Slam', text: 'Slams the ground around him, hurting and rooting enemies.' },
+      E: { name: 'Breaker Throw', text: 'Throws his hammer, which hurts, wounds and slows its target.' },
+      R: { name: 'Aegis Line', text: 'Shields every ally close by, himself included.' },
       F: {
         name: 'Last Bastion',
-        text: 'Slams the ground around him, hurting, wounding and slowing nearby enemies while he gains a strong shield.',
+        text: 'Slams the ground around him, hurting, wounding and slowing enemies, and shields himself.',
       },
     },
     ex: {
-      M2: 'Hits harder and leaves more wounds on every enemy it hits.',
-      E: 'Hits harder and leaves more wounds on the enemy it hits.',
+      M2: 'Hits harder and leaves more wounds.',
+      E: 'Hits harder and leaves more wounds.',
     },
   },
   wrenna: {
