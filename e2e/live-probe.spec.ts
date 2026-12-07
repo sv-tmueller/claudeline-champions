@@ -11,9 +11,10 @@ import {
   startSampling,
   stopSampling,
 } from './heap-probe';
-import { DEFAULT_MATCH, orFail, watchProblems } from './support';
+import { orFail, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
-// The second heap-probe scene: the default match, entered on `DEFAULT_MATCH` (a
+// The second heap-probe scene: the default match, entered on `WHOLE_ARENA_MATCH`
+// (`DEFAULT_MATCH` at zoom 1, which the facing reads below map pixels for; a
 // bare `/` opens the select) at time scale 1, where the hooks and the HUD change
 // in every window (the position and facing of the human on every tick,
 // projectiles, hits and bars as the bots fight). The first scene, combat.spec.ts,
@@ -252,7 +253,7 @@ test('the live match: the writes of a changing match allocate under the limit', 
     await page.clock.install({ time: 0 });
     await page.clock.pauseAt(PAUSE_AT_MS);
     await page.setViewportSize(PROBE_VIEWPORT);
-    await page.goto(DEFAULT_MATCH);
+    await page.goto(WHOLE_ARENA_MATCH);
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     const cdp = await openProbe(page);
     // M1 is held to the end.

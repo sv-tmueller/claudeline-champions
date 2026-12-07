@@ -46,7 +46,7 @@ async function waitForTick(page: Page, tick: number, failed: Problems['failed'])
  * The warmup locks every champion, so the walks start with the round.
  */
 async function openMatch(page: Page, failed: Problems['failed']): Promise<Sim> {
-  await page.goto('/?scene=sandbox');
+  await page.goto('/?scene=sandbox&zoom=1');
   await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
   await waitForPhase(page, 'round', failed);
   const start = await readSim(page);

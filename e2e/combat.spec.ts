@@ -114,6 +114,8 @@ const WINDOWS_PER_FLIGHT = 6;
 // change the bad mode of the heap probe (decision 9 of batch #32: 4 and 8
 // volleys read alike), so the warm-up is the short one, 12 s less on the runner.
 const WARM_UP_VOLLEYS = 4;
+// Wheel steps of 0.1 from zoom 1 to the start zoom 0.4 (packages/client/src/camera.ts, START_ZOOM).
+const PROBE_ZOOM_STEPS = 6;
 // Five windows measured right after the volley, with no settle window: 150 ticks, all
 // of them before the first shot ends (162). The asserted figure is the median of the
 // five (decision 12 of batch #63, from the isolation of #77, see testing.md): window 0
@@ -152,6 +154,17 @@ async function fireVolley(page: Page): Promise<void> {
 // and up, see COMBAT_ALLOCATION_LIMIT_BYTES) raises every window. The global retries
 // stay 0 in playwright.config.ts.
 
+/**
+ * The picture above is the whole arena, so the page opens at zoom 1. The probe then zooms in, by
+ * wheel steps, to the start zoom of a match (0.4): the windows run the follow update on a zoomed camera,
+ * which is the one a player has, and the camera module must still read 0 B (client.md, Camera).
+ */
+async function zoomInForTheProbe(page: Page): Promise<void> {
+  for (let step = 0; step < PROBE_ZOOM_STEPS; step++) await page.mouse.wheel(0, -100);
+  const zoom = await page.evaluate(() => document.querySelector('canvas')?.getAttribute('data-zoom'));
+  expect(zoom, 'the wheel zoomed in to the start zoom').toBe('0.4');
+}
+
 test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
@@ -163,7 +176,7 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     // others. The warmup locks the champions for 180 ticks, which run at the small
     // viewport, since a frame there costs a sixteenth of the pixels.
     await page.clock.install({ time: 0 });
-    await page.goto('/?scene=sandbox');
+    await page.goto('/?scene=sandbox&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     await page.clock.pauseAt(PAUSE_AT_MS);
     const cdp = await openProbe(page);
@@ -268,6 +281,7 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     // casts again and again and the windows cover startCast, the windup, castFired,
     // the arc and the HUD's windup and cooldown reads. No projectile or area spawns
     // in them.
+    await zoomInForTheProbe(page);
     await page.mouse.down();
     for (let volley = 0; volley < WARM_UP_VOLLEYS; volley++) {
       await fireVolley(page);

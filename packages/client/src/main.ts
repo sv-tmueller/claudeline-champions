@@ -264,7 +264,11 @@ const wroteAnim = new Int8Array(state.champions.length).fill(-1);
 // The last value written to each of these hooks, so a steady frame builds no
 // strings. Fields of an object, not `let`s: a number in a closure slot is a new
 // heap number on every store. `facing` is the key in milliradians.
-const wrote = { tick: -1, x: NaN, y: NaN, facing: NaN, round: -1, phase: '' };
+const wrote = { tick: -1, x: NaN, y: NaN, facing: NaN, round: -1, phase: '', view: -1 };
+// The two views the camera has, the index into this table is the hook's code: `data-view` reads
+// `follow` while the camera follows the local champion and `arena` while it shows the whole arena
+// (zoom 1, or she is dead).
+const VIEW_TEXTS = ['follow', 'arena'];
 
 function writeHooks(): void {
   if (state.tick !== wrote.tick) {
@@ -285,6 +289,11 @@ function writeHooks(): void {
   }
   const champion = state.champions[HUMAN_ID];
   if (!champion) return;
+  const view = champion.alive && cameraRig.zoom < 1 ? 0 : 1;
+  if (view !== wrote.view) {
+    wrote.view = view;
+    canvas.setAttribute('data-view', VIEW_TEXTS[view] as string);
+  }
   const x = Math.round(champion.x * 100);
   if (x !== wrote.x) {
     wrote.x = x;

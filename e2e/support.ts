@@ -7,6 +7,13 @@ import { expect, type Page } from '@playwright/test';
  */
 export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
 
+/**
+ * `DEFAULT_MATCH` with the camera at zoom 1 (`&zoom=1`), where the view is the whole arena, as it was
+ * before the camera followed the champion. A spec that maps pixels to ground points, or whose picture
+ * is the whole arena, enters here: the match is the same, the framing is the old fixed one.
+ */
+export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
+
 export interface Problems {
   /** Every page error and console error seen so far, for the final assertion. */
   problems: string[];
