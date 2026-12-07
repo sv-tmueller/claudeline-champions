@@ -894,6 +894,49 @@ the menu over the running match, and the menu offers Leave in place of Restart
 [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering);
 not built yet).
 
+## Ability stat rows
+
+`ability-stats.ts` turns one kit slot into display rows, with no DOM:
+`abilityStats(kit, slot, ex)` returns `{ label, value }` text rows for the slot,
+or for its EX variant (`ex` true; it throws for a slot without one). **Nothing
+reads it yet**: the kit panel and the hover tooltip are later packages, and the
+prose descriptions are another (the ability text package). Call it when a panel
+or a tooltip is built, never in a frame, since it allocates a row array and
+strings.
+
+No number is typed in the module. Every value is read from the kit data or from
+a sim constant, so the rows follow every balance change, and a row that
+disagreed with the sim would make the module useless, so `ability-stats.test.ts`
+holds the rows to the numbers of the roster docs (Hargrim's M1: 12 damage, 2.5
+m, 0.6 s cooldown, 0.15 s windup, slowed). The rows, in order:
+
+- **Cooldown and windup.** The cooldown of the slot (its EX variant shares it)
+  and the windup with its movement rule (`0.15 s, slowed`; `instant` for a windup
+  of 0). Then `Energy cost`: `EX_ENERGY_COST` on an EX variant,
+  `ULTIMATE_ENERGY_COST` on F, no row on the others.
+- **Seconds** are ticks over `TICK_RATE`, to two decimals with no trailing zeros
+  (36 ticks is `0.6 s`, 8 ticks `0.13 s`). A projectile's `Range` is its speed
+  times its lifetime over the tick rate (Rod Bolt: `13.93 m`), the reach the
+  roster docs list, not the rounded range they were tuned from.
+- **Effects**, in the order of the data. A projectile gives `Range`, `Speed`,
+  `Radius`, `Pierces`, its hit effects, the `Ally ...` rows of its `allyEffects`
+  and the `End area ...` rows of its `endArea`. An area gives `Centre`,
+  `Radius`, `Targets` (only when not enemies), `Fuse`, then, for a lingering
+  one, `Duration` and `Pulses` (`ceil(durationTicks / intervalTicks)`, as the
+  sim fires them) with its damage and heal as `... per pulse`. An arc gives
+  `Range` and `Arc` (degrees, from the cosine of the half-angle). A dash gives
+  `Dash` and then the rows of its `then` effects as `Dash end ...`. A teleport
+  gives `Teleport` (`up to` when it is not fixed). What lands on the caster at
+  the top of an ability reads `Self shield`, `Self haste`, `Self heal`. Hit
+  effects give `Damage`, `Heal`, `Shield`, `Knockback` (away from the hit, or
+  toward the caster), `Bonus energy` and one row per status with its strength and
+  duration; a damage or heal over time reads its pulse, its length and its total.
+  Both `consumeCounter` verbs give a `Spends counter` row. The rows that build
+  the counter, from `KitDef.counter`, are not part of the module.
+- **Closed by the type checker.** The `switch` statements cover every member of
+  `AbilityEffect`, `Effect`, `StatusSpec`, `AreaPlacement` and `AreaTargets` with
+  a `never` check, so a new effect type breaks the build until it has a row.
+
 ## Platform interface
 
 Steam readiness: `Platform { identity(), loadSettings(), saveSettings(),
