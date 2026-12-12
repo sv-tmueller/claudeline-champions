@@ -89,15 +89,17 @@
   min-width: calc(var(--menu-u) * 24);
 }
 
-/* The volume row: a label and the slider, as wide as the buttons of the main view. */
-#menu [data-part='volume'] {
+/* The volume and default-zoom rows: a label and the slider, as wide as the buttons of the main view. */
+#menu [data-part='volume'],
+#menu [data-part='zoom'] {
   display: flex;
   align-items: center;
   gap: calc(var(--menu-u) * 1.5);
   width: calc(var(--menu-u) * 24);
 }
 
-#menu [data-part='volume'] input {
+#menu [data-part='volume'] input,
+#menu [data-part='zoom'] input {
   flex: 1;
   min-width: 0;
   accent-color: var(--menu-text);

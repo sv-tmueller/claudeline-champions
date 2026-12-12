@@ -175,15 +175,16 @@ export function zoomAfterWheel(zoom: number, deltaY: number): number {
 const PLAIN_DECIMAL = /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
 
 /**
- * The start zoom of the address: `?zoom=<0 to 1>`. A value that is not a plain decimal in
- * that range reads as `START_ZOOM`, as the dev launch reads its own parameter. The e2e specs
- * that map pixels to ground points pass `zoom=1`, where the view is the whole arena.
+ * The start zoom of a match: `?zoom=<0 to 1>` when the address has one, else `stored`, the default zoom
+ * of the settings (`START_ZOOM` when none is given). A value that is not a plain decimal in that range
+ * reads as absent, as the dev launch reads its own parameter. The e2e specs that map pixels to ground
+ * points pass `zoom=1`, where the view is the whole arena, whatever is stored.
  */
-export function parseZoom(search: string): number {
+export function parseZoom(search: string, stored: number = START_ZOOM): number {
   const asked = new URLSearchParams(search).get('zoom') ?? '';
-  if (!PLAIN_DECIMAL.test(asked)) return START_ZOOM;
+  if (!PLAIN_DECIMAL.test(asked)) return stored;
   const zoom = Number(asked);
-  return zoom <= 1 ? zoom : START_ZOOM;
+  return zoom <= 1 ? zoom : stored;
 }
 
 /** The canvas's client rect, copied once per resize into fields, so a frame reads numbers and makes no DOMRect. */

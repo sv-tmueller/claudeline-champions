@@ -18,6 +18,8 @@ export interface MenuHandles {
   mute: HudElement;
   /** The volume slider of the main view: its `value` is the volume, written from the stored one when the menu is built. */
   volume: HudElement & { value: string };
+  /** The default-zoom slider of the main view: its `value` is the stored zoom, written when the menu is built. */
+  zoom: HudElement & { value: string };
 }
 
 /** What the page does for the menu. The menu holds no renderer, clock or location itself. */
@@ -45,8 +47,8 @@ export class Menu {
   private open = false;
   private current: MenuView = 'main';
   private activeCapture: Action | undefined;
-  // Whether the slider moved since the last save: the store is written on release, not on every step.
-  private volumeUnsaved = false;
+  // Whether a slider moved since the last save: the store is written on release, not on every step.
+  private slidersUnsaved = false;
   // The text last written to each key element, so a row is written only when it changes.
   private readonly shown: Record<Action, string> = {
     up: '',
@@ -59,6 +61,8 @@ export class Menu {
     R: '',
     F: '',
     selfCast: '',
+    zoomIn: '',
+    zoomOut: '',
   };
 
   constructor(
@@ -70,9 +74,12 @@ export class Menu {
     private muted: boolean,
     /** The master volume, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
     private volume: number,
+    /** The zoom a match starts on, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
+    private zoom: number,
   ) {
     this.writeMute();
     this.handles.volume.value = String(volume);
+    this.handles.zoom.value = String(zoom);
   }
 
   get isOpen(): boolean {
@@ -107,7 +114,7 @@ export class Menu {
     if (!this.open) return;
     this.endCapture();
     this.open = false;
-    this.commitVolume();
+    this.commitSliders();
     this.handles.panel.setAttribute('data-visible', FALSE);
     this.actions.releaseInput();
     this.actions.setPaused(false);
@@ -191,13 +198,34 @@ export class Menu {
   setVolume(volume: number): void {
     if (!this.open || !(volume >= 0 && volume <= 1)) return;
     this.volume = volume;
-    this.volumeUnsaved = true;
+    this.slidersUnsaved = true;
     this.platform.sound.setVolume(volume);
   }
 
-  /** The slider released (its `change` event), or the menu closing: saves a volume that moved and is not saved yet. */
+  /** The volume slider released (its `change` event), or the menu closing: saves a slider that moved and is not saved yet. */
   commitVolume(): void {
-    if (this.volumeUnsaved) this.save();
+    this.commitSliders();
+  }
+
+  /**
+   * The default-zoom slider moving (its `input` event): keeps the zoom for the next save, which `commitZoom`
+   * makes on release. The session's zoom is not touched: the stored one is what the next match starts on.
+   * Ignores a value that is not a number from 0 to 1, and does nothing while the menu is closed.
+   */
+  setZoom(zoom: number): void {
+    if (!this.open || !(zoom >= 0 && zoom <= 1)) return;
+    this.zoom = zoom;
+    this.slidersUnsaved = true;
+  }
+
+  /** The zoom slider released (its `change` event): saves a slider that moved and is not saved yet. */
+  commitZoom(): void {
+    this.commitSliders();
+  }
+
+  // One save carries every field, so a release of either slider writes what both moved.
+  private commitSliders(): void {
+    if (this.slidersUnsaved) this.save();
   }
 
   /** Puts the default keys back and saves them. */
@@ -256,7 +284,13 @@ export class Menu {
   }
 
   private save(): void {
-    this.volumeUnsaved = false;
-    void this.platform.saveSettings({ version: 3, bindings: this.input.bindings, muted: this.muted, volume: this.volume });
+    this.slidersUnsaved = false;
+    void this.platform.saveSettings({
+      version: 4,
+      bindings: this.input.bindings,
+      muted: this.muted,
+      volume: this.volume,
+      zoom: this.zoom,
+    });
   }
 }

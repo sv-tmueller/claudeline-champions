@@ -1,5 +1,5 @@
 import { Button, type MoveAxis, type PlayerInput } from '@claudeline/sim';
-import { ACTIONS, DEFAULT_BINDINGS, type Bindings } from './bindings';
+import { ACTIONS, DEFAULT_BINDINGS, type Action, type Bindings } from './bindings';
 
 // Keys match on `event.code` (the physical key), so WASD works on any layout. The
 // tables below are keyed by the default code of each action, whatever it is bound
@@ -44,6 +44,13 @@ export interface InputCore {
    * releases first (`releaseAll`); the menu does on open and on close.
    */
   setBindings(bindings: Bindings): void;
+  /**
+   * What a wheel's `deltaY` would be for this key, so the zoom keys step as one wheel event does:
+   * -1 for the zoom-in key (wheel up), 1 for the zoom-out key (wheel down), else 0. Also 0 with
+   * Ctrl, Cmd or Alt held, which is the browser's own zoom. The zoom keys are presses, not held
+   * state, so `keyDown` and `keyUp` do not see them. Allocation-free.
+   */
+  zoomDelta(code: string, mods: KeyMods): number;
   /** Returns whether the caller should call preventDefault. */
   keyDown(code: string, mods: KeyMods): boolean;
   /** Clears the action the code is bound to, with or without a modifier. Returns whether to call preventDefault. */
@@ -65,10 +72,15 @@ export interface InputCore {
   toPlayerInput(aimX: number, aimY: number, self?: SelfPosition): PlayerInput;
 }
 
+// The zoom keys are presses that `zoomDelta` reads, not held state, so the translation leaves them out.
+function isZoomAction(action: Action): boolean {
+  return action === 'zoomIn' || action === 'zoomOut';
+}
+
 /** Physical code to the default code of its action, and the fixed Shift keys to themselves. */
 function translationOf(bindings: Bindings): Map<string, string> {
   const map = new Map<string, string>();
-  for (const action of ACTIONS) map.set(bindings[action], DEFAULT_BINDINGS[action]);
+  for (const action of ACTIONS) if (!isZoomAction(action)) map.set(bindings[action], DEFAULT_BINDINGS[action]);
   for (const code of FIXED_CODES) map.set(code, code);
   return map;
 }
@@ -101,6 +113,11 @@ export function createInputCore(): InputCore {
     setBindings(next) {
       bindings = next;
       translation = translationOf(next);
+    },
+    zoomDelta(code, mods) {
+      if (hasCommandModifier(mods)) return 0;
+      if (code === bindings.zoomIn) return -1;
+      return code === bindings.zoomOut ? 1 : 0;
     },
     keyDown(code, mods) {
       const action = translation.get(code);
@@ -196,4 +213,22 @@ export function bindWheel(win: EventTarget, onWheel: (deltaY: number) => boolean
   };
   win.addEventListener('wheel', listener, { passive: false });
   return () => win.removeEventListener('wheel', listener);
+}
+
+/**
+ * Listens for the zoom keys (client.md, Camera), as `bindWheel` does for the wheel. `onZoom` gets
+ * the `deltaY` a wheel would give (`InputCore.zoomDelta`) and returns whether it took the key:
+ * the browser default is then prevented. A repeat of a held key steps again, as each wheel event
+ * does. The bindings are read at the key, so a rebinding applies at once. Bound apart from
+ * `bindInput` because `main.ts` binds it after the menu exists, whose `isOpen` the handler reads.
+ * Returns a function that removes the listener.
+ */
+export function bindZoomKeys(win: EventTarget, core: InputCore, onZoom: (deltaY: number) => boolean): () => void {
+  const listener = (event: Event): void => {
+    const key = event as KeyboardEvent;
+    const delta = core.zoomDelta(key.code, key);
+    if (delta !== 0 && onZoom(delta)) event.preventDefault();
+  };
+  win.addEventListener('keydown', listener);
+  return () => win.removeEventListener('keydown', listener);
 }
