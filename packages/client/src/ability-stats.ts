@@ -167,7 +167,7 @@ function areaBodyRows(
   // The pulses of rules 2.7: one at the first pulse tick, then one every interval within the duration.
   const pulses = Math.ceil(area.durationTicks / area.intervalTicks);
   const rows: AbilityStatRow[] = [row(prefix, 'Radius', meters(area.radius))];
-  if (area.targets !== 'enemies') rows.push(row(prefix, 'Targets', targetsText(area.targets)));
+  rows.push(row(prefix, 'Targets', targetsText(area.targets)));
   if (area.fuseTicks !== undefined) rows.push(row(prefix, 'Fuse', seconds(area.fuseTicks)));
   if (area.durationTicks > 1) rows.push(row(prefix, 'Duration', seconds(area.durationTicks)));
   if (pulses > 1) rows.push(row(prefix, 'Pulses', `${String(pulses)} every ${seconds(area.intervalTicks)}`));

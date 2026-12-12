@@ -1022,7 +1022,8 @@ m, 0.6 s cooldown, 0.15 s windup, slowed). The rows, in order:
 - **Effects**, in the order of the data. A projectile gives `Range`, `Speed`,
   `Radius`, `Pierces`, its hit effects, the `Ally ...` rows of its `allyEffects`
   and the `End area ...` rows of its `endArea`. An area gives `Centre`,
-  `Radius`, `Targets` (only when not enemies), `Fuse`, then, for a lingering
+  `Radius`, `Targets` (every area, enemies included, so a second area of the same
+  ability says who it hits), `Fuse`, then, for a lingering
   one, `Duration` and `Pulses` (`ceil(durationTicks / intervalTicks)`, as the
   sim fires them) with its damage and heal as `... per pulse`. An arc gives
   `Range` and `Arc` (degrees, from the cosine of the half-angle). A dash gives
