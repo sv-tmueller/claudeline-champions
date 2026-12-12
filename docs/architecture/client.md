@@ -228,7 +228,7 @@ roster entry is not on it until the client registers it (batch #147 decision 3,
 part 3). The roster is frozen at nine (roadmap, 2026-11-13), so the champion row of the select, the result
 panel and the menu is one line of nine, the final case: the entries take 0.8u of horizontal
 padding (1.2u for the arena, team and difficulty entries) and the row a gap of 1.0u (1.5u), in
-`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 633 px (690 px with
+`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 647 px (704 px with
 the longest kit panel, see Pre-match select) with a
 row of 1114 px, the result panel 1208 x 679 (a row of 1106 px) and the menu's select 1208 x 666 (the same row), so the panels keep their
 heights (a 3x3 grid would have added at least 104 px to panels with 56 and 40 px to spare, as they were
@@ -672,6 +672,34 @@ eighth, under the same root.
   border by the last of the slot rules in `hud.css`; `data-blocked` stays the
   energy gate alone. The energy marks and the ultimate cost are the sim's
   `EX_ENERGY_COST`, `ULTIMATE_ENERGY_COST` and `MAX_ENERGY`.
+- Ability names and tooltips (`hud-tooltip.ts`). Each box sits in a
+  `data-part="cell"` with the ability's name under it (`data-part="ability-name"`),
+  cut with an ellipsis at the cell, so no name changes the width of the row; the
+  cell is a little wider than the box to give a name room. `tooltipModels(kits,
+  id)` builds the seven models once at match start for the local champion: the
+  key, name and description of `kitPanelLines`, the rows of `abilityStats` (never
+  a copy) and, on the two slots of the kit's `ex`, the EX line (`Shift + <key>`,
+  the sim's `EX_ENERGY_COST` and the EX text). `buildHud` turns each model into a
+  hidden `data-tooltip="<key label>"` under `#hud` (not a `data-hud` element) with
+  `tip-head` (`tip-name`, `tip-key`), `tip-text`, `tip-rows` (a `tip-label` and a
+  `tip-value` per row) and `tip-ex`. All seven sit in one place, right of the row
+  of boxes and on its bottom line, growing upward, so none covers the champion in
+  the middle of the screen. A champion with no kit or no text has no names and no
+  tooltips.
+  The HUD stays `pointer-events: none`, so a click or right click over a box
+  reaches the canvas and casts. The hover is therefore a hit test, not a `:hover`:
+  `HudTooltips` compares the pointer of `InputCore.pointer` with the rectangle of
+  each box. `measure()` reads the rectangles (`getBoundingClientRect`) and runs
+  from `resize()` in `main.ts`, which also runs at startup, so a window change
+  moves them with the HUD; `update(pointer)` runs once per frame, after `draw`,
+  reads no rectangle, and stops at one compare while the pointer is the same
+  object as at the last update (a move makes a new one). Only a change of the
+  hovered box writes, `data-visible` true on one tooltip and false on the old one
+  through `setAttribute`, so a steady frame allocates nothing; `hud-tooltip.ts` is
+  in `COMBAT_CODE` of the heap probe. The Escape menu stops the animation loop, so
+  no frame would hide a tooltip: `setPaused(true)` calls `hide()`, and the first
+  frame after Resume shows it again if the pointer still rests over a box.
+  `e2e/tooltip.spec.ts` covers it, with `tooltip.png`.
 - Round score and timer: a `RoundView` read from `state.match`. The score is
   `score.A : score.B` with "first to N" from `match.roundsToWin` at startup. In
   the warmup the timer shows 1:30, since the round clock has not started. In a
@@ -783,7 +811,7 @@ panel has no `data-champion` hook, which belongs to the row's entries, but `data
 flows its abilities in four CSS columns, each ability one block that is never split: the key label (`M1` ...
 `F`, and `Shift + M2` for an EX line) and the name on one line, the sentence under them and, under that, the
 stat rows of the ability as a wrapping line of label and value pairs (`contain: inline-size`, so a long row
-never widens the panel). The select panel is 633 px tall at Hargrim and 690 px at most (Ondrel), over the
+never widens the panel). The select panel is 647 px tall at Hargrim and 704 px at most (Ondrel), over the
 nine kits, inside the 720 px of the viewport; `e2e/select.spec.ts` picks each of the nine and measures it,
 so a longer sentence or a longer row set that pushes a kit out of the viewport fails there. Its title,
 gaps, Start button and padding are tighter than before the stat rows (`select.css`), which is what the rows
@@ -1005,9 +1033,10 @@ them); an unknown id has no lines, and a champion with no kit file in `kits` has
 `data-part="ability"` per line (`data-kit-slot`, which is not `data-slot`, the HUD boxes' hook that the e2e specs read over the whole page, and
 `data-ex`) with `key` and a `body` of `name`, `text` and
 `stats`, one `stat` (`label` and `value`) per row, and no title, state or listener. It takes the root, the
-id and the kits, so the Escape menu, the line under the HUD boxes and the hover tooltip build the same
-panel; today the pre-match select builds it once per pick and the Escape menu once at startup, never in a
-frame (like the select, outside the counted heap code). The panel adds no number of its own: the text has
+id and the kits, so the select and the Escape menu build the same panel: the pre-match select builds it
+once per pick and the Escape menu once at startup, never in a frame (like the select, outside the counted
+heap code). The names under the HUD boxes and the hover tooltip read the same table and `kitPanelLines`
+(see HUD), not the DOM builder. The panel adds no number of its own: the text has
 no digit (above) and every number is in a row. `kit-panel.test.ts` compares the rows of each line of the
 nine champions with `abilityStats` for the same kit, and the e2e specs (`expectKitRows` in `support.ts`) do the
 same for the panel in the page.
@@ -1017,9 +1046,9 @@ same for the panel in the page.
 `ability-stats.ts` turns one kit slot into display rows, with no DOM:
 `abilityStats(kit, slot, ex)` returns `{ label, value }` text rows for the slot,
 or for its EX variant (`ex` true; it throws for a slot without one). The kit
-panel reads it (`kitPanelLines`, see Ability text), and the hover tooltip will. Call
-it when a panel or a tooltip is built, never in a frame, since it allocates a row
-array and strings.
+panel reads it (`kitPanelLines`, see Ability text) and so does the hover tooltip
+of the HUD boxes (`tooltipModels`, see HUD). Call it when a panel or a tooltip is
+built, never in a frame, since it allocates a row array and strings.
 
 No number is typed in the module. Every value is read from the kit data or from
 a sim constant, so the rows follow every balance change, and a row that
@@ -1038,7 +1067,8 @@ m, 0.6 s cooldown, 0.15 s windup, slowed). The rows, in order:
 - **Effects**, in the order of the data. A projectile gives `Range`, `Speed`,
   `Radius`, `Pierces`, its hit effects, the `Ally ...` rows of its `allyEffects`
   and the `End area ...` rows of its `endArea`. An area gives `Centre`,
-  `Radius`, `Targets` (only when not enemies), `Fuse`, then, for a lingering
+  `Radius`, `Targets` (every area, enemies included, so a second area of the same
+  ability says who it hits), `Fuse`, then, for a lingering
   one, `Duration` and `Pulses` (`ceil(durationTicks / intervalTicks)`, as the
   sim fires them) with its damage and heal as `... per pulse`. An arc gives
   `Range` and `Arc` (degrees, from the cosine of the half-angle). A dash gives
@@ -1070,9 +1100,10 @@ browser one. `Settings` is `{ version: 3, bindings, muted, volume }`, `volume` a
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
-written only on a rebind, a reset, a mute toggle or the release of the volume
-slider, and `main.ts` awaits `loadSettings` and applies the bindings, the mute
-and the volume before it binds the input.
+written only on a rebind, a reset, a mute toggle, the release of the volume
+slider or the menu closing after a slider move that was not released, and
+`main.ts` awaits `loadSettings` and applies the bindings, the mute and the
+volume before it binds the input.
 `readSettings` reads the defaults, whole (`muted: false`, `volume: 1`), when the
 stored text is unusable, since a per-field merge could create a duplicate: no
 text, bad JSON, a version other than the numbers 1, 2 and 3, a version 2 or 3

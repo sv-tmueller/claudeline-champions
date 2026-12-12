@@ -167,7 +167,7 @@ function areaBodyRows(
   // The pulses of rules 2.7: one at the first pulse tick, then one every interval within the duration.
   const pulses = Math.ceil(area.durationTicks / area.intervalTicks);
   const rows: AbilityStatRow[] = [row(prefix, 'Radius', meters(area.radius))];
-  if (area.targets !== 'enemies') rows.push(row(prefix, 'Targets', targetsText(area.targets)));
+  rows.push(row(prefix, 'Targets', targetsText(area.targets)));
   if (area.fuseTicks !== undefined) rows.push(row(prefix, 'Fuse', seconds(area.fuseTicks)));
   if (area.durationTicks > 1) rows.push(row(prefix, 'Duration', seconds(area.durationTicks)));
   if (pulses > 1) rows.push(row(prefix, 'Pulses', `${String(pulses)} every ${seconds(area.intervalTicks)}`));
@@ -254,8 +254,8 @@ function costOf(slot: Slot, ex: boolean): number | null {
  * ability does, in the order of the data. An EX variant carries the base cooldown, which it shares.
  * Throws for an EX variant the slot does not have.
  *
- * The kit panel reads it (`kit-panel.ts`), and the hover tooltip will. Call it when a panel or a
- * tooltip is built, never in a frame.
+ * The kit panel (`kit-panel.ts`) and the hover tooltip of the HUD boxes (`tooltipModels`, hud-tooltip.ts)
+ * read it. Call it when a panel or a tooltip is built, never in a frame.
  */
 export function abilityStats(kit: KitDef, slot: Slot, ex: boolean): AbilityStatRow[] {
   const spec = kit.slots[slot];

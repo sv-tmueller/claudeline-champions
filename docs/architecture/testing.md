@@ -702,7 +702,7 @@ the follow update on a zoomed camera.
   panel shows and no canvas exists; the champion row is the nine roster ids in
   order, all available, on one line inside the panel's padding, the panel inside the 1280 x
   720 viewport (`expectChampionRowFits` of `support.ts`: the select panel measures
-  1216 x 633 px with a row of 1114 px, and at most 690 px with the longest kit panel; `match-end.spec.ts` and `menu.spec.ts` call it for the
+  1216 x 647 px with a row of 1114 px, and at most 704 px with the longest kit panel; `match-end.spec.ts` and `menu.spec.ts` call it for the
   result panel, 1208 x 679 px with a row of 1106 px, and the menu's select, 1208 x 666 px with the same row;
   the helper also reads the computed gap and entry padding of the champion row against the arena row's, 1.0u
   of 1.5u and 0.8u of 1.2u, which fails when a later shared rule of the same specificity overrides them: it
@@ -866,6 +866,18 @@ the follow update on a zoomed camera.
   `follow` again in the next round. The death is the idle human's on the hard
   tier at `?timescale=10`, which the bots decide, so a match that ends with her
   dead fails by that name. The units are `camera.test.ts` and `input.test.ts`.
+- `tooltip.spec.ts`: the ability names under the HUD boxes and the hover tooltip
+  (`tooltip.png`, at 1280x720), on the default match with a paused clock. It
+  reads the names and that the row keeps its width at 320x180, then moves the
+  real mouse over each box after a resize and reads `data-visible` of the
+  tooltips (one at a time, the EX line on the two slots of Hargrim's `ex` only,
+  hidden off the boxes and while the Escape menu is open, back after it). The
+  rows are read as labels and values only: their content is the unit tests'. A
+  second test holds M1 with the left button over the M1 box and M2 with the
+  right button over the M2 box: both cast, and the `contextmenu` event of the
+  right click is prevented, which only holds if the canvas is the target, so a
+  box that took pointer events fails it (seen with `pointer-events: auto` on the
+  boxes).
 - `walk.spec.ts`: input and the camera (`walk.png`), on the dev-only sandbox
   scene `/?scene=sandbox&zoom=1`, after the round phase begins. The sandbox has one bot
   that never comes near, so the exact-position assertions do not depend on bots.
@@ -1241,7 +1253,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   in [client](client.md).
 - The counted code is the `COMBAT_CODE` pattern: the combat render modules,
   the pose and overlay helpers, the loop clock, the input sampler, the pointer
-  aim (`camera.ts`), the HUD writer and its views, the scoreboard writer
+  aim (`camera.ts`), the HUD writer and its views, the tooltip hover of the
+  ability boxes (`hud-tooltip.ts`, whose `update` runs every frame), the scoreboard writer
   (`scoreboard.ts`; its DOM module `scoreboard-dom.ts`, with the Tab listener,
   is event code and is not counted), the kill feed, the champion names, the
   result screen's writer (`result-screen.ts`), the text tables of the hooks and

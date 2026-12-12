@@ -167,18 +167,42 @@
   opacity: 1;
 }
 
-/* Cooldown icons: seven in a row above the health bar. */
+/*
+ * Cooldown icons: seven in a row above the health bar, each box in a cell with the ability's name
+ * under it. The cell is wider than the box so that a name has room, and the name is cut at the cell
+ * (below), so no name changes the width of the row.
+ */
 #hud [data-hud='cooldown-icons'] {
   left: 50%;
-  bottom: calc(var(--hud-u) * 6.8);
+  bottom: calc(var(--hud-u) * 6.6);
   transform: translateX(-50%);
   display: flex;
   gap: calc(var(--hud-u) * 0.5);
-  padding: calc(var(--hud-u) * 0.5);
+  padding: calc(var(--hud-u) * 0.5) calc(var(--hud-u) * 0.5) calc(var(--hud-u) * 0.4);
+}
+
+#hud [data-part='cell'] {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: calc(var(--hud-u) * 5.5);
+}
+
+#hud [data-part='ability-name'] {
+  display: block;
+  width: 100%;
+  margin-top: calc(var(--hud-u) * 0.25);
+  font-size: calc(var(--hud-u) * 0.85);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #hud [data-slot] {
   position: relative;
+  flex: none;
   width: calc(var(--hud-u) * 4);
   height: calc(var(--hud-u) * 4);
   background: var(--hud-track);
@@ -404,4 +428,65 @@
 #hud [data-hud='scoreboard'] [data-part='kills'],
 #hud [data-hud='scoreboard'] [data-part='deaths'] {
   text-align: right;
+}
+
+/*
+ * Ability tooltips: one per box of the local champion's kit, built hidden at match start and shown by
+ * `data-visible` while the pointer rests over its box (hud-tooltip.ts; the HUD takes no pointer events,
+ * so the hit test is the pointer against the box rectangles). All seven sit in the same place, right of
+ * the row of boxes and on its bottom line, and grow upward, so none covers the champion in the middle
+ * of the screen. A panel of its own, and the EX line in the energy colour.
+ */
+#hud [data-tooltip] {
+  position: absolute;
+  left: calc(50% + var(--hud-u) * 22.5);
+  bottom: calc(var(--hud-u) * 6.6);
+  width: calc(var(--hud-u) * 26);
+  max-height: calc(100% - var(--hud-u) * 8.6);
+  overflow: hidden;
+  padding: calc(var(--hud-u) * 0.8);
+  background: var(--hud-panel);
+  border-radius: calc(var(--hud-u) * 0.5);
+  font-size: calc(var(--hud-u) * 1.1);
+}
+
+#hud [data-tooltip][data-visible='false'] {
+  display: none;
+}
+
+#hud [data-tooltip] [data-part='tip-head'] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--hud-u) * 0.8);
+}
+
+#hud [data-tooltip] [data-part='tip-name'] {
+  font-size: calc(var(--hud-u) * 1.5);
+  font-weight: 700;
+}
+
+#hud [data-tooltip] [data-part='tip-key'] {
+  opacity: 0.7;
+}
+
+#hud [data-tooltip] [data-part='tip-text'] {
+  margin-top: calc(var(--hud-u) * 0.4);
+}
+
+#hud [data-tooltip] [data-part='tip-rows'] {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: calc(var(--hud-u) * 0.8);
+  row-gap: calc(var(--hud-u) * 0.1);
+  margin-top: calc(var(--hud-u) * 0.6);
+}
+
+#hud [data-tooltip] [data-part='tip-label'] {
+  opacity: 0.7;
+}
+
+#hud [data-tooltip] [data-part='tip-ex'] {
+  margin-top: calc(var(--hud-u) * 0.6);
+  color: var(--hud-energy);
 }

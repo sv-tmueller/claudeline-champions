@@ -283,6 +283,30 @@ describe('shield and silence (hud.css)', () => {
   });
 });
 
+describe('ability names and tooltips (hud.css)', () => {
+  const { rules } = load(SHEETS[0] as Sheet);
+
+  function value(selector: string, property: string): string | undefined {
+    return rules.find((rule) => rule.selector === selector)?.declarations.find((d) => d.property === property)?.value;
+  }
+
+  it('cuts a long name with an ellipsis on one line, so the row of boxes keeps its width', () => {
+    const name = "#hud [data-part='ability-name']";
+    expect(value(name, 'white-space')).toBe('nowrap');
+    expect(value(name, 'overflow')).toBe('hidden');
+    expect(value(name, 'text-overflow')).toBe('ellipsis');
+  });
+
+  it('draws a tooltip on a panel and hides it until it is visible', () => {
+    expect(value("#hud [data-tooltip]", 'background')).toBe('var(--hud-panel)');
+    expect(value("#hud [data-tooltip][data-visible='false']", 'display')).toBe('none');
+  });
+
+  it('draws the EX line in the energy colour, so the tooltip adds no colour', () => {
+    expect(value("#hud [data-tooltip] [data-part='tip-ex']", 'color')).toBe('var(--hud-energy)');
+  });
+});
+
 describe('scoreboard (hud.css)', () => {
   const { rules } = load(SHEETS[0] as Sheet);
 
