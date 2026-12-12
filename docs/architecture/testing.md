@@ -857,7 +857,9 @@ the follow update on a zoomed camera.
   `data-view` (`follow`, or `arena` at zoom 1 and while the champion is dead).
   It checks the start zoom, the wheel's steps (0.4, 0.5, 0.3, down to 0, up to
   1, one step for any delta) and that the view is `arena` at zoom 1, that the
-  wheel does nothing while the menu is open, that a resting pointer keeps its
+  wheel does nothing while the menu is open, that the zoom keys step the same way
+  (`=` and `-`, clamped to 0 and 1), do nothing while the menu is open and follow
+  a rebinding made in the keys view, that a resting pointer keeps its
   offset from the champion as she walks (her facing, which follows the aim,
   stays east of her for a pixel 2 m east on the close view, where a fixed
   camera would have her turn west after 2 m) and turns east on the whole arena
@@ -865,7 +867,12 @@ the follow update on a zoomed camera.
   `arena` while she is dead (bar hidden) with the session zoom kept and
   `follow` again in the next round. The death is the idle human's on the hard
   tier at `?timescale=10`, which the bots decide, so a match that ends with her
-  dead fails by that name. The units are `camera.test.ts` and `input.test.ts`.
+  dead fails by that name. Three more tests on the same launch change the zoom
+  (the wheel and a key, or the slider of the menu saved during the match), wait for
+  the next round and expect its start zoom: the stored default, the address's `zoom`
+  when it has one, or the slider's saved value. The zoom keys test waits for the
+  first round before it presses a key, since that round start resets the zoom. The
+  units are `camera.test.ts` and `input.test.ts`.
 - `tooltip.spec.ts`: the ability names under the HUD boxes and the hover tooltip
   (`tooltip.png`, at 1280x720), on the default match with a paused clock. It
   reads the names and that the row keeps its width at 320x180, then moves the
@@ -978,7 +985,7 @@ the follow update on a zoomed camera.
   the hit plays are at least `data-hits` and more than 0, and the cast plays at
   least 1. Mute from the menu: the button reads "Sound: off" and no count moves
   through the next round start. After `page.reload()` the settings hold
-  version 3 and a true `muted`, the button reads muted and the round start is
+  version 4 and a true `muted`, the button reads muted and the round start is
   silent; unmuting plays the next round start once and the round end before it.
   A volume test uses the same fake, whose master gain records its `value`: the
   gain is 0.2 at the default volume and follows `input` events of the slider at
@@ -986,7 +993,17 @@ the follow update on a zoomed camera.
   mute and a rebind save the volume with them. A new page builds the master at the
   stored volume and the slider shows it. A migration test seeds a version 2 text
   (a rebind and a true mute) before the page loads: the button reads muted, the
-  slider reads 1, the rebind shows, and the first save is version 3 with all three.
+  slider reads 1, the rebind shows, and the first save is version 4 with all three and
+  the default zoom. A second migration test seeds a version 3 text (ten actions, a
+  rebind, a true mute and a volume of 0.3): the volume slider reads 0.3, the zoom
+  slider 0.4, the keys view shows `=` and `-` on the two zoom rows, and the first save
+  carries all of it. A third seeds a text that binds `=` to another action and reads
+  the defaults whole. The default-zoom test drags the zoom slider (nothing is stored
+  and the session zoom stays), releases it (version 4 with `zoom` and the volume), and
+  closes the menu with a move that was not released (saved by the close); a new page
+  starts on the stored zoom (`data-zoom`), the slider shows it, and `zoom=1` in the
+  address overrides it with the store unchanged. The main view and the keys view,
+  with its twelve rows in two columns, lie inside the 1280 x 720 viewport.
 
 - Run them with `CI=1`. Without it Playwright reuses whatever listens on the
   port, which can be a sibling session's dev server serving other code. With

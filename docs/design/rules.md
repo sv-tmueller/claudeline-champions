@@ -323,6 +323,7 @@ Default controls `[spec]`:
 | W, A, S, D | Move. W is screen-up, which is `+y` in the sim. |
 | Mouse | Aim. The aim point is where the mouse ray hits the ground plane. |
 | Mouse wheel | Zoom. Wheel up zooms in, wheel down zooms out, one step of 0.1 per event, from 0 (close) to 1 (the whole arena). Not while the menu is open. Section 7. |
+| = and - | Zoom in and zoom out, one step of 0.1 per press, as the wheel steps. Rebindable. Not while the menu is open. Section 7. |
 | Left mouse button | M1 |
 | Right mouse button | M2 |
 | Space | Mobility |
@@ -333,7 +334,7 @@ Default controls `[spec]`:
 | Tab | Scoreboard |
 | Escape | Menu |
 
-- Rebinding arrives in milestone 5 `[spec]`. The ten keys of the movement, the slots and the self-cast can be rebound in the menu's keys view: W, A, S, D, Space, Q, E, R, F and C `[tuned]`. The mouse buttons, Shift, Tab, Escape and the debug keys stay fixed `[tuned]`. A key that another action already uses is refused, and so is a reserved key (Escape, Tab, F3, F4, Shift, Control, Alt and Meta) `[tuned]`. Reset restores the table above `[tuned]`. The bindings are saved through the platform and read back on the next launch `[tuned]`.
+- Rebinding arrives in milestone 5 `[spec]`. The twelve keys of the movement, the slots, the self-cast and the zoom can be rebound in the menu's keys view: W, A, S, D, Space, Q, E, R, F, C, = and - `[tuned]`. The mouse buttons, Shift, Tab, Escape and the debug keys stay fixed `[tuned]`. A key that another action already uses is refused, and so is a reserved key (Escape, Tab, F3, F4, Shift, Control, Alt and Meta) `[tuned]`. Reset restores the table above `[tuned]`. The bindings are saved through the platform and read back on the next launch `[tuned]`. A set saved before the zoom keys existed keeps its bindings and gains = and - for the two zoom actions, unless it already binds one of them to another action: that set reads as the defaults, whole, as any other duplicate does `[tuned]` (amended 2026-12-12 by #344).
 - Hold C to self-cast `[spec]`. Hold it and cast a slot: while C is held the aim is the champion's own position, so a projectile with ally effects lands on her at once (section 2.5). Releasing C before the cast fires returns the aim to the mouse. Shift, C and a slot self-cast the EX variant. The rule reaches every ally projectile that ships: Lumeth's Mend Bolt (M1), Soothing Surge (M2) and its EX; there is no exception. The ally effects of an area or on the caster already include her, so C changes nothing for Aegis Veil, Dawnbloom, Hargrim's haste circle or any shield or haste the champion puts on herself. Any other aimed ability cast with C lands at her feet, which is the player's choice. C sets no button bit.
 - Sound is generated in code, with no sound files and no music `[tuned]`. It
   plays a hit (a projectile that touches a champion, and a melee arc with at
@@ -374,8 +375,9 @@ Default controls `[spec]`:
 - The camera follows the local champion `[spec]` (amended 2026-12-07 by #336). There is no rotation and no free panning `[spec]`.
 - It is tilted about 55 degrees from horizontal, with a vertical field of view of 40 degrees, at every zoom `[spec]`.
 - Zoom is a number from 0 to 1. At 1 the camera is the former fixed one, placed so the whole arena fits the viewport with margin. At 0 it is 12 m from its look-at point, which is the champion's drawn position. In between, the look-at point is her position times (1 - zoom) and the distance runs linearly between the two `[spec]`.
-- A match starts at zoom 0.4 `[spec]`, about 25 m of ground across at 16:9 `[tuned]`. The address parameter `zoom` (0 to 1) sets the start zoom `[spec]`. The zoom is not saved, and there is no menu row or zoom key for it `[tuned]`.
+- A match and every round of it start at zoom 0.4 `[spec]`, about 25 m of ground across at 16:9 `[tuned]`, or at the default zoom of the settings, which is 0.4 until the player sets another `[tuned]` (amended 2026-12-12 by #344). The menu's main view has a default-zoom slider next to the volume slider, from 0 to 1, saved with the bindings, the mute and the volume when it is released and read back on the next launch `[tuned]`. It sets where the next round starts and does not move the zoom of the round that is running `[tuned]`. The address parameter `zoom` (0 to 1) overrides the start zoom of every round of that match, whatever the settings hold `[spec]`. The wheel and the zoom keys change the zoom until the next round starts, where it is the start zoom again, and nothing stores it `[tuned]`.
 - The mouse wheel steps the zoom by 0.1 per event, clamped to 0 and 1, whatever the size of the wheel's delta, and does nothing while the menu is open `[tuned]`. A wheel with Ctrl or Cmd held is the browser's own zoom `[tuned]`.
+- The zoom keys step the zoom as one wheel event does: the zoom-in key as wheel up, the zoom-out key as wheel down, clamped to 0 and 1, and nothing while the menu is open `[tuned]`. They are = and - until rebound (section 6). With Ctrl or Cmd held the key is the browser's own zoom, and with Alt held it is ignored `[tuned]`. A key held down repeats its step as the system repeats the key `[tuned]`.
 - While the local champion is dead the view is the whole arena `[spec]`, and the zoom is back from the round that revives her `[tuned]`.
 - The pointer aim is the ground under the pointer for the camera of that frame `[spec]`.
 - Rendering uses resolution-independent camera framing and a device-pixel-ratio aware canvas, so it scales from a browser tab to a fullscreen 4K window `[spec]`.

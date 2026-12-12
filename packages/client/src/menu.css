@@ -89,15 +89,25 @@
   min-width: calc(var(--menu-u) * 24);
 }
 
-/* The volume row: a label and the slider, as wide as the buttons of the main view. */
-#menu [data-part='volume'] {
+/* The volume and default-zoom rows: a label and the slider, as wide as the buttons of the main view. */
+#menu [data-part='volume'],
+#menu [data-part='zoom'] {
   display: flex;
   align-items: center;
   gap: calc(var(--menu-u) * 1.5);
   width: calc(var(--menu-u) * 24);
 }
 
-#menu [data-part='volume'] input {
+/* The labels share a width, so the two sliders start and end at the same place. */
+#menu [data-part='volume'] label,
+#menu [data-part='zoom'] label {
+  flex: none;
+  width: calc(var(--menu-u) * 12.5);
+  text-align: left;
+}
+
+#menu [data-part='volume'] input,
+#menu [data-part='zoom'] input {
   flex: 1;
   min-width: 0;
   accent-color: var(--menu-text);
@@ -144,10 +154,16 @@
   border-width: calc(var(--menu-u) * 0.4);
 }
 
+/*
+ * The binding rows run down two columns of six (#344): twelve rows in one column are 900 px tall at
+ * 1280 x 720 and push the title and the Back button out of the viewport.
+ */
 #menu [data-part='bindings'] {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--menu-u) * 0.6);
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(6, auto);
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--menu-u) * 0.6) calc(var(--menu-u) * 4);
   width: 100%;
 }
 

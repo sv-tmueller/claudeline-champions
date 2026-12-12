@@ -60,9 +60,9 @@ leave it stale. The mapping itself is unchanged, and `camera.test.ts` keeps
 the two functions it replaced as an oracle, compared to the new path with
 `Object.is` over a grid of canvases and pointers.
 
-Keys match on `event.code`, and the ten movement, slot and self-cast actions
-can be rebound: `bindings.ts` (pure) holds `Action` (up, left, down, right,
-SPACE, Q, E, R, F, selfCast), `DEFAULT_BINDINGS` (the table of rules.md section 6), `rebind`
+Keys match on `event.code`, and the twelve movement, slot, self-cast and zoom
+actions can be rebound: `bindings.ts` (pure) holds `Action` (up, left, down,
+right, SPACE, Q, E, R, F, selfCast, zoomIn, zoomOut), `DEFAULT_BINDINGS` (the table of rules.md section 6), `rebind`
 (refuses a code another action holds, `duplicate`, and a reserved code,
 `reserved`: Escape, Tab, F3, F4, both Shift keys, Control, Alt, Meta and the
 empty code of a key the browser cannot identify) and `keyLabel`. The mouse
@@ -70,8 +70,19 @@ buttons and Shift stay fixed: Shift modifies any slot and is two physical keys
 for one bit. `InputCore` has a `bindings` getter and `setBindings`, and
 translates the physical code of an event into the default code of its action
 before it joins `held`, so `toPlayerInput` and its tables are the same whatever
-the bindings. A key held across a rebinding is cleared by the `releaseAll` the
-menu runs on close. Escape opens the menu (see Menu and keybinding).
+the bindings, except the two zoom actions (#344), which are presses and stay
+out of the translation (see Camera). A key held across a rebinding is cleared by
+the `releaseAll` the menu runs on close. Escape opens the menu (see Menu and
+keybinding).
+
+`parseBindings` requires the ten actions before the zoom keys, as #162 decided for
+the self-cast key, and fills `zoomIn` and `zoomOut` with `Equal` and `Minus` when a
+stored set lacks them, so a version 1, 2 or 3 store keeps its bindings. The fill
+runs after every stored code is read: when a stored action already holds `Equal`
+or `Minus`, the set reads as undefined, so the settings read the defaults whole,
+as any other duplicate does (the rule that the preview design, section 6, "Fill,
+with a collision rule", recommends for its own new key). `keyLabel` shows `=` and
+`-` for the two codes.
 
 The held self-cast key is the action `selfCast`, default `KeyC` (rules.md
 section 6, design spec section 7.1 of roster-v3). It sets no button bit:
@@ -325,18 +336,38 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
 - At zoom 1 the camera, its matrices and so the pointer aim are `fitCamera`'s,
   to the last bit (`camera.test.ts` compares them with `Object.is`, and keeps the
   old aim functions as the oracle above it).
-- A match starts at `START_ZOOM` 0.4, about 25 m of ground across at 16:9. The
-  address parameter `zoom` (0 to 1, a plain decimal; anything else reads as the
-  start zoom) sets it, and the e2e specs that map pixels to ground points
-  launch with `zoom=1`. The zoom is the session's: nothing stores it, there is
-  no menu row and no zoom key.
+- A match and every round of it start on the default zoom of the settings
+  (`Settings.zoom`, `START_ZOOM` 0.4 until the player sets another: about 25 m
+  of ground across at 16:9). The address parameter `zoom` (0 to 1, a plain
+  decimal; anything else reads as absent, so the stored zoom stands) overrides
+  it for that match (`parseZoom(search, stored)`), and the e2e specs that map
+  pixels to ground points launch with `zoom=1`. `main.ts` loads the settings
+  before it makes the `CameraRig`, so the rig starts on the right zoom, and the
+  sim's `roundStarted` event sets it again at every round start: `CombatFeedback`
+  calls a hook that `main.ts` gives it, which writes `cameraRig.zoom` (the
+  address zoom parsed once at startup, else `Menu.defaultZoom`, the stored zoom
+  or the slider's last save) and `data-zoom`. That runs once per round and not in
+  a frame, and the wheel and the zoom keys change the zoom only until the next
+  round starts. Only the menu's default-zoom row stores one (see Menu and
+  keybinding), and it sets where the next round starts, not the running one.
 - The wheel steps the zoom by `ZOOM_STEP` (0.1) per event, whatever the size of
   the delta (`zoomAfterWheel`): wheel up zooms in, wheel down zooms out, clamped
   to 0 and 1 and rounded to hundredths, so ten steps from 0 land on exactly 1.
   `bindWheel` in `input.ts` skips a wheel with Ctrl or Cmd held (the browser's
   zoom and the trackpad pinch), and `main.ts` ignores it while the menu is open.
-  The canvas carries the zoom as `data-zoom`, written by the wheel handler and
-  not per frame, and the camera's mode as `data-view`: `follow`, or `arena` at
+  The zoom keys (`zoomIn` and `zoomOut`, `=` and `-` until rebound) step it the
+  same way: `InputCore.zoomDelta(code, mods)` gives the `deltaY` a wheel would
+  (-1 for zoom in, 1 for zoom out, 0 for any other key and for a key with Ctrl,
+  Cmd or Alt held), and `bindZoomKeys` in `input.ts` hands it to the same
+  `stepZoom` handler of `main.ts` as the wheel, which ignores it while the menu
+  is open and prevents the browser default when it takes the key. The zoom
+  actions are presses, not held state, so the core's translation table leaves
+  them out: `keyDown` does not see them, `held` never holds them, and the
+  handler allocates nothing (a string compare of the code against the two bound
+  codes). A key held
+  down steps again with each repeat the system sends, as each wheel event does.
+  The canvas carries the zoom as `data-zoom`, written by the wheel and key
+  handler and not per frame, and the camera's mode as `data-view`: `follow`, or `arena` at
   zoom 1 and while she is dead. `writeHooks` writes it on a change, from a
   table of two texts.
 - While the local champion is dead the view is the whole arena (the zoom is 1
@@ -753,7 +784,8 @@ ring (`RING_SOURCE_ID`) counts a death and no kill. They are match totals and
 never reset: a page is one match, and Restart reloads it. The constructor of
 `CombatFeedback` has an optional sixth parameter since #224, the `OrbView`
 (a feedback built without one, as most tests do, writes the feed and skips the
-view).
+view) and an optional seventh, a round-start hook that `roundStarted` calls once
+(#344: `main.ts` sets the camera's start zoom in it, see Camera).
 
 `Scoreboard.update` (`scoreboard.ts`, in the heap probe's counted code) runs
 once per stepping frame after `Hud.update`, and once at startup. It writes
@@ -818,7 +850,7 @@ gaps, Start button and padding are tighter than before the stat rows (`select.cs
 cost in height.
 
 The last choice is not stored: the settings stay
-`{ version: 3, bindings, muted, volume }` and the select opens on the defaults on every
+`{ version: 4, bindings, muted, volume, zoom }` and the select opens on the defaults on every
 visit. A stored choice added later may only pre-fill the select, never skip it
 or override the address, and needs a later version with a migration. The online
 design's lobby follows this screen (section 9), which is why it is built in the
@@ -953,7 +985,7 @@ the key of a capture) and a plain DOM click on each button.
   follows a link and reloads.
 - **Views.** The panel carries `data-visible` and `data-view` (`main`, `select`, `keys`
   or `kit`), the sections are `data-section`, and the buttons carry `data-action`
-  (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `volume`, `back`, `reset`). The panel
+  (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `volume`, `zoom`, `back`, `reset`). The panel
   always opens on the main view.
 - **Kit view.** The Kit button of the main view shows the kit of the local champion: a title
   (`data-part="kit-title"`, `<name>: kit`) over the kit panel (`buildKitPanel` for `launch.champion`,
@@ -969,9 +1001,9 @@ the key of a capture) and a plain DOM click on each button.
   writes from the stored mute, since the DOM is built before the settings load.
   `toggleMute()` works only while the menu is open: it flips the mute, calls
   `platform.sound.setMuted`, rewrites the button and saves once, with the
-  current bindings and volume. Every save carries `bindings`, `muted` and
-  `volume`, so a rebind after a mute keeps the mute and a rebind after the slider
-  keeps the volume.
+  current bindings, volume and zoom. Every save carries `bindings`, `muted`,
+  `volume` and `zoom`, so a rebind after a mute keeps the mute and a rebind after
+  a slider keeps the slider's value.
 - **Volume.** Under the mute button the main view has a row (`data-part="volume"`)
   with a label and a range input, `data-action="volume"`, from 0 to 1 in steps of
   0.01. The `Menu` constructor writes the slider's `value` from the stored volume
@@ -986,9 +1018,25 @@ the key of a capture) and a plain DOM click on each button.
   is silent at any volume, and the unmute returns to the slider's volume. A
   value that is not a number from 0 to 1 is ignored, and both methods do
   nothing while the menu is closed.
+- **Default zoom.** Under the volume row the main view has a row
+  (`data-part="zoom"`, the label "Default zoom") with a range input,
+  `data-action="zoom"`, from 0 to 1 in steps of 0.01, built as the volume's is.
+  The `Menu` constructor writes its `value` from the stored zoom, and `bindMenu`
+  connects `input` to `Menu.setZoom` and `change` to `Menu.commitZoom`. `setZoom`
+  keeps the value for the next save and tells nobody: the session's zoom (the
+  `CameraRig`) is not moved, since the stored zoom is where the next round
+  starts (`Menu.defaultZoom` reads it), and the loop is stopped while the menu is open anyway. `commitZoom`,
+  the release, saves once if a slider moved since the last save; one flag covers
+  both sliders, since a save carries both, and closing the menu commits a move
+  that was not released. A value that is not a number from 0 to 1 is ignored,
+  and both methods do nothing while the menu is closed.
 - **Keys view.** One row per action (`data-binding=<action>`, `data-part="key"`
-  and a `data-rebind` button) built at startup and written only when its text
-  changes. A click on a rebind button waits for the next key (`data-capturing` on
+  and a `data-rebind` button, twelve rows with the two zoom actions, "Zoom in" and
+  "Zoom out") built at startup and written only when its text
+  changes. The rows run down two columns of six (a grid with `grid-auto-flow:
+  column`), since twelve in one column are 900 px tall and push the title and the
+  Back button out of a 1280 x 720 viewport (`menu.spec.ts` checks the panel lies
+  inside it). A click on a rebind button waits for the next key (`data-capturing` on
   the keys section and the row): a key that applies is saved once, Escape cancels
   the capture and leaves the menu open, and a duplicate or reserved key sets
   `data-error` and changes and saves nothing. Reset restores the defaults and
@@ -1096,28 +1144,37 @@ settings methods return Promises, so an Electron renderer reaches files over IPC
 with no change of signature. `sound` is a sub-object, `SoundOutput` (see Audio),
 so a desktop build can swap it; it is an amendment under spec section 5, and
 `createBrowserPlatform(storage, makeContext = browserAudioContext)` builds the
-browser one. `Settings` is `{ version: 3, bindings, muted, volume }`, `volume` a number from 0 to 1 (the master volume, 1 by default).
+browser one. `Settings` is `{ version: 4, bindings, muted, volume, zoom }`, `volume` a number from 0 to 1 (the master volume, 1 by default) and `zoom` a number from 0 to 1 (the default zoom a match starts on, `START_ZOOM` 0.4 by default, #344).
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
 written only on a rebind, a reset, a mute toggle, the release of the volume
-slider or the menu closing after a slider move that was not released, and
-`main.ts` awaits `loadSettings` and applies the bindings, the mute and the
-volume before it binds the input.
-`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`), when the
+slider or of the default-zoom slider, or the menu closing after a slider move
+that was not released, and `main.ts` awaits `loadSettings` before it makes the
+camera rig and applies the bindings, the mute and the volume before it binds the
+input; the rig starts on the stored zoom unless the `zoom` address parameter
+overrides it, and so does every round start.
+`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`, `zoom: 0.4`), when the
 stored text is unusable, since a per-field merge could create a duplicate: no
-text, bad JSON, a version other than the numbers 1, 2 and 3, a version 2 or 3
-text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
-text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
-range and an overflowing literal such as `1e999` are refused), a missing action,
-or a code that is not a string, is reserved or is shared. A version 1 text, which
-has bindings only, migrates: its bindings stay, `muted` is false and `volume` is
-1. A version 2 text migrates with its bindings and its mute, and `volume` is 1
-(`platform.test.ts` pins both: a player's rebinds and mute survive). A set saved
+text, bad JSON, a version other than the numbers 1, 2, 3 and 4, a version 2, 3 or
+4 text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
+or 4 text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
+range and an overflowing literal such as `1e999` are refused), a version 4 text
+whose `zoom` is not one either, a missing action (the two zoom actions apart,
+which are filled), or a code that is not a string, is reserved or is shared. A
+version 1 text, which has bindings only, migrates: its bindings stay, `muted` is
+false, `volume` is 1 and `zoom` the default. A version 2 text migrates with its
+bindings and its mute, and `volume` is 1 and `zoom` the default. A version 3 text
+migrates with its bindings, its mute and its volume, and `zoom` is the default.
+A `zoom` in a version 1, 2 or 3 text is ignored, as a `volume` in a version 2
+one is. A text older than 4 holds ten actions, and gains the zoom keys (`Equal`
+and `Minus`), or reads the defaults whole when it binds one of them to another
+action (`platform.test.ts` and `bindings.test.ts` pin it: a player's rebinds,
+mute and volume survive). A set saved
 before the self-cast key (nine actions) has a missing action, so it loads as
 the defaults whole and `muted` resets to false too, with no version bump
 (`platform.test.ts` pins it); a saved rebinding is lost once. Loading never
-writes, so a version 1 or 2 store becomes version 3 on its first change. A throwing
+writes, so a version 1, 2 or 3 store becomes version 4 on its first change. A throwing
 `getItem` reads the defaults, and a throwing `setItem` resolves after a
 `console.warn`, because a console error fails every e2e.
 

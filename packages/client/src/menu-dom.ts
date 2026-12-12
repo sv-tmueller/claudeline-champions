@@ -20,6 +20,8 @@ const ACTION_LABELS: Readonly<Record<Action, string>> = {
   R: 'R',
   F: 'Ultimate',
   selfCast: 'Self-cast (hold)',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
 };
 
 /** The things the menu listens to for a click. Elements in the page, event targets in a test. */
@@ -32,6 +34,8 @@ export interface MenuButtons {
   mute: EventTarget;
   /** The slider: an input element, whose `value` is read on `input`. */
   volume: EventTarget & { value: string };
+  /** The default-zoom slider, as the volume's. */
+  zoom: EventTarget & { value: string };
   backFromSelect: EventTarget;
   backFromKeys: EventTarget;
   backFromKit: EventTarget;
@@ -43,7 +47,7 @@ export interface MenuButtons {
  * Builds the menu under `root`, once at startup, hidden. The panel is
  * `data-menu="panel"` with `data-visible` and `data-view` (`main`, `select`,
  * `keys` or `kit`), and each view is a `data-section`. The buttons carry `data-action`
- * (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `back`, `reset`), the volume slider is a range input with `data-action="volume"`, a binding row is
+ * (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `back`, `reset`), the volume and default-zoom sliders are range inputs with `data-action="volume"` and `data-action="zoom"`, a binding row is
  * `data-binding=<action>` with a `data-rebind` button, and the select view is
  * the select of the result panel, built by `buildSelect`. Nothing here is
  * written again except through `Menu`, on events.
@@ -77,6 +81,17 @@ export function buildMenu(
     step: '0.01',
     'data-action': 'volume',
   }) as HTMLInputElement;
+  // The default-zoom row, under the volume's, built the same way. `Menu` writes its value from the stored zoom.
+  const zoomRow = make(main, 'div', { 'data-part': 'zoom' });
+  make(zoomRow, 'label', { for: 'menu-zoom' }, 'Default zoom');
+  const zoom = make(zoomRow, 'input', {
+    id: 'menu-zoom',
+    type: 'range',
+    min: '0',
+    max: '1',
+    step: '0.01',
+    'data-action': 'zoom',
+  }) as HTMLInputElement;
 
   const selectSection = make(panel, 'div', { 'data-section': 'select' });
   buildSelect(selectSection, kitIds, arenas, launch, 'Play as');
@@ -106,8 +121,8 @@ export function buildMenu(
   const backFromKeys = make(keysSection, 'button', { 'data-action': 'back' }, 'Back');
 
   return {
-    handles: { panel: panel as HudElement, keys: keysSection as HudElement, rows, mute: mute as HudElement, volume },
-    buttons: { resume, restart, select, keys, kit, mute, volume, backFromSelect, backFromKeys, backFromKit, reset, rebind },
+    handles: { panel: panel as HudElement, keys: keysSection as HudElement, rows, mute: mute as HudElement, volume, zoom },
+    buttons: { resume, restart, select, keys, kit, mute, volume, zoom, backFromSelect, backFromKeys, backFromKit, reset, rebind },
   };
 }
 
@@ -131,6 +146,8 @@ export function bindMenu(win: EventTarget, menu: Menu, buttons: MenuButtons): ()
     [buttons.mute, 'click', () => menu.toggleMute()],
     [buttons.volume, 'input', () => menu.setVolume(Number(buttons.volume.value))],
     [buttons.volume, 'change', () => menu.commitVolume()],
+    [buttons.zoom, 'input', () => menu.setZoom(Number(buttons.zoom.value))],
+    [buttons.zoom, 'change', () => menu.commitZoom()],
     [buttons.backFromSelect, 'click', () => menu.showMain()],
     [buttons.backFromKeys, 'click', () => menu.showMain()],
     [buttons.backFromKit, 'click', () => menu.showMain()],

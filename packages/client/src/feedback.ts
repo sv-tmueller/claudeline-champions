@@ -152,6 +152,7 @@ export class CombatFeedback implements FeedbackHandlers {
    * and `anims` the animation record of each champion, which the handlers write the pending
    * triggers of (champion-anim.ts takes them in `draw`). `orb` is the view the orb events and the
    * round's start and end set the mode of; a feedback built without one (most tests) only writes the feed.
+   * `onRoundStart` is called once from `roundStarted`, where the camera takes its start zoom back.
    */
   constructor(
     private readonly champions: readonly { readonly team: TeamId }[],
@@ -160,6 +161,7 @@ export class CombatFeedback implements FeedbackHandlers {
     private readonly killFeed: KillFeed,
     private readonly anims: readonly ChampionAnim[],
     private readonly orb?: OrbView,
+    private readonly onRoundStart?: () => void,
   ) {
     this.flashEndTick = Array.from({ length: champions.length }, () => 0);
     this.killCounts = new Int32Array(champions.length);
@@ -200,6 +202,7 @@ export class CombatFeedback implements FeedbackHandlers {
   roundStarted(): void {
     this.orb?.setMode(ORB_HIDDEN);
     for (let i = 0; i < this.anims.length; i++) triggerSnap(this.anims[i] as ChampionAnim);
+    this.onRoundStart?.();
   }
 
   hit(tick: number, event: ProjectileHitEvent): void {

@@ -44,7 +44,7 @@ import { createKillFeed } from './kill-feed';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import { opensSelect, parseLaunch } from './launch';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
-import { bindInput, bindWheel, createInputCore } from './input';
+import { bindInput, bindWheel, bindZoomKeys, createInputCore } from './input';
 import { capturePoses, createPoses, interpolatePoses, placeChampion, type Pose } from './interpolate';
 import { createFixedStepClock, STEP_MS } from './loop';
 import { Menu } from './menu';
@@ -146,7 +146,10 @@ const killFeed = createKillFeed();
 const anims = createAnims(state.champions.length);
 // The orb's warning ring and the orb, hidden until the sim's events show them.
 const orbView = createOrbView(state);
-const feedback = new CombatFeedback(state.champions, human.team, impactRings, killFeed, anims, orbView);
+// A round start gives the camera its start zoom back (startZoom below); the sim's roundStarted event calls it.
+const feedback = new CombatFeedback(state.champions, human.team, impactRings, killFeed, anims, orbView, () => {
+  startRoundZoom();
+});
 scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.group, orbView.group);
 
 // Built before the models load, so the HUD shows while they do.
@@ -170,9 +173,24 @@ const camera = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
 // which already runs below. The hit starts as integers (Smis) and stays integer.
 const canvasRect = createCanvasRect();
 const aimHit: GroundAim = { x: 0, y: 0 };
-// The session zoom (the address's `zoom`, else the start zoom) and the whole-arena distance of the
-// viewport, which the resize fills. The wheel changes the zoom; nothing stores it.
-const cameraRig = createCameraRig(parseZoom(location.search));
+/** The browser's storage, or undefined where the browser denies it (reading it can throw). */
+function browserStorage(): SettingsStorage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+const platform = createBrowserPlatform(browserStorage());
+// The settings load before the camera, since the stored default zoom is where the match starts. The saved keys,
+// the mute and the volume apply before the first key is read; the first gesture unlocks the sound.
+const settings = await platform.loadSettings();
+// The session zoom (the address's `zoom`, else the stored default zoom) and the whole-arena distance of the
+// viewport, which the resize fills. The wheel and the zoom keys change the zoom; only the menu's row stores one.
+const cameraRig = createCameraRig(parseZoom(location.search, settings.zoom));
+// The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
+const addressZoom = parseZoom(location.search, Number.NaN);
 
 function render(): void {
   renderer.render(scene, camera);
@@ -206,19 +224,7 @@ window.addEventListener('keydown', (event) => {
   renderer.domElement.dataset['overlay'] = overlay.group.visible ? 'on' : 'off';
 });
 
-/** The browser's storage, or undefined where the browser denies it (reading it can throw). */
-function browserStorage(): SettingsStorage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 const input = createInputCore();
-const platform = createBrowserPlatform(browserStorage());
-// The saved keys, the mute and the volume apply before the first key is read; the first gesture unlocks the sound.
-const settings = await platform.loadSettings();
 input.setBindings(settings.bindings);
 platform.sound.setMuted(settings.muted);
 platform.sound.setVolume(settings.volume);
@@ -534,17 +540,29 @@ const menu = new Menu(menuDom.handles, input, platform, {
     input.releaseAll();
     scoreboard.hide();
   },
-}, settings.muted, settings.volume);
+}, settings.muted, settings.volume, settings.zoom);
 bindMenu(window, menu, menuDom.buttons);
-// The wheel zooms, while the menu is closed. The session zoom is on the canvas for the e2e specs,
-// written here and not per frame: only a wheel changes it.
+// The wheel and the zoom keys zoom, while the menu is closed. The session zoom is on the canvas for the e2e
+// specs, written here and not per frame: only a wheel or a zoom key changes it.
 canvas.setAttribute('data-zoom', String(cameraRig.zoom));
-bindWheel(window, (deltaY) => {
+/**
+ * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom the menu
+ * holds (the stored one, or the slider's last save). Called from the sim's roundStarted event, so it runs once
+ * per round and never in a frame; the wheel and the zoom keys then change the zoom until the next round.
+ */
+function startRoundZoom(): void {
+  cameraRig.zoom = addressZoom >= 0 ? addressZoom : menu.defaultZoom;
+  canvas.setAttribute('data-zoom', String(cameraRig.zoom));
+}
+/** One wheel step, from the wheel or a key: a negative delta zooms in, a positive one out. Returns whether it was taken. */
+function stepZoom(deltaY: number): boolean {
   if (menu.isOpen) return false;
   cameraRig.zoom = zoomAfterWheel(cameraRig.zoom, deltaY);
   canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   return true;
-});
+}
+bindWheel(window, stepZoom);
+bindZoomKeys(window, input, stepZoom);
 // Tab, while the menu is closed.
 bindScoreboard(window, scoreboard, () => menu.isOpen);
 renderer.setAnimationLoop(frame);

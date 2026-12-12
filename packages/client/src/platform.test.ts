@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, DEFAULT_BINDINGS, type Bindings } from './bindings';
+import { START_ZOOM } from './camera';
 import { SETTINGS_KEY, createBrowserPlatform, readSettings, type Settings } from './platform';
 
 const CUSTOM: Bindings = { ...DEFAULT_BINDINGS, right: 'KeyL', Q: 'KeyT' };
-const DEFAULTS: Settings = { version: 3, bindings: DEFAULT_BINDINGS, muted: false, volume: 1 };
-const MUTED: Settings = { version: 3, bindings: CUSTOM, muted: true, volume: 0.4 };
+// What a version 1, 2 or 3 text stored: the ten actions before the zoom keys.
+const CUSTOM_TEN: Record<string, string> = Object.fromEntries(Object.entries(CUSTOM).filter(([action]) => action !== 'zoomIn' && action !== 'zoomOut'));
+const WITH_ZOOM_KEYS = { ...CUSTOM_TEN, zoomIn: 'Equal', zoomOut: 'Minus' } as Bindings;
+const DEFAULTS: Settings = { version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
+const MUTED: Settings = { version: 4, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 };
 
 function memory(): { store: Map<string, string>; storage: { getItem(key: string): string | null; setItem(key: string, value: string): void } } {
   const store = new Map<string, string>();
@@ -18,68 +22,113 @@ function memory(): { store: Map<string, string>; storage: { getItem(key: string)
 }
 
 /**
- * A stored text. `muted` and `volume` are left out of the text when they are undefined, as a
- * version 1 text has no `muted` and a version 1 or 2 text has no `volume`.
+ * A stored text. `muted`, `volume` and `zoom` are left out of the text when they are undefined, as
+ * a version 1 text has no `muted`, a version 1 or 2 text has no `volume` and a version 1, 2 or 3
+ * text has no `zoom`.
  */
-function text(version: unknown, bindings: unknown, muted?: unknown, volume?: unknown): string {
-  return JSON.stringify({ version, bindings, muted, volume });
+function text(version: unknown, bindings: unknown, muted?: unknown, volume?: unknown, zoom?: unknown): string {
+  return JSON.stringify({ version, bindings, muted, volume, zoom });
 }
 
 describe('readSettings', () => {
   it('reads what the platform writes, whole', () => {
-    expect(readSettings(text(3, CUSTOM, false, 1))).toEqual({ version: 3, bindings: CUSTOM, muted: false, volume: 1 });
-    expect(readSettings(text(3, CUSTOM, true, 0.4))).toEqual(MUTED);
+    expect(readSettings(text(4, CUSTOM, false, 1, START_ZOOM))).toEqual({ ...DEFAULTS, bindings: CUSTOM });
+    expect(readSettings(text(4, CUSTOM, true, 0.4, 0.7))).toEqual(MUTED);
   });
 
-  // The hard constraint of #339: what a player stored before the volume existed survives the migration.
-  it('migrates a version 1 text, keeping its bindings, reading sound as on and the volume as 1', () => {
-    expect(readSettings(text(1, CUSTOM))).toEqual({ version: 3, bindings: CUSTOM, muted: false, volume: 1 });
+  // The hard constraint of #339 and #344: what a player stored before the volume and the zoom existed survives the migration.
+  it('migrates a version 1 text, keeping its bindings, reading sound as on, the volume as 1 and the zoom as the default', () => {
+    expect(readSettings(text(1, CUSTOM_TEN))).toEqual({ version: 4, bindings: WITH_ZOOM_KEYS, muted: false, volume: 1, zoom: START_ZOOM });
   });
 
-  it.each([true, false])('migrates a version 2 text, keeping its bindings and its mute %j, with the volume 1', (muted) => {
-    expect(readSettings(text(2, CUSTOM, muted))).toEqual({ version: 3, bindings: CUSTOM, muted, volume: 1 });
+  it.each([true, false])('migrates a version 2 text, keeping its bindings and its mute %j, with the volume 1 and the default zoom', (muted) => {
+    expect(readSettings(text(2, CUSTOM_TEN, muted))).toEqual({ version: 4, bindings: WITH_ZOOM_KEYS, muted, volume: 1, zoom: START_ZOOM });
   });
 
-  it('gives a version 1 and a version 2 text the same bindings and mute they stored', () => {
-    const one = readSettings(text(1, CUSTOM));
-    const two = readSettings(text(2, CUSTOM, true));
-    expect(one.bindings).toEqual(CUSTOM);
-    expect(one.muted).toBe(false);
-    expect(two.bindings).toEqual(CUSTOM);
-    expect(two.muted).toBe(true);
+  it.each([
+    [true, 0.4],
+    [false, 0],
+    [true, 1],
+  ])('migrates a version 3 text, keeping its bindings, its mute %j and its volume %j, with the default zoom', (muted, volume) => {
+    expect(readSettings(text(3, CUSTOM_TEN, muted, volume))).toEqual({ version: 4, bindings: WITH_ZOOM_KEYS, muted, volume, zoom: START_ZOOM });
+  });
+
+  it('gives a version 1, 2 and 3 text the same bindings, mute and volume they stored', () => {
+    const one = readSettings(text(1, CUSTOM_TEN));
+    const two = readSettings(text(2, CUSTOM_TEN, true));
+    const three = readSettings(text(3, CUSTOM_TEN, true, 0.3));
+    for (const read of [one, two, three]) {
+      expect(read.bindings).toEqual(WITH_ZOOM_KEYS);
+      expect(read.zoom).toBe(START_ZOOM);
+    }
+    expect([one.muted, two.muted, three.muted]).toEqual([false, true, true]);
+    expect([one.volume, two.volume, three.volume]).toEqual([1, 1, 0.3]);
+  });
+
+  it('reads the defaults, whole, for a version 1, 2 or 3 text whose stored bindings bind = or - to another action', () => {
+    expect(readSettings(text(1, { ...CUSTOM_TEN, up: 'Equal' }))).toEqual(DEFAULTS);
+    expect(readSettings(text(2, { ...CUSTOM_TEN, Q: 'Minus' }, true))).toEqual(DEFAULTS);
+    expect(readSettings(text(3, { ...CUSTOM_TEN, F: 'Equal' }, true, 0.5))).toEqual(DEFAULTS);
   });
 
   it('reads the volume of a version 2 text as 1, even when the text carries one', () => {
-    expect(readSettings(text(2, CUSTOM, true, 0.3)).volume).toBe(1);
+    expect(readSettings(text(2, CUSTOM_TEN, true, 0.3)).volume).toBe(1);
   });
 
-  it.each([0, 0.25, 1])('reads the volume %j of a version 3 text', (volume) => {
-    expect(readSettings(text(3, CUSTOM, false, volume)).volume).toBe(volume);
+  it('reads the zoom of a version 1, 2 or 3 text as the default, even when the text carries one', () => {
+    expect(readSettings(text(1, CUSTOM_TEN, undefined, undefined, 0.9)).zoom).toBe(START_ZOOM);
+    expect(readSettings(text(2, CUSTOM_TEN, true, 0.3, 0.9)).zoom).toBe(START_ZOOM);
+    expect(readSettings(text(3, CUSTOM_TEN, true, 0.3, 0.9)).zoom).toBe(START_ZOOM);
+    expect(readSettings(text(3, CUSTOM_TEN, true, 0.3, 'wide')).zoom).toBe(START_ZOOM);
+  });
+
+  it.each([0, 0.25, 1])('reads the volume %j of a version 4 text', (volume) => {
+    expect(readSettings(text(4, CUSTOM, false, volume, 0.5)).volume).toBe(volume);
+  });
+
+  it.each([0, 0.25, 0.4, 1])('reads the zoom %j of a version 4 text', (zoom) => {
+    expect(readSettings(text(4, CUSTOM, false, 1, zoom)).zoom).toBe(zoom);
   });
 
   it.each([undefined, '0.5', '1', true, null, [], [0.5], {}, -0.01, 1.01, 2, -1])(
-    'reads the defaults, whole, for a version 3 text with the volume %j',
+    'reads the defaults, whole, for a version 4 text with the volume %j',
     (volume) => {
-      expect(readSettings(text(3, CUSTOM, true, volume))).toEqual(DEFAULTS);
+      expect(readSettings(text(4, CUSTOM, true, volume, 0.5))).toEqual(DEFAULTS);
+    },
+  );
+
+  it.each([undefined, '0.5', '1', true, null, [], [0.5], {}, -0.01, 1.01, 2, -1])(
+    'reads the defaults, whole, for a version 4 text with the zoom %j',
+    (zoom) => {
+      expect(readSettings(text(4, CUSTOM, true, 0.5, zoom))).toEqual(DEFAULTS);
     },
   );
 
   // JSON has no NaN or Infinity, but a number literal that overflows parses to Infinity.
-  it.each(['1e999', '-1e999'])('reads the defaults, whole, for a version 3 text with the volume literal %s', (literal) => {
-    const raw = `{"version":3,"muted":true,"volume":${literal},"bindings":${JSON.stringify(CUSTOM)}}`;
-    expect(readSettings(raw)).toEqual(DEFAULTS);
+  it.each(['1e999', '-1e999'])('reads the defaults, whole, for a version 4 text with the volume or the zoom literal %s', (literal) => {
+    const bindings = JSON.stringify(CUSTOM);
+    expect(readSettings(`{"version":4,"muted":true,"volume":${literal},"zoom":0.5,"bindings":${bindings}}`)).toEqual(DEFAULTS);
+    expect(readSettings(`{"version":4,"muted":true,"volume":0.5,"zoom":${literal},"bindings":${bindings}}`)).toEqual(DEFAULTS);
   });
 
-  it.each([undefined, 'true', 1, null])('reads the defaults for a version 3 text with muted %j', (muted) => {
-    expect(readSettings(text(3, CUSTOM, muted, 0.5))).toEqual(DEFAULTS);
+  it('reads the defaults, whole, for a version 3 text with a volume that is not a number from 0 to 1', () => {
+    for (const volume of [undefined, '0.5', null, -0.01, 1.01]) {
+      expect(readSettings(text(3, CUSTOM_TEN, true, volume)), String(volume)).toEqual(DEFAULTS);
+    }
+    expect(readSettings(`{"version":3,"muted":true,"volume":1e999,"bindings":${JSON.stringify(CUSTOM_TEN)}}`)).toEqual(DEFAULTS);
+  });
+
+  it.each([undefined, 'true', 1, null])('reads the defaults for a version 3 or 4 text with muted %j', (muted) => {
+    expect(readSettings(text(3, CUSTOM_TEN, muted, 0.5))).toEqual(DEFAULTS);
+    expect(readSettings(text(4, CUSTOM, muted, 0.5, 0.5))).toEqual(DEFAULTS);
   });
 
   it('reads the defaults for a version 1 text with unusable bindings', () => {
-    expect(readSettings(text(1, { ...CUSTOM, up: 'KeyL' }))).toEqual(DEFAULTS);
+    expect(readSettings(text(1, { ...CUSTOM_TEN, up: 'KeyL' }))).toEqual(DEFAULTS);
   });
 
   it.each([undefined, 'true', 'false', 1, 0, null, [], {}])('reads the defaults, not the bindings, for a version 2 text with muted %j', (muted) => {
-    expect(readSettings(text(2, CUSTOM, muted))).toEqual(DEFAULTS);
+    expect(readSettings(text(2, CUSTOM_TEN, muted))).toEqual(DEFAULTS);
   });
 
   it('reads the defaults when nothing is stored', () => {
@@ -90,61 +139,66 @@ describe('readSettings', () => {
     expect(readSettings(bad)).toEqual(DEFAULTS);
   });
 
-  it.each([0, 4, '1', '2', '3', null, true, 1.5])('reads the defaults for the version %j', (version) => {
-    expect(readSettings(text(version, CUSTOM, true))).toEqual(DEFAULTS);
+  it.each([0, 5, '1', '2', '3', '4', null, true, 1.5])('reads the defaults for the version %j', (version) => {
+    expect(readSettings(text(version, CUSTOM, true, 0.5, 0.5))).toEqual(DEFAULTS);
   });
 
   it('reads the defaults when the version is missing', () => {
-    expect(readSettings(JSON.stringify({ bindings: CUSTOM, muted: true, volume: 0.5 }))).toEqual(DEFAULTS);
+    expect(readSettings(JSON.stringify({ bindings: CUSTOM, muted: true, volume: 0.5, zoom: 0.5 }))).toEqual(DEFAULTS);
   });
 
-  it.each(ACTIONS)('reads the defaults, not a merge, when %s is missing', (action) => {
+  // The ten actions before the zoom keys are required; the two zoom keys are filled when a text lacks them.
+  it.each(ACTIONS.filter((action) => action !== 'zoomIn' && action !== 'zoomOut'))('reads the defaults, not a merge, when %s is missing', (action) => {
     const rest: Record<string, string> = { ...CUSTOM };
     delete rest[action];
+    expect(readSettings(text(4, rest, true, 0.5, 0.5))).toEqual(DEFAULTS);
     expect(readSettings(text(3, rest, true, 0.5))).toEqual(DEFAULTS);
     expect(readSettings(text(2, rest, true))).toEqual(DEFAULTS);
     expect(readSettings(text(1, rest))).toEqual(DEFAULTS);
   });
 
   // Settings saved before #162 hold nine actions. They load as the defaults whole, the mute
-  // resets to false too, and there is no version bump (client.md, Platform).
+  // resets to false too, and there is no version bump for that (client.md, Platform).
   it('reads the defaults, with the mute reset, for a set saved before the self-cast key existed', () => {
     const nine = { up: 'KeyI', left: 'KeyJ', down: 'KeyK', right: 'KeyL', SPACE: 'Space', Q: 'KeyT', E: 'KeyE', R: 'KeyR', F: 'KeyF' };
     expect(readSettings(text(3, nine, true, 0.5))).toEqual(DEFAULTS);
     expect(readSettings(text(2, nine, true))).toEqual(DEFAULTS);
     expect(readSettings(text(1, nine))).toEqual(DEFAULTS);
-    expect(DEFAULTS.version).toBe(3);
+    expect(DEFAULTS.version).toBe(4);
   });
 
   it('reads the defaults when the bindings are not an object', () => {
-    for (const bad of [null, 'KeyW', 7, [], ['KeyW']]) expect(readSettings(text(3, bad, true, 0.5)), JSON.stringify(bad)).toEqual(DEFAULTS);
+    for (const bad of [null, 'KeyW', 7, [], ['KeyW']]) expect(readSettings(text(4, bad, true, 0.5, 0.5)), JSON.stringify(bad)).toEqual(DEFAULTS);
+    expect(readSettings(JSON.stringify({ version: 4, muted: true, volume: 0.5, zoom: 0.5 }))).toEqual(DEFAULTS);
     expect(readSettings(JSON.stringify({ version: 3, muted: true, volume: 0.5 }))).toEqual(DEFAULTS);
     expect(readSettings(JSON.stringify({ version: 2, muted: true }))).toEqual(DEFAULTS);
     expect(readSettings(JSON.stringify({ version: 1 }))).toEqual(DEFAULTS);
   });
 
   it('reads the defaults when two actions share a code', () => {
-    expect(readSettings(text(3, { ...CUSTOM, up: 'KeyL' }, true, 0.5))).toEqual(DEFAULTS);
+    expect(readSettings(text(4, { ...CUSTOM, up: 'KeyL' }, true, 0.5, 0.5))).toEqual(DEFAULTS);
+    expect(readSettings(text(4, { ...CUSTOM, zoomOut: 'KeyW' }, true, 0.5, 0.5))).toEqual(DEFAULTS);
   });
 
   it.each(['', 'Escape', 'Tab', 'F3', 'F4', 'ShiftLeft', 'ControlLeft', 'AltRight', 'MetaLeft'])(
     'reads the defaults when an action holds the reserved %j',
     (code) => {
-      expect(readSettings(text(3, { ...CUSTOM, F: code }, true, 0.5))).toEqual(DEFAULTS);
+      expect(readSettings(text(4, { ...CUSTOM, F: code }, true, 0.5, 0.5))).toEqual(DEFAULTS);
+      expect(readSettings(text(4, { ...CUSTOM, zoomIn: code }, true, 0.5, 0.5))).toEqual(DEFAULTS);
     },
   );
 
   it('reads the defaults when a code is not a string', () => {
     for (const bad of [7, null, true, ['KeyW'], { code: 'KeyW' }]) {
-      expect(readSettings(text(3, { ...CUSTOM, E: bad }, true, 0.5)), JSON.stringify(bad)).toEqual(DEFAULTS);
+      expect(readSettings(text(4, { ...CUSTOM, E: bad }, true, 0.5, 0.5)), JSON.stringify(bad)).toEqual(DEFAULTS);
     }
   });
 
-  it('reads no inherited key as an action, as muted or as the volume', () => {
+  it('reads no inherited key as an action, as muted, as the volume or as the zoom', () => {
     // JSON.parse makes "__proto__" an own property, so the fields are inherited, not stored.
-    const inherited = `{"version":3,"muted":true,"volume":0.5,"bindings":{"__proto__":${JSON.stringify(CUSTOM)}}}`;
+    const inherited = `{"version":4,"muted":true,"volume":0.5,"zoom":0.5,"bindings":{"__proto__":${JSON.stringify(CUSTOM)}}}`;
     expect(readSettings(inherited)).toEqual(DEFAULTS);
-    const outer = `{"__proto__":{"version":3,"muted":true,"volume":0.5,"bindings":${JSON.stringify(CUSTOM)}}}`;
+    const outer = `{"__proto__":{"version":4,"muted":true,"volume":0.5,"zoom":0.5,"bindings":${JSON.stringify(CUSTOM)}}}`;
     expect(readSettings(outer)).toEqual(DEFAULTS);
   });
 
@@ -163,21 +217,22 @@ describe('the browser platform', () => {
     expect(await createBrowserPlatform(storage).loadSettings()).toEqual(MUTED);
   });
 
-  it('saves under the settings key, as JSON carrying schema version 3, muted and the volume', async () => {
+  it('saves under the settings key, as JSON carrying schema version 4, the bindings, muted, the volume and the zoom', async () => {
     const { store, storage } = memory();
     await createBrowserPlatform(storage).saveSettings(MUTED);
     expect([...store.keys()]).toEqual([SETTINGS_KEY]);
     expect(SETTINGS_KEY).toBe('claudeline-champions.settings');
-    expect(JSON.parse(store.get(SETTINGS_KEY) ?? 'null')).toEqual({ version: 3, bindings: CUSTOM, muted: true, volume: 0.4 });
+    expect(JSON.parse(store.get(SETTINGS_KEY) ?? 'null')).toEqual({ version: 4, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 });
   });
 
   it.each([
-    ['version 1', text(1, CUSTOM), false],
-    ['version 2', text(2, CUSTOM, true), true],
-  ])('loads a %s text as version 3 and writes nothing until the next change', async (_name, old, muted) => {
+    ['version 1', text(1, CUSTOM_TEN), false, 1],
+    ['version 2', text(2, CUSTOM_TEN, true), true, 1],
+    ['version 3', text(3, CUSTOM_TEN, true, 0.6), true, 0.6],
+  ])('loads a %s text as version 4 and writes nothing until the next change', async (_name, old, muted, volume) => {
     const { store, storage } = memory();
     store.set(SETTINGS_KEY, old);
-    expect(await createBrowserPlatform(storage).loadSettings()).toEqual({ version: 3, bindings: CUSTOM, muted, volume: 1 });
+    expect(await createBrowserPlatform(storage).loadSettings()).toEqual({ version: 4, bindings: WITH_ZOOM_KEYS, muted, volume, zoom: START_ZOOM });
     expect(store.get(SETTINGS_KEY)).toBe(old);
   });
 
@@ -189,7 +244,7 @@ describe('the browser platform', () => {
 
   it('loads the defaults when the stored text is unusable', async () => {
     const { store, storage } = memory();
-    store.set(SETTINGS_KEY, text(4, CUSTOM, true, 0.5));
+    store.set(SETTINGS_KEY, text(5, CUSTOM, true, 0.5, 0.5));
     expect(await createBrowserPlatform(storage).loadSettings()).toEqual(DEFAULTS);
   });
 

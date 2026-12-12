@@ -14,6 +14,7 @@ function setup() {
     rows: Object.fromEntries(ACTIONS.map((action) => [action, { row: fake(), key: fake() }])) as never,
     mute: fake(),
     volume: Object.assign(fake(), { value: '' }),
+    zoom: Object.assign(fake(), { value: '' }),
   };
   const menu = new Menu(
     handles,
@@ -32,10 +33,12 @@ function setup() {
     },
     false,
     1,
+    0.4,
   );
   const win = new EventTarget();
   // An input element carries its position as `value`; a plain event target stands in for it.
   const slider = Object.assign(new EventTarget(), { value: '1' });
+  const zoomSlider = Object.assign(new EventTarget(), { value: '0.4' });
   const buttons: MenuButtons = {
     resume: new EventTarget(),
     restart: new EventTarget(),
@@ -44,6 +47,7 @@ function setup() {
     kit: new EventTarget(),
     mute: new EventTarget(),
     volume: slider,
+    zoom: zoomSlider,
     backFromSelect: new EventTarget(),
     backFromKeys: new EventTarget(),
     backFromKit: new EventTarget(),
@@ -51,7 +55,7 @@ function setup() {
     rebind: Object.fromEntries(ACTIONS.map((action) => [action, new EventTarget()])) as Record<Action, EventTarget>,
   };
   const unbind = bindMenu(win, menu, buttons);
-  return { calls, input, menu, win, buttons, slider, unbind };
+  return { calls, input, menu, win, buttons, slider, zoomSlider, unbind };
 }
 
 function keydown(code: string, repeat = false): Event & { code: string; repeat: boolean } {
@@ -115,6 +119,19 @@ describe('bindMenu', () => {
     expect(calls).toEqual(['setVolume:0.9', 'setVolume:0.5', 'setVolume:0.25']);
     buttons.volume.dispatchEvent(new Event('change'));
     expect(calls).toEqual(['setVolume:0.9', 'setVolume:0.5', 'setVolume:0.25', 'save']);
+  });
+
+  it('saves the default zoom once on the change of its slider, and not on its input', () => {
+    const { calls, win, buttons, zoomSlider } = setup();
+    win.dispatchEvent(keydown('Escape'));
+    calls.length = 0;
+    for (const value of ['0.9', '0.5', '0.25']) {
+      zoomSlider.value = value;
+      buttons.zoom.dispatchEvent(new Event('input'));
+    }
+    expect(calls).toEqual([]);
+    buttons.zoom.dispatchEvent(new Event('change'));
+    expect(calls).toEqual(['save']);
   });
 
   it('shows the select and the keys views and goes back from each', () => {

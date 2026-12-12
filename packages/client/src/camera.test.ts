@@ -518,8 +518,20 @@ describe('parseZoom', () => {
     expect(parseZoom('?zoom=.5')).toBe(0.5);
   });
 
-  it('starts at 0.4 without a usable value', () => {
-    const unusable = ['', '?', '?zoom=', '?zoom=2', '?zoom=-0.5', '?zoom=abc', '?zoom=1e0', '?zoom=0.5x', '?zoom=Infinity', '?zoom=%201'];
+  const unusable = ['', '?', '?zoom=', '?zoom=2', '?zoom=-0.5', '?zoom=abc', '?zoom=1e0', '?zoom=0.5x', '?zoom=Infinity', '?zoom=%201'];
+
+  it('starts at 0.4 without a usable value and without a stored zoom', () => {
     for (const search of unusable) expect(parseZoom(search), search).toBe(START_ZOOM);
+  });
+
+  it('starts at the stored zoom without a usable value', () => {
+    for (const search of unusable) expect(parseZoom(search, 0.7), search).toBe(0.7);
+    expect(parseZoom('?champion=hargrim', 0)).toBe(0);
+  });
+
+  it('lets a usable parameter override the stored zoom, whatever it is', () => {
+    expect(parseZoom('?zoom=1', 0.2)).toBe(1);
+    expect(parseZoom('?zoom=0', 0.9)).toBe(0);
+    expect(parseZoom('?zoom=0.25', 0.9)).toBe(0.25);
   });
 });

@@ -1,7 +1,7 @@
 import { Button } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from './bindings';
-import { bindInput, bindWheel, createInputCore, type InputCore } from './input';
+import { bindInput, bindWheel, bindZoomKeys, createInputCore, type InputCore } from './input';
 
 const NO_MODS = { ctrlKey: false, metaKey: false, altKey: false };
 
@@ -477,6 +477,127 @@ describe('bindWheel', () => {
     });
     unbind();
     win.dispatchEvent(fakeEvent('wheel', { deltaY: 100, ctrlKey: false, metaKey: false }));
+    expect(calls).toBe(0);
+  });
+});
+
+describe('input core: the zoom keys', () => {
+  it('give a wheel delta: the zoom-in key as wheel up, the zoom-out key as wheel down, any other key none', () => {
+    const core = createInputCore();
+    expect(core.zoomDelta('Equal', NO_MODS)).toBe(-1);
+    expect(core.zoomDelta('Minus', NO_MODS)).toBe(1);
+    for (const code of ['KeyW', 'Space', 'KeyC', 'ShiftLeft', 'Escape', 'Digit0']) expect(core.zoomDelta(code, NO_MODS), code).toBe(0);
+  });
+
+  it('give none with Ctrl, Cmd or Alt held, which is the browser zoom', () => {
+    const core = createInputCore();
+    for (const mods of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      expect(core.zoomDelta('Equal', { ...NO_MODS, ...mods })).toBe(0);
+      expect(core.zoomDelta('Minus', { ...NO_MODS, ...mods })).toBe(0);
+    }
+  });
+
+  it('follow the rebinding: the new code zooms, the old one does not', () => {
+    const core = createInputCore();
+    core.setBindings({ ...DEFAULT_BINDINGS, zoomIn: 'KeyZ', zoomOut: 'KeyX' });
+    expect(core.zoomDelta('KeyZ', NO_MODS)).toBe(-1);
+    expect(core.zoomDelta('KeyX', NO_MODS)).toBe(1);
+    expect(core.zoomDelta('Equal', NO_MODS)).toBe(0);
+    expect(core.zoomDelta('Minus', NO_MODS)).toBe(0);
+  });
+
+  it('are not held state: pressing one sets no button, no move and no prevent-default of the core', () => {
+    const core = createInputCore();
+    expect(core.keyDown('Equal', NO_MODS)).toBe(false);
+    expect(core.keyDown('Minus', NO_MODS)).toBe(false);
+    expect(core.keyUp('Equal', NO_MODS)).toBe(false);
+    const input = core.toPlayerInput(0, 0);
+    expect([input.moveX, input.moveY, input.buttons]).toEqual([0, 0, 0]);
+  });
+
+  it('leave the code of a rebound zoom key to the action that takes it', () => {
+    const core = createInputCore();
+    core.setBindings({ ...DEFAULT_BINDINGS, zoomIn: 'KeyZ', up: 'Equal' });
+    press(core, 'Equal');
+    expect(core.toPlayerInput(0, 0).moveY).toBe(1);
+    expect(core.zoomDelta('Equal', NO_MODS)).toBe(0);
+  });
+});
+
+describe('bindZoomKeys', () => {
+  it('hands -1 for the zoom-in key and 1 for the zoom-out key, and prevents the default when the handler took it', () => {
+    const win = new EventTarget();
+    const deltas: number[] = [];
+    bindZoomKeys(win, createInputCore(), (deltaY) => {
+      deltas.push(deltaY);
+      return true;
+    });
+    const zoomIn = fakeEvent('keydown', { code: 'Equal', ...NO_MODS });
+    const zoomOut = fakeEvent('keydown', { code: 'Minus', ...NO_MODS });
+    win.dispatchEvent(zoomIn);
+    win.dispatchEvent(zoomOut);
+    expect(deltas).toEqual([-1, 1]);
+    expect(zoomIn.defaultPrevented).toBe(true);
+    expect(zoomOut.defaultPrevented).toBe(true);
+  });
+
+  it('steps again on a key repeat, as the wheel does for each event', () => {
+    const win = new EventTarget();
+    let calls = 0;
+    bindZoomKeys(win, createInputCore(), () => {
+      calls += 1;
+      return true;
+    });
+    win.dispatchEvent(fakeEvent('keydown', { code: 'Equal', repeat: false, ...NO_MODS }));
+    win.dispatchEvent(fakeEvent('keydown', { code: 'Equal', repeat: true, ...NO_MODS }));
+    expect(calls).toBe(2);
+  });
+
+  it('leaves the event alone when the handler did not take it, as while the menu is open', () => {
+    const win = new EventTarget();
+    bindZoomKeys(win, createInputCore(), () => false);
+    const key = fakeEvent('keydown', { code: 'Equal', ...NO_MODS });
+    win.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+  });
+
+  it('ignores a key that is not a zoom key, a key release and a key with Ctrl, Cmd or Alt held', () => {
+    const win = new EventTarget();
+    let calls = 0;
+    bindZoomKeys(win, createInputCore(), () => {
+      calls += 1;
+      return true;
+    });
+    win.dispatchEvent(fakeEvent('keydown', { code: 'KeyW', ...NO_MODS }));
+    win.dispatchEvent(fakeEvent('keyup', { code: 'Equal', ...NO_MODS }));
+    win.dispatchEvent(fakeEvent('keydown', { code: 'Equal', ...NO_MODS, ctrlKey: true }));
+    win.dispatchEvent(fakeEvent('keydown', { code: 'Minus', ...NO_MODS, metaKey: true }));
+    expect(calls).toBe(0);
+  });
+
+  it('reads the bindings at the time of the key, so a rebinding applies without binding again', () => {
+    const win = new EventTarget();
+    const core = createInputCore();
+    const deltas: number[] = [];
+    bindZoomKeys(win, core, (deltaY) => {
+      deltas.push(deltaY);
+      return true;
+    });
+    core.setBindings({ ...DEFAULT_BINDINGS, zoomIn: 'KeyZ' });
+    win.dispatchEvent(fakeEvent('keydown', { code: 'KeyZ', ...NO_MODS }));
+    win.dispatchEvent(fakeEvent('keydown', { code: 'Equal', ...NO_MODS }));
+    expect(deltas).toEqual([-1]);
+  });
+
+  it('stops listening after unbind', () => {
+    const win = new EventTarget();
+    let calls = 0;
+    const unbind = bindZoomKeys(win, createInputCore(), () => {
+      calls += 1;
+      return true;
+    });
+    unbind();
+    win.dispatchEvent(fakeEvent('keydown', { code: 'Equal', ...NO_MODS }));
     expect(calls).toBe(0);
   });
 });

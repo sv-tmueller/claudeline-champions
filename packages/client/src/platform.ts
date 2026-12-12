@@ -1,14 +1,17 @@
 import { browserAudioContext, createWebSound, type SoundOutput } from './audio';
 import { DEFAULT_BINDINGS, parseBindings, type Bindings } from './bindings';
+import { START_ZOOM } from './camera';
 
-/** What the platform stores: the key bindings and the sound mute. `version` is the schema. */
+/** What the platform stores: the key bindings, the sound mute, the volume and the default zoom. `version` is the schema. */
 export interface Settings {
-  version: 3;
+  version: 4;
   bindings: Bindings;
   /** Whether the sound is off. */
   muted: boolean;
   /** The master volume, from 0 to 1. The mute is a separate switch. */
   volume: number;
+  /** The zoom a match and each of its rounds start on, from 0 (close) to 1 (the whole arena). The wheel and the zoom keys do not change it. */
+  zoom: number;
 }
 
 /**
@@ -34,19 +37,22 @@ export interface SettingsStorage {
 export const SETTINGS_KEY = 'claudeline-champions.settings';
 
 function defaults(): Settings {
-  return { version: 3, bindings: DEFAULT_BINDINGS, muted: false, volume: 1 };
+  return { version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
 }
 
 /**
  * Reads the stored text. Anything unusable reads as the defaults, whole: no text,
- * bad JSON, a version other than exactly the number 1, 2 or 3, bindings that
- * `parseBindings` refuses, a version 2 or 3 text whose `muted` is not a boolean,
- * or a version 3 text whose `volume` is not a number from 0 to 1 (NaN and the
- * infinities are not). A version 1 text (bindings only) migrates: its bindings
- * stay, `muted` is false and the volume is 1. A version 2 text migrates with
- * its bindings and its mute, and the volume 1. Reading never writes, so the
- * store becomes version 3 on its first change. JSON.parse makes `__proto__` an
- * own property, so no inherited key can stand in for a field.
+ * bad JSON, a version other than exactly the number 1, 2, 3 or 4, bindings that
+ * `parseBindings` refuses, a version 2, 3 or 4 text whose `muted` is not a boolean,
+ * a version 3 or 4 text whose `volume` is not a number from 0 to 1, or a version 4
+ * text whose `zoom` is not (NaN and the infinities are not). A version 1 text
+ * (bindings only) migrates: its bindings stay, `muted` is false and the volume is 1.
+ * A version 2 text migrates with its bindings and its mute, and the volume 1. A
+ * version 3 text migrates with its bindings, its mute and its volume. Every text
+ * older than 4 reads the default zoom, and the bindings it lacks the zoom keys of
+ * gain them (`parseBindings`). Reading never writes, so the store becomes version 4
+ * on its first change. JSON.parse makes `__proto__` an own property, so no
+ * inherited key can stand in for a field.
  */
 export function readSettings(text: string | null): Settings {
   if (text === null) return defaults();
@@ -57,13 +63,25 @@ export function readSettings(text: string | null): Settings {
     return defaults();
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return defaults();
-  const { version, muted, volume } = value as { version: unknown; muted: unknown; volume: unknown };
-  if (version !== 1 && version !== 2 && version !== 3) return defaults();
+  const { version, muted, volume, zoom } = value as { version: unknown; muted: unknown; volume: unknown; zoom: unknown };
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4) return defaults();
   if (version !== 1 && typeof muted !== 'boolean') return defaults();
-  if (version === 3 && !(typeof volume === 'number' && volume >= 0 && volume <= 1)) return defaults();
+  if (version >= 3 && !isUnit(volume)) return defaults();
+  if (version === 4 && !isUnit(zoom)) return defaults();
   const bindings = parseBindings((value as { bindings: unknown }).bindings);
   if (bindings === undefined) return defaults();
-  return { version: 3, bindings, muted: version !== 1 && muted === true, volume: version === 3 ? (volume as number) : 1 };
+  return {
+    version: 4,
+    bindings,
+    muted: version !== 1 && muted === true,
+    volume: version >= 3 ? (volume as number) : 1,
+    zoom: version === 4 ? (zoom as number) : START_ZOOM,
+  };
+}
+
+/** Whether a stored value is a number from 0 to 1. NaN and the infinities are not. */
+function isUnit(value: unknown): boolean {
+  return typeof value === 'number' && value >= 0 && value <= 1;
 }
 
 /**

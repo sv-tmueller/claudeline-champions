@@ -10,7 +10,7 @@ import { countPixels, orFail, waitForPhase, watchProblems, type Problems } from 
 // 5 m from the arena centre on the whole-arena view, so the facing tells the cameras apart through the aim.
 //
 // The units behind it are camera.test.ts (the camera at every zoom, the oracle of the aim, the wheel
-// steps) and input.test.ts (bindWheel).
+// steps) and input.test.ts (bindWheel, bindZoomKeys and the zoom keys of the core).
 const CHAMPION_ADDRESS = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
 const SCREEN_CENTRE = { x: 640, y: 360 };
 // A pixel 160 px from the centre on the middle row. At zoom 0 (12 m from her, about 15 m across 1280 px)
@@ -166,7 +166,7 @@ test('shows the whole arena while the champion is dead, and the zoom is back in 
     expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
     const deadRound = Number(await canvasHook(page, 'data-round'));
 
-    // The next round revives her, and the camera is on her again, at the session zoom.
+    // The next round revives her, and the camera is on her again, at the start zoom.
     await orFail(
       page.waitForFunction((round) => {
         const canvas = document.querySelector('canvas');
@@ -177,6 +177,166 @@ test('shows the whole arena while the champion is dead, and the zoom is back in 
     expect(await canvasHook(page, 'data-phase'), 'the match ended with her dead: the bots changed, pick another death').not.toBe('matchEnd');
     await waitForHook(page, 'data-view', 'follow', failed);
     expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('the zoom keys step the zoom like the wheel, do nothing while the menu is open, and can be rebound', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await openMatch(page, failed);
+    // The first round starts on the start zoom again (client.md, Camera), so the keys are pressed in it.
+    await waitForPhase(page, 'round', failed);
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+
+    // The default keys: = zooms in and - zooms out, one step of 0.1 per press, as a wheel event does.
+    await page.keyboard.press('Equal');
+    await waitForHook(page, 'data-zoom', '0.3', failed);
+    await page.keyboard.press('Minus');
+    await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '0.5', failed);
+
+    // Clamped to 0 and 1, and the view is the whole arena at 1.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Equal');
+    await waitForHook(page, 'data-zoom', '0', failed);
+    for (let i = 0; i < 11; i++) await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '1', failed);
+    await waitForHook(page, 'data-view', 'arena', failed);
+    await page.keyboard.press('Equal');
+    await waitForHook(page, 'data-zoom', '0.9', failed);
+
+    // While the menu is open the keys do nothing.
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await page.keyboard.press('Equal');
+    await page.keyboard.press('Minus');
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.9');
+
+    // Rebind zoom in to Z in the keys view, which names both zoom actions.
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="action"]')).toHaveText('Zoom in');
+    await expect(page.locator('[data-menu="panel"] [data-binding="zoomOut"] [data-part="action"]')).toHaveText('Zoom out');
+    await page.locator('[data-menu="panel"] [data-rebind="zoomIn"]').click();
+    await page.keyboard.press('KeyZ');
+    await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="key"]')).toHaveText('Z');
+    // The capture swallowed the key: the zoom is as it was.
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.9');
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+
+    await page.keyboard.press('KeyZ');
+    await waitForHook(page, 'data-zoom', '0.8', failed);
+    // The old key zooms no more, and the other action keeps its key.
+    await page.keyboard.press('Equal');
+    await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '0.9', failed);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+// A round starts on the start zoom: the address's `zoom` when it has one, else the stored default zoom (client.md,
+// Camera). The dev time scale runs the sim 10 times as fast, so the rounds take seconds. An idle human on the
+// hard tier dies and the bots decide the rest, so a match that ends before the next round fails by name.
+const ROUNDS_ADDRESS = '/?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2&timescale=10';
+
+/**
+ * Waits until the match is in a round after the one that is running now. Call it after the change of zoom
+ * was seen, so a round that began before the change cannot be taken for the next one. `data-zoom` is
+ * written in the same step as `data-round`, after the reset.
+ */
+async function waitForNextRound(page: Page, failed: Problems['failed']): Promise<void> {
+  const running = Number(await canvasHook(page, 'data-round'));
+  await orFail(
+    page.waitForFunction((round) => {
+      const canvas = document.querySelector('canvas');
+      return canvas?.getAttribute('data-phase') === 'matchEnd' || Number(canvas?.getAttribute('data-round')) > round;
+    }, running),
+    failed,
+  );
+  expect(await canvasHook(page, 'data-phase'), 'the match ended before the next round: the bots changed, pick another one').not.toBe('matchEnd');
+}
+
+/** From the start zoom 0.4: the wheel zooms out to 0.6, and a key zooms in to 0.5. */
+async function changeZoomOnTheWay(page: Page, failed: Problems['failed']): Promise<void> {
+  await page.mouse.wheel(0, 100);
+  await page.mouse.wheel(0, 100);
+  await waitForHook(page, 'data-zoom', '0.6', failed);
+  await page.keyboard.press('Equal');
+  await waitForHook(page, 'data-zoom', '0.5', failed);
+}
+
+test('every round starts on the start zoom again, after the wheel or a zoom key changed it', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await page.goto(ROUNDS_ADDRESS);
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
+    await waitForPhase(page, 'round', failed);
+    expect(await canvasHook(page, 'data-zoom'), 'the first round starts on the stored default').toBe('0.4');
+
+    await changeZoomOnTheWay(page, failed);
+    await waitForNextRound(page, failed);
+    expect(await canvasHook(page, 'data-zoom'), 'the next round starts on the stored default, not on the session zoom').toBe('0.4');
+
+    // The same again: the reset is every round, and the zoom of a round is the session's until the next.
+    await changeZoomOnTheWay(page, failed);
+    await waitForNextRound(page, failed);
+    expect(await canvasHook(page, 'data-zoom'), 'and the round after that').toBe('0.4');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('the next round starts on the zoom parameter when the address has one, whatever the session zoom', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await page.goto(`${ROUNDS_ADDRESS}&zoom=0.2`);
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
+    await waitForPhase(page, 'round', failed);
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.2');
+
+    // The session zoom is 0.5, and the stored default (0.4) is a third value: the next round reads the parameter.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '0.5', failed);
+    await waitForNextRound(page, failed);
+    expect(await canvasHook(page, 'data-zoom'), 'the parameter, not the session zoom or the stored default').toBe('0.2');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('the next round starts on a default zoom saved from the menu during the match', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await page.goto(ROUNDS_ADDRESS);
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
+    await waitForPhase(page, 'round', failed);
+
+    // The slider of the menu, moved and released: the store is 0.7 and the running zoom stays 0.4.
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await page.evaluate(() => {
+      const slider = document.querySelector<HTMLInputElement>('[data-menu="panel"] [data-action="zoom"]');
+      if (!slider) throw new Error('no zoom slider');
+      slider.value = '0.7';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+    expect(await canvasHook(page, 'data-zoom'), 'the running zoom is not moved by the slider').toBe('0.4');
+
+    await waitForNextRound(page, failed);
+    expect(await canvasHook(page, 'data-zoom'), 'the next round starts on the saved default').toBe('0.7');
   } finally {
     expect(problems).toEqual([]);
   }
