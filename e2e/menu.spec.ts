@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_MATCH, expectChampionRowFits, orFail, watchProblems } from './support';
+import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKitPanel, watchProblems } from './support';
 
 // The Escape menu: the pause, restart, the champion, arena, team and difficulty select (the
 // team row, the 3v3 relaunch and a Restart that keeps it, the hard-tier relaunch likewise),
@@ -244,6 +244,52 @@ test('goes back to the select from the menu and relaunches on another arena', as
     expect(await isMarked(page)).toBe(false);
     await orFail(page.waitForSelector('canvas[data-arena="arena02"]'), failed);
     expect((await readHooks(page)).menuVisible).toBe('false');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('shows the kit of the local champion in the menu, and Escape goes back to the main view', async ({ page }, testInfo) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  const menuPanel = '[data-menu="panel"]';
+  try {
+    // Quillon, not the default Hargrim: the view shows the local champion's kit.
+    await open(page, '/?champion=quillon&difficulty=normal&arena=arena01&teamsize=2', failed);
+    await openMenu(page);
+    await page.locator(`${menuPanel} [data-action="kit"]`).click();
+    await expectMenu(page, true, 'kit');
+    // The match is still paused behind it.
+    const paused = await readHooks(page);
+    await useProbeViewport(page);
+    await runFrames(page, 20);
+    expect((await readHooks(page)).tick).toBe(paused.tick);
+    await page.setViewportSize(SCREENSHOT_VIEWPORT);
+
+    // Every line shows the rows of `abilityStats` for her kit file, and the panel lies inside the viewport.
+    const read = await readKitPanel(page, menuPanel);
+    expectKitRows(read, 'quillon');
+    expect(read.lines.filter((line) => line.ex === 'false')).toHaveLength(7);
+    expect(read.lines.filter((line) => line.ex === 'true')).toHaveLength(2);
+    const box = await panel(page).boundingBox();
+    expect(box?.y ?? -1, 'the menu panel top').toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? -1) + (box?.height ?? 0), 'the menu panel bottom').toBeLessThanOrEqual(720);
+    expect(box?.x ?? -1, 'the menu panel left').toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? -1) + (box?.width ?? 0), 'the menu panel right').toBeLessThanOrEqual(1280);
+    await page.screenshot({ path: testInfo.outputPath('menu-kit.png') });
+
+    // Escape goes back to the main view and keeps the menu open; the next one closes it.
+    await page.keyboard.press('Escape');
+    await expectMenu(page, true, 'main');
+    await page.keyboard.press('Escape');
+    await expectMenu(page, false);
+
+    // The Back button goes back the same way.
+    await openMenu(page);
+    await page.locator(`${menuPanel} [data-action="kit"]`).click();
+    await expectMenu(page, true, 'kit');
+    await page.locator(`${menuPanel} [data-section="kit"] [data-action="back"]`).click();
+    await expectMenu(page, true, 'main');
   } finally {
     expect(problems).toEqual([]);
   }

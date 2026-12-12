@@ -1,3 +1,4 @@
+import { EX_ENERGY_COST } from '@claudeline/sim';
 import type { KitDef, Slot } from '@claudeline/sim';
 import { abilityStats, type AbilityStatRow } from './ability-stats';
 import { kitPanelLines } from './kit-panel';
@@ -132,7 +133,7 @@ export function tooltipModels(kits: readonly KitDef[], championId: string): Tool
   const kit = kits.find((candidate) => candidate.id === championId);
   if (kit === undefined) return [];
   const models: TooltipModel[] = [];
-  for (const line of kitPanelLines(championId)) {
+  for (const line of kitPanelLines(championId, kits)) {
     if (!line.ex) {
       models.push({
         slot: line.slot,
@@ -145,8 +146,8 @@ export function tooltipModels(kits: readonly KitDef[], championId: string): Tool
       continue;
     }
     const model = models[models.length - 1];
-    if (model === undefined || model.slot !== line.slot || line.cost === null) continue;
-    model.ex = { key: line.key, cost: line.cost, text: line.text };
+    if (model === undefined || model.slot !== line.slot) continue;
+    model.ex = { key: line.key, cost: `${EX_ENERGY_COST} energy`, text: line.text };
   }
   return models;
 }

@@ -65,7 +65,8 @@
 
 #menu [data-view='main'] [data-section='main'],
 #menu [data-view='select'] [data-section='select'],
-#menu [data-view='keys'] [data-section='keys'] {
+#menu [data-view='keys'] [data-section='keys'],
+#menu [data-view='kit'] [data-section='kit'] {
   display: flex;
 }
 
@@ -175,4 +176,75 @@
 #menu [data-error='duplicate'] [data-part='error'][data-for='duplicate'],
 #menu [data-error='reserved'] [data-part='error'][data-for='reserved'] {
   display: block;
+}
+
+/*
+ * The kit view: the kit panel of the local champion (kit-panel.ts), wide so its abilities flow in four
+ * columns, each one block, so a long ability is never split. The kit title takes the place of the
+ * panel's own title. An ability is its key label and name on one line, its sentence under them and,
+ * under that, its stat rows as a wrapping line of label and value pairs; the text is the one off-white,
+ * dimmed by opacity, since a new colour would break the palette. The select of the pre-match screen
+ * draws the same panel in select.css.
+ */
+#menu [data-menu='panel'][data-view='kit'] {
+  width: calc(var(--menu-u) * 92);
+  max-width: 100%;
+  padding: calc(var(--menu-u) * 1.6) calc(var(--menu-u) * 4);
+  gap: calc(var(--menu-u) * 0.8);
+}
+
+#menu [data-menu='panel'][data-view='kit'] > [data-part='title'] {
+  display: none;
+}
+
+#menu [data-part='kit-title'] {
+  font-size: calc(var(--menu-u) * 3);
+  font-weight: 700;
+}
+
+#menu [data-section='kit'] [data-part='kit'] {
+  width: 100%;
+  text-align: left;
+}
+
+#menu [data-part='kit-panel'] {
+  column-count: 4;
+  column-gap: calc(var(--menu-u) * 1.6);
+  font-size: calc(var(--menu-u) * 1.2);
+}
+
+#menu [data-part='ability'] {
+  break-inside: avoid;
+  margin-bottom: calc(var(--menu-u) * 0.7);
+}
+
+#menu [data-part='ability'] [data-part='key'] {
+  min-width: 0;
+  margin-right: calc(var(--menu-u) * 0.5);
+  opacity: 0.7;
+  font-size: calc(var(--menu-u) * 1);
+  white-space: nowrap;
+}
+
+#menu [data-part='ability'] [data-part='name'] {
+  font-weight: 700;
+}
+
+#menu [data-part='ability'] [data-part='text'] {
+  display: block;
+  opacity: 0.85;
+}
+
+#menu [data-part='ability'] [data-part='stats'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--menu-u) * 0.8);
+  margin-top: calc(var(--menu-u) * 0.15);
+  font-size: calc(var(--menu-u) * 1.05);
+  opacity: 0.85;
+}
+
+#menu [data-part='ability'] [data-part='label'] {
+  margin-right: calc(var(--menu-u) * 0.3);
+  opacity: 0.65;
 }

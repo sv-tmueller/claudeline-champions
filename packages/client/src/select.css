@@ -37,9 +37,9 @@
   display: none;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--select-u) * 1);
+  gap: calc(var(--select-u) * 0.6);
   min-width: calc(var(--select-u) * 36);
-  padding: calc(var(--select-u) * 2.4) calc(var(--select-u) * 4);
+  padding: calc(var(--select-u) * 1.6) calc(var(--select-u) * 4);
   background: var(--select-panel);
   border-radius: calc(var(--select-u) * 1);
   text-align: center;
@@ -51,15 +51,15 @@
 }
 
 /*
- * The rows sit in one box. It is a grid of two columns: the champion row (its label and the row)
- * spans both, since nine entries need the width of the panel, and below it the arena, team and
- * difficulty rows are the left column and the kit panel of the picked champion the right one.
+ * The rows sit in one box. It is a grid of three columns: the champion row (its label and the row)
+ * spans all three, since nine entries need the width of the panel. Below it the arena, team and
+ * difficulty rows are one column each (a label over its row), side by side, and the kit panel of the
+ * picked champion spans the three again, so its abilities have the width of the panel.
  */
 #select [data-part='rows'] {
   display: grid;
-  grid-template-columns: auto 1fr;
-  /* The last track takes what the kit panel needs beyond the left column, so the left rows keep their heights. */
-  grid-template-rows: repeat(7, auto) 1fr;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
   justify-items: center;
   align-items: start;
   align-content: start;
@@ -71,26 +71,50 @@
   grid-column: 1 / -1;
 }
 
-#select [data-part='rows'] > :nth-child(n + 3) {
+#select [data-part='rows'] > :nth-child(3),
+#select [data-part='rows'] > :nth-child(5),
+#select [data-part='rows'] > :nth-child(7) {
+  grid-row: 3;
+}
+
+#select [data-part='rows'] > :nth-child(4),
+#select [data-part='rows'] > :nth-child(6),
+#select [data-part='rows'] > :nth-child(8) {
+  grid-row: 4;
+}
+
+#select [data-part='rows'] > :nth-child(3),
+#select [data-part='rows'] > :nth-child(4) {
   grid-column: 1;
 }
 
-#select [data-part='rows'] > [data-part='kit'] {
+#select [data-part='rows'] > :nth-child(5),
+#select [data-part='rows'] > :nth-child(6) {
   grid-column: 2;
-  grid-row: 3 / span 6;
+}
+
+#select [data-part='rows'] > :nth-child(7),
+#select [data-part='rows'] > :nth-child(8) {
+  grid-column: 3;
+}
+
+#select [data-part='rows'] > [data-part='kit'] {
+  grid-column: 1 / -1;
+  grid-row: 5;
   justify-self: stretch;
+  margin-top: calc(var(--select-u) * 0.8);
   text-align: left;
-  /* Its sentences wrap inside the column the champion row sets, so they never widen the panel. */
+  /* Its sentences wrap inside the width the champion row sets, so they never widen the panel. */
   contain: inline-size;
 }
 
 #select [data-part='title'] {
-  font-size: calc(var(--select-u) * 4);
+  font-size: calc(var(--select-u) * 3);
   font-weight: 700;
 }
 
 #select [data-part='select-label'] {
-  margin-top: calc(var(--select-u) * 1);
+  margin-top: calc(var(--select-u) * 0.4);
   font-size: calc(var(--select-u) * 1.4);
 }
 
@@ -141,50 +165,56 @@
 }
 
 #select [data-action='start'] {
-  margin-top: calc(var(--select-u) * 1);
-  padding: calc(var(--select-u) * 0.8) calc(var(--select-u) * 3);
+  padding: calc(var(--select-u) * 0.5) calc(var(--select-u) * 3);
   border-width: calc(var(--select-u) * 0.4);
-  font-size: calc(var(--select-u) * 2.4);
+  font-size: calc(var(--select-u) * 2);
   font-weight: 700;
 }
 
 /*
- * The kit panel (kit-panel.ts): one block per ability, the key label left of a body that runs the
- * name, for an EX variant its cost, and the sentence on as one text, so a short sentence takes one
- * line. The text is the same off-white as the rest, dimmed by opacity, since a new colour would
- * break the palette.
+ * The kit panel (kit-panel.ts): the abilities flow in three columns, each one block, so a long ability
+ * is never split. An ability is its key label and name on one line, its sentence under them and, under
+ * that, its stat rows as a wrapping line of label and value pairs. The text is the same off-white as the
+ * rest, dimmed by opacity, since a new colour would break the palette.
  */
 #select [data-part='kit-panel'] {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--select-u) * 0.4);
-  font-size: calc(var(--select-u) * 1.2);
+  column-count: 4;
+  column-gap: calc(var(--select-u) * 1.6);
+  font-size: calc(var(--select-u) * 1);
 }
 
 #select [data-part='ability'] {
-  display: grid;
-  grid-template-columns: calc(var(--select-u) * 8.4) 1fr;
-  column-gap: calc(var(--select-u) * 0.6);
-  align-items: baseline;
+  break-inside: avoid;
+  margin-bottom: calc(var(--select-u) * 0.5);
 }
 
 #select [data-part='ability'] [data-part='key'] {
+  margin-right: calc(var(--select-u) * 0.5);
   opacity: 0.7;
-  font-size: calc(var(--select-u) * 1);
+  font-size: calc(var(--select-u) * 0.9);
   font-weight: 700;
   white-space: nowrap;
 }
 
 #select [data-part='ability'] [data-part='name'] {
-  margin-right: calc(var(--select-u) * 0.6);
   font-weight: 700;
 }
 
-#select [data-part='ability'] [data-part='cost'] {
-  margin-right: calc(var(--select-u) * 0.6);
-  opacity: 0.7;
+#select [data-part='ability'] [data-part='text'],
+#select [data-part='ability'] [data-part='stats'] {
+  display: block;
+  opacity: 0.85;
 }
 
-#select [data-part='ability'] [data-part='text'] {
-  opacity: 0.85;
+#select [data-part='ability'] [data-part='stats'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--select-u) * 0.8);
+  margin-top: calc(var(--select-u) * 0.15);
+  font-size: calc(var(--select-u) * 0.9);
+}
+
+#select [data-part='ability'] [data-part='label'] {
+  margin-right: calc(var(--select-u) * 0.3);
+  opacity: 0.65;
 }

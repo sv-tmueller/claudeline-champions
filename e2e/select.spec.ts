@@ -1,6 +1,6 @@
 import { EX_ENERGY_COST } from '@claudeline/sim';
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_MATCH, expectChampionRowFits, orFail, watchProblems } from './support';
+import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKitPanel, watchProblems } from './support';
 
 // The pre-match select: the page opens on it at a bare address, the picks update the rows and
 // the Start link without leaving the page, Start plays the setup, and an address that names a
@@ -187,33 +187,8 @@ test('keeps the keyboard focus on the picked entry after the rows are rebuilt', 
 // The kit panel: the ability names and sentences of the champion being picked, beside the rows.
 const KIT = `${PANEL} [data-part="kit-panel"]`;
 
-interface AbilityRead {
-  slot: string | null;
-  ex: string | null;
-  key: string | null;
-  name: string | null;
-  cost: string | null;
-  text: string | null;
-}
-
-/** The kit panel under the select panel: the champion it shows and its ability lines, by their hooks. */
-async function readKit(page: Page): Promise<{ kit: string | null; abilities: AbilityRead[] }> {
-  return page.evaluate((selector) => {
-    const part = (entry: Element, name: string): string | null =>
-      entry.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
-    return {
-      kit: document.querySelector(selector)?.getAttribute('data-kit') ?? null,
-      abilities: [...document.querySelectorAll(`${selector} [data-part="ability"]`)].map((entry) => ({
-        slot: entry.getAttribute('data-slot'),
-        ex: entry.getAttribute('data-ex'),
-        key: part(entry, 'key'),
-        name: part(entry, 'name'),
-        cost: part(entry, 'cost'),
-        text: part(entry, 'text'),
-      })),
-    };
-  }, KIT);
-}
+/** The kit panel under the select panel. */
+const readKit = (page: Page) => readKitPanel(page, PANEL);
 
 test('shows the kit panel of the picked champion, and rewrites it on a pick', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
@@ -224,7 +199,7 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
     const hargrim = await readKit(page);
     expect(hargrim.kit).toBe('hargrim');
     // Seven slots in HUD order, and an EX line under each of the two EX slots of Hargrim's kit.
-    expect(hargrim.abilities.map((line) => line.key)).toEqual([
+    expect(hargrim.lines.map((line) => line.key)).toEqual([
       'M1',
       'M2',
       'Shift + M2',
@@ -235,7 +210,7 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
       'R',
       'F',
     ]);
-    expect(hargrim.abilities.filter((line) => line.ex === 'false').map((line) => line.name)).toEqual([
+    expect(hargrim.lines.filter((line) => line.ex === 'false').map((line) => line.name)).toEqual([
       'Maul Swing',
       'Ground Slam',
       'Rush',
@@ -244,24 +219,25 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
       'Iron Hide',
       'Quarry Break',
     ]);
-    for (const line of hargrim.abilities) {
+    for (const line of hargrim.lines) {
       expect(line.text?.trim(), `${line.key} has a sentence`).toBeTruthy();
-      // No number in a sentence, and a cost only on an EX line.
+      // No number in a sentence: the numbers are the stat rows.
       expect(line.text, `${line.key} sentence`).not.toMatch(/\d/);
+      const cost = line.stats.filter(([label]) => label === 'Energy cost');
       if (line.ex === 'true') {
         expect(line.name, `${line.key} name`).toMatch(/ EX$/);
         // The cost is the sim's EX cost, the one the cast takes and the HUD's EX mark waits for.
-        expect(line.cost, `${line.key} cost`).toBe(`${EX_ENERGY_COST} energy`);
-      } else {
-        expect(line.cost, `${line.key} cost`).toBeNull();
+        expect(cost, `${line.key} cost`).toEqual([['Energy cost', String(EX_ENERGY_COST)]]);
       }
     }
+    // Every line shows the stat rows of its slot, as `abilityStats` gives them for the kit file.
+    expectKitRows(hargrim, 'hargrim');
 
     // A pick rewrites the panel: Quillon's kit, with her EX slots, not Hargrim's.
     await page.click(`${PANEL} [data-champion="quillon"]`);
     const quillon = await readKit(page);
     expect(quillon.kit).toBe('quillon');
-    expect(quillon.abilities.map((line) => line.key)).toEqual([
+    expect(quillon.lines.map((line) => line.key)).toEqual([
       'M1',
       'M2',
       'Shift + M2',
@@ -272,7 +248,7 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
       'R',
       'F',
     ]);
-    expect(quillon.abilities[0]?.name).toBe('Rod Bolt');
+    expect(quillon.lines[0]?.name).toBe('Rod Bolt');
     // The panel is built again, not added to: there is one.
     expect(await page.locator(KIT).count()).toBe(1);
 
@@ -282,9 +258,9 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
     for (const id of ROSTER) {
       await page.click(`${PANEL} [data-champion="${id}"]`);
       const read = await readKit(page);
-      expect(read.kit, id).toBe(id);
-      expect(read.abilities.filter((line) => line.ex === 'false'), id).toHaveLength(7);
-      expect(read.abilities.filter((line) => line.ex === 'true'), id).toHaveLength(2);
+      expectKitRows(read, id);
+      expect(read.lines.filter((line) => line.ex === 'false'), id).toHaveLength(7);
+      expect(read.lines.filter((line) => line.ex === 'true'), id).toHaveLength(2);
       const box = await page.locator(PANEL).boundingBox();
       expect(box, id).not.toBeNull();
       expect(box?.y ?? -1, `${id} panel top`).toBeGreaterThanOrEqual(0);

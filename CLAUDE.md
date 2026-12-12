@@ -26,7 +26,7 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # scene-arena03.png, scene-durnhal.png,
                                  # scene-wrenna.png, scene-ysmeer.png,
                                  # match-arena02.png, match-3v3.png,
-                                 # match-3v3-arena02.png, menu.png,
+                                 # match-3v3-arena02.png, menu.png, menu-kit.png,
                                  # scoreboard.png, select.png, lingering.png,
                                  # orb.png, fuse.png, camera.png, tooltip.png
                                  # in test-results/*/
