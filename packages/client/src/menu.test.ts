@@ -580,6 +580,21 @@ describe('the default zoom slider', () => {
     expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.2 }]);
   });
 
+  it('reads the default zoom the next round starts on: the stored one, then where the slider was left', () => {
+    const { menu } = rig(DEFAULT_BINDINGS, false, 1, 0.35);
+    expect(menu.defaultZoom).toBe(0.35);
+    menu.toggle();
+    menu.setZoom(0.8);
+    menu.commitZoom();
+    menu.toggle();
+    expect(menu.defaultZoom).toBe(0.8);
+    menu.toggle();
+    menu.setZoom(Number.NaN);
+    menu.setZoom(1.5);
+    menu.toggle();
+    expect(menu.defaultZoom, 'a value that is not a zoom does not change it').toBe(0.8);
+  });
+
   it('saves once for a volume and a zoom that both moved, with both', () => {
     const { menu, saved } = rig();
     menu.toggle();

@@ -74,7 +74,7 @@ export class Menu {
     private muted: boolean,
     /** The master volume, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
     private volume: number,
-    /** The zoom a match starts on, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
+    /** The zoom a round starts on, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
     private zoom: number,
   ) {
     this.writeMute();
@@ -84,6 +84,15 @@ export class Menu {
 
   get isOpen(): boolean {
     return this.open;
+  }
+
+  /**
+   * The default zoom, 0 to 1: the stored one at startup, then where the slider was last moved to. A round
+   * starts on it, unless the address says otherwise. The slider's save is made when the menu closes, so a
+   * round (which only runs while the menu is closed) reads what is stored.
+   */
+  get defaultZoom(): number {
+    return this.zoom;
   }
 
   /** The view the panel shows. */
@@ -209,7 +218,7 @@ export class Menu {
 
   /**
    * The default-zoom slider moving (its `input` event): keeps the zoom for the next save, which `commitZoom`
-   * makes on release. The session's zoom is not touched: the stored one is what the next match starts on.
+   * makes on release. The session's zoom is not touched: the stored one is what the next round starts on.
    * Ignores a value that is not a number from 0 to 1, and does nothing while the menu is closed.
    */
   setZoom(zoom: number): void {

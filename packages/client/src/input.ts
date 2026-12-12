@@ -47,8 +47,8 @@ export interface InputCore {
   /**
    * What a wheel's `deltaY` would be for this key, so the zoom keys step as one wheel event does:
    * -1 for the zoom-in key (wheel up), 1 for the zoom-out key (wheel down), else 0. Also 0 with
-   * Ctrl, Cmd or Alt held, which is the browser's own zoom. The zoom keys are presses, not held
-   * state, so `keyDown` and `keyUp` do not see them. Allocation-free.
+   * Ctrl, Cmd or Alt held: with Ctrl or Cmd the key is the browser's own zoom, with Alt it is ignored.
+   * The zoom keys are presses, not held state, so `keyDown` and `keyUp` do not see them. Allocation-free.
    */
   zoomDelta(code: string, mods: KeyMods): number;
   /** Returns whether the caller should call preventDefault. */

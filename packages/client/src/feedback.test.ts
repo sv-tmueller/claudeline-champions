@@ -248,6 +248,20 @@ describe('combat feedback', () => {
     }).not.toThrow();
   });
 
+  it('calls the round-start hook once for each roundStarted, and for nothing else', () => {
+    let started = 0;
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), createAnims(4), undefined, () => {
+      started += 1;
+    });
+    feedback.roundEnded();
+    feedback.damage(10, 1, 0);
+    expect(started).toBe(0);
+    feedback.roundStarted();
+    expect(started).toBe(1);
+    routeEvents(fakeState(20, [{ type: 'roundStarted', round: 2 }]), feedback);
+    expect(started).toBe(2);
+  });
+
   it('lists flashing ids as a mask and as text', () => {
     const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), createAnims(4));
     expect(feedback.flashMask(100)).toBe(0);

@@ -10,7 +10,7 @@ export interface Settings {
   muted: boolean;
   /** The master volume, from 0 to 1. The mute is a separate switch. */
   volume: number;
-  /** The zoom a match starts on, from 0 (close) to 1 (the whole arena). The wheel and the zoom keys do not change it. */
+  /** The zoom a match and each of its rounds start on, from 0 (close) to 1 (the whole arena). The wheel and the zoom keys do not change it. */
   zoom: number;
 }
 

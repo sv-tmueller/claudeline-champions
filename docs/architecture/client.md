@@ -336,15 +336,20 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
 - At zoom 1 the camera, its matrices and so the pointer aim are `fitCamera`'s,
   to the last bit (`camera.test.ts` compares them with `Object.is`, and keeps the
   old aim functions as the oracle above it).
-- A match starts on the default zoom of the settings (`Settings.zoom`, `START_ZOOM`
-  0.4 until the player sets another: about 25 m of ground across at 16:9). The
-  address parameter `zoom` (0 to 1, a plain decimal; anything else reads as
-  absent, so the stored zoom stands) overrides it for that match
-  (`parseZoom(search, stored)`), and the e2e specs that map pixels to ground
-  points launch with `zoom=1`. `main.ts` loads the settings before it makes the
-  `CameraRig`, so the rig starts on the right zoom. The zoom of the rig is the
-  session's: only the menu's default-zoom row stores one (see Menu and
-  keybinding), and it sets where the next match starts, not the running one.
+- A match and every round of it start on the default zoom of the settings
+  (`Settings.zoom`, `START_ZOOM` 0.4 until the player sets another: about 25 m
+  of ground across at 16:9). The address parameter `zoom` (0 to 1, a plain
+  decimal; anything else reads as absent, so the stored zoom stands) overrides
+  it for that match (`parseZoom(search, stored)`), and the e2e specs that map
+  pixels to ground points launch with `zoom=1`. `main.ts` loads the settings
+  before it makes the `CameraRig`, so the rig starts on the right zoom, and the
+  sim's `roundStarted` event sets it again at every round start: `CombatFeedback`
+  calls a hook that `main.ts` gives it, which writes `cameraRig.zoom` (the
+  address zoom parsed once at startup, else `Menu.defaultZoom`, the stored zoom
+  or the slider's last save) and `data-zoom`. That runs once per round and not in
+  a frame, and the wheel and the zoom keys change the zoom only until the next
+  round starts. Only the menu's default-zoom row stores one (see Menu and
+  keybinding), and it sets where the next round starts, not the running one.
 - The wheel steps the zoom by `ZOOM_STEP` (0.1) per event, whatever the size of
   the delta (`zoomAfterWheel`): wheel up zooms in, wheel down zooms out, clamped
   to 0 and 1 and rounded to hundredths, so ten steps from 0 land on exactly 1.
@@ -358,7 +363,8 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
   is open and prevents the browser default when it takes the key. The zoom
   actions are presses, not held state, so the core's translation table leaves
   them out: `keyDown` does not see them, `held` never holds them, and the
-  handler allocates nothing (a number compare against the bindings). A key held
+  handler allocates nothing (a string compare of the code against the two bound
+  codes). A key held
   down steps again with each repeat the system sends, as each wheel event does.
   The canvas carries the zoom as `data-zoom`, written by the wheel and key
   handler and not per frame, and the camera's mode as `data-view`: `follow`, or `arena` at
@@ -778,7 +784,8 @@ ring (`RING_SOURCE_ID`) counts a death and no kill. They are match totals and
 never reset: a page is one match, and Restart reloads it. The constructor of
 `CombatFeedback` has an optional sixth parameter since #224, the `OrbView`
 (a feedback built without one, as most tests do, writes the feed and skips the
-view).
+view) and an optional seventh, a round-start hook that `roundStarted` calls once
+(#344: `main.ts` sets the camera's start zoom in it, see Camera).
 
 `Scoreboard.update` (`scoreboard.ts`, in the heap probe's counted code) runs
 once per stepping frame after `Hud.update`, and once at startup. It writes
@@ -1017,8 +1024,8 @@ the key of a capture) and a plain DOM click on each button.
   The `Menu` constructor writes its `value` from the stored zoom, and `bindMenu`
   connects `input` to `Menu.setZoom` and `change` to `Menu.commitZoom`. `setZoom`
   keeps the value for the next save and tells nobody: the session's zoom (the
-  `CameraRig`) is not moved, since the stored zoom is where the next match
-  starts, and the loop is stopped while the menu is open anyway. `commitZoom`,
+  `CameraRig`) is not moved, since the stored zoom is where the next round
+  starts (`Menu.defaultZoom` reads it), and the loop is stopped while the menu is open anyway. `commitZoom`,
   the release, saves once if a slider moved since the last save; one flag covers
   both sliders, since a save carries both, and closing the menu commits a move
   that was not released. A value that is not a number from 0 to 1 is ignored,
@@ -1146,7 +1153,7 @@ slider or of the default-zoom slider, or the menu closing after a slider move
 that was not released, and `main.ts` awaits `loadSettings` before it makes the
 camera rig and applies the bindings, the mute and the volume before it binds the
 input; the rig starts on the stored zoom unless the `zoom` address parameter
-overrides it.
+overrides it, and so does every round start.
 `readSettings` reads the defaults, whole (`muted: false`, `volume: 1`, `zoom: 0.4`), when the
 stored text is unusable, since a per-field merge could create a duplicate: no
 text, bad JSON, a version other than the numbers 1, 2, 3 and 4, a version 2, 3 or
