@@ -671,6 +671,34 @@ eighth, under the same root.
   border by the last of the slot rules in `hud.css`; `data-blocked` stays the
   energy gate alone. The energy marks and the ultimate cost are the sim's
   `EX_ENERGY_COST`, `ULTIMATE_ENERGY_COST` and `MAX_ENERGY`.
+- Ability names and tooltips (`hud-tooltip.ts`). Each box sits in a
+  `data-part="cell"` with the ability's name under it (`data-part="ability-name"`),
+  cut with an ellipsis at the cell, so no name changes the width of the row; the
+  cell is a little wider than the box to give a name room. `tooltipModels(kits,
+  id)` builds the seven models once at match start for the local champion: the
+  key, name and description of `kitPanelLines`, the rows of `abilityStats` (never
+  a copy) and, on the two slots of the kit's `ex`, the EX line (`Shift + <key>`,
+  the sim's `EX_ENERGY_COST` and the EX text). `buildHud` turns each model into a
+  hidden `data-tooltip="<key label>"` under `#hud` (not a `data-hud` element) with
+  `tip-head` (`tip-name`, `tip-key`), `tip-text`, `tip-rows` (a `tip-label` and a
+  `tip-value` per row) and `tip-ex`. All seven sit in one place, right of the row
+  of boxes and on its bottom line, growing upward, so none covers the champion in
+  the middle of the screen. A champion with no kit or no text has no names and no
+  tooltips.
+  The HUD stays `pointer-events: none`, so a click or right click over a box
+  reaches the canvas and casts. The hover is therefore a hit test, not a `:hover`:
+  `HudTooltips` compares the pointer of `InputCore.pointer` with the rectangle of
+  each box. `measure()` reads the rectangles (`getBoundingClientRect`) and runs
+  from `resize()` in `main.ts`, which also runs at startup, so a window change
+  moves them with the HUD; `update(pointer)` runs once per frame, after `draw`,
+  reads no rectangle, and stops at one compare while the pointer is the same
+  object as at the last update (a move makes a new one). Only a change of the
+  hovered box writes, `data-visible` true on one tooltip and false on the old one
+  through `setAttribute`, so a steady frame allocates nothing; `hud-tooltip.ts` is
+  in `COMBAT_CODE` of the heap probe. The Escape menu stops the animation loop, so
+  no frame would hide a tooltip: `setPaused(true)` calls `hide()`, and the first
+  frame after Resume shows it again if the pointer still rests over a box.
+  `e2e/tooltip.spec.ts` covers it, with `tooltip.png`.
 - Round score and timer: a `RoundView` read from `state.match`. The score is
   `score.A : score.B` with "first to N" from `match.roundsToWin` at startup. In
   the warmup the timer shows 1:30, since the round clock has not started. In a
@@ -990,8 +1018,8 @@ slot with an EX line right under its base ability: `key` (the HUD's label, or `S
 null otherwise; an unknown id has no lines. `buildKitPanel(root, id)` is the DOM builder over it, with
 `data-part="kit-panel"`, `data-kit`, one `data-part="ability"` per line (`data-slot`, `data-ex`) and
 `key`, `name`, `cost` and `text` parts, and no title, state or listener. It takes the root and the id
-so the Escape menu, the line under the HUD boxes and the hover tooltip can build the same panel in
-a later package; today only the select does, once per pick, never in a frame (like the select, outside
+so the Escape menu can build the same panel in a later package (the names under the HUD boxes and
+the hover tooltip read the same table and `kitPanelLines`, see HUD); today only the select does, once per pick, never in a frame (like the select, outside
 the counted heap code). The panel carries no number but the EX cost: cooldown, damage and range come
 from the stat rows, joined to it later.
 
@@ -999,11 +1027,10 @@ from the stat rows, joined to it later.
 
 `ability-stats.ts` turns one kit slot into display rows, with no DOM:
 `abilityStats(kit, slot, ex)` returns `{ label, value }` text rows for the slot,
-or for its EX variant (`ex` true; it throws for a slot without one). **Nothing
-reads it yet**: the kit panel and the hover tooltip are later packages, and the
-prose descriptions are another (the ability text package). Call it when a panel
-or a tooltip is built, never in a frame, since it allocates a row array and
-strings.
+or for its EX variant (`ex` true; it throws for a slot without one). The hover
+tooltip of the HUD boxes reads it (`tooltipModels`, see HUD); the kit panel of
+the select does not yet. Call it when a panel or a tooltip is built, never in a
+frame, since it allocates a row array and strings.
 
 No number is typed in the module. Every value is read from the kit data or from
 a sim constant, so the rows follow every balance change, and a row that

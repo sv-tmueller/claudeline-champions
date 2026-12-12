@@ -37,6 +37,7 @@ import { createHealthBars } from './health-bars';
 import { cmText, facingKey, facingText, intText, percentText } from './hook-text';
 import { Hud } from './hud';
 import { buildHud } from './hud-dom';
+import { HudTooltips, tooltipModels } from './hud-tooltip';
 import { counterCap, primeStatusReads } from './hud-views';
 import { createImpactRings } from './impact-rings';
 import { createKillFeed } from './kill-feed';
@@ -149,7 +150,10 @@ const feedback = new CombatFeedback(state.champions, human.team, impactRings, ki
 scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.group, orbView.group);
 
 // Built before the models load, so the HUD shows while they do.
-const hud = new Hud(buildHud(hudRoot, roundsToWin, localCounterCap), state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
+const hudDom = buildHud(hudRoot, roundsToWin, localCounterCap, tooltipModels(state.kits, human.championId));
+const hud = new Hud(hudDom, state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
+// The hover of the ability boxes: a hit test of the pointer against the box rectangles, which resize() reads.
+const abilityTooltips = new HudTooltips(hudDom.boxes, hudDom.tooltips);
 // The scoreboard shows while Tab is held (bindScoreboard, below). It reads the tallies of the feedback.
 // The status readers see every shape of a status before the first frame (hud-views.ts).
 primeStatusReads();
@@ -179,6 +183,8 @@ function resize(): void {
   renderer.setSize(window.innerWidth, window.innerHeight);
   // The canvas fills #app, so only a resize moves its rect.
   refreshCanvasRect(canvasRect, renderer.domElement);
+  // The HUD scales with the window, so only a resize moves the boxes under the hover.
+  abilityTooltips.measure();
   fitCameraRig(cameraRig, camera, window.innerWidth, window.innerHeight, arena);
   // The frame path moves the camera to the champion; a resize only refits it, so put it back on her.
   followCamera(camera, cameraRig, localChampion, localChampion.alive);
@@ -429,6 +435,8 @@ function frame(now: number): void {
   const steps = clock.advance(now);
   if (steps > 0) stepSim(steps);
   draw();
+  // Every frame, since the pointer can move while the sim does not step. A resting pointer is one compare.
+  abilityTooltips.update(input.pointer);
 }
 
 // The timestamp of the dev-only probe hook below, in the same closure as frame.
@@ -512,6 +520,8 @@ renderer.domElement.dataset['arena'] = arena.id;
 const menu = new Menu(menuDom.handles, input, platform, {
   setPaused(on) {
     if (on) {
+      // No frame runs while the menu is open, so nothing else would hide a tooltip that shows.
+      abilityTooltips.hide();
       renderer.setAnimationLoop(null);
     } else {
       clock.reset();

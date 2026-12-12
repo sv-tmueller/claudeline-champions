@@ -1,5 +1,6 @@
 import { SLOTS } from '@claudeline/sim';
 import type { HudElement, HudHandles } from './hud';
+import type { TooltipModel } from './hud-tooltip';
 import { KILL_FEED_LINES } from './kill-feed';
 
 export function make(parent: HTMLElement, tag: string, attributes: Record<string, string> = {}, text = ''): HTMLElement {
@@ -8,6 +9,34 @@ export function make(parent: HTMLElement, tag: string, attributes: Record<string
   if (text) element.textContent = text;
   parent.appendChild(element);
   return element;
+}
+
+/** What `buildHud` returns: the handles of `Hud`, and the elements of the tooltip hover. */
+export interface HudDom extends HudHandles {
+  /** The seven boxes (`[data-slot]`) whose rectangles the hover tests; empty without models. */
+  boxes: readonly HTMLElement[];
+  /** One tooltip per model, in the order of the boxes. */
+  tooltips: readonly HTMLElement[];
+}
+
+/**
+ * One tooltip: `data-tooltip` is the key label and `data-visible` starts false. The head holds the name
+ * and the key, then come the description, the stat rows (a label and a value each, in one grid) and, for
+ * a slot with an EX variant, the EX line: its key and cost, then what it changes.
+ */
+function buildTooltip(root: HTMLElement, model: TooltipModel): HTMLElement {
+  const tip = make(root, 'div', { 'data-tooltip': model.slot, 'data-visible': 'false' });
+  const head = make(tip, 'div', { 'data-part': 'tip-head' });
+  make(head, 'span', { 'data-part': 'tip-name' }, model.name);
+  make(head, 'span', { 'data-part': 'tip-key' }, model.key);
+  make(tip, 'p', { 'data-part': 'tip-text' }, model.text);
+  const rows = make(tip, 'div', { 'data-part': 'tip-rows' });
+  for (const row of model.rows) {
+    make(rows, 'span', { 'data-part': 'tip-label' }, row.label);
+    make(rows, 'span', { 'data-part': 'tip-value' }, row.value);
+  }
+  if (model.ex) make(tip, 'p', { 'data-part': 'tip-ex' }, `EX (${model.ex.key}, ${model.ex.cost}): ${model.ex.text}`);
+  return tip;
 }
 
 /**
@@ -27,8 +56,18 @@ export function make(parent: HTMLElement, tag: string, attributes: Record<string
  * `data-filled` (rules.md section 2.6). `roundsToWin` is the "first to N" of the
  * score, and `counterCap` is the number of pip slots the local champion's kit
  * declares, 0 for a kit with none, which builds no pips at all.
+ *
+ * `models` are the tooltips of the local champion's kit (`tooltipModels`), one per slot in
+ * `SLOTS` order, or none. Each slot's name goes under its box (`data-part="ability-name"`), and each
+ * model builds a tooltip under the root, hidden (`data-tooltip` the key label, `data-visible`). The
+ * result also holds the seven boxes and the tooltips for `HudTooltips`; with no models both are empty.
  */
-export function buildHud(root: HTMLElement, roundsToWin: number, counterCap = 0): HudHandles {
+export function buildHud(
+  root: HTMLElement,
+  roundsToWin: number,
+  counterCap = 0,
+  models: readonly TooltipModel[] = [],
+): HudDom {
   const health = make(root, 'div', { 'data-hud': 'health-bar' });
   const healthTrack = make(health, 'div', { 'data-part': 'track' });
   const healthFill = make(healthTrack, 'div', { 'data-part': 'fill' });
@@ -52,11 +91,17 @@ export function buildHud(root: HTMLElement, roundsToWin: number, counterCap = 0)
     pipSlots.push(make(pips, 'div', { 'data-pip': String(i), 'data-filled': 'false' }) as HudElement);
   }
 
+  // Each box sits in a cell with the ability's name under it. A champion with no models has no names.
   const icons = make(root, 'div', { 'data-hud': 'cooldown-icons' });
-  const slots = SLOTS.map((slot) => {
-    const icon = make(icons, 'div', { 'data-slot': slot });
+  const boxes: HTMLElement[] = [];
+  const slots = SLOTS.map((slot, i) => {
+    const cell = make(icons, 'div', { 'data-part': 'cell' });
+    const icon = make(cell, 'div', { 'data-slot': slot });
+    boxes.push(icon);
     make(icon, 'span', { 'data-part': 'key' }, slot);
     const seconds = make(icon, 'span', { 'data-part': 'seconds' });
+    const model = models[i];
+    if (model) make(cell, 'span', { 'data-part': 'ability-name' }, model.name);
     return { icon: icon as HudElement, seconds: seconds as HudElement };
   });
 
@@ -94,6 +139,10 @@ export function buildHud(root: HTMLElement, roundsToWin: number, counterCap = 0)
     lines.push({ line, killer, victim });
   }
 
+  // Last, so that a tooltip draws over every other HUD element. Built hidden, which `HudTooltips`
+  // starts from, so the first update writes nothing for it.
+  const tooltips = models.map((model) => buildTooltip(root, model));
+
   return {
     healthText,
     healthFill,
@@ -112,5 +161,7 @@ export function buildHud(root: HTMLElement, roundsToWin: number, counterCap = 0)
       distance: distance as HudElement,
     },
     lines,
+    boxes: models.length > 0 ? boxes : [],
+    tooltips,
   };
 }
