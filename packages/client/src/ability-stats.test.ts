@@ -70,6 +70,7 @@ describe('abilityStats, an area', () => {
       'Windup: 0.4 s, slowed',
       'Centre: 2.5 m ahead',
       'Radius: 2 m',
+      'Targets: enemies',
       'Damage: 18',
       'Slow: 30% for 1.5 s',
     ]);
@@ -82,6 +83,7 @@ describe('abilityStats, an area', () => {
       `Energy cost: ${EX_ENERGY_COST}`,
       'Centre: 2.5 m ahead',
       'Radius: 2.75 m',
+      'Targets: enemies',
       'Damage: 26',
       'Slow: 50% for 2 s',
     ]);
@@ -99,6 +101,38 @@ describe('abilityStats, an area', () => {
     ]);
   });
 
+  it('names who each area of an ability hits, the second area of Dawnbloom included', () => {
+    const rows = abilityStats(LUMETH, 'F', false);
+    const targets = rows.filter((row) => row.label === 'Targets').map((row) => row.value);
+    expect(targets).toEqual(['allies', 'enemies']);
+  });
+
+  it('gives every area, end area and dash-end area of the nine kits a Targets row', () => {
+    let areas = 0;
+    for (const kit of KITS) {
+      for (const slot of SLOTS) {
+        const variants = kit.slots[slot].ex === undefined ? [false] : [false, true];
+        for (const ex of variants) {
+          const rows = abilityStats(kit, slot, ex);
+          for (const row of rows) {
+            const match = /^(.*)radius$/i.exec(row.label);
+            if (match === null) continue;
+            // A projectile's own Radius is not an area: its prefix is empty and it has a Range row.
+            const prefix = match[1] as string;
+            const isArea = prefix !== '' || rows.some((r) => r.label === 'Centre');
+            if (!isArea) continue;
+            areas += 1;
+            expect(
+              rows.some((r) => r.label === `${prefix}${prefix === '' ? 'Targets' : 'targets'}`),
+              `${kit.id} ${slot} ${String(ex)} ${row.label}`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+    expect(areas).toBeGreaterThan(10);
+  });
+
   it('names the aim point and its range for an area placed at the aim (Falling Star, 11 m)', () => {
     expect(value(YSMEER, 'M2', 'Centre')).toBe('at the aim, up to 11 m');
   });
@@ -109,6 +143,7 @@ describe('abilityStats, an area', () => {
       'Windup: 0.4 s, slowed',
       'Centre: at the aim, up to 11 m',
       'Radius: 2 m',
+      'Targets: enemies',
       'Fuse: 0.75 s',
       'Damage: 20',
     ]);
@@ -126,6 +161,7 @@ describe('abilityStats, an area', () => {
       'Windup: 0.4 s, slowed',
       'Centre: at the aim, up to 8 m',
       'Radius: 2 m',
+      'Targets: enemies',
       'Duration: 3 s',
       'Pulses: 3 every 1 s',
       'Damage per pulse: 8',
@@ -161,6 +197,7 @@ describe('abilityStats, an area', () => {
       'Heal over time: 5 per 0.5 s for 3 s (30 total)',
       'Centre: around caster',
       'Radius: 5 m',
+      'Targets: enemies',
       'Slow: 30% for 2 s',
     ]);
   });
@@ -244,7 +281,7 @@ describe('abilityStats, a projectile', () => {
     expect(value(DURNHAL, 'F', 'Wound')).toBe('3 stacks for 5 s');
   });
 
-  it('gives what lands on allies as ally rows (Soothing Surge heals 10, damages 10)', () => {
+  it('gives what lands on allies as ally rows (Mend Bolt damages 10, heals an ally 10)', () => {
     expect(lines(LUMETH, 'M1')).toEqual([
       'Cooldown: 0.6 s',
       'Windup: 0.1 s, free',
@@ -265,6 +302,7 @@ describe('abilityStats, a projectile', () => {
       'Radius: 0.5 m',
       'Damage: 9',
       'End area radius: 2 m',
+      'End area targets: enemies',
       'End area duration: 1.5 s',
       'End area pulses: 3 every 0.5 s',
       'End area damage per pulse: 8',
@@ -312,6 +350,7 @@ describe('abilityStats, a dash and a teleport', () => {
       'Dash: 7 m in 0.25 s',
       'Dash end centre: around caster',
       'Dash end radius: 1.5 m',
+      'Dash end targets: enemies',
       'Dash end damage: 12',
       'Dash end stun: 0.5 s',
       'Self haste: 30% for 2 s',
@@ -326,6 +365,7 @@ describe('abilityStats, a dash and a teleport', () => {
       'Dash: 6 m in 0.3 s',
       'Dash end centre: around caster',
       'Dash end radius: 3.5 m',
+      'Dash end targets: enemies',
       'Dash end damage: 40',
       'Dash end stun: 1 s',
       'Dash end knockback: 3 m away over 0.17 s',
