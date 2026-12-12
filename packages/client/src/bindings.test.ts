@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, DEFAULT_BINDINGS, keyLabel, parseBindings, rebind, type Action } from './bindings';
 
+/** The set without some actions, as a text stored before they existed has it. */
+function without(bindings: Record<string, string>, ...dropped: string[]): Record<string, string> {
+  return Object.fromEntries(Object.entries(bindings).filter(([action]) => !dropped.includes(action)));
+}
+
 describe('the default bindings', () => {
   // The table of docs/design/rules.md section 6.
   it('are the keys of the rules: WASD, Space, Q, E, R, F, the held C and the zoom keys = and -', () => {
@@ -102,7 +107,7 @@ describe('parseBindings', () => {
 
   // The hard constraint of #344: what a player stored before the zoom keys existed survives.
   describe('a set stored without the zoom actions', () => {
-    const { zoomIn: _zoomIn, zoomOut: _zoomOut, ...TEN } = DEFAULT_BINDINGS;
+    const TEN = without(DEFAULT_BINDINGS, 'zoomIn', 'zoomOut');
     const moved = { ...TEN, right: 'KeyL', Q: 'KeyT' };
 
     it('keeps its ten bindings and gains the two zoom defaults', () => {
@@ -136,12 +141,11 @@ describe('parseBindings', () => {
   });
 
   it('refuses a stored set that lacks one of the ten older actions, whatever it holds for zoom', () => {
-    const { Q: _q, ...nine } = DEFAULT_BINDINGS;
-    expect(parseBindings(nine)).toBeUndefined();
+    expect(parseBindings(without(DEFAULT_BINDINGS, 'Q'))).toBeUndefined();
   });
 
   it('reads no zoom action from the prototype', () => {
-    const { zoomIn: _zoomIn, zoomOut: _zoomOut, ...ten } = DEFAULT_BINDINGS;
+    const ten = without(DEFAULT_BINDINGS, 'zoomIn', 'zoomOut');
     expect(parseBindings(Object.assign(Object.create({ zoomIn: 'KeyZ' }), ten))).toEqual(DEFAULT_BINDINGS);
   });
 });

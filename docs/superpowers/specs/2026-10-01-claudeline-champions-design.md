@@ -293,6 +293,16 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   `Settings` carries it as `volume`, which makes the settings version 3. A
   version 1 or version 2 text migrates with its bindings and its mute and
   reads the volume 1. The mute stays a separate switch.
+  Amended 2026-12-12 by [#344](https://github.com/sv-tmueller/claudeline-champions/issues/344),
+  on the owner's request of 2026-12-03: `Settings` also carries the default
+  zoom as `zoom`, a number from 0 to 1 (the start zoom of the camera, 0.4 by
+  default), which makes the settings version 4. A version 1, 2 or 3 text
+  migrates with what it carries and reads the default zoom, and a version 4
+  text whose zoom is not a number from 0 to 1 reads the defaults, whole. The
+  settings also bind two actions, `zoomIn` and `zoomOut`, to `Equal` and
+  `Minus` by default; a stored set without them gains the defaults, unless it
+  already binds one of those codes to another action, which reads as the
+  defaults, whole.
 - Assets load relative to the app base path, never from absolute URLs.
 - Rendering scales from a browser tab to a fullscreen 4K desktop window:
   resolution-independent camera framing, device-pixel-ratio aware canvas.

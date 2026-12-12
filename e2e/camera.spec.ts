@@ -10,7 +10,7 @@ import { countPixels, orFail, waitForPhase, watchProblems, type Problems } from 
 // 5 m from the arena centre on the whole-arena view, so the facing tells the cameras apart through the aim.
 //
 // The units behind it are camera.test.ts (the camera at every zoom, the oracle of the aim, the wheel
-// steps) and input.test.ts (bindWheel).
+// steps) and input.test.ts (bindWheel, bindZoomKeys and the zoom keys of the core).
 const CHAMPION_ADDRESS = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
 const SCREEN_CENTRE = { x: 640, y: 360 };
 // A pixel 160 px from the centre on the middle row. At zoom 0 (12 m from her, about 15 m across 1280 px)
@@ -177,6 +177,60 @@ test('shows the whole arena while the champion is dead, and the zoom is back in 
     expect(await canvasHook(page, 'data-phase'), 'the match ended with her dead: the bots changed, pick another death').not.toBe('matchEnd');
     await waitForHook(page, 'data-view', 'follow', failed);
     expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('the zoom keys step the zoom like the wheel, do nothing while the menu is open, and can be rebound', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await openMatch(page, failed);
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
+
+    // The default keys: = zooms in and - zooms out, one step of 0.1 per press, as a wheel event does.
+    await page.keyboard.press('Equal');
+    await waitForHook(page, 'data-zoom', '0.3', failed);
+    await page.keyboard.press('Minus');
+    await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '0.5', failed);
+
+    // Clamped to 0 and 1, and the view is the whole arena at 1.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Equal');
+    await waitForHook(page, 'data-zoom', '0', failed);
+    for (let i = 0; i < 11; i++) await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '1', failed);
+    await waitForHook(page, 'data-view', 'arena', failed);
+    await page.keyboard.press('Equal');
+    await waitForHook(page, 'data-zoom', '0.9', failed);
+
+    // While the menu is open the keys do nothing.
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await page.keyboard.press('Equal');
+    await page.keyboard.press('Minus');
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.9');
+
+    // Rebind zoom in to Z in the keys view, which names both zoom actions.
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="action"]')).toHaveText('Zoom in');
+    await expect(page.locator('[data-menu="panel"] [data-binding="zoomOut"] [data-part="action"]')).toHaveText('Zoom out');
+    await page.locator('[data-menu="panel"] [data-rebind="zoomIn"]').click();
+    await page.keyboard.press('KeyZ');
+    await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="key"]')).toHaveText('Z');
+    // The capture swallowed the key: the zoom is as it was.
+    expect(await canvasHook(page, 'data-zoom')).toBe('0.9');
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+
+    await page.keyboard.press('KeyZ');
+    await waitForHook(page, 'data-zoom', '0.8', failed);
+    // The old key zooms no more, and the other action keeps its key.
+    await page.keyboard.press('Equal');
+    await page.keyboard.press('Minus');
+    await waitForHook(page, 'data-zoom', '0.9', failed);
   } finally {
     expect(problems).toEqual([]);
   }

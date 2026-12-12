@@ -5,8 +5,8 @@ import { SETTINGS_KEY, createBrowserPlatform, readSettings, type Settings } from
 
 const CUSTOM: Bindings = { ...DEFAULT_BINDINGS, right: 'KeyL', Q: 'KeyT' };
 // What a version 1, 2 or 3 text stored: the ten actions before the zoom keys.
-const { zoomIn: _zoomIn, zoomOut: _zoomOut, ...CUSTOM_TEN } = CUSTOM;
-const WITH_ZOOM_KEYS: Bindings = { ...CUSTOM_TEN, zoomIn: 'Equal', zoomOut: 'Minus' };
+const CUSTOM_TEN: Record<string, string> = Object.fromEntries(Object.entries(CUSTOM).filter(([action]) => action !== 'zoomIn' && action !== 'zoomOut'));
+const WITH_ZOOM_KEYS = { ...CUSTOM_TEN, zoomIn: 'Equal', zoomOut: 'Minus' } as Bindings;
 const DEFAULTS: Settings = { version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
 const MUTED: Settings = { version: 4, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 };
 
