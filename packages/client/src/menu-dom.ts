@@ -1,9 +1,11 @@
-import type { ArenaDef } from '@claudeline/sim';
+import type { ArenaDef, KitDef } from '@claudeline/sim';
 import { ACTIONS, type Action } from './bindings';
 import type { HudElement } from './hud';
 import { make } from './hud-dom';
+import { buildKitPanel } from './kit-panel';
 import type { Launch } from './launch';
 import type { Menu, MenuHandles } from './menu';
+import { championName } from './roster';
 import { buildSelect } from './result-dom';
 
 /** The text of each action in the keys view. */
@@ -26,20 +28,22 @@ export interface MenuButtons {
   restart: EventTarget;
   select: EventTarget;
   keys: EventTarget;
+  kit: EventTarget;
   mute: EventTarget;
   /** The slider: an input element, whose `value` is read on `input`. */
   volume: EventTarget & { value: string };
   backFromSelect: EventTarget;
   backFromKeys: EventTarget;
+  backFromKit: EventTarget;
   reset: EventTarget;
   rebind: Readonly<Record<Action, EventTarget>>;
 }
 
 /**
  * Builds the menu under `root`, once at startup, hidden. The panel is
- * `data-menu="panel"` with `data-visible` and `data-view` (`main`, `select` or
- * `keys`), and each view is a `data-section`. The buttons carry `data-action`
- * (`resume`, `restart`, `select`, `keys`, `mute`, `back`, `reset`), the volume slider is a range input with `data-action="volume"`, a binding row is
+ * `data-menu="panel"` with `data-visible` and `data-view` (`main`, `select`,
+ * `keys` or `kit`), and each view is a `data-section`. The buttons carry `data-action`
+ * (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `back`, `reset`), the volume slider is a range input with `data-action="volume"`, a binding row is
  * `data-binding=<action>` with a `data-rebind` button, and the select view is
  * the select of the result panel, built by `buildSelect`. Nothing here is
  * written again except through `Menu`, on events.
@@ -49,6 +53,7 @@ export function buildMenu(
   kitIds: readonly string[],
   arenas: readonly Pick<ArenaDef, 'id' | 'name' | 'spawns'>[],
   launch: Launch,
+  kits: readonly KitDef[],
 ): { handles: MenuHandles; buttons: MenuButtons } {
   const panel = make(root, 'div', { 'data-menu': 'panel', 'data-visible': 'false', 'data-view': 'main' });
   make(panel, 'div', { 'data-part': 'title' }, 'Paused');
@@ -58,6 +63,7 @@ export function buildMenu(
   const restart = make(main, 'button', { 'data-action': 'restart' }, 'Restart');
   const select = make(main, 'button', { 'data-action': 'select' }, 'Champion, arena, teams and difficulty');
   const keys = make(main, 'button', { 'data-action': 'keys' }, 'Keys');
+  const kit = make(main, 'button', { 'data-action': 'kit' }, 'Kit');
   // `Menu` writes its `data-muted` and its text, since the settings load after the build.
   const mute = make(main, 'button', { 'data-action': 'mute', 'data-muted': 'false' });
   // The slider row: a label and a range input. `Menu` writes the slider's value from the stored volume.
@@ -75,6 +81,13 @@ export function buildMenu(
   const selectSection = make(panel, 'div', { 'data-section': 'select' });
   buildSelect(selectSection, kitIds, arenas, launch, 'Play as');
   const backFromSelect = make(selectSection, 'button', { 'data-action': 'back' }, 'Back');
+
+  // The kit view: the kit panel of the local champion, built here once, since the champion is the launch's
+  // and does not change within a page. A pick in the select view reloads the page.
+  const kitSection = make(panel, 'div', { 'data-section': 'kit' });
+  make(kitSection, 'div', { 'data-part': 'kit-title' }, `${championName(launch.champion)}: kit`);
+  buildKitPanel(make(kitSection, 'div', { 'data-part': 'kit' }), launch.champion, kits);
+  const backFromKit = make(kitSection, 'button', { 'data-action': 'back' }, 'Back');
 
   const keysSection = make(panel, 'div', { 'data-section': 'keys', 'data-capturing': 'none', 'data-error': 'none' });
   const bindings = make(keysSection, 'div', { 'data-part': 'bindings' });
@@ -94,7 +107,7 @@ export function buildMenu(
 
   return {
     handles: { panel: panel as HudElement, keys: keysSection as HudElement, rows, mute: mute as HudElement, volume },
-    buttons: { resume, restart, select, keys, mute, volume, backFromSelect, backFromKeys, reset, rebind },
+    buttons: { resume, restart, select, keys, kit, mute, volume, backFromSelect, backFromKeys, backFromKit, reset, rebind },
   };
 }
 
@@ -114,11 +127,13 @@ export function bindMenu(win: EventTarget, menu: Menu, buttons: MenuButtons): ()
     [buttons.restart, 'click', () => menu.restart()],
     [buttons.select, 'click', () => menu.showSelect()],
     [buttons.keys, 'click', () => menu.showKeys()],
+    [buttons.kit, 'click', () => menu.showKit()],
     [buttons.mute, 'click', () => menu.toggleMute()],
     [buttons.volume, 'input', () => menu.setVolume(Number(buttons.volume.value))],
     [buttons.volume, 'change', () => menu.commitVolume()],
     [buttons.backFromSelect, 'click', () => menu.showMain()],
     [buttons.backFromKeys, 'click', () => menu.showMain()],
+    [buttons.backFromKit, 'click', () => menu.showMain()],
     [buttons.reset, 'click', () => menu.resetBindings()],
   ];
   for (const action of ACTIONS) listeners.push([buttons.rebind[action], 'click', () => menu.startCapture(action)]);

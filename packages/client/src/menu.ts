@@ -3,8 +3,8 @@ import type { HudElement } from './hud';
 import type { InputCore } from './input';
 import type { Platform } from './platform';
 
-/** The three views of the menu panel, shown one at a time by `data-view` on the panel. */
-export type MenuView = 'main' | 'select' | 'keys';
+/** The four views of the menu panel, shown one at a time by `data-view` on the panel. */
+export type MenuView = 'main' | 'select' | 'keys' | 'kit';
 
 /** The elements the menu writes. Built once by `menu-dom.ts`. */
 export interface MenuHandles {
@@ -133,6 +133,11 @@ export class Menu {
     this.setView('keys');
   }
 
+  /** The kit panel of the local champion, built once at startup (`menu-dom.ts`), with the match still paused. */
+  showKit(): void {
+    if (this.open) this.setView('kit');
+  }
+
   /** Waits for the next key to bind to `action`. */
   startCapture(action: Action): void {
     if (!this.open) return;
@@ -214,7 +219,9 @@ export class Menu {
       return true;
     }
     if (code !== 'Escape' || repeat) return false;
-    this.toggle();
+    // The kit view is a page to read, so Escape leaves it for the main view; every other view closes the menu.
+    if (this.open && this.current === 'kit') this.setView('main');
+    else this.toggle();
     return true;
   }
 

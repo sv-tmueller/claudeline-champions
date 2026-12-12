@@ -141,6 +141,57 @@ describe('the menu actions', () => {
   });
 });
 
+describe('the kit view', () => {
+  it('shows the kit view and keeps the match paused', () => {
+    const { menu, panel, calls } = rig();
+    menu.toggle();
+    calls.length = 0;
+    menu.showKit();
+    expect(menu.view).toBe('kit');
+    expect(attribute(panel, 'data-view')).toBe('kit');
+    expect(menu.isOpen).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  it('shows it only while the menu is open', () => {
+    const { menu, panel } = rig();
+    menu.showKit();
+    expect(menu.view).toBe('main');
+    expect(panel.log).toEqual([]);
+  });
+
+  it('goes back to the main view on Escape and stays open and paused, and the next Escape closes', () => {
+    const { menu, panel, calls } = rig();
+    menu.toggle();
+    menu.showKit();
+    calls.length = 0;
+    expect(menu.onKeyDown('Escape', false)).toBe(true);
+    expect(menu.view).toBe('main');
+    expect(attribute(panel, 'data-view')).toBe('main');
+    expect(menu.isOpen).toBe(true);
+    expect(calls).toEqual([]);
+    expect(menu.onKeyDown('Escape', false)).toBe(true);
+    expect(menu.isOpen).toBe(false);
+  });
+
+  it('ignores a repeated Escape in the kit view', () => {
+    const { menu } = rig();
+    menu.toggle();
+    menu.showKit();
+    expect(menu.onKeyDown('Escape', true)).toBe(false);
+    expect(menu.view).toBe('kit');
+  });
+
+  it('reopens on the main view when the menu was closed from the kit view', () => {
+    const { menu, panel } = rig();
+    menu.toggle();
+    menu.showKit();
+    menu.resume();
+    menu.toggle();
+    expect(attribute(panel, 'data-view')).toBe('main');
+  });
+});
+
 describe('the keys view', () => {
   it('shows the bindings of the input core, not the stored ones', () => {
     const { menu, rows, input } = rig();

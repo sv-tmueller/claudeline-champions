@@ -41,10 +41,12 @@ function setup() {
     restart: new EventTarget(),
     select: new EventTarget(),
     keys: new EventTarget(),
+    kit: new EventTarget(),
     mute: new EventTarget(),
     volume: slider,
     backFromSelect: new EventTarget(),
     backFromKeys: new EventTarget(),
+    backFromKit: new EventTarget(),
     reset: new EventTarget(),
     rebind: Object.fromEntries(ACTIONS.map((action) => [action, new EventTarget()])) as Record<Action, EventTarget>,
   };
@@ -126,6 +128,23 @@ describe('bindMenu', () => {
     expect(menu.view).toBe('keys');
     buttons.backFromKeys.dispatchEvent(click());
     expect(menu.view).toBe('main');
+  });
+
+  it('shows the kit view on the Kit button and goes back from it on the Back button and on Escape', () => {
+    const { menu, win, buttons } = setup();
+    buttons.kit.dispatchEvent(click());
+    expect(menu.view).toBe('main');
+    win.dispatchEvent(keydown('Escape'));
+    buttons.kit.dispatchEvent(click());
+    expect(menu.view).toBe('kit');
+    buttons.backFromKit.dispatchEvent(click());
+    expect(menu.view).toBe('main');
+    buttons.kit.dispatchEvent(click());
+    const event = keydown('Escape');
+    win.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(menu.view).toBe('main');
+    expect(menu.isOpen).toBe(true);
   });
 
   it('rebinds through the button of a row and the next key, then resets', () => {

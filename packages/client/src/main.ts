@@ -85,7 +85,7 @@ const kitIds = kits.map((kit) => kit.id);
 if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   const selectRoot = document.getElementById('select');
   if (!selectRoot) throw new Error('missing #select container');
-  await runSelect(selectRoot, kitIds, arenas, parseLaunch('', kitIds, arenaIds, false));
+  await runSelect(selectRoot, kitIds, arenas, parseLaunch('', kitIds, arenaIds, false), kits);
 }
 const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);
@@ -157,7 +157,7 @@ const scoreboard = new Scoreboard(buildScoreboard(hudRoot, state.champions, huma
 const result = new ResultScreen(buildResult(resultRoot, kitIds, arenas, launch), human.team, roundsToWin);
 
 // Built hidden, like the result panel. The Menu itself is made at the end, once the loop exists.
-const menuDom = buildMenu(menuRoot, kitIds, arenas, launch);
+const menuDom = buildMenu(menuRoot, kitIds, arenas, launch, kits);
 
 const camera = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
 // The canvas rect and the ground point of the last pointer sample. The rect is
