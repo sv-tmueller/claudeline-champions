@@ -96,8 +96,8 @@ lists are candidates, sliced batch by batch at dispatch time.
   champion, with wheel zoom out to the former whole-arena view (no rotation, no
   free panning), is designed and approved on 2026-12-03 and built in [#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)
   (batch [#357](https://github.com/sv-tmueller/claudeline-champions/issues/357)), with the
-  spec section 5 amendment of 2026-12-07; a stored zoom follows with the settings
-  version 3 package. Candidates still open: lighting and ability
+  spec section 5 amendment of 2026-12-07; a stored zoom follows in [#344](https://github.com/sv-tmueller/claudeline-champions/issues/344) (settings
+  version 4). Candidates still open: lighting and ability
   effects; distinct champion silhouettes from the Blender scripts (the art
   stays script-generated); a redesign of the menu and the select.
 
