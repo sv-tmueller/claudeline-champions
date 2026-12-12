@@ -1055,9 +1055,10 @@ browser one. `Settings` is `{ version: 3, bindings, muted, volume }`, `volume` a
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
-written only on a rebind, a reset, a mute toggle or the release of the volume
-slider, and `main.ts` awaits `loadSettings` and applies the bindings, the mute
-and the volume before it binds the input.
+written only on a rebind, a reset, a mute toggle, the release of the volume
+slider or the menu closing after a slider move that was not released, and
+`main.ts` awaits `loadSettings` and applies the bindings, the mute and the
+volume before it binds the input.
 `readSettings` reads the defaults, whole (`muted: false`, `volume: 1`), when the
 stored text is unusable, since a per-field merge could create a duplicate: no
 text, bad JSON, a version other than the numbers 1, 2 and 3, a version 2 or 3
