@@ -152,14 +152,17 @@ test('shows the whole arena while the champion is dead, and the zoom is back in 
     await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
     expect(await canvasHook(page, 'data-view')).toBe('follow');
 
-    // Dead: her bar is hidden ("x") and the view is the whole arena, with the session zoom kept.
+    // Dead: her bar is hidden ("x") and the view is the whole arena, with the session zoom kept. A match that
+    // ends first stops the wait too, so it fails with a reason and not in a timeout.
     await orFail(
       page.waitForFunction(() => {
         const canvas = document.querySelector('canvas');
+        if (canvas?.getAttribute('data-phase') === 'matchEnd') return true;
         return canvas?.getAttribute('data-bar0') === 'x' && canvas.getAttribute('data-view') === 'arena';
       }),
       failed,
     );
+    expect(await canvasHook(page, 'data-phase'), 'the match ended before she died: the bots changed, pick another death').not.toBe('matchEnd');
     expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
     const deadRound = Number(await canvasHook(page, 'data-round'));
 
