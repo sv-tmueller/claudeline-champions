@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import type { KitDef } from '@claudeline/sim';
 import { expect, type Page } from '@playwright/test';
+import { abilityStats } from '../packages/client/src/ability-stats';
 
 /**
  * The address the pre-match select's Start writes for its defaults (Hargrim, normal, arena01,
@@ -221,4 +224,51 @@ export async function expectChampionRowFits(page: Page, panel: string, ids: read
       `champion row ${Math.round(rowWidth)} px of ${row.entries.length} entries, ` +
       `entries ${row.entries.map((e) => Math.round(e.box.right - e.box.left)).join(' ')} px`,
   );
+}
+
+/** One ability line of a kit panel, by its hooks: the stat rows as `[label, value]` pairs in page order. */
+export interface KitLineRead {
+  slot: string | null;
+  ex: string | null;
+  key: string | null;
+  name: string | null;
+  text: string | null;
+  stats: [string, string][];
+}
+
+/** The kit panel under `scope` (a selector): the champion it shows (`data-kit`) and its lines, by their hooks. */
+export async function readKitPanel(page: Page, scope: string): Promise<{ kit: string | null; lines: KitLineRead[] }> {
+  return page.evaluate((selector) => {
+    const part = (entry: Element, name: string): string | null =>
+      entry.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
+    return {
+      kit: document.querySelector(`${selector} [data-part="kit-panel"]`)?.getAttribute('data-kit') ?? null,
+      lines: [...document.querySelectorAll(`${selector} [data-part="kit-panel"] [data-part="ability"]`)].map((entry) => ({
+        slot: entry.getAttribute('data-kit-slot'),
+        ex: entry.getAttribute('data-ex'),
+        key: part(entry, 'key'),
+        name: part(entry, 'name'),
+        text: part(entry, 'text'),
+        stats: [...entry.querySelectorAll('[data-part="stat"]')].map(
+          (stat): [string, string] => [part(stat, 'label') ?? '', part(stat, 'value') ?? ''],
+        ),
+      })),
+    };
+  }, scope);
+}
+
+/**
+ * Checks that every line of a kit panel shows exactly the rows `abilityStats` gives for the same slot of
+ * the kit file `data/kits/<id>.json`, so a spec holds no number of its own and follows every balance change.
+ */
+export function expectKitRows(read: { kit: string | null; lines: KitLineRead[] }, id: string): void {
+  expect(read.kit, 'the kit panel shows this champion').toBe(id);
+  const kit = JSON.parse(readFileSync(new URL(`../data/kits/${id}.json`, import.meta.url), 'utf8')) as KitDef;
+  expect(read.lines.length, `${id} has lines`).toBeGreaterThan(0);
+  for (const line of read.lines) {
+    const slot = line.slot as Parameters<typeof abilityStats>[1];
+    const rows = abilityStats(kit, slot, line.ex === 'true').map((row): [string, string] => [row.label, row.value]);
+    expect(rows.length, `${id} ${line.key} has rows`).toBeGreaterThan(0);
+    expect(line.stats, `${id} ${line.key} rows`).toEqual(rows);
+  }
 }

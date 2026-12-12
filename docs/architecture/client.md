@@ -228,10 +228,11 @@ roster entry is not on it until the client registers it (batch #147 decision 3,
 part 3). The roster is frozen at nine (roadmap, 2026-11-13), so the champion row of the select, the result
 panel and the menu is one line of nine, the final case: the entries take 0.8u of horizontal
 padding (1.2u for the arena, team and difficulty entries) and the row a gap of 1.0u (1.5u), in
-`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 664 px (683 px with
+`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 633 px (690 px with
 the longest kit panel, see Pre-match select) with a
 row of 1114 px, the result panel 1208 x 679 (a row of 1106 px) and the menu's select 1208 x 666 (the same row), so the panels keep their
-heights (a 3x3 grid would have added at least 104 px to panels with 56 and 40 px to spare). `e2e`
+heights (a 3x3 grid would have added at least 104 px to panels with 56 and 40 px to spare, as they were
+before the stat rows of the kit panel). `e2e`
 (`expectChampionRowFits` in `support.ts`, called by `select.spec`, `match-end.spec` and `menu.spec`)
 measures that the nine entries are on one line, inside the panel's padding, and the panel inside
 the viewport, and that the row's gap and the entries' padding are the tight ones, not a shared
@@ -773,18 +774,20 @@ Back from the match leaves the site, as `/` always did. A reload Start would
 need a top-level await that never settles in `main.ts`, and moving the match out
 of `main.ts` would move the heap probe's `^main\.ts:` key.
 
-The rows are a grid of two columns in `select.css`: the champion row and its label span both, the
-arena, team size and difficulty rows are the left column, and the kit panel of the picked champion is
-the right one (`data-part="kit"` in the rows, the last child, built by `buildKitPanel` from
-`kit-panel.ts`; see Ability text). A pick builds the rows again, so it writes the panel again for
-`choice.champion`. The kit panel has no `data-champion` hook, which belongs to the row's entries, but
-`data-kit` with the id. The panel is a column of lines, the key label (`M1` ... `F`, and `Shift + M2`
-for an EX line) left of the name, the cost of an EX line (`EX_ENERGY_COST` energy) and the sentence, which
-wrap inside the column the champion row sets (`contain: inline-size`, so a long sentence never widens
-the panel). The select panel is 664 px tall at Hargrim and 683 px at most, over the nine kits, inside
-the 720 px of the viewport; `e2e/select.spec.ts` picks each of the nine and measures it, so a longer
-sentence that pushes a kit out of the viewport fails there. Its title, gaps and padding are a little
-tighter than before the panel (`select.css`).
+The rows are a grid of three columns in `select.css`: the champion row (its label and the row) spans
+all three, below it the arena, team size and difficulty rows are one column each (a label over its row),
+and the kit panel of the picked champion spans the three again (`data-part="kit"` in the rows, the last
+child, built by `buildKitPanel` from `kit-panel.ts` over the kit files `main.ts` passes to `runSelect`; see
+Ability text). A pick builds the rows again, so it writes the panel again for `choice.champion`. The kit
+panel has no `data-champion` hook, which belongs to the row's entries, but `data-kit` with the id. The panel
+flows its abilities in four CSS columns, each ability one block that is never split: the key label (`M1` ...
+`F`, and `Shift + M2` for an EX line) and the name on one line, the sentence under them and, under that, the
+stat rows of the ability as a wrapping line of label and value pairs (`contain: inline-size`, so a long row
+never widens the panel). The select panel is 633 px tall at Hargrim and 690 px at most (Ondrel), over the
+nine kits, inside the 720 px of the viewport; `e2e/select.spec.ts` picks each of the nine and measures it,
+so a longer sentence or a longer row set that pushes a kit out of the viewport fails there. Its title,
+gaps, Start button and padding are tighter than before the stat rows (`select.css`), which is what the rows
+cost in height.
 
 The last choice is not stored: the settings stay
 `{ version: 3, bindings, muted, volume }` and the select opens on the defaults on every
@@ -920,10 +923,19 @@ the key of a capture) and a plain DOM click on each button.
   menu's own select view, the champion, arena, team and difficulty links of the
   result panel built by `buildSelect`, with the match still paused; a pick
   follows a link and reloads.
-- **Views.** The panel carries `data-visible` and `data-view` (`main`, `select` or
-  `keys`), the sections are `data-section`, and the buttons carry `data-action`
-  (`resume`, `restart`, `select`, `keys`, `mute`, `volume`, `back`, `reset`). The panel
+- **Views.** The panel carries `data-visible` and `data-view` (`main`, `select`, `keys`
+  or `kit`), the sections are `data-section`, and the buttons carry `data-action`
+  (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `volume`, `back`, `reset`). The panel
   always opens on the main view.
+- **Kit view.** The Kit button of the main view shows the kit of the local champion: a title
+  (`data-part="kit-title"`, `<name>: kit`) over the kit panel (`buildKitPanel` for `launch.champion`,
+  over the kit files `main.ts` passes to `buildMenu`) and a Back button. It is built once at startup, hidden,
+  since the champion is the launch's and a pick in the select view reloads the page; it holds no state,
+  and `Menu.showKit()` only sets the view, so nothing runs per frame and the match stays paused. Escape in
+  the kit view goes back to the main view (the keys view's Escape closes the menu, apart from a capture
+  it cancels, so the kit view is the one view Escape leaves for the main view), and the next Escape closes
+  the menu. The panel is wide (92 `--menu-u`) with the abilities in four columns, and 629 px tall at most
+  (Ondrel) at 1280 x 720. It shows the local champion only.
 - **Sound.** The main view has a button, `data-action="mute"`, whose
   `data-muted` and text ("Sound: on" or "Sound: off") the `Menu` constructor
   writes from the stored mute, since the DOM is built before the settings load.
@@ -984,26 +996,30 @@ takes the first table row of each slot in each champion's section, and fails whe
 document's, when a champion lacks a slot, and when the EX slots are not exactly the kit's `ex`. A
 balance change that renames nothing needs no change here.
 
-`kit-panel.ts` is the panel built from the table. `kitPanelLines(id)` is the pure model, one line per
-slot with an EX line right under its base ability: `key` (the HUD's label, or `Shift + <label>`),
-`name`, `text` and `cost`, which is `${EX_ENERGY_COST} energy` read from the sim for an EX line and
-null otherwise; an unknown id has no lines. `buildKitPanel(root, id)` is the DOM builder over it, with
-`data-part="kit-panel"`, `data-kit`, one `data-part="ability"` per line (`data-slot`, `data-ex`) and
-`key`, `name`, `cost` and `text` parts, and no title, state or listener. It takes the root and the id
-so the Escape menu, the line under the HUD boxes and the hover tooltip can build the same panel in
-a later package; today only the select does, once per pick, never in a frame (like the select, outside
-the counted heap code). The panel carries no number but the EX cost: cooldown, damage and range come
-from the stat rows, joined to it later.
+`kit-panel.ts` is the panel built from the table and the stat rows. `kitPanelLines(id, kits)` is the pure
+model, one line per slot with an EX line right under its base ability: `key` (the HUD's label, or
+`Shift + <label>`), `name`, `text` and `rows`, which are the rows `abilityStats(kit, slot, ex)` returns for
+the kit of that id in `kits`, unchanged (the energy cost of an EX variant and of the ultimate is one of
+them); an unknown id has no lines, and a champion with no kit file in `kits` has its lines with no rows.
+`buildKitPanel(root, id, kits)` is the DOM builder over it, with `data-part="kit-panel"`, `data-kit`, one
+`data-part="ability"` per line (`data-kit-slot`, which is not `data-slot`, the HUD boxes' hook that the e2e specs read over the whole page, and
+`data-ex`) with `key` and a `body` of `name`, `text` and
+`stats`, one `stat` (`label` and `value`) per row, and no title, state or listener. It takes the root, the
+id and the kits, so the Escape menu, the line under the HUD boxes and the hover tooltip build the same
+panel; today the pre-match select builds it once per pick and the Escape menu once at startup, never in a
+frame (like the select, outside the counted heap code). The panel adds no number of its own: the text has
+no digit (above) and every number is in a row. `kit-panel.test.ts` compares the rows of each line of the
+nine champions with `abilityStats` for the same kit, and the e2e specs (`expectKitRows` in `support.ts`) do the
+same for the panel in the page.
 
 ## Ability stat rows
 
 `ability-stats.ts` turns one kit slot into display rows, with no DOM:
 `abilityStats(kit, slot, ex)` returns `{ label, value }` text rows for the slot,
-or for its EX variant (`ex` true; it throws for a slot without one). **Nothing
-reads it yet**: the kit panel and the hover tooltip are later packages, and the
-prose descriptions are another (the ability text package). Call it when a panel
-or a tooltip is built, never in a frame, since it allocates a row array and
-strings.
+or for its EX variant (`ex` true; it throws for a slot without one). The kit
+panel reads it (`kitPanelLines`, see Ability text), and the hover tooltip will. Call
+it when a panel or a tooltip is built, never in a frame, since it allocates a row
+array and strings.
 
 No number is typed in the module. Every value is read from the kit data or from
 a sim constant, so the rows follow every balance change, and a row that

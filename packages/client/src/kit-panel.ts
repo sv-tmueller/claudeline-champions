@@ -62,17 +62,19 @@ export function kitPanelLines(championId: string, kits: readonly KitDef[]): KitP
  * Builds the kit panel of a champion under `root`, once per call: the caller empties `root` first to
  * rewrite it. It is `data-part="kit-panel"` with `data-kit` the champion id (not `data-champion`,
  * which the entries of the champion row own), and one `data-part="ability"` per line with
- * `data-slot` and `data-ex`, holding the `key` and a `body` with the `name`, the `text` and the
- * `stats`, one `stat` (a `label` and a `value`) per row of `abilityStats`. There is no title: the caller shows whose kit it is. A DOM builder with no
- * state, so the Escape menu and a hover tooltip can build the same panel later. It never runs in a
- * frame.
+ * `data-kit-slot` and `data-ex`, holding the `key` and a `body` with the `name`, the `text` and the
+ * `stats`, one `stat` (a `label` and a `value`) per row of `abilityStats`. The slot is not
+ * `data-slot`, which the HUD's ability boxes own and the e2e specs read over the whole page, so a panel
+ * that stays in the page (the menu's) cannot add boxes to their reads. There is no title: the caller shows
+ * whose kit it is. A DOM builder with no state, so the Escape menu and a hover tooltip can build the same
+ * panel. It never runs in a frame.
  */
 export function buildKitPanel(root: HTMLElement, championId: string, kits: readonly KitDef[]): void {
   const panel = make(root, 'div', { 'data-part': 'kit-panel', 'data-kit': championId });
   for (const line of kitPanelLines(championId, kits)) {
     const row = make(panel, 'div', {
       'data-part': 'ability',
-      'data-slot': line.slot,
+      'data-kit-slot': line.slot,
       'data-ex': line.ex ? 'true' : 'false',
     });
     make(row, 'span', { 'data-part': 'key' }, line.key);

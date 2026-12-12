@@ -254,8 +254,8 @@ function costOf(slot: Slot, ex: boolean): number | null {
  * ability does, in the order of the data. An EX variant carries the base cooldown, which it shares.
  * Throws for an EX variant the slot does not have.
  *
- * Nothing reads it yet: the kit panel and the hover tooltip are later packages. Call it when a panel
- * or a tooltip is built, never in a frame.
+ * The kit panel reads it (`kit-panel.ts`), and the hover tooltip will. Call it when a panel or a
+ * tooltip is built, never in a frame.
  */
 export function abilityStats(kit: KitDef, slot: Slot, ex: boolean): AbilityStatRow[] {
   const spec = kit.slots[slot];
