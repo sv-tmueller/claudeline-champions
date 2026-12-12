@@ -82,6 +82,17 @@ describe('summarise', () => {
     expect(result.combatByFunction).toEqual({ 'audio.ts:play': 32, 'audio.ts:routeSounds': 64 });
   });
 
+  it('counts the tooltip hover module of the HUD boxes, and not a module that only starts with its name', () => {
+    const root = node('', '(root)', 0, [
+      node(`${CLIENT}main.ts`, 'frame', 0, [node(`${CLIENT}hud-tooltip.ts`, 'update', 12)]),
+      node(`${CLIENT}hud-tooltip.ts`, 'tooltipModels', 4),
+      node(`${CLIENT}hud-tooltip-extra.ts`, 'other', 500),
+    ]);
+    const result = summarise(root);
+    expect(result.combat).toBe(16);
+    expect(result.combatByFunction).toEqual({ 'hud-tooltip.ts:update': 12, 'hud-tooltip.ts:tooltipModels': 4 });
+  });
+
   it('counts the animation state machine and the clip sampler, and not a module that only starts with their names', () => {
     const root = node('', '(root)', 0, [
       node(`${CLIENT}main.ts`, 'draw', 0, [
