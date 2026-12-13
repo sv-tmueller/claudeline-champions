@@ -13,8 +13,8 @@ import type {
 
 // The aim and range preview, part one (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
 // sections 5 and 8, row V1): what an ability will make on the floor, as plain records built once from
-// the kit data, and whether the slot is ready. Nothing here draws or reads a frame; the meshes (V2) and
-// the wiring (V3) read these records. Every length and radius comes from the kit data through the same
+// the kit data, and whether the slot is ready. Nothing here draws or touches the scene; the meshes (V2)
+// and the wiring (V3) read these records. Every length and radius comes from the kit data through the same
 // fields as `ability-stats.ts`, so a number on the floor is the number in the panel.
 
 /** What a record is. `lane` is a projectile's flight, `endArea` the area it leaves where it ends. */
@@ -164,7 +164,7 @@ function walk(effects: readonly AbilityEffect[], steps: readonly OriginStep[], o
             width: DASH_LANE_WIDTH,
           }),
         );
-        // A dash inside a `then` is skipped by the sim, so it is left unwalked here by its type.
+        // A dash cannot be inside a `then`: the type of `then` excludes it and `validateKit` refuses it.
         walk(effect.then, [...origin, { type: 'dash', distance: effect.distance }], out);
         break;
       case 'teleport':

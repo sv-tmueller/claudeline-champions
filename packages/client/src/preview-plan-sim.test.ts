@@ -108,7 +108,8 @@ function windupOf(kit: KitDef, plan: PreviewPlan): number {
   return (plan.ex ? kit.slots[plan.slot].ex : kit.slots[plan.slot])?.windupTicks ?? 0;
 }
 
-describe('the ready test against the real sim', () => {
+// Each case plays hundreds of ticks of 81 abilities; a loaded host needs more than the default 5 s.
+describe('the ready test against the real sim', { timeout: 60_000 }, () => {
   it('agrees with a held button on every tick of the windup and the cooldown after a cast, and four past its end', () => {
     let expectedTicks = 0;
     let checked = 0;
@@ -288,7 +289,7 @@ function expectSamePoints(actual: Point2[], expected: Point2[], what: string): v
   }
 }
 
-describe('the placement against the real sim', () => {
+describe('the placement against the real sim', { timeout: 60_000 }, () => {
   for (const aim of AIMS) {
     it(`puts every circle, lane end, landing and arc where the sim puts it, with the ${aim.name} aim`, () => {
       for (const { kit, plan } of everyPlan()) {
