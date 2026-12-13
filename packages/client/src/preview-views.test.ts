@@ -1,10 +1,14 @@
 import type { KitDef } from '@claudeline/sim';
 import { Vector3, type Mesh, type MeshBasicMaterial } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import skerrowJson from '../../../data/kits/skerrow.json';
+import durnhalJson from '../../../data/kits/durnhal.json';
+import lumethJson from '../../../data/kits/lumeth.json';
 import ondrelJson from '../../../data/kits/ondrel.json';
+import quillonJson from '../../../data/kits/quillon.json';
+import wrennaJson from '../../../data/kits/wrenna.json';
 import ysmeerJson from '../../../data/kits/ysmeer.json';
 import {
   TELEPORT_LINE_WIDTH,
@@ -17,12 +21,14 @@ import {
   type PreviewPlan,
   type PreviewPlans,
   type PreviewShape,
+  type ShapeKind,
 } from './preview-plan';
 import { ARMED_OPACITY, PROJECTILE_ALLY_COLOUR } from './entity-views';
 import { ENEMY_BAR_COLOUR } from './health-bars';
 import {
   NOT_READY_COLOUR,
   PREVIEW_Y,
+  partsOf,
   createPreviewViews,
   type PoolKind,
   type PreviewViews,
@@ -500,5 +506,354 @@ describe('preview views, equal shapes and a full pool', () => {
     r.views.draw(placement, true);
     expect(shown(r.views, 'disc')).toHaveLength(4);
     expect(shown(r.views, 'lane')).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The roster: every slot and EX variant of the nine kits, drawn from its real plan.
+// ---------------------------------------------------------------------------------------------
+
+const KITS: readonly (readonly [string, KitDef])[] = [
+  ['brimwick', BRIMWICK],
+  ['durnhal', kitOf(durnhalJson)],
+  ['hargrim', HARGRIM],
+  ['lumeth', kitOf(lumethJson)],
+  ['ondrel', ONDREL],
+  ['quillon', kitOf(quillonJson)],
+  ['skerrow', SKERROW],
+  ['wrenna', kitOf(wrennaJson)],
+  ['ysmeer', YSMEER],
+];
+
+/** What the preview design's section 5 says a frame draws, written once more from a placement: the oracle. */
+interface Part {
+  pool: PoolKind;
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  /** For a lane and a wedge, where its local (1, 0) lies: the far end along the direction. */
+  tip: readonly [number, number] | null;
+  arc: number;
+  look: 'ready' | 'notReady' | 'blocked';
+  outline: boolean;
+}
+
+function expectedParts(placement: Placement, ready: boolean): Part[] {
+  const parts: Part[] = [];
+  for (let i = 0; i < placement.count; i++) {
+    const placed = placement.shapes[i] as PlacedShape;
+    const shape = placed.shape;
+    const base = ready ? 'ready' : 'notReady';
+    const lane = (outline: boolean, look: Part['look']): Part => ({
+      pool: 'lane',
+      x: placed.x,
+      y: placed.y,
+      sx: placed.length,
+      sy: shape.width,
+      tip: [placed.x + placed.dirX * placed.length, placed.y + placed.dirY * placed.length],
+      arc: 1,
+      look,
+      outline,
+    });
+    const circle = (pool: PoolKind, outline: boolean, look: Part['look']): Part => ({
+      pool,
+      x: placed.endX,
+      y: placed.endY,
+      sx: shape.radius,
+      sy: shape.radius,
+      tip: null,
+      arc: 1,
+      look,
+      outline,
+    });
+    switch (shape.kind) {
+      case 'lane':
+        parts.push(lane(false, base));
+        break;
+      case 'area':
+      case 'endArea':
+        parts.push(circle('disc', false, base), circle('ring', true, base));
+        break;
+      case 'wedge':
+        parts.push({
+          pool: 'wedge',
+          x: placed.x,
+          y: placed.y,
+          sx: shape.radius,
+          sy: shape.radius,
+          tip: [placed.x + placed.dirX * shape.radius, placed.y + placed.dirY * shape.radius],
+          arc: shape.cosHalfAngle,
+          look: base,
+          outline: false,
+        });
+        break;
+      case 'dash':
+        parts.push(lane(false, base), circle('ring', true, base));
+        break;
+      case 'teleport': {
+        const look = placed.blocked ? 'blocked' : base;
+        parts.push(lane(true, look), circle('ring', true, look));
+        break;
+      }
+      case 'self':
+        parts.push(circle('ring', true, base));
+        break;
+    }
+  }
+  const seen = new Set<string>();
+  const kept: Part[] = [];
+  const perPool: Record<string, number> = { disc: 0, ring: 0, lane: 0, wedge: 0 };
+  for (const part of parts) {
+    const key = `${part.pool}|${part.x}|${part.y}|${part.sx}|${part.sy}|${String(part.tip)}|${part.arc}`;
+    if (seen.has(key) || (perPool[part.pool] as number) >= 4) continue;
+    seen.add(key);
+    perPool[part.pool] = (perPool[part.pool] as number) + 1;
+    kept.push(part);
+  }
+  return kept;
+}
+
+const LOOK_COLOUR = { ready: PROJECTILE_ALLY_COLOUR, notReady: NOT_READY_COLOUR, blocked: ENEMY_BAR_COLOUR };
+const POOLS: readonly PoolKind[] = ['disc', 'ring', 'lane', 'wedge'];
+
+const CASTER: readonly [number, number] = [-3.5, 2.25];
+const AIMS: readonly (readonly [number, number])[] = [
+  [16.5, 5.25], // far: past every range, so an aim clamp binds
+  [-2, 3.25], // near: inside every range
+  [-3.5, 2.25], // on her: the self aim
+  [-33.5, -7.75],
+];
+
+describe.each(KITS)('preview views draw every slot and EX variant of %s', (_name, kit) => {
+  it('shows the meshes of the plan at the place, yaw and scale the placement says, in each look', () => {
+    const r = rig(kit);
+    expect(r.plans.all.length).toBeGreaterThanOrEqual(9);
+    for (const plan of r.plans.all) {
+      for (const aim of AIMS) {
+        for (const [ready, blocked] of [
+          [true, CLEAR],
+          [false, CLEAR],
+          [true, BLOCKED],
+        ] as const) {
+          const label = `${plan.slot}${plan.ex ? ' EX' : ''} aimed at ${aim.join(',')} ready ${ready}`;
+          frame(r, plan, CASTER, aim, ready, blocked);
+          const expected = expectedParts(r.placement, ready);
+          expect(expected.length, `${label}: something is drawn`).toBeGreaterThan(0);
+          for (const pool of POOLS) {
+            const wanted = expected.filter((part) => part.pool === pool);
+            const drawn = shown(r.views, pool);
+            expect(drawn, `${label}: meshes of ${pool}`).toHaveLength(wanted.length);
+            wanted.forEach((part, i) => {
+              const mesh = drawn[i] as Mesh;
+              const at = `${label}: ${pool} ${i}`;
+              expect(mesh.position.x, `${at} x`).toBeCloseTo(part.x, 9);
+              expect(-mesh.position.z, `${at} y`).toBeCloseTo(part.y, 9);
+              expect(mesh.position.y, `${at} height`).toBe(PREVIEW_Y);
+              expect(mesh.scale.x, `${at} scale x`).toBeCloseTo(part.sx, 9);
+              expect(mesh.scale.y, `${at} scale y`).toBeCloseTo(part.sy, 9);
+              if (part.tip !== null) expectPoint(simPoint(mesh, 1, 0), part.tip);
+              expect(colourOf(mesh), `${at} colour`).toBe(LOOK_COLOUR[part.look]);
+              expect(opacityOf(mesh), `${at} opacity`).toBe(part.outline ? 0.9 : ARMED_OPACITY);
+            });
+          }
+        }
+      }
+    }
+  });
+});
+
+it('covers the 81 abilities of the nine kits: 63 slots and 18 EX variants', () => {
+  const plans = KITS.flatMap(([, kit]) => planKit(kit).all);
+  expect(plans).toHaveLength(81);
+  expect(plans.filter((plan) => plan.ex)).toHaveLength(18);
+});
+
+describe('the pools hold what the roster places', () => {
+  function counts(plan: PreviewPlan): Record<PoolKind, number> {
+    const total: Record<PoolKind, number> = { disc: 0, ring: 0, lane: 0, wedge: 0 };
+    for (const shape of plan.shapes) for (const pool of partsOf(shape.kind)) total[pool]++;
+    return total;
+  }
+
+  it.each(KITS)('places at most four shapes of one pool in any ability or EX variant of %s', (_name, kit) => {
+    for (const plan of planKit(kit).all) {
+      const total = counts(plan);
+      for (const pool of POOLS) {
+        expect(total[pool], `${plan.slot}${plan.ex ? ' EX' : ''} ${pool}`).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+
+  it('shows, for each kind of shape, the meshes partsOf says: the mapping and the frame agree', () => {
+    const kinds = new Set<ShapeKind>();
+    for (const [name, kit] of KITS) {
+      const r = rig(kit);
+      const one = createPlacement(1);
+      for (const plan of r.plans.all) {
+        for (const shape of plan.shapes) {
+          kinds.add(shape.kind);
+          Object.assign(one.shapes[0] as PlacedShape, {
+            shape,
+            x: 1,
+            y: 2,
+            endX: 4,
+            endY: 2,
+            dirX: 1,
+            dirY: 0,
+            length: 3,
+            blocked: false,
+          });
+          one.count = 1;
+          r.views.draw(one, true);
+          const wanted: Record<PoolKind, number> = { disc: 0, ring: 0, lane: 0, wedge: 0 };
+          for (const pool of partsOf(shape.kind)) wanted[pool]++;
+          for (const pool of POOLS) {
+            expect(shown(r.views, pool), `${name} ${plan.slot} ${shape.kind} ${pool}`).toHaveLength(wanted[pool]);
+          }
+        }
+      }
+    }
+    expect([...kinds].sort()).toEqual(['area', 'dash', 'endArea', 'lane', 'self', 'teleport', 'wedge']);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// After construction, nothing is made.
+// ---------------------------------------------------------------------------------------------
+
+/** Every object the views own or hand to the scene: the scene graph of the pools and what hangs on it. */
+function objectsOf(views: PreviewViews): Set<unknown> {
+  const all = new Set<unknown>([views.group, views.group.children, views.materials, views.geometries]);
+  for (const mesh of meshes(views)) {
+    for (const part of [
+      mesh,
+      mesh.position,
+      mesh.scale,
+      mesh.rotation,
+      mesh.quaternion,
+      mesh.matrix,
+      mesh.matrixWorld,
+      mesh.material,
+      mesh.geometry,
+      mesh.userData,
+    ]) {
+      all.add(part);
+    }
+  }
+  // A mesh takes any of the six materials in time, so each belongs to the set from the start.
+  for (const material of views.materials) {
+    all.add(material);
+    all.add(material.color);
+  }
+  for (const geometry of views.geometries) {
+    all.add(geometry);
+    all.add(geometry.attributes);
+    all.add(geometry.index);
+  }
+  return all;
+}
+
+describe('preview views make no new object after startup', () => {
+  it('keeps the same objects through a run of frames over every plan of the nine kits', () => {
+    for (const [name, kit] of KITS) {
+      const r = rig(kit);
+      const before = objectsOf(r.views);
+      const meshesBefore = [...meshes(r.views)];
+      for (let round = 0; round < 3; round++) {
+        for (const plan of r.plans.all) {
+          for (const aim of AIMS) {
+            frame(r, plan, [CASTER[0] + round, CASTER[1]], aim, round !== 1, round === 2 ? BLOCKED : CLEAR);
+          }
+        }
+      }
+      const after = objectsOf(r.views);
+      expect(after.size, name).toBe(before.size);
+      for (const object of after) expect(before.has(object), `${name}: an object the views did not have`).toBe(true);
+      expect(meshes(r.views), name).toHaveLength(16);
+      meshes(r.views).forEach((mesh, i) => expect(mesh, name).toBe(meshesBefore[i]));
+      expect(r.views.materials).toHaveLength(6);
+    }
+  });
+
+  it('writes the fields of each mesh: no set call, the yaw through rotation.fromArray', () => {
+    const r = rig(SKERROW);
+    const sets = meshes(r.views).flatMap((mesh) => [
+      vi.spyOn(mesh.position, 'set'),
+      vi.spyOn(mesh.scale, 'set'),
+      vi.spyOn(mesh.rotation, 'set'),
+      vi.spyOn(mesh.position, 'copy'),
+      vi.spyOn(mesh.scale, 'copy'),
+    ]);
+    const fromArray = meshes(r.views).map((mesh) => vi.spyOn(mesh.rotation, 'fromArray'));
+    for (const plan of r.plans.all) for (const aim of AIMS) frame(r, plan, CASTER, aim);
+    for (const spy of sets) expect(spy).not.toHaveBeenCalled();
+    expect(fromArray.reduce((sum, spy) => sum + spy.mock.calls.length, 0)).toBeGreaterThan(0);
+    // One preallocated tuple: the same array object every time.
+    const calls = fromArray.flatMap((spy) => spy.mock.calls);
+    expect(new Set(calls.map((call) => call[0])).size).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The colours stay out of the pixel boxes of the e2e specs.
+// ---------------------------------------------------------------------------------------------
+
+type Rgb = readonly [number, number, number];
+
+// The boxes the e2e specs count pixels in, copied the way hud-palette.test.ts copies them (lint keeps a
+// unit test from importing e2e): combat.spec's WHITE is 255 within 5 per channel and its RING is #ffd23f
+// within 8, and arena.spec counts a pixel of the magenta overlay when red and blue are both more than 50
+// above green.
+const WHITE_BOX = { min: [250, 250, 250], max: [255, 255, 255] } as const;
+const RING_BOX = { min: [0xff - 8, 0xd2 - 8, 0x3f - 8], max: [255, 0xd2 + 8, 0x3f + 8] } as const;
+const MIN_BOX_DISTANCE = 100;
+
+function rgbOf(hex: string): Rgb {
+  return [Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16), Number.parseInt(hex.slice(5, 7), 16)];
+}
+
+/** How far a colour is from the nearest colour of a box. */
+function distanceToBox(colour: Rgb, box: { readonly min: Rgb; readonly max: Rgb }): number {
+  let sum = 0;
+  for (let i = 0; i < 3; i++) {
+    const channel = colour[i] as number;
+    const nearest = Math.min(Math.max(channel, box.min[i] as number), box.max[i] as number);
+    sum += (channel - nearest) ** 2;
+  }
+  return Math.sqrt(sum);
+}
+
+describe('the colours of the three looks', () => {
+  const looks: readonly (readonly [string, string])[] = [
+    ['ready', PROJECTILE_ALLY_COLOUR],
+    ['not ready', NOT_READY_COLOUR],
+    ['blocked', ENEMY_BAR_COLOUR],
+  ];
+
+  it('makes the six materials from the three colours, a fill and an outline each', () => {
+    const colours = viewsOf(SKERROW).materials.map((material) => `#${material.color.getHexString()}`);
+    expect(colours).toEqual(looks.flatMap(([, colour]) => [colour, colour]));
+  });
+
+  it.each(looks)('keeps %s at least 100 away from the white box and the ring box', (_name, colour) => {
+    expect(distanceToBox(rgbOf(colour), WHITE_BOX)).toBeGreaterThanOrEqual(MIN_BOX_DISTANCE);
+    expect(distanceToBox(rgbOf(colour), RING_BOX)).toBeGreaterThanOrEqual(MIN_BOX_DISTANCE);
+  });
+
+  it.each(looks)('keeps %s and its blends with black out of the boxes and off the magenta relation', (_name, colour) => {
+    const [r, g, b] = rgbOf(colour);
+    for (let step = 0; step <= 64; step++) {
+      const scaled: Rgb = [(r * step) / 64, (g * step) / 64, (b * step) / 64];
+      expect(distanceToBox(scaled, WHITE_BOX), `${colour} at ${step}/64 and white`).toBeGreaterThan(0);
+      expect(distanceToBox(scaled, RING_BOX), `${colour} at ${step}/64 and the ring`).toBeGreaterThan(0);
+      expect(scaled[0] - scaled[1] > 50 && scaled[2] - scaled[1] > 50, `${colour} at ${step}/64 is magenta`).toBe(false);
+    }
+  });
+
+  it('makes the not-ready grey neutral and keeps the blocked colour the enemy bar colour', () => {
+    const [r, g, b] = rgbOf(NOT_READY_COLOUR);
+    expect(r === g && g === b).toBe(true);
+    expect(ENEMY_BAR_COLOUR).toBe('#ff4d4f');
   });
 });
