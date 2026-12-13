@@ -418,6 +418,9 @@ fixture and committed checksum is unchanged. It exports three names.
   the last call, and in a `WeakMap` for the others, so a call that alternates
   between arena objects still builds each table once (the allocation test read
   about 40 B a call from the map). A clone of a state holds another arena object and builds its own.
+  Changing an arena in place after the first call is not supported: the table
+  is not rebuilt, so the port would stop agreeing with `hasLineOfSight`, which
+  reads the live obstacles (the bots' arena cache has the same limit).
   `vision.test.ts` compares the port with `hasLineOfSight` on random segments,
   on axis-aligned, zero-length, touching and inside segments, and on a grid of
   every arena, and checks that it is symmetric.

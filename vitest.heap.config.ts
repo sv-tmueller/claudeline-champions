@@ -46,7 +46,10 @@ export default defineConfig({
         test: {
           name: 'bots-heap-maglev',
           environment: 'node',
-          include: ['packages/bots/test/allocation.test.ts'],
+          include: [
+            'packages/bots/test/allocation.test.ts',
+            'packages/sim/test/vision-allocation-maglev.test.ts',
+          ],
           pool: 'forks',
           execArgv: ['--maglev', '--no-turbofan', '--no-concurrent-recompilation', '--no-use-osr'],
           env: { BOTS_HEAP_TIER: 'maglev' },

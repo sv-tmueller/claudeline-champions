@@ -28,7 +28,9 @@ const RECT = 1;
 /**
  * The blockers of each arena, as numbers. The key is the arena object of a state: a clone of a
  * state holds another arena object and builds its own table once. The cache holds nothing that a
- * result depends on, only a copy of values that never change after `parseArenaDef`.
+ * result depends on, only a copy of values that never change after `parseArenaDef`. Changing an
+ * arena in place after the first call is not supported: the table is not rebuilt, so `lineOfSight`
+ * would stop agreeing with `hasLineOfSight`, which reads the live obstacles.
  */
 const tables = new WeakMap<ArenaDef, Float64Array>();
 

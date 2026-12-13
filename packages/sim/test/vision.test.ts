@@ -387,7 +387,7 @@ describe('teamSight, projectiles and areas', () => {
   it('sees an enemy area a living ally stands in reach of, whatever hides its centre', () => {
     const state = setup();
     // The centre (1.25, 0) is inside the pillar, so no segment reaches it. The ally at (2.5, 0) is
-    // 1.3 m from it, inside the reach of radius 1 plus the champion radius 0.5: the area applies
+    // 1.25 m from it, inside the reach of radius 1 plus the champion radius 0.5: the area applies
     // to that ally.
     zone(state, 2, 1.25, 0, 1);
     place(state, 1, 2.5, 0);
