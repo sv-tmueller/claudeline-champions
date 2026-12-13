@@ -5,11 +5,39 @@
 
 ## API
 
-`createBot(playerId, difficulty, seed) -> { think(state: GameState): PlayerInput; inspect(): { intent, targetId } }`.
+`createBot(playerId, difficulty, seed) -> { think(state: GameState, sight?: TeamSight): PlayerInput; inspect(): { intent, targetId } }`.
 Bots run inside the same process as the sim (browser locally, server online).
-They read the full state; fairness comes from difficulty tiers, not hidden
-information.
+With no second argument a bot reads the full state, and fairness comes from
+difficulty tiers, not hidden information.
 
+- The sight record (fog of war F5a, #397; the design is
+  `docs/superpowers/specs/2026-12-07-fog-of-war-design.md`, section 7, option
+  4C). `sight` is the `TeamSight` of the sim (`teamSight(state, team, out)`,
+  `packages/sim/src/vision.ts`) written for the bot's own team and for this
+  state. The promise: with a record whose `fog` is on, a bot reads an enemy
+  champion, a projectile or an area of the other team only when the record
+  marks it (the mark is 1, by champion id and by index in `state.projectiles`
+  and `state.areas`), and an unmarked enemy does not exist for it: the target,
+  the finisher, the reach tests, the team sums of a retreat, the dodge, the orb
+  contest and the acted target (the target of `delay` thinks ago, which may
+  have stepped out of sight since) skip it. Allies, the arena, the match state,
+  the orb and the ring are never hidden. With a record whose `fog` is off the
+  bot reads everything, as with no record, whatever the marks say. The record
+  is read, never written and never kept, and `think` allocates nothing with or
+  without one. The promise is tested by a metamorphic test
+  (`packages/bots/test/fog.test.ts`): a twin bot that thinks on the state with
+  every unseen enemy champion, projectile and area replaced by random values
+  gives the same input and the same intent and target as the bot that thinks on
+  the state, tick after tick, for every kit's profile in 2v2 and 3v3. No caller
+  passes a record yet: the harness of `tools/balance` (F6), the server (F7) and
+  the client's driver (F9) do not, so no match played anywhere changes with it.
+  The readers and what stays ungated are listed under Fog of war below.
+- Not built yet, as of 2026-12-13 (#397 is F5a): the memory of 5 s of each
+  enemy's last seen position and velocity, the search of the last seen place and
+  the orb contest counting a remembered enemy are F5b. Until then a bot that is
+  given a record and sees no enemy stands idle, as it does when no enemy is
+  alive (Decisions, Idle), keeps its aim and still walks to an orb that is up;
+  an enemy that steps out of sight is dropped as a target at once.
 - `think` returns the bot's own `PlayerInput` record and the bot's next `think`
   overwrites every field of it (the dead and idle paths too). A caller that keeps
   an input past the next think copies it; `step` already does, since it reads the
@@ -90,7 +118,8 @@ Built so far: engage, kite, retreat, plus idle, casting (see Casting), the
 openers, escapes, dash hold and wait of a profile (see Openers and escapes) and
 the advance of a retreating bot (see Deadlock), the dodge (see Dodge) and the
 contest of the energy orb (see The energy orb). Idle means no enemy is alive:
-the bot stands and keeps its aim.
+the bot stands and keeps its aim. With a sight record (see API, and Fog of war below), an enemy
+that the record does not mark does not count as alive for this: idle means no enemy is seen.
 
 Target: the bot keeps its current target while it is alive, unless another
 alive enemy is more than 1 m nearer. Otherwise the target is the nearest alive
@@ -442,6 +471,88 @@ rounds end before tick 1200 but for one of its 6, so it has 0 and 1 orb rounds o
 takes 6 to 8 s locally (the longer Lumeth mirror rounds), and the two cells are the
 only committed matches of #225 (testing.md, Check suite: the unit job is near its
 time).
+
+### Fog of war: the readers of a record (#397)
+
+`think(state, sight?)` (API above) passes the record to every place that reads an enemy champion
+or a projectile of the other team. The test at each is the one of `packages/bots/src/view.ts`,
+`seesChampion(view, c)` and `seesProjectile(view, index)`: true with no record, true with a record
+whose `fog` is off, else true when the mark is 1. It is one cheap test at the reader and no second
+code path, so the default path is the code it was, with one more comparison in each loop.
+
+Gated, with where the record comes in:
+
+- `chooseTarget` (bot.ts): the scan for the nearest enemy and the lookup of the current target
+  through `enemyAlive`. An enemy that is not marked is no candidate, and the target of the last
+  think, once it is out of sight, is replaced.
+- `enemyAlive` (bot.ts): the one lookup of an enemy by id. `think` uses it for the acted target (the
+  target `delay` thinks old), and `move` for the same target: a target that has stepped out of
+  sight since it was decided is no target, so the bot idles on that think and the intent returns
+  when the decision of a visible one reaches the front of the delay line.
+- `finisher` (bot.ts): the scan of enemies in reach with a clear shot at low health.
+- `enemyInReach` (bot.ts): the reach test that stops the orb contest.
+- The deadlock entry loop in `move` (bot.ts): the reach test with `latchReach`, written out in
+  place (see the comment there), gated like `enemyInReach`.
+- `teamAhead` (bot.ts): the enemy's side of the health sums counts the alive enemies the record
+  marks. A team that cannot see an enemy counts it for nothing, so it is ahead more often until the
+  memory of F5b.
+- `nearerThanEnemies` (orb.ts): the orb contest's "nearer than every enemy" skips an unmarked
+  enemy.
+- `dodgeInto` (dodge.ts): the threat scan skips a projectile of the other team that is not marked,
+  by its index in `state.projectiles`, before it reads any field of it. The sidestep reads the
+  projectile it chose, which is a marked one.
+
+Read and left ungated, and why:
+
+- Allies, whole: the ally scans of `casting.ts` (`nearAllyOf`, `allyForSlot`, the Lumeth rules), the
+  own spawn, the own side of `teamAhead`, the held ally of the aim. The record marks every champion
+  of the team, and the promise is about the other team.
+- The `team` and the `id` of every champion, which each scan reads to tell an enemy from an ally
+  before it tests the mark, and `alive`, which the ally scans of `casting.ts` (`nearAllyOf`,
+  `allyForSlot`) read of every champion before the team test (`!c.alive || c.team !== me.team`).
+  The roster is not what fog hides: the record is indexed by id and its marks are the sim's
+  `c.team === team` rule. The `alive` read cannot change a decision, since a champion that fails the
+  team test is skipped whatever it says, but it is a read of an enemy's field, and the metamorphic
+  test replaces `alive` of an unseen enemy (and leaves `id` and `team` alone), so it would be caught
+  if it ever did.
+- The target. `decide`, `computeCues`, `updateRuns`, `chooseEscape`, `kiteStepInto`, `aim` and the
+  seek-shot functions take a target that `chooseTarget`, `finisher` or `enemyAlive` returned on the
+  same think, so it is a marked one, and read its position, velocity, health, cooldowns, statuses,
+  cast and kit. Nothing in them looks up another enemy.
+- `state.areas`: no bot reads an area. The dodge is built for projectiles (see Dodge). The
+  record has the marks and the metamorphic test replaces the unseen areas, so a bot that reads one
+  one day is caught by it; `view.ts` says where its test goes.
+- The arena, the obstacles, the match state, the orb and the ring: never hidden. `state.kits`,
+  the definitions of the game and not the state of a champion.
+
+`packages/bots/test/fog.test.ts` is the proof. Its metamorphic test plays 7 matches of 1000 ticks
+with the orb on, each on one arena (`INDICES` in the file: 4 in 2v2 and 3 in 3v3, which together
+put every kit on the field in both modes; a test of the file says so), as full-vision bots, and on
+every tick a twin pair of bots per champion: the first thinks on a clone with bolts and areas of
+both teams added, the second on a second clone in which every enemy champion, projectile and area
+the record does not mark is replaced by random values. The orb is shown up in alternate blocks of
+30 ticks (two reaction delays of a normal bot), in the clone only (the clones are never stepped, the
+match plays on without it), beside a champion of the block, so that the orb contest runs and its
+reach tests read the enemies. What the scramble replaces: of a champion, everything but `id` and
+`team` (`championId`, position, velocity, facing, aim, health, maximum health, energy, `alive`,
+statuses, dash, cooldowns, cast and counter); of a projectile, `id`, position, velocity, `radius`,
+`remainingTicks`, `pierce`, `hitIds`, `effects` and `ownerId`, and it keeps `team`, `allyEffects`,
+`endArea`, `bonusDamage` and `castId` (`dodgeInto` reads `allyEffects`, which is an own-side value);
+of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksToNextApply` and
+`effects`, and it keeps `type`, `ownerId`, `team`, `targets`, `fuseTicks`, `bonusDamage` and
+`castId`. The two bots must give the same input, intent and target on every think, which covers the
+private state too: a bot that read an unseen thing once would drift from its twin from then on. It
+runs in three modes, because each catches reads the others miss: the record of `teamSight`
+(geometry, where few enemies are hidden but the hiding is real), a record of coin-flip marks drawn
+on every tick (any enemy is unseen on any tick, in every scene, but a target never stays seen for a
+run of ticks, so the finisher and the deadlock loop show here and a press does not), and a record
+whose marks of the enemy champions hold for 60 ticks before a new coin (staggered by champion id),
+so a target stays seen, or unseen, for the length of a windup, a press run or a cast: the reads
+that only feed a press are visible here (an ally scan of Lumeth's Binding Sigil that counted every
+champion but the target went unseen in the first two and is red in this one). The same file checks
+that a record that marks everything, and one with `fog` off and every mark 0, give every input of
+`think(state)` over whole matches, and that a bot whose record marks no enemy does what it does
+with every enemy dead (the idle of Decisions), the walk to a collectible orb included.
 
 ## Clear shot
 
@@ -907,6 +1018,15 @@ stays outside it:
   the orb point is a `Vec2` made in `createBot` that starts as doubles, and
   `orbUpInto` and `nearerThanEnemies` take objects, keep every double in a local
   and pass none to a call.
+  The sight record (#397) is the same kind: `think(state, sight)` reads the caller's `TeamSight`
+  and never copies or writes it. The test at each reader is `seesChampion` or `seesProjectile`
+  of view.ts, which take the record and an object (or an integer index) and return a boolean, so
+  no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
+  a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
+  projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
+  13 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing,
+  and one with `fog` off), the same warm-up, windows and limits as allocation.test.ts.
 - `hypot2` is V8's algorithm for `Math.hypot` of two numbers, which allocates
   32 B per call, so a bot that measures a dozen distances allocated 400 B for
   them. A test compares it, bit for bit, with `Math.hypot`. That test pins the
@@ -1720,7 +1840,10 @@ order, never reads the wall clock or `Math.random`, never reads or writes
 `state.rng`, never mutates the state, adds no random draw for casting (the bot's
 rng has two uses, the aim
 draw and the dodge's coin), and stores copies of numbers and ids
-rather than references into the state. The exceptions are three references the
+rather than references into the state. The sight record that `think(state, sight)` takes
+(see API) is an argument of one think: it is read there, never written and never kept, so
+the bot's output is a pure function of the state, the record and the bot's private state.
+The exceptions are three references the
 bot
 keeps for identity checks, each rebuilt when the object it was built from is
 another

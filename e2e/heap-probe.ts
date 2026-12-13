@@ -68,7 +68,7 @@ const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
 // - 480 B over the 24 plain runner attempts (windows 1008, 480, 16 756, 504 and 384 B; its
 //   median of five was 504 B),
 // - 456 B over the 45 runner attempts with V8's `--trace-deopt --trace-opt`,
-// - 432 B over the 10 earlier CI attempts of the PR's table (312 to 432 B),
+// - 432 B over the 10 earlier CI attempts named in testing.md (312 to 432 B),
 // - 408 B over the 15 local attempts (288 to 408 B; the median of five read 336 to 480 B),
 // - 384 B on the failed attempt (1004, 360, 4824, 384 and 712 B).
 // The limit is 100 B above the largest, 480 B. (500 B is 20 B above a runner value, so it was
@@ -282,13 +282,15 @@ export function pickAsserted(windows: readonly Allocations[]): Allocations {
 }
 
 /**
- * The window whose figure the sandbox asserts: the second-lowest by counted bytes of windows 1 and
- * up. Window 0 is left out, since it holds the volley's first-frame acquire, and of the others one
- * or two spiked windows do not move the figure, while a regression, which raises every window,
- * does (#378; see COMBAT_ALLOCATION_LIMIT_BYTES). The live probe keeps `pickAsserted`.
+ * The window whose figure the sandbox asserts: the second-lowest by counted bytes of windows 1 to
+ * 4, so of exactly five windows (the 580 B limit was derived for that statistic only, and fewer or
+ * more windows would read another one). Window 0 is left out, since it holds the volley's
+ * first-frame acquire, and of the others one or two spiked windows do not move the figure, while a
+ * regression, which raises every window, does (#378; see COMBAT_ALLOCATION_LIMIT_BYTES). The live
+ * probe keeps `pickAsserted`.
  */
 export function pickSteadyLow(windows: readonly Allocations[]): Allocations {
-  if (windows.length < 4) throw new Error(`the steady pick needs at least 4 windows, got ${windows.length}`);
+  if (windows.length !== 5) throw new Error(`the steady pick needs exactly 5 windows, got ${windows.length}`);
   const sorted = windows.slice(1).sort((a, b) => a.combat - b.combat);
   return sorted[1] as Allocations;
 }

@@ -28,7 +28,10 @@ CI is split by cost:
   read 0 B in both tiers. The Maglev project also runs
   `packages/sim/test/vision-allocation-maglev.test.ts` (#382: `teamSight` and the
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
-  the project is Node 26 only). The unit job runs the bots' check on Node 22. The job has no
+  the project is Node 26 only). Both projects also run
+  `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
+  scenes, in a file of its own so that the pins of `allocation.test.ts` stay where they
+  are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
@@ -90,6 +93,12 @@ from the sequencer's test file, and no other file's count changed.
   headless-kits 65 s, orb-match 37 s, loopback 23 s, ysmeer 15 s, reproduce 12 s, wrenna 11 s and
   roster-fixtures 9.9 s (under 10 s in this mean, kept as it read 10.0 s in one of the three). Files within a few
   seconds of each other swap places between runs, so the order of such neighbours is not exact.
+  #397 applied it to `packages/bots/test/fog.test.ts` (the metamorphic test of the sight-gated reads,
+  and the equivalence of `think(state)` with an all-marked record and with `fog` off): it read 41.8 s
+  in job 151169386624, where it started 424 s into a 489 s Vitest run, and 30.6 s in job 151172848074
+  (an earlier, larger form of it read 95.5 s); with the sticky mode of its third metamorphic test, which
+  adds about 4 s, it read 29.5 s in job 151186803340. It sits between `orb-match.test.ts` (37 s) and the
+  loopback file (23 s).
 - The result, on the same runner speed: 2.9 workers busy in every attempt
   (2.88), against 2.6, and the job 374 and 369 s on two fast runners (Vitest 302
   and 304 s, typecheck 15 s). On slow runners the job reads 469 s (job
@@ -1484,7 +1493,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   |---|---|---|
   | Runner, plain (runs 49081646398 and 49082182101) | 24 | 480 (windows 1008, 480, 16 756, 504, 384; the median of five read 504) |
   | Runner, `--trace-deopt --trace-opt` (same runs) | 45 | 456 |
-  | Earlier CI attempts of this PR's table (one per run) | 10 | 432 (312 to 432) |
+  | Earlier CI attempts (one per run: 48990896633, 48990960897, 48998217112, 48995017749, 48993556079, 48991048255, 49003729640, 48992451697, 49002324404, and the second attempt of 48995896254) | 10 | 432 (312 to 432) |
   | Local, `af330db` | 15 | 408 (288 to 408; the median of five read 336 to 480) |
   | The failed attempt (run 48995896254, windows 1004, 360, 4824, 384, 712) | 1 | 384 |
 

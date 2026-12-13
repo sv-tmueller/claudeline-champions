@@ -1167,6 +1167,27 @@ m, 0.6 s cooldown, 0.15 s windup, slowed). The rows, in order:
   `AbilityEffect`, `Effect`, `StatusSpec`, `AreaPlacement` and `AreaTargets` with
   a `never` check, so a new effect type breaks the build until it has a row.
 
+## Ability glyphs
+
+`ability-glyphs.ts` reads an ability's effects into glyph pieces (`abilityGlyph`: one of 11 primary glyphs
+and up to two of 10 badges, plain names with no DOM, colour or size). `glyph-svg.ts` draws them in two
+parts. The pure part, `glyphSvg(pieces)`, returns the view box (`0 0 24 24`) and, for the primary glyph and
+each badge, the elements with their attributes as text: only geometry (`cx`, `cy`, `r`, `x1`..`y2`, `d`,
+`points`) and `data-fill="solid"` for an element that is filled; a number is written with at most two
+decimals and a `NaN` throws. It is unit-tested in the node environment for every primary glyph, every badge
+and the 63 slots and 18 EX variants of the nine kits. The DOM part, `buildGlyphSvg(parent, pieces)`, makes
+the `<svg>` with `document.createElementNS` (never `innerHTML`): `data-glyph` the primary glyph's name, a
+`<g data-primary>` and a `<g data-badge>` for each badge. It allocates every element, so it is for startup
+code, once per icon, and never for a frame. `hud.css` gives the svg its size (`--hud-u` units) and strokes it
+in `--hud-text`, filling the solid elements with it, so a glyph adds no colour; nothing takes the pointer.
+
+Nothing in the HUD builds a glyph yet: the HUD box that shows one is package I3 of the
+[icons design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md#12-package-map-part-2). The
+builder is imported by nothing, so the production bundle does not hold it, and the DOM part is tested by `e2e/scene.spec.ts`,
+which loads the module from the dev server with a dynamic `import()` in the page, builds every glyph and
+badge in a container under `#hud`, checks that each has a box and is drawn in the text colour, and removes
+the container.
+
 ## Platform interface
 
 Steam readiness: `Platform { identity(), loadSettings(), saveSettings(),
@@ -1263,8 +1284,9 @@ ignored. The mute stays a separate switch checked inside `play`, so a muted soun
   rejected `resume()` is caught: a console error fails every e2e, and a browser
   with no audio device must still play.
 - **The probe counts it.** `audio.ts` is frame-path code and is in the heap
-  probe's `COMBAT_CODE` (see [testing](testing.md)), so the limits of 600 B
-  and 780 B apply to it. Both probe specs unlock the audio with a real
+  probe's `COMBAT_CODE` (see [testing](testing.md)), so the limits apply to it:
+  580 B on the second-lowest of windows 1 to 4 in the sandbox probe, and 780 B
+  on the median of five in the live probe. Both probe specs unlock the audio with a real
   gesture before their measured windows (`live-probe.spec.ts` presses the
   mouse, and the sandbox spec's F4 presses are key gestures), so the counted
   `play` calls reach real Web Audio nodes. The nodes are native, so a

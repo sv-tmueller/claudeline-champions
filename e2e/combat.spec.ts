@@ -151,7 +151,7 @@ async function fireVolley(page: Page): Promise<void> {
 
 // No retries: the asserted figure is the second-lowest of windows 1 to 4, which a one-off JIT
 // spike in one or two windows does not move (the spikes of the isolation, 5 attempts of 24 on
-// the runner, were each in one window), and a regression of the sizes measured (640 B
+// the runner, were each in one window), and a regression of the sizes measured (992 B
 // and up, see COMBAT_ALLOCATION_LIMIT_BYTES) raises every window. The global retries
 // stay 0 in playwright.config.ts.
 

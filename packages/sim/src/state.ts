@@ -437,6 +437,12 @@ export interface GameState {
   /** Rounds, score and sudden death. The key is missing in free play and is never undefined. */
   match?: MatchState;
   /**
+   * Only on the copy `redactFor` writes for a team (fog of war): the ids of the champions it
+   * redacted, in id order, empty when the fog is off. The key is missing on every state the sim
+   * makes or steps, never undefined, so a state without it keeps the checksum it always had.
+   */
+  hidden?: number[];
+  /**
    * Cleared at the start of each `step`. Toolkit calls between steps append to it, and the
    * next `step` drops them.
    */

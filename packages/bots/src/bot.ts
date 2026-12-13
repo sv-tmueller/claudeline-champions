@@ -1,5 +1,5 @@
 import { SLOTS } from '@claudeline/sim';
-import type { ChampionState, GameState, KitDef, PlayerInput } from '@claudeline/sim';
+import type { ChampionState, GameState, KitDef, PlayerInput, TeamSight } from '@claudeline/sim';
 import { AREA_LEAD_CAP_FRACTION, NOMINAL_PROJECTILE_SPEED } from './aim';
 import {
   abilityFor,
@@ -38,6 +38,7 @@ import {
 } from './sight';
 import type { SightScratch } from './sight';
 import type { MoveCommand } from './steer';
+import { seesChampion } from './view';
 
 export { KITE_STEP };
 
@@ -45,8 +46,14 @@ export interface Bot {
   /**
    * Call once per tick, before `step`. Never mutates the state. Returns the bot's own record,
    * which its next `think` overwrites: a caller that keeps the input longer copies it.
+   *
+   * `sight` is the sight record of the bot's own team (`teamSight` of the sim, written for this
+   * state). With none, or with a record whose `fog` is off, the bot reads the whole state. With a
+   * record it reads an enemy champion, a projectile or an area of the other team only when the
+   * record marks it, and an enemy it does not see does not exist for it. It reads the record and
+   * never writes or keeps it.
    */
-  think(state: GameState): PlayerInput;
+  think(state: GameState, sight?: TeamSight): PlayerInput;
   /** The intent and target the bot is acting on now, as a fresh copy. For tests and tools. */
   inspect(): { intent: Intent; targetId: number };
 }
@@ -73,9 +80,14 @@ function fail(problem: string): never {
   throw new Error(`Invalid bot: ${problem}`);
 }
 
-function enemyAlive(state: GameState, me: ChampionState, id: number): ChampionState | undefined {
+function enemyAlive(
+  state: GameState,
+  me: ChampionState,
+  id: number,
+  view: TeamSight | undefined,
+): ChampionState | undefined {
   const c = id >= 0 ? state.champions[id] : undefined;
-  return c !== undefined && c.alive && c.team !== me.team ? c : undefined;
+  return c !== undefined && c.team !== me.team && seesChampion(view, c) && c.alive ? c : undefined;
 }
 
 /** Keep the current target unless another enemy is more than the margin nearer. */
@@ -84,12 +96,13 @@ function chooseTarget(
   me: ChampionState,
   currentId: number,
   dist: Measure,
+  view: TeamSight | undefined,
 ): number {
   let nearest: ChampionState | undefined;
   let nearestDistance = Infinity;
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
-    if (!c.alive || c.team === me.team) continue;
+    if (c.team === me.team || !seesChampion(view, c) || !c.alive) continue;
     distanceInto(dist, me, c);
     const d = dist.metres;
     if (d < nearestDistance) {
@@ -98,7 +111,7 @@ function chooseTarget(
     }
   }
   if (nearest === undefined) return -1;
-  const current = enemyAlive(state, me, currentId);
+  const current = enemyAlive(state, me, currentId, view);
   if (current !== undefined) {
     distanceInto(dist, me, current);
     if (dist.metres - nearestDistance <= TARGET_SWITCH_MARGIN) return current.id;
@@ -116,13 +129,14 @@ function finisher(
   profile: BotProfile,
   sight: SightScratch,
   dist: Measure,
+  view: TeamSight | undefined,
 ): ChampionState | undefined {
   const health = me.health / me.maxHealth;
   let best: ChampionState | undefined;
   let bestDistance = Infinity;
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
-    if (!c.alive || c.team === me.team || c.health / c.maxHealth > health) continue;
+    if (c.team === me.team || !seesChampion(view, c) || !c.alive || c.health / c.maxHealth > health) continue;
     distanceInto(dist, me, c);
     const d = dist.metres;
     if (d > profile.rangeMax || d >= bestDistance) continue;
@@ -136,16 +150,19 @@ function finisher(
 /**
  * Whether the bot's team is ahead: the sum of health over maximum health of its alive champions,
  * the bot included, is more than the same sum of the enemy's alive champions. Summed in id order,
- * so the result is the same on every platform; equal sums are not ahead.
+ * so the result is the same on every platform; equal sums are not ahead. With a record, the
+ * enemy's sum is of the alive champions it marks: an enemy the bot does not see is not in it.
  */
-function teamAhead(state: GameState, me: ChampionState): boolean {
+function teamAhead(state: GameState, me: ChampionState, view: TeamSight | undefined): boolean {
   let own = 0;
   let enemy = 0;
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
-    if (!c.alive) continue;
-    if (c.team === me.team) own += c.health / c.maxHealth;
-    else enemy += c.health / c.maxHealth;
+    if (c.team === me.team) {
+      if (c.alive) own += c.health / c.maxHealth;
+    } else if (seesChampion(view, c) && c.alive) {
+      enemy += c.health / c.maxHealth;
+    }
   }
   return own > enemy;
 }
@@ -163,10 +180,11 @@ function enemyInReach(
   profile: BotProfile,
   sight: SightScratch,
   dist: Measure,
+  view: TeamSight | undefined,
 ): boolean {
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
-    if (!c.alive || c.team === me.team) continue;
+    if (c.team === me.team || !seesChampion(view, c) || !c.alive) continue;
     distanceInto(dist, me, c);
     if (dist.metres > profile.rangeMax) continue;
     if (clearShot(state, me, c, SIGHT_CLEARANCE, sight)) return true;
@@ -267,14 +285,19 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     return grid;
   }
 
-  function decide(state: GameState, me: ChampionState, profile: BotProfile): void {
+  function decide(
+    state: GameState,
+    me: ChampionState,
+    profile: BotProfile,
+    view: TeamSight | undefined,
+  ): void {
     // The orb contest: it is up, no enemy is in the bot's reach and the bot is nearer than every
     // enemy. Decided here, so it goes through the reaction delay with the intent.
     decided.orb =
       orbUpInto(orbPoint, state) &&
-      nearerThanEnemies(state, me, orbPoint) &&
-      !enemyInReach(state, me, profile, sight, dist);
-    const targetId = chooseTarget(state, me, decided.targetId, dist);
+      nearerThanEnemies(state, me, orbPoint, view) &&
+      !enemyInReach(state, me, profile, sight, dist, view);
+    const targetId = chooseTarget(state, me, decided.targetId, dist, view);
     const target = state.champions[targetId];
     if (targetId < 0 || target === undefined) {
       decided.intent = 'idle';
@@ -288,7 +311,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     if (intent === 'retreat') {
       // A finisher: an enemy in reach with a clear shot and no more health than the bot has. The
       // bot does not retreat from it: it engages or kites it instead, and it is the target.
-      const weak = finisher(state, me, profile, sight, dist);
+      const weak = finisher(state, me, profile, sight, dist, view);
       if (weak !== undefined) {
         distanceInto(dist, me, weak);
         scoreIntentsInto(scores, dist, me, profile);
@@ -351,9 +374,14 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
   }
 
   /** The move of the acted intent, written into `command`. */
-  function move(state: GameState, me: ChampionState, profile: BotProfile): void {
+  function move(
+    state: GameState,
+    me: ChampionState,
+    profile: BotProfile,
+    view: TeamSight | undefined,
+  ): void {
     if (acted.intent !== 'retreat') advancing = false;
-    const target = enemyAlive(state, me, acted.targetId);
+    const target = enemyAlive(state, me, acted.targetId, view);
     if (acted.intent === 'idle' || target === undefined) return stand();
     distanceInto(dist, me, target);
     const d = dist.metres;
@@ -386,7 +414,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         // it stands in reach to cast, until the intent leaves retreat, the target changes or the
         // team gets ahead. Without the latch a bot at the edge of its reach steps back out of it,
         // so its cast run starts over on every other think and nothing lands.
-        const ahead = teamAhead(state, me);
+        const ahead = teamAhead(state, me, view);
         if (advancing && (acted.targetId !== advanceTargetId || ahead)) advancing = false;
         // The entry's reach test, enemyInReach's loop with the deadlock reach: written out here
         // because a call passing `latchReach` as a double boxes it under Maglev (see enemyInReach).
@@ -395,7 +423,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         if (!advancing && !ahead) {
           for (let i = 0; i < state.champions.length; i++) {
             const c = state.champions[i] as ChampionState;
-            if (!c.alive || c.team === me.team) continue;
+            if (c.team === me.team || !seesChampion(view, c) || !c.alive) continue;
             distanceInto(dist, me, c);
             if (dist.metres > profile.latchReach) continue;
             if (clearShot(state, me, c, SIGHT_CLEARANCE, sight)) {
@@ -554,7 +582,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
   }
 
   return {
-    think(state: GameState): PlayerInput {
+    think(state: GameState, view?: TeamSight): PlayerInput {
       previousGoal = currentGoal;
       currentGoal = null;
       wasEscaping = escaping;
@@ -585,7 +613,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         clearDodgeMemo(dodgeScratch);
       }
       const profile = kitCache.profile;
-      decide(state, me, profile);
+      decide(state, me, profile, view);
 
       const slot = ring[ringIndex] as Decision;
       acted.intent = slot.intent;
@@ -596,7 +624,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       slot.orb = decided.orb;
       ringIndex = (ringIndex + 1) % tier.delay;
 
-      const target = enemyAlive(state, me, acted.targetId);
+      const target = enemyAlive(state, me, acted.targetId, view);
       if (target === undefined) {
         acted.intent = 'idle';
         acted.targetId = -1;
@@ -628,7 +656,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       if (acted.orb && orbUpInto(orbPoint, state)) {
         follow('orb', navGrid(state), me, orbPoint);
       } else {
-        move(state, me, profile);
+        move(state, me, profile, view);
       }
       input.moveX = command.moveX;
       input.moveY = command.moveY;
@@ -704,7 +732,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       // The dodge, after the aim draw: a coin is one more draw of the same generator (dodge.ts). It
       // rewrites the move alone, so the intent, the target, the follower, the casts and the aim
       // stand as decided; a step the bot cannot take leaves the move of the intent.
-      if (dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight)) {
+      if (dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight, view)) {
         input.moveX = command.moveX;
         input.moveY = command.moveY;
       }
