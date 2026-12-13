@@ -1,5 +1,5 @@
 import { CHAMPION_RADIUS, EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST } from '@claudeline/sim';
-import type { AbilityEffect, AbilitySpec, Slot } from '@claudeline/sim';
+import type { AbilityEffect, AbilitySpec, Point, Slot, TeamId } from '@claudeline/sim';
 
 // The aim and range preview, part one (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
 // sections 5 and 8, row V1): what an ability will make on the floor, as plain records built once from
@@ -199,4 +199,168 @@ export function planAbility(slot: Slot, ex: boolean, spec: AbilitySpec): Preview
     holdsDash: spec.effects.some((effect) => effect.type === 'dash'),
     shapes,
   };
+}
+
+/**
+ * Whether a straight segment is blocked: the sim's `hasLineOfSight` says no, so a caller binds
+ * `(from, to) => !hasLineOfSight(state, from, to)`, or the allocation-free port of the sim's vision
+ * module. It is asked once per teleport shape per placement, with two points the placement owns and
+ * reuses, so a port that allocates nothing keeps the frame that calls it free of allocation.
+ */
+export type BlockTest = (from: Point, to: Point) => boolean;
+
+/**
+ * One shape put on the floor for one frame. `x`, `y` is where it is anchored: the origin of a lane,
+ * wedge, dash, teleport or self ring, and the centre of an `area` or `endArea`. `endX`, `endY` is the
+ * origin moved `length` along the direction: the far end of a lane, the landing of a dash or teleport
+ * (also the centre of an area). `blocked` is set for a teleport the block test refuses.
+ */
+export interface PlacedShape {
+  shape: PreviewShape;
+  x: number;
+  y: number;
+  endX: number;
+  endY: number;
+  dirX: number;
+  dirY: number;
+  length: number;
+  blocked: boolean;
+}
+
+/** Where a shape's origin is while its steps are walked, and the aim as seen from there. */
+interface Cursor {
+  x: number;
+  y: number;
+  /** True once a dash step has run: later steps and the shape keep the dash direction. */
+  fixed: boolean;
+  dirX: number;
+  dirY: number;
+  aimDistance: number;
+  aimDistanceSquared: number;
+}
+
+/** The records of one frame, preallocated: `placePlan` writes the first `count` of `shapes`. */
+export interface Placement {
+  count: number;
+  readonly shapes: PlacedShape[];
+  readonly from: Point;
+  readonly to: Point;
+  readonly cursor: Cursor;
+}
+
+const NO_SHAPE = shape('self', [], {});
+
+/** A placement with room for `capacity` shapes, the most a plan holds; a plan with more draws the first ones. */
+export function createPlacement(capacity: number): Placement {
+  const shapes: PlacedShape[] = [];
+  for (let i = 0; i < capacity; i++) {
+    shapes.push({ shape: NO_SHAPE, x: 0, y: 0, endX: 0, endY: 0, dirX: 1, dirY: 0, length: 0, blocked: false });
+  }
+  return {
+    count: 0,
+    shapes,
+    from: { x: 0, y: 0 },
+    to: { x: 0, y: 0 },
+    cursor: { x: 0, y: 0, fixed: false, dirX: 1, dirY: 0, aimDistance: 0, aimDistanceSquared: 0 },
+  };
+}
+
+/**
+ * Reads the aim from where the cursor stands: its distance, and the direction `fireFrom` in `cast.ts`
+ * takes: toward the aim, else the team's forward direction (+x for A, -x for B) when the aim is on the
+ * cursor. After a dash the direction stays the dash's.
+ */
+function lookAtAim(cursor: Cursor, aimX: number, aimY: number, team: TeamId): void {
+  const dx = aimX - cursor.x;
+  const dy = aimY - cursor.y;
+  cursor.aimDistanceSquared = dx * dx + dy * dy;
+  cursor.aimDistance = Math.sqrt(cursor.aimDistanceSquared);
+  if (cursor.fixed) return;
+  if (dx === 0 && dy === 0) {
+    cursor.dirX = team === 'A' ? 1 : -1;
+    cursor.dirY = 0;
+  } else {
+    cursor.dirX = dx / cursor.aimDistance;
+    cursor.dirY = dy / cursor.aimDistance;
+  }
+}
+
+/** How far a shape reaches from the cursor along its direction. */
+function reachOf(record: PreviewShape, cursor: Cursor): number {
+  if (record.reach === 'none') return 0;
+  return record.reach === 'fixed' ? record.reachMeters : Math.min(record.reachMeters, cursor.aimDistance);
+}
+
+/**
+ * Places each record of `plan` for one frame, into `out` and without allocating: the caster stands at
+ * (`x`, `y`) in meters, the aim is (`aimX`, `aimY`) in whole centimeters as `main.ts` reads it. Each
+ * shape's origin is the caster moved by its steps (a teleport's landing, a dash's end), and its
+ * direction is taken from there to the aim; an `aim` reach is clamped as `placeArea` and the teleport
+ * clamp do; a shape that gives way to the self ring when she aims at herself is left out, and the ring
+ * is left out when she does not. Only a teleport asks `blocked`, with the segment from its origin to
+ * its landing.
+ */
+export function placePlan(
+  plan: PreviewPlan,
+  out: Placement,
+  x: number,
+  y: number,
+  team: TeamId,
+  aimX: number,
+  aimY: number,
+  blocked: BlockTest,
+): void {
+  const { cursor } = out;
+  const meterX = aimX / 100;
+  const meterY = aimY / 100;
+  const selfSquared = CHAMPION_RADIUS * CHAMPION_RADIUS;
+  let count = 0;
+  for (let i = 0; i < plan.shapes.length && count < out.shapes.length; i++) {
+    const record = plan.shapes[i] as PreviewShape;
+    cursor.x = x;
+    cursor.y = y;
+    cursor.fixed = false;
+    for (let s = 0; s < record.steps.length; s++) {
+      const step = record.steps[s] as OriginStep;
+      lookAtAim(cursor, meterX, meterY, team);
+      let reach: number;
+      if (step.type === 'dash') {
+        cursor.fixed = true;
+        reach = step.distance;
+      } else {
+        reach = step.fixed ? step.range : Math.min(step.range, cursor.aimDistance);
+      }
+      cursor.x += cursor.dirX * reach;
+      cursor.y += cursor.dirY * reach;
+    }
+    lookAtAim(cursor, meterX, meterY, team);
+    // The sim's `aimsAtSelf`: the aim within her own circle, the boundary included.
+    const selfAim = cursor.aimDistanceSquared <= selfSquared;
+    if (record.show === 'unlessSelfAim' && selfAim) continue;
+    if (record.show === 'onSelfAim' && !selfAim) continue;
+
+    const placed = out.shapes[count] as PlacedShape;
+    const length = reachOf(record, cursor);
+    const endX = cursor.x + cursor.dirX * length;
+    const endY = cursor.y + cursor.dirY * length;
+    const centred = record.kind === 'area' || record.kind === 'endArea';
+    placed.shape = record;
+    placed.x = centred ? endX : cursor.x;
+    placed.y = centred ? endY : cursor.y;
+    placed.endX = endX;
+    placed.endY = endY;
+    placed.dirX = cursor.dirX;
+    placed.dirY = cursor.dirY;
+    placed.length = length;
+    placed.blocked = false;
+    if (record.kind === 'teleport') {
+      out.from.x = cursor.x;
+      out.from.y = cursor.y;
+      out.to.x = endX;
+      out.to.y = endY;
+      placed.blocked = blocked(out.from, out.to);
+    }
+    count++;
+  }
+  out.count = count;
 }
