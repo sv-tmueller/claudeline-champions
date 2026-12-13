@@ -257,9 +257,14 @@ interface Tally {
   altered: number;
 }
 
+// Timeout: each scenario plays 2580 steps and redacts them for both teams. Measured in the review of
+// #399: 8.4 to 14.4 s a scenario at `nice 19` while the e2e suite ran (Vitest's default is 5 s), and
+// 7.0 s for the whole file on CI. 30 s is twice the slowest of those (14.4 s), rounded up.
+const SCENARIO_TIMEOUT = 30_000;
+
 describe('the fuzz: nothing hidden is sent', () => {
   for (const scenario of scenarios) {
-    it(`sends no position, health or energy of a hidden champion in ${scenario.name}`, () => {
+    it(`sends no position, health or energy of a hidden champion in ${scenario.name}`, { timeout: SCENARIO_TIMEOUT }, () => {
       const state = matchOf(scenario);
       const rng = { rng: scenario.seed * 7919 };
       const sights = { A: createTeamSight(), B: createTeamSight() };
@@ -304,7 +309,7 @@ describe('the fuzz: nothing hidden is sent', () => {
     });
   }
 
-  it('alters events of the kinds the classes alter, over all the scenarios', () => {
+  it('alters events of the kinds the classes alter, over all the scenarios', { timeout: SCENARIO_TIMEOUT }, () => {
     // A thin check that the oracle was run on altered events too: sum over one scenario of each mode.
     let altered = 0;
     for (const scenario of [scenarios[0]!, scenarios[3]!]) {

@@ -273,8 +273,8 @@ describe('redactFor: projectiles, areas and casts', () => {
     expect(out.tick).toBe(state.tick);
     expect(out.rng).toBe(state.rng);
     expect(out.match).toEqual(state.match);
-    expect(out.arena).toEqual(state.arena);
-    expect(out.kits).toEqual(state.kits);
+    expect(out.arena).toBe(state.arena);
+    expect(out.kits).toBe(state.kits);
     expect(out.nextEntityId).toBe(state.nextEntityId);
   });
 });

@@ -322,8 +322,8 @@ function casesOf(ids: Ids): Record<SimEvent['type'], Case[]> {
     ],
     projectileExpired: [
       same('a seen point', expireBolt(904, SEEN)),
-      same('an ally bolt in the state, at an unseen point', expireBolt(ids.allyBolt, HIDDEN)),
-      gone('an enemy bolt in the state, at an unseen point', expireBolt(ids.hiddenBolt, HIDDEN)),
+      same('an ally bolt in the state, at an unseen point (a batch `step` never emits: it removes the entity with its expiry)', expireBolt(ids.allyBolt, HIDDEN)),
+      gone('an enemy bolt in the state, at an unseen point (a batch `step` never emits: it removes the entity with its expiry)', expireBolt(ids.hiddenBolt, HIDDEN)),
       gone('a bolt in neither the state nor the batch, at an unseen point', expireBolt(905, HIDDEN)),
       {
         name: 'a bolt that is gone, spawned by an ally in the batch, ends at an unseen point',
@@ -351,9 +351,9 @@ function casesOf(ids: Ids): Record<SimEvent['type'], Case[]> {
       gone('an unseen area with no ally in reach', tick(ids.hiddenArea, [2])),
     ],
     areaExpired: [
-      same('an ally area in the state', expireArea(ids.allyArea)),
-      same('a seen area in the state', expireArea(ids.seenArea)),
-      gone('an unseen area in the state', expireArea(ids.hiddenArea)),
+      same('an ally area in the state (a batch `step` never emits: it removes the entity with its expiry)', expireArea(ids.allyArea)),
+      same('a seen area in the state (a batch `step` never emits: it removes the entity with its expiry)', expireArea(ids.seenArea)),
+      gone('an unseen area in the state (a batch `step` never emits: it removes the entity with its expiry)', expireArea(ids.hiddenArea)),
       gone('an area in neither the state nor the batch', expireArea(910)),
       {
         name: 'an area that is gone, spawned in the batch by an ally',

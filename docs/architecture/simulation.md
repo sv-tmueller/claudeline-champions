@@ -469,7 +469,9 @@ It is skipped everywhere else, `npm run test` included.
 `vision.ts`. `step` does not call it and it never changes what it is given, so
 the server may call it twice a snapshot on its one authoritative state, and
 every replay fixture and committed checksum is unchanged. Both functions
-allocate: they run every third tick on the server, not in the client's frame.
+allocate, outside the client's frame: `redactFor` runs every third tick on the
+server, and `filterEventsFor` on every step that has events, because the server
+builds a batch every step and the filter needs the sight of the state after it.
 
 - `redactFor(state, team, sight)`: `sight` is what `teamSight(state, team, sight)`
   wrote for the same state. The result is a copy of the state in which the
@@ -522,16 +524,23 @@ What the design leaves open, and what this module decides:
 - An event with two points, `teleport`, is delivered when its champion is an
   ally or when both points are seen: a blink from a seen point to an unseen one
   would send the unseen point.
-- `projectileExpired`, `areaTick` and `areaExpired` name no owner, and the step
-  has removed the projectile or the area when they are filtered. The owner is
-  read from the state when the entity is still in it, else from its spawn event
-  in the same batch. When neither says (an area that expires in a later step
-  than it spawned), the owner clause cannot apply: `projectileExpired` is
-  delivered only for a seen point, `areaTick` only when an ally is a target of the
-  tick, and `areaExpired`, which has no point and no target, not at all. Nothing hidden leaks and a
-  team may miss the end of its own area, which no client reads (`feedback.ts`
-  ignores `areaExpired`). A caller that needs the end of an ally's area adds
-  an owner to the events or hands the filter the entities of the step before.
+- `projectileExpired`, `areaTick` and `areaExpired` name no owner. `step`
+  removes a projectile or an area in the same pass that emits its expiry
+  (`area.ts` `expireAreas`, `projectile.ts` `expireProjectiles` and the sweep,
+  `flow.ts` `endEntities`), so when a batch is filtered the entity is already
+  gone from the state, and the filter finds its owner only from a spawn event
+  in the same batch. Its path that reads the owner from a live entity is taken
+  by no batch of a real `step`; `redact-events.test.ts` builds such batches and
+  names them so. The consequence, under fog: `areaExpired` is never delivered
+  for any area, an allied or a seen one included; an allied bolt's
+  `projectileExpired` is delivered only at a seen point, or when its spawn is in
+  the same batch; an `areaTick` of an area that expires in that step is
+  delivered only when an ally is a target. Nothing hidden leaks. Nothing in the
+  client reads the lost events today (`feedback.ts` skips the `hit` expiry and
+  has no `areaExpired` case); the visible loss is the impact ring of an allied
+  bolt at a point that no living ally sees. F7 needs a source for the owner,
+  an owner on these events or the entities of the step before, if a team is to
+  have them.
 - `dashStarted` carries a direction and a distance as well as its point: an
   enemy that starts a dash from a seen point into the fog shows where it is going.
   The design accepts the point; the rest is the same event.

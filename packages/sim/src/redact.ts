@@ -45,7 +45,7 @@ function byChampion<K extends SimEvent['type']>(
   return { class: 'champion', deliver: (event, view) => (view.seen(about(event)) ? event : null) };
 }
 
-/** By place: delivered when `shown` says so; the rule may alter the event it delivers. */
+/** By place: delivered when `deliver` returns an event; the rule may alter the event it delivers. */
 function byPlace<K extends SimEvent['type']>(
   deliver: (event: EventOf<K>, view: View) => SimEvent | null,
 ): Rule<K> {
@@ -187,13 +187,18 @@ function viewOf(state: GameState, team: TeamId, sight: TeamSight, events: readon
  * and an event it alters is a copy; it never changes `events` or `state`. It allocates, like
  * `redactFor`. With `sight.fog` off every event is delivered whole.
  *
- * An event of a projectile or an area that the step removed names no owner. The filter reads the
- * owner from the state when the entity is still in it, and else from its spawn in the same batch;
- * when neither says (an ally's area that expires in a later step than it spawned), the owner
- * clause cannot apply: a `projectileExpired` is delivered only if its point is seen, an `areaTick`
- * only if an ally is a target, and an `areaExpired`, which has neither, is dropped. That is the
- * safe side: nothing hidden leaks, and a team may miss the end of its own area, which no client
- * reads.
+ * `projectileExpired`, `areaTick` and `areaExpired` name no owner. `step` removes a projectile or an
+ * area in the same pass that emits its expiry, so by the time a batch is filtered the entity is
+ * gone from the state, and the filter finds its owner only from a spawn event in the same batch. (The
+ * path that reads the owner from a live entity is taken by no batch of a real `step`; a test builds
+ * such a batch.) So under fog `areaExpired` is never delivered for any area, an allied one
+ * included; an allied bolt's `projectileExpired` is delivered only at a seen point, or when its
+ * spawn is in the same batch; and an `areaTick` of an area that expires in that step is delivered
+ * only when an ally is a target. That is the safe side: nothing hidden leaks. Nothing in the
+ * client reads what is lost today (`feedback.ts` skips the `hit` expiry and has no `areaExpired`
+ * case); the visible loss is the impact ring of an allied bolt at a point no living ally sees. F7
+ * needs a source for the owner (an owner on these events, or the entities of the step before) if
+ * a team is to have them.
  */
 export function filterEventsFor(
   state: GameState,
@@ -260,7 +265,6 @@ function redactedChampion(c: ChampionState): ChampionState {
  * off (outside the `round` phase, and in free play) nothing is redacted and `hidden` is empty.
  */
 export function redactFor(state: GameState, team: TeamId, sight: TeamSight): GameState {
-  const { arena, kits, ...rest } = state;
   const fog = sight.fog;
   const hidden: number[] = [];
   const champions = state.champions.map((c) => {
@@ -276,8 +280,25 @@ export function redactFor(state: GameState, team: TeamId, sight: TeamSight): Gam
     : state.areas;
   const casts = fog ? state.casts.filter((c) => !hidden.includes(c.casterId)) : state.casts;
   const events = filterEventsFor(state, team, sight, state.events);
-  const shell = { ...rest, champions, projectiles, areas, casts, events, hidden };
-  // The sim's lib has no deep clone, and a state is plain JSON by contract (`cloneState`).
+  // Every key of the state is named here, and the assignment below is a compile-time check that none
+  // is missing: a new `GameState` field fails to compile until it has a line in this object (and a
+  // rule for what a team may see of it), instead of reaching both teams by a spread.
+  const shell = {
+    tick: state.tick,
+    rng: state.rng,
+    champions,
+    nextEntityId: state.nextEntityId,
+    projectiles,
+    areas,
+    casts,
+    match: state.match,
+    hidden,
+    events,
+  };
+  const named: Record<Exclude<keyof GameState, 'arena' | 'kits'>, unknown> = shell;
+  void named;
+  // The sim's lib has no deep clone, and a state is plain JSON by contract (`cloneState`); a `match`
+  // that is undefined is left out by it, as the state's own key is.
   const copy = JSON.parse(JSON.stringify(shell)) as Omit<GameState, 'arena' | 'kits'>;
-  return { ...copy, arena, kits };
+  return { ...copy, arena: state.arena, kits: state.kits };
 }
