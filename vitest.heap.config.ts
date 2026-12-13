@@ -28,6 +28,10 @@ import { defineConfig } from 'vitest/config';
 // it makes alive for that reason (`madeScenes` in allocation.test.ts, #290), and no flag is
 // needed: the GC is left on, as in the browser.
 //
+// The Maglev project also runs packages/sim/test/vision-allocation-maglev.test.ts (#382), the
+// Maglev-only check of `teamSight` and the line-of-sight port, in its own file so that the pins of
+// the bots' file do not move (#290). CI runs it on Node 26.7.0 only.
+//
 // The Maglev project needs Node 26: on Node 22 its guard and its checks fail on V8 12.4, so the
 // whole config is red there by design, and the Node 22 command is `--project bots-heap`.
 //

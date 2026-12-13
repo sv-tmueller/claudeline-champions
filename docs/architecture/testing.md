@@ -25,7 +25,10 @@ CI is split by cost:
   branch has Maglev coverage; as a test of its own after the -0 pins it would read
   32 B, a known limit (#303). Ysmeer's three scenes (#307: a star windup over a fused
   area, a Gravity Well press and a dodge over an end-area bolt) are list entries too, and
-  read 0 B in both tiers. The unit job runs it on Node 22. The job has no
+  read 0 B in both tiers. The Maglev project also runs
+  `packages/sim/test/vision-allocation-maglev.test.ts` (#382: `teamSight` and the
+  line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
+  the project is Node 26 only). The unit job runs it on Node 22. The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.

@@ -445,13 +445,20 @@ fixture and committed checksum is unchanged. It exports three names.
 
 `vision-allocation.test.ts` reads the heap around blocks of a thousand calls of
 `teamSight` and of the port, and requires a quarter of a byte a call at most;
-a control block of `hasLineOfSight` must read far over it. The tier matters:
-Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and boxes the double it
-returns, 16 B a call, which the circle sweep makes, and Turbofan reads 0 (measured
-on Node 24; the bots' heap check runs a Maglev-only project on Node 26 for the
-same reason, and this test was not run there). The test reads rounds until one is
-under the limit, as the bots' check settles; an allocating copy reads high in
-every round.
+a control block of `hasLineOfSight` must read far over it. It reads rounds until
+one is under the limit, as the bots' check settles, so it shows the tier V8
+reaches last (Turbofan); an allocating copy reads high in every round.
+
+The tier matters. Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and
+boxes the double it returns, which the circle sweep makes: the port read 132 B a
+call there on arena01 (measured locally, Maglev alone). Node 26 (V8 14.6) does
+not box it. `vision-allocation-maglev.test.ts` therefore measures the same
+scenes in Maglev alone, as a browser match runs them, in the `bots-heap-maglev`
+project of `vitest.heap.config.ts`, which CI runs on Node 26.7.0 only (like the
+bots' Maglev check, it is red by design on Node 24 and Node 22). There
+`teamSight` of both teams on arena01 and arena03 and the port read 0 B a block
+of a thousand calls, and the control of `hasLineOfSight` reads 276 B a call.
+It is skipped everywhere else, `npm run test` included.
 
 ## Damage, healing and death
 
