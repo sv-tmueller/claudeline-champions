@@ -354,12 +354,17 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
   const inputs: PlayerInput[] = [];
   for (let t = 0; t < ticks; t++) {
     const base = cloneLight(world);
-    // The orb is up for the bots on every other tick, whatever tick the round is on: the clones are
-    // not stepped, so the world is not touched, and the orb contest is read from the first fight on.
+    // The orb is up for the bots in every other block of 30 ticks (a block is two reaction delays of
+    // a normal bot, so what it decides in one it acts on in the same one), whatever tick the round is
+    // on, and lies next to the champion of the block, so that the bots of its team are nearer to it
+    // than the enemies they see and contest it, which makes the reach test of the contest read the
+    // enemies it must not. The clones are not stepped, so the world is not touched.
     const match = base.match;
-    if (match !== undefined && match.orb !== undefined && match.phase === 'round' && t % 2 === 0) {
+    const block = Math.floor(t / 30);
+    if (match !== undefined && match.orb !== undefined && match.phase === 'round' && block % 2 === 0) {
+      const beside = base.champions[(block * 7) % base.champions.length] as ChampionState;
       match.phaseTicks = Math.max(match.phaseTicks, ORB_COLLECTIBLE_TICKS);
-      match.orb.taken = false;
+      match.orb = { x: beside.x + 0.8, y: beside.y, taken: false };
       tally.orbTicks++;
     }
     addDecoys(base, rng);
