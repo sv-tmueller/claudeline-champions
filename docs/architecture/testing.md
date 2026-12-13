@@ -31,7 +31,11 @@ CI is split by cost:
   the project is Node 26 only). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
   scenes, in a file of its own so that the pins of `allocation.test.ts` stay where they
-  are). The unit job runs it on Node 22. The job has no
+  are). The unit job runs it on Node 22: 5.7 s in job 151169386624, with
+  `packages/bots/test/fog.test.ts` (#397: the metamorphic test of the sight-gated
+  reads, 7 matches of 1000 ticks per record, 2 tests of 120 s, and the equivalence of
+  `think(state)` with an all-marked record and with `fog` off over 4 whole matches),
+  which read 41.8 s in the same job (an earlier, larger form of it read 95.5 s). The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
