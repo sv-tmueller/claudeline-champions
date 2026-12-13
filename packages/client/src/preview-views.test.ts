@@ -670,7 +670,7 @@ it('covers the 81 abilities of the nine kits: 63 slots and 18 EX variants', () =
 describe('the pools hold what the roster places', () => {
   function counts(plan: PreviewPlan): Record<PoolKind, number> {
     const total: Record<PoolKind, number> = { disc: 0, ring: 0, lane: 0, wedge: 0 };
-    for (const shape of plan.shapes) for (const pool of partsOf(shape.kind)) total[pool]++;
+    for (const shape of plan.shapes) for (const part of partsOf(shape.kind)) total[part.pool]++;
     return total;
   }
 
@@ -705,7 +705,7 @@ describe('the pools hold what the roster places', () => {
           one.count = 1;
           r.views.draw(one, true);
           const wanted: Record<PoolKind, number> = { disc: 0, ring: 0, lane: 0, wedge: 0 };
-          for (const pool of partsOf(shape.kind)) wanted[pool]++;
+          for (const part of partsOf(shape.kind)) wanted[part.pool]++;
           for (const pool of POOLS) {
             expect(shown(r.views, pool), `${name} ${plan.slot} ${shape.kind} ${pool}`).toHaveLength(wanted[pool]);
           }
@@ -713,6 +713,22 @@ describe('the pools hold what the roster places', () => {
       }
     }
     expect([...kinds].sort()).toEqual(['area', 'dash', 'endArea', 'lane', 'self', 'teleport', 'wedge']);
+  });
+
+  it('hands back the same table of parts for a kind on every call, so a frame that reads it makes no array', () => {
+    const kinds: readonly ShapeKind[] = ['lane', 'area', 'endArea', 'wedge', 'dash', 'teleport', 'self'];
+    for (const kind of kinds) {
+      expect(partsOf(kind), kind).toBe(partsOf(kind));
+      expect(partsOf(kind).length, kind).toBeGreaterThan(0);
+    }
+  });
+
+  it('says what each part of a teleport is: a thin line in the outline material and a ring, both able to be blocked', () => {
+    expect(partsOf('teleport')).toEqual([
+      expect.objectContaining({ pool: 'lane', outline: true, blockable: true }),
+      expect.objectContaining({ pool: 'ring', outline: true, blockable: true }),
+    ]);
+    expect(partsOf('dash').every((part) => !part.blockable)).toBe(true);
   });
 });
 

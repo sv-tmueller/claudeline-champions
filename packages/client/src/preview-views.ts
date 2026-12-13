@@ -59,26 +59,53 @@ function unreachable(value: never): never {
   throw new Error(`no pool for ${JSON.stringify(value)}`);
 }
 
+/** One mesh a placed shape is drawn with: the pool it comes from, whether it takes the outline material, whether the block test colours it. */
+export interface Part {
+  readonly pool: PoolKind;
+  /** The index of `pool` in `POOL_KINDS`, which indexes the slots. */
+  readonly index: number;
+  readonly outline: boolean;
+  /** Whether a placed shape the block test refused draws this part in the blocked look. */
+  readonly blockable: boolean;
+}
+
+const LANE_FILL: Part = { pool: 'lane', index: LANE, outline: false, blockable: false };
+const DISC_FILL: Part = { pool: 'disc', index: DISC, outline: false, blockable: false };
+const WEDGE_FILL: Part = { pool: 'wedge', index: WEDGE, outline: false, blockable: false };
+const RING_OUTLINE: Part = { pool: 'ring', index: RING, outline: true, blockable: false };
+// The line of a teleport is 0.1 m wide, so it takes the outline's opacity: a fill at 0.12 would not be seen.
+const LANE_OUTLINE_BLOCKABLE: Part = { pool: 'lane', index: LANE, outline: true, blockable: true };
+const RING_OUTLINE_BLOCKABLE: Part = { pool: 'ring', index: RING, outline: true, blockable: true };
+
+const LANE_PARTS: readonly Part[] = [LANE_FILL];
+const CIRCLE_PARTS: readonly Part[] = [DISC_FILL, RING_OUTLINE];
+const WEDGE_PARTS: readonly Part[] = [WEDGE_FILL];
+const DASH_PARTS: readonly Part[] = [LANE_FILL, RING_OUTLINE];
+const TELEPORT_PARTS: readonly Part[] = [LANE_OUTLINE_BLOCKABLE, RING_OUTLINE_BLOCKABLE];
+const SELF_PARTS: readonly Part[] = [RING_OUTLINE];
+
 /**
- * The meshes a placed shape of `kind` is drawn with, as pools: a circle is a disc and its outline ring, a
- * dash is a lane and a ring at its landing, a teleport is a thin line, drawn as a lane, and a ring at its
- * landing, and the self ring is a ring. `draw` writes exactly these, and a roster test counts them against
- * the four slots of a pool.
+ * The meshes a placed shape of `kind` is drawn with: the one place the mapping from a `ShapeKind` to the
+ * pools is written. A circle is a disc and its outline ring, a dash is a lane and a ring at its landing, a
+ * teleport is a thin line, drawn as a lane, and a ring at its landing, and the self ring is a ring. `draw`
+ * reads the tables this returns, the same module-level arrays on every call, so a frame makes no array; a
+ * roster test counts them against the four slots of a pool.
  */
-export function partsOf(kind: ShapeKind): readonly PoolKind[] {
+export function partsOf(kind: ShapeKind): readonly Part[] {
   switch (kind) {
     case 'lane':
-      return ['lane'];
+      return LANE_PARTS;
     case 'area':
     case 'endArea':
-      return ['disc', 'ring'];
+      return CIRCLE_PARTS;
     case 'wedge':
-      return ['wedge'];
+      return WEDGE_PARTS;
     case 'dash':
+      return DASH_PARTS;
     case 'teleport':
-      return ['lane', 'ring'];
+      return TELEPORT_PARTS;
     case 'self':
-      return ['ring'];
+      return SELF_PARTS;
     default:
       return unreachable(kind);
   }
@@ -210,34 +237,25 @@ export class PreviewViews {
     for (let i = 0; i < placement.count; i++) {
       const placed = placement.shapes[i] as PlacedShape;
       const shape = placed.shape;
-      switch (shape.kind) {
-        case 'lane':
-          this.lane(placed, state * 2 + FILL);
-          break;
-        case 'area':
-        case 'endArea':
-          this.circle(DISC, placed, state * 2 + FILL);
-          this.circle(RING, placed, state * 2 + OUTLINE);
-          break;
-        case 'wedge':
-          this.wedge(placed, state * 2 + FILL);
-          break;
-        case 'dash':
-          this.lane(placed, state * 2 + FILL);
-          this.circle(RING, placed, state * 2 + OUTLINE);
-          break;
-        case 'teleport': {
-          // The line is thin, so it takes the outline's opacity: a fill at 0.12 would not be seen.
-          const look = placed.blocked ? BLOCKED : state;
-          this.lane(placed, look * 2 + OUTLINE);
-          this.circle(RING, placed, look * 2 + OUTLINE);
-          break;
+      const parts = partsOf(shape.kind);
+      for (let p = 0; p < parts.length; p++) {
+        const part = parts[p] as Part;
+        const look = part.blockable && placed.blocked ? BLOCKED : state;
+        const material = look * 2 + (part.outline ? OUTLINE : FILL);
+        switch (part.pool) {
+          case 'lane':
+            this.lane(placed, material);
+            break;
+          case 'wedge':
+            this.wedge(placed, material);
+            break;
+          case 'disc':
+          case 'ring':
+            this.circle(part.index, placed, material);
+            break;
+          default:
+            return unreachable(part.pool);
         }
-        case 'self':
-          this.circle(RING, placed, state * 2 + OUTLINE);
-          break;
-        default:
-          return unreachable(shape.kind);
       }
     }
     for (let pool = 0; pool < POOL_KINDS.length; pool++) {
