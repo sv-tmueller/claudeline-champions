@@ -96,7 +96,8 @@ from the sequencer's test file, and no other file's count changed.
   #397 applied it to `packages/bots/test/fog.test.ts` (the metamorphic test of the sight-gated reads,
   and the equivalence of `think(state)` with an all-marked record and with `fog` off): it read 41.8 s
   in job 151169386624, where it started 424 s into a 489 s Vitest run, and 30.6 s in job 151172848074
-  (an earlier, larger form of it read 95.5 s), so it sits between `orb-match.test.ts` (37 s) and the
+  (an earlier, larger form of it read 95.5 s); with the sticky mode of its third metamorphic test, which
+  adds about 4 s, it read 29.5 s in job 151186803340. It sits between `orb-match.test.ts` (37 s) and the
   loopback file (23 s).
 - The result, on the same runner speed: 2.9 workers busy in every attempt
   (2.88), against 2.6, and the job 374 and 369 s on two fast runners (Vitest 302

@@ -454,8 +454,10 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
     }
   });
 
-  // The three modes read 5.8, 12.4 and 4.3 s locally, 8.4, 20.2 s and (not yet read) on the runner; the
-  // timeout of 120 s leaves room for a loaded runner, since the run is a fixed number of ticks.
+  // The geometry, random and sticky modes read 5.8, 12.4 and 4.3 s locally; the whole file read 29.5 s
+  // on the runner (job 151186803340, 41.8 s before the sticky mode in another job), geometry and random
+  // 8.4 and 20.2 s of it in an earlier job. The sticky mode adds about 4 s. The timeout of 120 s leaves
+  // room for a loaded runner, since each run is a fixed number of ticks.
   for (const mode of ['geometry', 'random', 'sticky'] as const) {
     it(`gives the same output when every unseen enemy is replaced by random values: ${mode} record, every kit, both modes`, { timeout: 120_000 }, () => {
       const total = createTally();
