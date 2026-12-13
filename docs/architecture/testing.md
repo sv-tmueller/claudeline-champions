@@ -1048,7 +1048,9 @@ the follow update on a zoomed camera.
   state does not change), so they are JIT finalization, and no settle window
   removes them. Both scenes therefore assert the median of five measured windows
   and the retries are gone (decision 12 on #63): one spiked window does not move
-  the median, and a per-call or per-tick regression raises all five. A local run
+  the median, and a per-call or per-tick regression raises all five. (The sandbox
+  moved to the second-lowest of windows 1 to 4 in #378: see the limits bullet
+  below.) A local run
   of six attempts with `--js-flags=--trace-opt --trace-deopt` shows each of
   `writeCombatHooks`, `writeHooks`, `advance`, `updateRound` and `frameMany`
   marked "hot and stable" and compiled by Maglev once per attempt, with no
@@ -1366,13 +1368,17 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   from clean: a green local run proves nothing alone, a mutation check needs
   every attempt red and the mutated function in the log, and a clean read near 0
   B is not a measurement of the code.
-- The asserted figure is the median of the five measured windows, in both
-  scenes, and a window's figure is its counted bytes (see the retries bullet
-  above for why). Window 0 of the sandbox holds the first-frame acquire of the
+- The live scene asserts the median of the five measured windows, and the
+  sandbox, since #378, the second-lowest of windows 1 to 4 (`pickSteadyLow` in
+  `e2e/heap-probe.ts`: window 0 is left out, and of the other four the
+  second-lowest decides, so one or two spiked windows cannot move it and three
+  high ones fail it; see the #378 bullet below). A window's figure is its counted
+  bytes (see the retries bullet above for why). Window 0 of the sandbox holds the first-frame acquire of the
   volley's eight views and reads 636 to 1092 B counted in every attempt (80
   attempts: the 24 runner lines of the isolation, 35 local, the 15 of 1670d1b
   and the 6 runner attempts of 3def3bc, which reached 1092; the acquire is 336
-  to 660 B of it), which the median ignores; the live scene's windows hold the
+  to 660 B of it, and 720 to 1176 B in the 15 attempts of #378), which both
+  statistics ignore; the live scene's windows hold the
   round's first projectiles, the first hit and the rings: the event paths
   (`entity-views.ts:acquire`, `feedback.ts:routeEvents`,
   `impact-rings.ts:spawn`) cost 24 to 330 B in a window, with one-off spikes of
@@ -1383,7 +1389,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   above the largest clean median, local and runner, and below the smallest
   mutation the scene gates. They were read on a copy of the spec with the limit
   at 1 B and `expect.soft`, 15 attempts per scene on 1670d1b in 5 batches of 3
-  repeats, none blind. Sandbox: 600 B. In a steady state every counted function
+  repeats, none blind. Sandbox until #378: 600 B on the median of five (since #378
+  580 B on the second-lowest of windows 1 to 4, in the #378 bullet below; the
+  derivation of the 600 B follows as it was). In a steady state every counted function
   reads 0 B except `frameMany`, which reads 300 to 588 B (9 to 18 B per frame,
   one boxed number per frame at the call into `frame`, which stays whatever the
   shape of the hook: the timestamp as an argument, as an integer, in a field of
@@ -1407,7 +1415,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   1670d1b the median of five was at most 684 B over the 15 local attempts (a
   worst clean window of 780 B, and 3 spikes in 75 windows: `feedback.ts:hit`
   1548 B, `hud.ts:updateRound` 1944 B and `health-bars.ts:update` 1944 B), above
-  the sandbox's 600 B. The runner medians of the earlier shape (7b80afd, no
+  the sandbox's 600 B of then. The runner medians of the earlier shape (7b80afd, no
   pointer, `draw` excluded: jobs 112201476995, 112203346352 and 112205063119)
   were 588, 540 and 660 B, at 1.0 to 1.1 min per live attempt; the six runner
   attempts on 3def3bc read 660, 552, 636, 516, 576 and 528 B, with `sampleAim`,
@@ -1421,6 +1429,109 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   rule (about 100 B above the largest clean median, below the smallest
   live-gated mutation; if none fits, stop and report). The figures of the PR's
   runner proof are in its body.
+- The sandbox limit read again on 722f6e4 (#378). The record of PR #380 comes
+  first, as it was written, and the change it led to after it. One
+  CI attempt read 712 B (run 48995896254, first attempt, job 150704153349): the
+  windows were 1004, 360, 4824, 384 and 712 B, window 0 with the volley's acquire
+  and a `kill-feed.ts:expire` of 140 B, window 2 with an `entity-views.ts:find`
+  spike of 4440 B, and window 4 with `frameMany` at 504 B and `hud.ts:updateShield`
+  at 208 B. When window 0 and one more window are high, the median is the largest
+  of the other three, so one more one-off of 200 B or so in them decides the
+  attempt. Over 95 attempts of the probe with the limit at 1 B (15 local in 5
+  batches of 3 repeats, 11 earlier CI attempts, and 69 runner attempts of the
+  temporary workflow runs 49081646398 and 49082182101, 24 of them plain and 45
+  with V8's `--trace-deopt --trace-opt`) the medians were 336 to 480 B locally,
+  288 to 528 B on the runner (504 B at most without the trace flags) and 712 B once.
+  `hud.ts:updateShield` read above 0 B in 3 attempts, all on the runner: 208 B and
+  236 B in window 4 (the failed attempt, and run 49002324404) and 5480 B in window
+  3 (job 150977790653); `hud-tooltip.ts` read 0 B in every window. It is not
+  steady code: in the 39 traced attempts with window marks (36 on the runner, 3
+  local) the only deoptimizations of the HUD's status readers are "wrong map" at `readShieldView` and `readSlotViews`, in every
+  attempt before window 0 (the priming's `source` literal is the only map their
+  first load has seen when the real champion arrives), and none in a measured
+  window; the Maglev compile of `updateShield` is marked and completed inside
+  window 4 (every local attempt, 19 of the 36 runner ones), those of `frameMany`
+  and `readShieldView` inside windows 0 and 1. With `--no-maglev --no-turbofan`
+  `updateShield` reads 0 B in the lower tiers (3 local attempts). So the 208 B is
+  taken to be the install of the compiled code landing in a window on a loaded
+  runner, which is a reading and not a proof. No limit fits the rule: the
+  smallest sandbox-gated mutation, the `ResultScreen.update` template, now reads
+  656 to 704 B over 6 local attempts (892 to 944 B on 1670d1b; 128 to 416 B of
+  it in `result-screen.ts:update` itself), 56 B over 600 B and under the 712 B
+  of a clean attempt. The two ranges overlap, so a limit that passes the clean
+  712 B (about 812 B by the rule) no longer fails that mutation.
+
+  The change (the owner's answer to the open question, option 1): the sandbox
+  asserts the second-lowest of windows 1 to 4 (`pickSteadyLow`) against 580 B,
+  and the live probe keeps the median of five and 780 B. Why this statistic:
+  window 0 always holds the volley's acquire (720 to 1176 B counted in the 15
+  local attempts, `entity-views.ts:acquire` 432 to 648 B of it), and a compile,
+  an install or a collection lands as a one-off in a window or two (9540 B in
+  `hud.ts:updateRing`, window 1 locally; 16 756 B in a runner window 2; the 4824
+  B of `entity-views.ts:find` of the failed attempt), while a regression raises
+  every window. The second-lowest of windows 1 to 4 fails only when three of
+  the four are high, so one or two spikes cannot move it; the median of five
+  could not give that when window 0 and one more window were high (712 B), and
+  the lowest of the four (a single low window decides) and the mean of the
+  middle two (548 B on the failed attempt, 622 B on the weakest mutation) do not
+  separate better. The limit rule, read on a scratch copy of the spec with the
+  limit at 1 B and `expect.soft` (15 local attempts in 5 batches of 3 repeats
+  on af330db, none blind, the host loaded by the probe's own runs) and on the
+  runner attempts of the temporary workflow runs, whose per-window figures the
+  logs hold:
+
+  | Clean source | Attempts | Largest second-lowest of windows 1 to 4, B |
+  |---|---|---|
+  | Runner, plain (runs 49081646398 and 49082182101) | 24 | 480 (windows 1008, 480, 16 756, 504, 384; the median of five read 504) |
+  | Runner, `--trace-deopt --trace-opt` (same runs) | 45 | 456 |
+  | Earlier CI attempts of this PR's table (one per run) | 10 | 432 (312 to 432) |
+  | Local, `af330db` | 15 | 408 (288 to 408; the median of five read 336 to 480) |
+  | The failed attempt (run 48995896254, windows 1004, 360, 4824, 384, 712) | 1 | 384 |
+
+  The largest clean value is 480 B, a runner attempt, and the limit is 580 B, 100
+  B above it. The 500 B first proposed is 20 B above a runner value and was not
+  used. `hud.ts:updateShield` read 180 or 208 B in window 4 of 7 of the 51 local
+  attempts of this read (never in windows 0 to 3) and `hud-tooltip.ts` 0 B in
+  every window.
+
+  The eleven mutations the sandbox still gates, as the second-lowest of windows
+  1 to 4 over 3 local attempts each (af330db, one batch of 3 repeats, each
+  window read from the log; the lines are those of the table of the mutation
+  rule below). Every attempt reads above 580 B:
+
+  | Mutation | Second-lowest of windows 1 to 4, B |
+  |---|---|
+  | template per `Hud.update` (the smallest that stays gated) | 992 to 1088 |
+  | template per `Scoreboard.update` | 1028 to 1056 |
+  | array per `BotDriver.think` | 1136 to 1240 |
+  | closure in `routeEvents` | 1224 to 1364 |
+  | array in `frame` | 1440 to 1464 |
+  | clip time as an argument | 1728 to 1852 |
+  | `toPlayerInput` literal | 1968 to 2088 |
+  | template to `data-p0x` per call | 2240 to 2312 |
+  | object in `draw` | 2760 to 2940 |
+  | binding table per frame (`poseChampion`) | 3084 to 3228 |
+  | object per view update (`poseChampion`) | 3096 to 3364 |
+
+  One confirmation against the real assertion, on the final code: the
+  `Hud.update` template fails the sandbox in 3 of 3 attempts (see the PR body
+  for the windows). The other ten are shown from the windows, since the
+  statistic is a pure function of them.
+
+  The `ResultScreen.update` template is no longer gated by any probe. The live
+  probe never gated it (836 to 860 B against 780 B, and 704 B and 752 B passed
+  in the 12 attempts before), and the sandbox no longer does: it reads 544 to
+  704 B as the second-lowest of windows 1 to 4 over 6 attempts (672, 704, 640
+  and then 544, 568, 652 on the real spec at 580 B; 464 to 664 B as the lowest
+  of the four) and the real assertion missed it in 2 of 3 attempts (544 and
+  568 B passed, 652 B failed). The mutation adds only 128 to 448 B a window
+  (`result-screen.ts:update`) on a `frameMany` of 192 to 552 B, so it sits
+  64 B above the largest clean runner value (480 B), and no statistic and limit
+  of the windows read here keeps about 100 B on both sides of it (the lowest of
+  the four: 464 B against 432 B clean; the mean of the middle two: 622 B against
+  548 B; the median of five: 672 B against the 712 B of the failed attempt).
+  The owner took the loss of this gate over a limit that fails clean
+  attempts. A gate of its own is #391.
 - `main.ts:sampleAim`, `camera.ts` and `entity-views.ts:draw` read 0 B. On
   1670d1b the three read 0 B in all 75 windows of the 15 live attempts (the
   pointer present and moving), and `draw` and the camera module in all 75
@@ -1526,15 +1637,20 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   among them since the exclusion is gone. Each line keeps its object reachable
   through `globalThis` (the compiler removes an unused one: the lesson of #72).
   The median of five, as bytes per attempt over 3 attempts, plus the line, both
-  columns on 1670d1b with the measured windows after the lead. Two kinds of line
-  are gated by one scene, as decision 2 on #91 reads the criterion: the
-  `ResultScreen.update` template is the sandbox's (on the live scene it read red
-  in 3 of 3 attempts here, but only 56 B over the limit, and 704 B and 752 B
-  passed under 780 B in the 12 attempts before; the sandbox reads 892 to 944 B
-  against 600 B), and the per-change pair and the rect row are the live scene's
-  (the sandbox never changes the position or the facing in a window and never
-  moves the pointer). The limit is 600 B on the sandbox and 780 B on the live
-  scene. Places are given by function, since line numbers go stale:
+  columns on 1670d1b with the measured windows after the lead; the sandbox
+  column is the median of five against 600 B, as it was read then, and the
+  figures of the sandbox's statistic since #378 are in the #378 bullet above.
+  Two kinds of line are gated by one scene, as decision 2 on #91 reads the
+  criterion: the per-change pair and the rect row are the live scene's (the
+  sandbox never changes the position or the facing in a window and never moves
+  the pointer). The `ResultScreen.update` template is gated by no scene since
+  #378 (it read 892 to 944 B as the median of five against 600 B, and 544 to
+  704 B as the second-lowest of windows 1 to 4 against 580 B; on the live scene
+  it read red in 3 of 3 attempts here, but only 56 B over the limit, and 704 B
+  and 752 B passed under 780 B in the 12 attempts before). The limit is 580 B
+  on the sandbox (the second-lowest of windows 1 to 4) and 780 B on the live
+  scene (the median of five). Places are given by function, since line numbers
+  go stale:
 
   | Mutation | Function and place | The line as applied | Sandbox, B | Live, B |
   |---|---|---|---|---|
@@ -1545,7 +1661,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   | `toPlayerInput` literal | `input.ts:toPlayerInput`, replacing `return out;` | `return { moveX: out.moveX, moveY: out.moveY, aimX, aimY, buttons };` | 2016 to 2088 | 2216 to 2320 |
   | template per `Hud.update` | `hud.ts:update`, first line | `` (globalThis as unknown as { __t?: unknown }).__t = `t${state.tick}`; `` | 1612 to 1776 | 1352 to 1468 |
   | array per `BotDriver.think` | `bot-driver.ts:think`, first line | `(globalThis as unknown as { __b?: unknown }).__b = [state.tick, inputs.length];` | 1320 to 1996 | 1536 to 1568 |
-  | template per `ResultScreen.update` | `result-screen.ts:update`, first line | `` (globalThis as unknown as { __r?: unknown }).__r = `r${state.match?.round}`; `` | 892 to 944 | 836 to 860 (sandbox-gated: red here, 56 B over the limit) |
+  | template per `ResultScreen.update` | `result-screen.ts:update`, first line | `` (globalThis as unknown as { __r?: unknown }).__r = `r${state.match?.round}`; `` | 892 to 944 (not gated since #378: 544 to 704 against 580, see #391) | 836 to 860 (not gated: red here, 56 B over the limit) |
   | rect per frame in `sampleAim` | `main.ts:sampleAim`, the rect argument of `groundAimFromPointer` | `renderer.domElement.getBoundingClientRect()` in place of `canvasRect` | 336 to 504 (passes: no pointer) | 1020 to 1148 (live-gated) |
   | object per view update | `clip-sampler.ts:poseChampion`, first line | `(globalThis as unknown as { __m?: unknown }).__m = { t: rig.time[0] };` | 3728 to 3820 | 3584 to 3740 |
   | binding table per frame | `clip-sampler.ts:poseChampion`, first line | `(globalThis as unknown as { __m?: unknown }).__m = rig.bones.map((bone) => bone.quaternion);` | 3604 to 3740 | 3588 to 3848 |

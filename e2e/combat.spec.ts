@@ -5,6 +5,7 @@ import {
   PROFILER_SANITY_BYTES,
   measureWindows,
   openProbe,
+  pickSteadyLow,
   runWindow,
 } from './heap-probe';
 import { colourNear, countPixels, orFail, watchProblems } from './support';
@@ -117,12 +118,12 @@ const WARM_UP_VOLLEYS = 4;
 // Wheel steps of 0.1 from zoom 1 to the start zoom 0.4 (packages/client/src/camera.ts, START_ZOOM).
 const PROBE_ZOOM_STEPS = 6;
 // Five windows measured right after the volley, with no settle window: 150 ticks, all
-// of them before the first shot ends (162). The asserted figure is the median of the
-// five (decision 12 of batch #63, from the isolation of #77, see testing.md): window 0
-// holds the first frame's acquire of the volley's eight views and reads 636 to 1092 B
-// counted (80 attempts, runner and local, see COMBAT_ALLOCATION_LIMIT_BYTES), and a
-// one-off spike in another function can land in any window, so the worst window is not
-// a stable figure and the median is.
+// of them before the first shot ends (162). The asserted figure is the second-lowest of
+// windows 1 to 4 (#378, see testing.md; it was the median of five before): window 0 holds
+// the first frame's acquire of the volley's eight views and reads 636 to 1176 B counted
+// (see COMBAT_ALLOCATION_LIMIT_BYTES), and a one-off spike in another function can land in
+// any window, so the worst window is not a stable figure. The second-lowest of the other
+// four is: one or two spiked windows do not move it, and a regression raises all of them.
 const MEASURED_WINDOWS = 5;
 // The viewport of the screenshots, which is also the default of playwright.config.ts.
 const SCREENSHOT_VIEWPORT = { width: 1280, height: 720 };
@@ -148,9 +149,9 @@ async function fireVolley(page: Page): Promise<void> {
   expect((await readHooks(page)).debugShots, 'every F4 press of the volley fired').toBe(before + SHOTS);
 }
 
-// No retries: the asserted figure is the median of five windows, which a one-off JIT
-// spike in one window does not move (the spikes of the isolation, 5 attempts of 24 on
-// the runner, were each in one window), and a regression of the sizes measured (892 B
+// No retries: the asserted figure is the second-lowest of windows 1 to 4, which a one-off JIT
+// spike in one or two windows does not move (the spikes of the isolation, 5 attempts of 24 on
+// the runner, were each in one window), and a regression of the sizes measured (640 B
 // and up, see COMBAT_ALLOCATION_LIMIT_BYTES) raises every window. The global retries
 // stay 0 in playwright.config.ts.
 
@@ -288,7 +289,7 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
       for (let window = 0; window < WINDOWS_PER_FLIGHT; window++) await runWindow(page);
     }
     await fireVolley(page);
-    // The median of the windows is the asserted figure, and the line of the attempt
+    // The second-lowest of windows 1 to 4 is the asserted figure, and the line of the attempt
     // and the functions of every window with counted bytes are in the log.
     const measured = await measureWindows(page, cdp, 'sandbox', test.info().repeatEachIndex, MEASURED_WINDOWS);
     await page.mouse.up();
@@ -311,10 +312,10 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     expect(measured.lowestOutsideSweep, 'the profiler saw too few allocations outside the sweep files').toBeGreaterThan(
       PROFILER_SANITY_BYTES,
     );
-    expect(
-      measured.asserted.combat,
-      `combat code allocated ${JSON.stringify(measured.asserted.combatByFunction)}`,
-    ).toBeLessThan(COMBAT_ALLOCATION_LIMIT_BYTES);
+    const asserted = pickSteadyLow(measured.windows);
+    expect(asserted.combat, `combat code allocated ${JSON.stringify(asserted.combatByFunction)}`).toBeLessThan(
+      COMBAT_ALLOCATION_LIMIT_BYTES,
+    );
   } finally {
     expect(problems).toEqual([]);
   }

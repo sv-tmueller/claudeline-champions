@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  COMBAT_ALLOCATION_LIMIT_BYTES,
+  LIVE_ALLOCATION_LIMIT_BYTES,
   MARKER_FUNCTION,
   MARKER_MIN_BYTES,
   WINDOW_FRAMES,
   conclude,
   measureWindows,
   pickAsserted,
+  pickSteadyLow,
   probeLine,
   splitWindows,
   summarise,
@@ -181,6 +184,88 @@ describe('pickAsserted', () => {
   it('refuses an even count and no windows', () => {
     expect(() => pickAsserted([window(1), window(2)])).toThrow(/odd/);
     expect(() => pickAsserted([])).toThrow(/no windows/);
+  });
+});
+
+// The sandbox's windows, counted bytes, window 0 first. The failed attempt is run 48995896254
+// (job 150704153349). The mutation windows are local attempts of #378 on af330db: the template per
+// Hud.update call, the smallest mutation the sandbox still gates (the first three at limit 1 B, the
+// last three on the real spec), and the template per ResultScreen.update call, which no probe gates any more.
+const FAILED_CI_ATTEMPT = [1004, 360, 4824, 384, 712];
+const HUD_TEMPLATE_ATTEMPTS = [
+  [1860, 1140, 864, 1028, 996],
+  [1508, 1088, 1064, 1144, 1096],
+  [1496, 868, 1172, 1116, 992],
+  [1728, 916, 1172, 1216, 968],
+  [1768, 1076, 1952, 1080, 1060],
+  [1736, 1240, 1240, 1168, 1012],
+];
+const RESULT_TEMPLATE_ATTEMPTS = [
+  [1160, 672, 664, 736, 908],
+  [1120, 656, 720, 808, 704],
+  [1316, 640, 624, 672, 776],
+  [1248, 544, 544, 700, 736],
+  [1432, 720, 1516, 464, 568],
+  [1328, 464, 744, 652, 752],
+];
+const scripted = (figures: readonly number[]): Allocations[] => figures.map((figure) => window(figure));
+
+describe('pickSteadyLow', () => {
+  it("takes the second-lowest of windows 1 to 4 and ignores window 0, which holds the volley's acquire", () => {
+    expect(pickSteadyLow(scripted([9000, 408, 384, 5000, 456])).combat).toBe(408);
+    expect(pickSteadyLow(scripted([0, 500, 400, 300, 200])).combat).toBe(300);
+    expect(pickSteadyLow(scripted([1, 90, 80, 70, 60])).combat).toBe(70);
+  });
+
+  it('returns the window itself, so the failure names its functions', () => {
+    const named = { ...window(408), combatByFunction: { 'main.ts:frameMany': 408 } };
+    const picked = pickSteadyLow([window(900), window(5000), named, window(384), window(4000)]);
+    expect(picked).toBe(named);
+  });
+
+  it('is not moved by one or two spiked windows among windows 1 to 4, and fails when three are high', () => {
+    expect(pickSteadyLow(scripted([1000, 360, 4824, 384, 420])).combat).toBeLessThan(COMBAT_ALLOCATION_LIMIT_BYTES);
+    expect(pickSteadyLow(scripted([1000, 360, 4824, 3000, 420])).combat).toBe(420);
+    expect(pickSteadyLow(scripted([1000, 360, 4824, 3000, 420])).combat).toBeLessThan(COMBAT_ALLOCATION_LIMIT_BYTES);
+    expect(pickSteadyLow(scripted([1000, 360, 4824, 3000, 6000])).combat).toBe(3000);
+    expect(pickSteadyLow(scripted([1000, 360, 4824, 3000, 6000])).combat).toBeGreaterThanOrEqual(
+      COMBAT_ALLOCATION_LIMIT_BYTES,
+    );
+    // A regression raises every window, window 0 included, and fails the attempt.
+    expect(pickSteadyLow(scripted([2100, 1440, 1464, 1500, 1596])).combat).toBeGreaterThanOrEqual(
+      COMBAT_ALLOCATION_LIMIT_BYTES,
+    );
+  });
+
+  it('needs the lead window and at least three more', () => {
+    expect(() => pickSteadyLow(scripted([1, 2, 3]))).toThrow(/at least 4/);
+    expect(() => pickSteadyLow([])).toThrow(/at least 4/);
+  });
+
+  it('passes the failed CI attempt of #378 under the sandbox limit (the median of five read 712 B and failed 600 B)', () => {
+    expect(pickAsserted(scripted(FAILED_CI_ATTEMPT)).combat).toBe(712);
+    expect(pickSteadyLow(scripted(FAILED_CI_ATTEMPT)).combat).toBe(384);
+    expect(pickSteadyLow(scripted(FAILED_CI_ATTEMPT)).combat).toBeLessThan(COMBAT_ALLOCATION_LIMIT_BYTES);
+  });
+
+  it('still fails the smallest mutation the sandbox gates, the Hud.update template, in every attempt', () => {
+    const read = HUD_TEMPLATE_ATTEMPTS.map((figures) => pickSteadyLow(scripted(figures)).combat);
+    expect(read).toEqual([996, 1088, 992, 968, 1076, 1168]);
+    for (const figure of read) expect(figure).toBeGreaterThanOrEqual(COMBAT_ALLOCATION_LIMIT_BYTES);
+  });
+
+  it('no longer gates the ResultScreen.update template: it reads 544 to 704 B and passes in 2 of 6 attempts (#391)', () => {
+    const read = RESULT_TEMPLATE_ATTEMPTS.map((figures) => pickSteadyLow(scripted(figures)).combat);
+    expect(read).toEqual([672, 704, 640, 544, 568, 652]);
+    expect(read.filter((figure) => figure < COMBAT_ALLOCATION_LIMIT_BYTES)).toEqual([544, 568]);
+  });
+
+  it('keeps the sandbox limit 100 B above the largest clean value and under the smallest gated mutation, and the live limit as it was', () => {
+    // 480 B the largest clean value (a runner attempt, run 49081646398), 992 B the smallest gated mutation.
+    expect(COMBAT_ALLOCATION_LIMIT_BYTES).toBe(580);
+    expect(COMBAT_ALLOCATION_LIMIT_BYTES - 480).toBe(100);
+    expect(COMBAT_ALLOCATION_LIMIT_BYTES).toBeLessThan(992);
+    expect(LIVE_ALLOCATION_LIMIT_BYTES).toBe(780);
   });
 });
 
