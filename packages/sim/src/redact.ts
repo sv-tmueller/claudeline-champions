@@ -188,21 +188,26 @@ function viewOf(state: GameState, team: TeamId, sight: TeamSight, events: readon
  * `redactFor`. With `sight.fog` off every event is delivered whole.
  *
  * `projectileExpired`, `areaTick` and `areaExpired` name no owner. `step` removes a projectile or an
- * area in the same pass that emits its expiry, so an expiry event reaches the filter with the entity
- * already gone from the state, and the filter knows its owner only from the spawn event of the same
- * batch: the event is delivered when that owner is an ally or the spawn point is seen, and a
- * `projectileExpired` is also delivered at a seen point. So an area that outlives its spawn step
- * never has its `areaExpired` delivered under fog, while a one-tick area (26 kit entries in six
- * kits have `durationTicks: 1`, Hargrim's M2 for example) spawns and expires in one step and has it
- * delivered by that rule. An `areaTick` of an area that the step has removed follows the same rule
- * and is also delivered when an ally is a target; an `areaTick` of an area still alive is judged by
- * the area's own mark in the state. Reading a live entity for the owner of an expiry (the state
- * path of `projectileIsAlly`, and of `areaSeen` as `areaExpired` uses it) is taken by no batch of a
- * real `step`; the tests build such batches and say so. That is the safe side: nothing hidden
- * leaks. Nothing in the client reads what is lost today (`feedback.ts` skips the `hit` expiry and
- * has no `areaExpired` case); the visible loss is the impact ring of an allied bolt at a point no
- * living ally sees. F7 needs a source for the owner (an owner on these events, or the entities of
- * the step before) if a team is to have them.
+ * area in the same pass that emits its expiry, so an expiry reaches the filter with the entity
+ * already gone from the state, and the filter knows the owner only from the spawn event of the same
+ * batch.
+ *
+ * - A `projectileExpired` is delivered when its spawn in the same batch names an allied owner, or
+ *   when its own point is seen.
+ * - An `areaExpired` is delivered when its spawn in the same batch names an allied owner or a seen
+ *   point. That happens only for an area that spawns and expires in one step. It never happens for
+ *   an area that outlives its spawn step: a fused area (it lives its fuse plus its duration), an
+ *   end area spawned at a projectile's lifetime end (it gets one more tick), and every area of a
+ *   longer duration.
+ * - An `areaTick` is delivered when an ally is a target; otherwise by the area's mark while it
+ *   lives, or by the `areaExpired` rule once the step has removed it.
+ * - Reading a live entity for the owner of an expiry (the state path of `projectileIsAlly`, and of
+ *   `areaSeen` as `areaExpired` uses it) is taken by no batch of a real `step`; the tests build
+ *   such batches and say so. That is the safe side: nothing hidden leaks.
+ * - Nothing in the client reads what is lost today (`feedback.ts` skips the `hit` expiry and has no
+ *   `areaExpired` case); the visible loss is the impact ring of an allied bolt at a point no living
+ *   ally sees. F7 needs a source for the owner (an owner on these events, or the entities of the
+ *   step before) if a team is to have them.
  */
 export function filterEventsFor(
   state: GameState,
