@@ -1,0 +1,373 @@
+import { describe, expect, it } from 'vitest';
+import { checksum, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
+import type { ChampionState, GameState, MatchConfig, TeamSight } from '@claudeline/sim';
+import { createBot } from '../src/bot';
+import type { Bot } from '../src/bot';
+import { hypot2 } from '../src/hypot';
+import type { Intent } from '../src/intent';
+import { arena01, configMirror, nineKits } from './helpers';
+import { spawnBolt } from './scenes';
+
+/*
+ * The heap check of a think with a sight record (fog of war F5a, docs/architecture/bots.md,
+ * Allocation): `think(state, sight)` allocates nothing, with a record that marks the enemies, one
+ * that marks none, one with `fog` off, and bolts the record marks and does not mark. It is a file of
+ * its own because the pins of allocation.test.ts moved when that file changed (#290, the comment of
+ * vitest.heap.config.ts), as vision-allocation-maglev.test.ts of the sim (#382) is. It runs in the
+ * default tiers (the unit job and the `bots-heap` project) and in Maglev alone (`bots-heap-maglev`,
+ * Node 26.7 only), in the manner of allocation.test.ts: the same warm-up, the same windows, the
+ * median of a window less the median of an empty pair, the lowest of three rounds, the same two
+ * limits. The scenes are those of allocation.test.ts that read an enemy (the press, the stand, the
+ * path follow, the kite, the retreat and the deadlock, the dodge, the orb contest), with the record
+ * of the bot's team written by `teamSight` and the enemies the scene needs the bot to act on marked
+ * by hand where the arena hides them, since a frozen scene is built for the bot's moves and not for
+ * its view. Two more scenes read the record's other outcomes: nothing marked, and `fog` off.
+ *
+ * Platform gate: like the other allocation tests, native x86 or Apple silicon.
+ */
+const THINK_ALLOCATION_LIMIT_BYTES = 128;
+const THINK_MAGLEV_LIMIT_BYTES = 8;
+const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
+
+const WARM_UP = 20000;
+const WINDOW = 600;
+const ROUNDS = 3;
+/** The most settle windows read in the default tiers, as in allocation.test.ts. */
+const SETTLE_WINDOWS = 20;
+const CONTROL_CALLS = 20;
+const CONTROL_FLOOR_BYTES_PER_CALL = 16;
+
+const deltas = new Float64Array(WINDOW);
+const sorted = new Float64Array(WINDOW);
+const bases = new Float64Array(WINDOW);
+
+function heap(): number {
+  return process.memoryUsage().heapUsed;
+}
+
+function median(values: Float64Array, n: number): number {
+  const ordered = sorted.subarray(0, n);
+  ordered.set(values.subarray(0, n));
+  ordered.sort();
+  return ((ordered[Math.floor((n - 1) / 2)] ?? 0) + (ordered[Math.floor(n / 2)] ?? 0)) / 2;
+}
+
+function roundedList(figures: readonly number[]): string {
+  return figures.map((f) => Math.round(f)).join(', ');
+}
+
+function ch(state: GameState, id: number): ChampionState {
+  const c = state.champions[id];
+  if (c === undefined) throw new Error(`no champion ${id}`);
+  return c;
+}
+
+function put(state: GameState, id: number, x: number, y: number): void {
+  const c = ch(state, id);
+  c.x = x;
+  c.y = y;
+}
+
+interface Scene {
+  name: string;
+  state: GameState;
+  bot: Bot;
+  record: TeamSight;
+  /** The intent the bot acts on at the end. */
+  intent: Intent;
+  presses: boolean;
+  moves: boolean;
+}
+
+/** Every scene made, kept alive for the whole file, for the reason of `madeScenes` in allocation.test.ts. */
+const madeScenes: Scene[] = [];
+
+/** What a scene does to the record `teamSight` wrote, by hand. */
+interface Marks {
+  /** Enemy champions the record marks whatever the arena hides. */
+  seen?: readonly number[];
+  /** Enemy champions the record does not mark. */
+  hidden?: readonly number[];
+  /** Projectiles (by index) the record does not mark. */
+  hiddenProjectiles?: readonly number[];
+  /** `fog` of the record, true by default. */
+  fog?: boolean;
+}
+
+/**
+ * A frozen mirror match on arena01 in its round phase (so the fog applies), nothing steps: the bot
+ * is `id` on a normal tier with seed 5. Champions 0, 1 and 3 are dead unless the scene needs them,
+ * as in allocation.test.ts. The record is the one `teamSight` writes for the bot's team, then the
+ * scene's hand edits.
+ */
+function scene(
+  name: string,
+  id: number,
+  intent: Intent,
+  presses: boolean,
+  moves: boolean,
+  arrange: (state: GameState, bot: Bot, record: TeamSight) => void,
+  marks: Marks = { seen: [2] },
+  config: MatchConfig = { ...configMirror(), roundsToWin: 3 },
+): Scene {
+  const state = createMatch(config, arena01, 1, nineKits());
+  if (state.match === undefined) throw new Error('the scenes need the match flow');
+  state.match.phase = 'round';
+  state.match.round = 1;
+  for (const dead of [0, 1, 2, 3]) if (dead !== id && dead !== 2) ch(state, dead).alive = false;
+  const bot = createBot(id, 'normal', 5);
+  const record = createTeamSight();
+  const team = ch(state, id).team;
+  const write = (): void => {
+    teamSight(state, team, record);
+    for (const c of marks.seen ?? []) record.champions[c] = 1;
+    for (const c of marks.hidden ?? []) record.champions[c] = 0;
+    for (const p of marks.hiddenProjectiles ?? []) record.projectiles[p] = 0;
+    if (marks.fog === false) {
+      record.fog = false;
+      record.champions.fill(0);
+      record.projectiles.fill(0);
+      record.areas.fill(0);
+    }
+  };
+  arrange(state, bot, record);
+  write();
+  const made = { name, state, bot, record, intent, presses, moves };
+  madeScenes.push(made);
+  return made;
+}
+
+/** Thinks until the reaction delay has passed, so the bot acts on what it decided. */
+function settle(bot: Bot, state: GameState, record: TeamSight, team: 'A' | 'B'): void {
+  for (let i = 0; i < 20; i++) {
+    teamSight(state, team, record);
+    record.champions[2] = 1;
+    bot.think(state, record);
+  }
+}
+
+function buildScenes(): Scene[] {
+  return [
+    // A press on a clear lane with the enemy marked: chooseCast, the aim lead, the error rotation.
+    scene('press, enemy marked', 1, 'engage', true, false, (state) => {
+      put(state, 1, -4, -3);
+      put(state, 2, 4, -3);
+      ch(state, 1).energy = 60;
+    }),
+    scene('engage stand, enemy marked', 0, 'engage', false, false, (state) => {
+      put(state, 0, -3, 3);
+      put(state, 2, -1.5, 3);
+      ch(state, 0).cooldowns.fill(100);
+    }),
+    scene('path follow, enemy marked', 0, 'engage', false, true, (state) => {
+      put(state, 0, -12, 2);
+      put(state, 2, 12, 2);
+    }),
+    scene('kite, no clear shot, enemy marked', 1, 'kite', false, true, (state, bot, record) => {
+      put(state, 1, -3.5, -4);
+      put(state, 2, -0.5, -4);
+      settle(bot, state, record, 'A');
+      put(state, 1, -3.5, 0);
+      put(state, 2, 3.5, 0);
+      settle(bot, state, record, 'A');
+    }),
+    scene('kite step, enemy marked', 1, 'kite', false, true, (state) => {
+      put(state, 1, -3.5, -4);
+      put(state, 2, -1.5, -4);
+      ch(state, 1).cooldowns.fill(100);
+    }),
+    // The retreat scenes run the team sums, the finisher scan and the deadlock entry loop.
+    scene('retreat, enemy marked', 1, 'retreat', false, true, (state) => {
+      put(state, 1, -4, -3);
+      put(state, 2, 12, 2);
+      ch(state, 1).health = 0.2 * ch(state, 1).maxHealth;
+    }),
+    scene('deadlock advance, enemy marked', 1, 'retreat', false, true, (state) => {
+      put(state, 1, -10, -2);
+      put(state, 2, 10, 2);
+      ch(state, 1).health = 0.2 * ch(state, 1).maxHealth;
+    }),
+    scene('deadlock flee, enemy marked', 1, 'retreat', true, true, (state) => {
+      put(state, 1, -6, -3);
+      put(state, 2, 1, -3);
+      ch(state, 1).health = 0.2 * ch(state, 1).maxHealth;
+    }),
+    scene('deadlock stand, enemy marked', 1, 'retreat', false, false, (state, bot, record) => {
+      put(state, 1, -10, -2);
+      put(state, 2, 10, 2);
+      ch(state, 1).health = 0.2 * ch(state, 1).maxHealth;
+      settle(bot, state, record, 'A');
+      put(state, 2, -3, -3);
+      ch(state, 1).cooldowns.fill(100);
+    }),
+    // The dodge scene of allocation.test.ts (two bolts that hit the bot, seed 5: the second one's
+    // coin is a yes, so she steps aside on every think) with the record marking both, and a third
+    // bolt at her from the north that it does not mark: the threat scan skips it on every think.
+    scene(
+      'dodge, two bolts marked and one not',
+      1,
+      'engage',
+      false,
+      true,
+      (state) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 4, -3);
+        ch(state, 1).cooldowns.fill(100);
+        spawnBolt(state, { from: [3, -3], dir: [-1, 0] });
+        spawnBolt(state, { from: [-7, 0], dir: [1, -1] });
+        spawnBolt(state, { from: [-4, 5], dir: [0, -1] });
+      },
+      { seen: [2], hiddenProjectiles: [2] },
+    ),
+    // The orb contest: the orb is up, the enemy is marked, 8 m off, and the bot is nearer.
+    scene(
+      'orb contest, enemy marked',
+      1,
+      'engage',
+      false,
+      true,
+      (state) => {
+        put(state, 1, -3, 2.5);
+        put(state, 2, 4, -6);
+        ch(state, 1).cooldowns.fill(100);
+        const match = state.match;
+        if (match === undefined) throw new Error('no match flow');
+        match.phaseTicks = 1200;
+        match.orb = { x: 0, y: 2.5, taken: false };
+      },
+      { seen: [2] },
+    ),
+    // Nothing is marked: the bot has no target and stands. The unmarked enemy is next to it, in
+    // reach, with a bolt at it: all of it unread.
+    scene(
+      'nothing marked',
+      1,
+      'idle',
+      false,
+      false,
+      (state) => {
+        put(state, 1, -4, -3);
+        put(state, 2, -1, -3);
+        spawnBolt(state, { from: [3, -3], dir: [-1, 0] });
+      },
+      { hidden: [2], hiddenProjectiles: [0] },
+    ),
+    // `fog` off with marks that say unseen: the bot reads everything and presses, as with no record.
+    scene(
+      'fog off',
+      1,
+      'engage',
+      true,
+      false,
+      (state) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 4, -3);
+        ch(state, 1).energy = 60;
+      },
+      { fog: false },
+    ),
+  ];
+}
+
+describe('think allocation with a sight record', () => {
+  // The guard and the control of allocation.test.ts: the Maglev run is worth its figures on V8 14 with
+  // the flags of the config, and the tier boxes, which a loop of hypot2 calls proves.
+  it.runIf(MAGLEV)('runs on Node 26 (V8 14) with the Maglev-only flags of the config', () => {
+    const v8Major = Number.parseInt(process.versions.v8.split('.')[0] ?? '0', 10);
+    const wanted = ['--maglev', '--no-turbofan', '--no-concurrent-recompilation', '--no-use-osr'];
+    const missing = wanted.filter((flag) => !process.execArgv.includes(flag));
+    const problem = `the Maglev heap check needs Node 26 (V8 14.6) and ${wanted.join(' ')}: found V8 ${process.versions.v8}, missing ${missing.join(' ') || 'nothing'}`;
+    expect(v8Major >= 14 && missing.length === 0, problem).toBe(true);
+  });
+
+  it.runIf(MAGLEV)('measures a Maglev that boxes: a loop of hypot2 calls reads at least 16 B a call', () => {
+    const out = new Float64Array(CONTROL_CALLS);
+    const loop = (seed: number): void => {
+      for (let i = 0; i < CONTROL_CALLS; i++) out[i] = hypot2(seed + i * 0.25, 3 + i);
+    };
+    for (let i = 0; i < 2000; i++) loop(i);
+    for (let i = 0; i < WINDOW; i++) {
+      const before = heap();
+      deltas[i] = heap() - before;
+    }
+    const emptyMedian = median(deltas, WINDOW);
+    for (let i = 0; i < WINDOW; i++) {
+      const before = heap();
+      loop(i);
+      deltas[i] = heap() - before;
+    }
+    const perCall = (median(deltas, WINDOW) - emptyMedian) / CONTROL_CALLS;
+    console.log(`fog maglev control, hypot2 into a Float64Array: ${perCall} B per call`);
+    expect(perCall, 'median bytes per hypot2 call in the control loop, floor 16').toBeGreaterThanOrEqual(
+      CONTROL_FLOOR_BYTES_PER_CALL,
+    );
+  });
+
+  it('allocates under the limit per think with a record, in every scene', { timeout: 20_000 }, () => {
+    const thinkLimit = MAGLEV ? THINK_MAGLEV_LIMIT_BYTES : THINK_ALLOCATION_LIMIT_BYTES;
+    const scenes = buildScenes();
+    const lines: string[] = [];
+    const checksums = scenes.map((s) => checksum(s.state));
+    const marksOf = (r: TeamSight): string =>
+      JSON.stringify([r.fog, [...r.champions], [...r.projectiles], [...r.areas]]);
+    const records = scenes.map((s) => marksOf(s.record));
+    const failures: string[] = [];
+
+    for (const s of scenes) {
+      for (let i = 0; i < WARM_UP; i++) s.bot.think(s.state, s.record);
+      let best = Infinity;
+      let presses = 0;
+      let moves = 0;
+      const figures: number[] = [];
+      // The settle of the default tiers (the measured loop twice, word for word, as in
+      // allocation.test.ts): windows read like a round until one is under the limit.
+      const settleFigures: number[] = [];
+      for (let w = 0; w < (MAGLEV ? 0 : SETTLE_WINDOWS); w++) {
+        for (let i = 0; i < WINDOW; i++) {
+          const emptyBefore = heap();
+          bases[i] = heap() - emptyBefore;
+          const before = heap();
+          const input = s.bot.think(s.state, s.record);
+          const after = heap();
+          deltas[i] = after - before;
+          if (input.buttons !== 0) presses++;
+          if (input.moveX !== 0 || input.moveY !== 0) moves++;
+        }
+        const figure = median(deltas, WINDOW) - median(bases, WINDOW);
+        settleFigures.push(figure);
+        if (figure < thinkLimit) break;
+      }
+      for (let round = 0; round < ROUNDS; round++) {
+        for (let i = 0; i < WINDOW; i++) {
+          const emptyBefore = heap();
+          bases[i] = heap() - emptyBefore;
+          const before = heap();
+          const input = s.bot.think(s.state, s.record);
+          const after = heap();
+          deltas[i] = after - before;
+          if (input.buttons !== 0) presses++;
+          if (input.moveX !== 0 || input.moveY !== 0) moves++;
+        }
+        const figure = median(deltas, WINDOW) - median(bases, WINDOW);
+        figures.push(figure);
+        best = Math.min(best, figure);
+        lines.push(`${s.name} round ${round + 1}: ${Math.round(figure)} B per think`);
+      }
+      const series = settleFigures.length > 0 ? `settle ${roundedList(settleFigures)}; ` : '';
+      console.log(`fog think allocation, ${s.name}: ${series}${roundedList(figures)} B per think`);
+      if (!(best < thinkLimit)) failures.push(`${s.name}: lowest round ${Math.round(best)} B, ${roundedList(figures)}`);
+      // The scene is live: the bot acts on the intent the scene is built for.
+      const read = (settleFigures.length + ROUNDS) * WINDOW;
+      expect(s.bot.inspect().intent, s.name).toBe(s.intent);
+      if (s.presses) expect(presses, `${s.name} presses`).toBe(read);
+      else expect(presses, `${s.name} presses`).toBe(0);
+      if (s.moves) expect(moves, `${s.name} moves`).toBe(read);
+      else expect(moves, `${s.name} moves`).toBe(0);
+    }
+
+    expect(failures, `scenes whose lowest round is at or over ${thinkLimit} B per think; ${lines.join('; ')}`).toEqual([]);
+    // think never mutates the state, and a record is read, never written.
+    scenes.forEach((s, i) => expect(checksum(s.state), s.name).toBe(checksums[i]));
+    scenes.forEach((s, i) => expect(marksOf(s.record), `${s.name}: the record`).toBe(records[i]));
+  });
+});

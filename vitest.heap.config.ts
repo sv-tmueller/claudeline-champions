@@ -32,6 +32,11 @@ import { defineConfig } from 'vitest/config';
 // Maglev-only check of `teamSight` and the line-of-sight port, in its own file so that the pins of
 // the bots' file do not move (#290). CI runs it on Node 26.7.0 only.
 //
+// Both projects also run packages/bots/test/fog-allocation.test.ts (#397), the check of a think with
+// a sight record (`think(state, sight)`), in a file of its own for the same reason: a new case in
+// allocation.test.ts would move its pins. It has the guard and the Maglev control of that file and
+// reads the two limits of it, 128 B a think in the default tiers and 8 B in Maglev alone.
+//
 // The Maglev project needs Node 26: on Node 22 its guard and its checks fail on V8 12.4, so the
 // whole config is red there by design, and the Node 22 command is `--project bots-heap`.
 //
@@ -43,7 +48,10 @@ export default defineConfig({
         test: {
           name: 'bots-heap',
           environment: 'node',
-          include: ['packages/bots/test/allocation.test.ts'],
+          include: [
+            'packages/bots/test/allocation.test.ts',
+            'packages/bots/test/fog-allocation.test.ts',
+          ],
         },
       },
       {
@@ -52,6 +60,7 @@ export default defineConfig({
           environment: 'node',
           include: [
             'packages/bots/test/allocation.test.ts',
+            'packages/bots/test/fog-allocation.test.ts',
             'packages/sim/test/vision-allocation-maglev.test.ts',
           ],
           pool: 'forks',
