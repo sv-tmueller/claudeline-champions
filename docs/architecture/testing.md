@@ -1418,6 +1418,36 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   rule (about 100 B above the largest clean median, below the smallest
   live-gated mutation; if none fits, stop and report). The figures of the PR's
   runner proof are in its body.
+- The sandbox limit read again on 722f6e4 (#378), limit unchanged at 600 B. One
+  CI attempt read 712 B (run 48995896254, first attempt, job 150704153349): the
+  windows were 1004, 360, 4824, 384 and 712 B, window 0 with the volley's acquire
+  and a `kill-feed.ts:expire` of 140 B, window 2 with an `entity-views.ts:find`
+  spike of 4440 B, and window 4 with `frameMany` at 504 B and `hud.ts:updateShield`
+  at 208 B. When window 0 and one more window are high, the median is the largest
+  of the other three, so one more one-off of 200 B or so in them decides the
+  attempt. Over 95 attempts of the probe with the limit at 1 B (15 local in 5
+  batches of 3 repeats, 11 earlier CI attempts, and 69 runner attempts of the
+  temporary workflow runs 49081646398 and 49082182101, 24 of them plain and 45
+  with V8's `--trace-deopt --trace-opt`) the medians were 336 to 480 B locally,
+  288 to 528 B on the runner (504 B at most without the trace flags) and 712 B once.
+  `hud.ts:updateShield` read above 0 B in 3 attempts, all on the runner: 208 B and
+  236 B in window 4 (the failed attempt, and run 49002324404) and 5480 B in window
+  3 (job 150977790653); `hud-tooltip.ts` read 0 B in every window. It is not
+  steady code: in the 39 traced attempts with window marks (36 on the runner, 3
+  local) the only deoptimizations of the HUD's status readers are "wrong map" at `readShieldView` and `readSlotViews`, in every
+  attempt before window 0 (the priming's `source` literal is the only map their
+  first load has seen when the real champion arrives), and none in a measured
+  window; the Maglev compile of `updateShield` is marked and completed inside
+  window 4 (every local attempt, 19 of the 36 runner ones), those of `frameMany`
+  and `readShieldView` inside windows 0 and 1. With `--no-maglev --no-turbofan`
+  `updateShield` reads 0 B in the lower tiers (3 local attempts). So the 208 B is
+  taken to be the install of the compiled code landing in a window on a loaded
+  runner, which is a reading and not a proof. No limit fits the rule: the
+  smallest sandbox-gated mutation, the `ResultScreen.update` template, now reads
+  656 to 704 B over 6 local attempts (892 to 944 B on 1670d1b; 128 to 416 B of
+  it in `result-screen.ts:update` itself), 56 B over 600 B and under the 712 B
+  of a clean attempt. The two ranges overlap, so a limit that passes the clean
+  712 B (about 812 B by the rule) no longer fails that mutation. Open in #378.
 - `main.ts:sampleAim`, `camera.ts` and `entity-views.ts:draw` read 0 B. On
   1670d1b the three read 0 B in all 75 windows of the 15 live attempts (the
   pointer present and moving), and `draw` and the camera module in all 75
