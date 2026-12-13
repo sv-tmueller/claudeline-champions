@@ -445,9 +445,11 @@ fixture and committed checksum is unchanged. It exports three names.
 
 `vision-allocation.test.ts` reads the heap around blocks of a thousand calls of
 `teamSight` and of the port, and requires a quarter of a byte a call at most;
-a control block of `hasLineOfSight` must read far over it. It reads rounds until
-one is under the limit, as the bots' check settles, so it shows the tier V8
-reaches last (Turbofan); an allocating copy reads high in every round.
+a control block of `hasLineOfSight` must read far over it. The limit bounds the
+absolute reading: a body that allocates a lot reads far below zero when garbage
+collection falls in its windows (#390). It reads rounds until one is under the
+limit in absolute value, as the bots' check settles, so it shows the tier V8
+reaches last (Turbofan); an allocating copy reads far from zero in every round.
 
 The tier matters. Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and
 boxes the double it returns, which the circle sweep makes: the port read 132 B a

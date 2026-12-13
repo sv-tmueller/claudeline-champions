@@ -158,8 +158,12 @@ function enemyMarks(state: GameState, team: TeamId, out: TeamSight): { seen: num
 
 /**
  * The bytes a block of `body` reads above an empty block: the median over the block's windows, and
- * the lowest of ROUNDS rounds. Maglev alone does not tier up again, so the rounds are read as they
- * come and there is no settle.
+ * the round of ROUNDS nearest to 0. Maglev alone does not tier up again, so the rounds are read as
+ * they come and there is no settle.
+ *
+ * The figure is signed and a check bounds its absolute value. A block that allocates a lot has a
+ * garbage collection fall in most of its windows, which pulls the median far below 0, so a figure
+ * checked from above only would pass it (#390).
  */
 function measure(body: () => void): number {
   for (let i = 0; i < WARM_UP; i++) body();
@@ -172,7 +176,8 @@ function measure(body: () => void): number {
       for (let c = 0; c < CALLS; c++) body();
       deltas[i] = heap() - before;
     }
-    best = Math.min(best, median(deltas, WINDOW) - median(bases, WINDOW));
+    const bytes = median(deltas, WINDOW) - median(bases, WINDOW);
+    if (Math.abs(bytes) < Math.abs(best)) best = bytes;
   }
   return best;
 }
@@ -226,9 +231,10 @@ describe('vision allocation in Maglev', () => {
         expect(seen, `${arena.id} ${team} seen`).toBeGreaterThan(0);
         expect(hidden, `${arena.id} ${team} hidden`).toBeGreaterThan(0);
       }
-      expect(bytes, `${arena.id}: bytes a block of ${CALLS} calls reads above an empty block`).toBeLessThan(
-        BLOCK_LIMIT_BYTES,
-      );
+      expect(
+        Math.abs(bytes),
+        `${arena.id}: bytes a block of ${CALLS} calls reads above an empty block (${bytes} read)`,
+      ).toBeLessThan(BLOCK_LIMIT_BYTES);
     }
   });
 
@@ -248,8 +254,9 @@ describe('vision allocation in Maglev', () => {
     console.log(`vision maglev, lineOfSight: ${bytes} B per block of ${CALLS} segments`);
     expect(clear).toBeGreaterThan(0);
     expect(blocked).toBeGreaterThan(0);
-    expect(bytes, `bytes a block of ${CALLS} segments reads above an empty block`).toBeLessThan(
-      BLOCK_LIMIT_BYTES,
-    );
+    expect(
+      Math.abs(bytes),
+      `bytes a block of ${CALLS} segments reads above an empty block (${bytes} read)`,
+    ).toBeLessThan(BLOCK_LIMIT_BYTES);
   });
 });
