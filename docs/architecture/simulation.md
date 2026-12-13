@@ -391,6 +391,75 @@ area, as for any area. The area stays where it was placed.
 that blocks projectiles. A tangent counts as blocked. The boundary does not
 matter because the arena is convex.
 
+## Vision
+
+`vision.ts` is the sim's half of fog of war (rules.md section 1.4; the design is
+`docs/superpowers/specs/2026-12-07-fog-of-war-design.md`, section 6.1). `step`
+does not call it, the state has no field for it and the checksum does not cover
+it: a caller asks for the sight of a state it already holds, so every replay
+fixture and committed checksum is unchanged. It exports three names.
+
+- `lineOfSight(state, from, to)`: the answer of `hasLineOfSight` from a port
+  that allocates nothing. The sim's function allocates about 128 B a call on
+  arena01, because each sweep it calls returns a double that V8 boxes; a client
+  asks nine champion pairs a tick and thousands of floor cells a refresh. The
+  port is the circle sweep of `sweepCircleAt` and the slab test of `sweepRectAt`
+  with a radius of 0, written inline over the blockers of the arena as numbers in
+  a `Float64Array` (an obstacle object's `x` can hold 1 in one circle and 1.5 in
+  the next, two representations, and V8 boxes the double it loads from one of
+  them), with the same operations in the same order and only `+ - * /` and
+  `Math.sqrt`, as the sim's lint requires. It takes a segment and no `TeamSight`
+  record, so the client calls it for the floor refresh and for the aim preview's
+  teleport marker. `from` and `to` are points (a `ChampionState`, a projectile
+  or an area works as it is), not four numbers: V8 boxes a double that it passes
+  to a call it does not inline, so a caller passes the same point objects again
+  and again and not a fresh one a call. The table of an arena is built on the
+  first call on an arena object and kept: in a one-slot cache for the arena of
+  the last call, and in a `WeakMap` for the others, so a call that alternates
+  between arena objects still builds each table once (the allocation test read
+  about 40 B a call from the map). A clone of a state holds another arena object and builds its own.
+  Changing an arena in place after the first call is not supported: the table
+  is not rebuilt, so the port would stop agreeing with `hasLineOfSight`, which
+  reads the live obstacles (the bots' arena cache has the same limit).
+  `vision.test.ts` compares the port with `hasLineOfSight` on random segments,
+  on axis-aligned, zero-length, touching and inside segments, and on a grid of
+  every arena, and checks that it is symmetric.
+- `createTeamSight()` and `teamSight(state, team, out)`: `out` is a record the
+  caller owns and `teamSight` writes, `{ fog, champions, projectiles, areas }`.
+  The three marks are `Uint8Array`s of 1 (seen) and 0: `champions` by champion
+  id, `projectiles` and `areas` by index in `state.projectiles` and
+  `state.areas`, for the state they were written from; a mark past a list's
+  length is stale. `fog` says whether the fog applies. A thing of `team` is 1
+  (a dead champion of the team too). A thing of the other team is 1 when a
+  living champion of `team` has a clear centre to centre segment to it; an area
+  is also 1 when a living champion of `team` is within the area's radius plus
+  `CHAMPION_RADIUS` of its centre, the reach at which `stepAreas` applies it.
+  Dead champions give no sight; a dead enemy is tested by its position like a
+  living one. The fog applies only when `state.match.phase` is `round`; with no
+  `state.match`, or in the warmup, the round end pause or the match end, every
+  mark is 1.
+  The arrays grow by doubling the first time a state has more entities than the
+  record holds, and a call that does not grow them allocates nothing. The
+  marks of a team are one call each; a client that needs both teams passes two
+  records.
+
+`vision-allocation.test.ts` reads the heap around blocks of a thousand calls of
+`teamSight` and of the port, and requires a quarter of a byte a call at most;
+a control block of `hasLineOfSight` must read far over it. It reads rounds until
+one is under the limit, as the bots' check settles, so it shows the tier V8
+reaches last (Turbofan); an allocating copy reads high in every round.
+
+The tier matters. Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and
+boxes the double it returns, which the circle sweep makes: the port read 132 B a
+call there on arena01 (measured locally, Maglev alone). Node 26 (V8 14.6) does
+not box it. `vision-allocation-maglev.test.ts` therefore measures the same
+scenes in Maglev alone, as a browser match runs them, in the `bots-heap-maglev`
+project of `vitest.heap.config.ts`, which CI runs on Node 26.7.0 only (like the
+bots' Maglev check, it is red by design on Node 24 and Node 22). There
+`teamSight` of both teams on arena01 and arena03 and the port read 0 B a block
+of a thousand calls, and the control of `hasLineOfSight` reads 276 B a call.
+It is skipped everywhere else, `npm run test` included.
+
 ## Damage, healing and death
 
 - Damage first goes to the target's shields, in `statuses` order (oldest first,
