@@ -284,7 +284,8 @@ describe('abilityGlyph, the nine kits', () => {
     expect(of('quillon', 'F')).toEqual({ primary: 'bolt', badges: ['pierce', 'slow'] });
     expect(of('quillon', 'SPACE')).toEqual({ primary: 'teleport', badges: [] });
     expect(of('lumeth', 'M1')).toEqual({ primary: 'bolt', badges: ['allies'] });
-    expect(of('ysmeer', 'Q')).toEqual({ primary: 'bolt', badges: ['endArea'] });
+    expect(of('ysmeer', 'Q')).toEqual({ primary: 'bolt', badges: ['endArea', 'slow'] });
+    expect(of('lumeth', 'M2')).toEqual({ primary: 'bolt', badges: ['allies', 'hot'] });
     expect(of('durnhal', 'SPACE')).toEqual({ primary: 'dash', badges: ['endArea'] });
     expect(of('hargrim', 'R')).toEqual({ primary: 'shield', badges: ['haste'] });
     expect(of('wrenna', 'R')).toEqual({ primary: 'counter', badges: [] });
@@ -294,7 +295,8 @@ describe('abilityGlyph, the nine kits', () => {
   // The spec (2026-12-07-aim-preview-and-icons-design.md, section 10) counted 3 (Quillon) to 7
   // (Hargrim) different glyphs per kit by type and placement, 44 of 63 in all, 48 with the marks of
   // pierce, ally effects, end area and area targets. These pieces add the status family and a
-  // dash's end area and drop the effect list after the first, so the counts differ.
+  // dash's end area, and read the first effect with a place as the primary glyph, so the counts
+  // differ: 5 (Brimwick) to 7 (Durnhal, Hargrim, Lumeth, Skerrow), 57 of 63 in all.
   it('pins the number of different glyphs in the seven slots of each kit', () => {
     const counts = Object.fromEntries(
       KITS.map((kit) => [
@@ -306,18 +308,19 @@ describe('abilityGlyph, the nine kits', () => {
       brimwick: 5,
       durnhal: 7,
       hargrim: 7,
-      lumeth: 6,
+      lumeth: 7,
       ondrel: 6,
       quillon: 6,
       skerrow: 7,
       wrenna: 6,
       ysmeer: 6,
     });
+    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(57);
   });
 
   it('pins the primary glyphs alone: the count of different ones in each kit and in all', () => {
     const counts = KITS.map((kit) => new Set(SLOTS.map((slot) => abilityGlyph(kit.slots[slot]).primary)).size);
-    expect(counts).toEqual([4, 5, 5, 4, 5, 3, 4, 4, 4]);
+    expect(counts).toEqual([4, 5, 6, 4, 4, 3, 4, 4, 4]);
     const all = new Set(KITS.flatMap((kit) => SLOTS.map((slot) => abilityGlyph(kit.slots[slot]).primary)));
     expect(all.size).toBe(9);
   });
