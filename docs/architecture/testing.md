@@ -1484,7 +1484,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   |---|---|---|
   | Runner, plain (runs 49081646398 and 49082182101) | 24 | 480 (windows 1008, 480, 16 756, 504, 384; the median of five read 504) |
   | Runner, `--trace-deopt --trace-opt` (same runs) | 45 | 456 |
-  | Earlier CI attempts of this PR's table (one per run) | 10 | 432 (312 to 432) |
+  | Earlier CI attempts (one per run: 48990896633, 48990960897, 48998217112, 48995017749, 48993556079, 48991048255, 49003729640, 48992451697, 49002324404, and the second attempt of 48995896254) | 10 | 432 (312 to 432) |
   | Local, `af330db` | 15 | 408 (288 to 408; the median of five read 336 to 480) |
   | The failed attempt (run 48995896254, windows 1004, 360, 4824, 384, 712) | 1 | 384 |
 

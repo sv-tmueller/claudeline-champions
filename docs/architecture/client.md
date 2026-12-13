@@ -1263,8 +1263,9 @@ ignored. The mute stays a separate switch checked inside `play`, so a muted soun
   rejected `resume()` is caught: a console error fails every e2e, and a browser
   with no audio device must still play.
 - **The probe counts it.** `audio.ts` is frame-path code and is in the heap
-  probe's `COMBAT_CODE` (see [testing](testing.md)), so the limits of 600 B
-  and 780 B apply to it. Both probe specs unlock the audio with a real
+  probe's `COMBAT_CODE` (see [testing](testing.md)), so the limits apply to it:
+  580 B on the second-lowest of windows 1 to 4 in the sandbox probe, and 780 B
+  on the median of five in the live probe. Both probe specs unlock the audio with a real
   gesture before their measured windows (`live-probe.spec.ts` presses the
   mouse, and the sandbox spec's F4 presses are key gestures), so the counted
   `play` calls reach real Web Audio nodes. The nodes are native, so a

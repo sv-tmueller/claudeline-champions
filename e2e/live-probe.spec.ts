@@ -114,7 +114,7 @@ const EVENT_LEAD_WINDOWS = 11;
 // The windows measured, after the lead: windows 11 to 15 of round 3, ticks 3479 to 3629 (windows 4 to 8
 // of round 4, ticks 9089 to 9239, on the bots of #213, and windows 2 to 6 of round 3, ticks 4349 to
 // 4499, on the bots of #137).
-// The median of the five is the asserted figure, as in the sandbox (see testing.md).
+// The median of the five is the asserted figure (see testing.md).
 // The last of them ends 90 ticks before the first death of the round on the bots of #225 (the floor is 60; 300 on
 // #213 and 360 on #137).
 const MEASURED_WINDOWS = 5;
