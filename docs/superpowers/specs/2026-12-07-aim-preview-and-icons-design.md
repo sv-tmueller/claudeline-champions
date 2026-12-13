@@ -62,7 +62,7 @@ Non-goals:
 |---|------|----------|----------------|-----------------|
 | 1 | 1 | What is drawn for each effect | The footprint the sim will make, from kit data: a lane, a circle, a wedge, a landing ring; nothing for the four effect types that have no place (status, shield, heal, counter spend) | A lane does not stop at a pillar (the sim's bolt does); a teleport marker does turn red when the sim would block it |
 | 2 | 1 | When it shows | During the windup of a cast in progress (no rule change), and while a new preview key is held | A new rebindable key: saved key settings need a rule for it (fill, with a collision on `KeyV`, or reset), and a ready slot cannot be cast while the key is held |
-| 3 | 1 | How it is drawn | Pooled flat meshes made at startup, in the style of `entity-views.ts` | 16 meshes and 6 materials; three new modules for the heap probe to count |
+| 3 | 1 | How it is drawn | Pooled flat meshes made at startup, in the style of `entity-views.ts` | 16 meshes and 6 materials; two new modules for the heap probe to count |
 | 4 | 2 | How the icons are made | Glyphs generated at startup from the effect types of each ability, in the HUD text colour | Abilities of one shape look alike: Quillon's seven slots show 3 different glyphs |
 | 5 | 2 | The HUD box | 6.5 units wide: the glyph, the key label (following the bindings) and the name | The row grows from 32 to 49.5 HUD units wide and 2 units taller |
 
@@ -167,7 +167,7 @@ strings, because `consumeCounter` has two variants. All ten are in the table.
 | `area` | A circle of `radius`. The centre is the caster for `self`; `d * distance` ahead for `ahead`; `d * min(range, a)` for `aim`, which is the clamp `placeArea` applies (so the circle slides to the cursor and stops at the range) | `radius`, `placement.distance` or `placement.range`. The fuse, the duration and the pulses are times and not places: nothing is drawn for them (the real disc shows the armed look of rules 2.7 once cast) |
 | `meleeArc` | A wedge from the caster along `d` | Radius `radius`, half-angle `acos(cosHalfAngle)`; `-1` is a full circle. The sim hits bodies within `radius + 0.5` m whose centre is inside the arc (`packages/sim/src/melee.ts`), so the wedge is drawn at `radius` like an area |
 | `dash` | A lane of 1 m (two champion radii) from the caster along `d`, `distance` long, with a ring of 0.5 m at the landing point. The `then` effects are drawn as if she stood at the landing point, in the direction `d` (a dash's `then` takes the dash direction) | `distance`, plus the `then` list drawn by this table. The dash does not clamp to the aim: it goes its full `distance` |
-| `teleport` | A ring of 0.5 m at the landing point and a thin line from her to it; red when the sim would block it | Landing at `range` along `d` if `fixed`, else at `min(range, a)` (`cast.ts`). The block test is `hasLineOfSight` (`packages/sim/src/sight.ts`, exported from `packages/sim/src/index.ts`), the check `teleport` in `motion.ts` makes. Effects later in the same list are drawn from the landing point, with their direction taken again from there to the aim |
+| `teleport` | A ring of 0.5 m at the landing point and a thin line from her to it; red when the sim would block it | Landing at `range` along `d` if `fixed`, else at `min(range, a)` (`cast.ts`). The rule is `hasLineOfSight` (`packages/sim/src/sight.ts`, exported from `packages/sim/src/index.ts`), the check `teleport` in `motion.ts` makes; the preview gets its answer from a function its caller passes in, which is the sim's allocation-free port of that rule (below). Effects later in the same list are drawn from the landing point, with their direction taken again from there to the aim |
 | `applyStatus` | Nothing | It lands on the caster; it has no place or reach |
 | `shield` | Nothing | As `applyStatus` |
 | `heal` | Nothing | As `applyStatus`. No shipped kit has a top-level `heal`; the heals of the kits ride a projectile or an area |
@@ -194,26 +194,32 @@ The teleport marker is the exception to "nominal": a blocked teleport costs the
 slot's cooldown, 9 to 16 s for the four teleports of the nine kits (Brimwick's and
 Quillon's SPACE, Skerrow's R and F), and does nothing (the event carries
 `blocked`), so the red marker is worth one block test per frame. The sim's
-test, `hasLineOfSight`, is a poor fit for a frame that allocates nothing, and the
-heap probe as it stands could not tell. The comment of the bots' copy of it says
-the sim's allocates about 128 B a call on arena01, because each sweep it calls
-returns a double that V8 boxes (`packages/bots/src/sight.ts`). The probe would not
-see it: `summarise` in
-`e2e/heap-probe.ts` counts only the client modules of `COMBAT_CODE` and files the
-sim's bytes under `sim/` (`tests/heap-probe.test.ts`, "nothing from the sim or the
-bots"); both scenes hold M1 (`e2e/combat.spec.ts`, `e2e/live-probe.spec.ts`), which
-no kit makes a teleport; and of the four teleports only Skerrow's F has a windup
-(18 ticks), so under option 1 of decision 2 the marker shows for that one, and for
-the other three only under option 2. So package V1 plans the client's own copy now:
-a block test over a flat table of the obstacles that block projectiles, written like
-`lineOfSight` in `packages/bots/src/sight.ts` (which `packages/bots/src/index.ts`
-does not export, and whose bytes would count against the probe's bots limit), in a
-module `COMBAT_CODE` counts, with a unit test that compares it with the sim's
-`hasLineOfSight` on random segments on every arena, as the bots' test does. A copy is
-a second statement of the rule, and that test is what keeps the two equal. The
-measurement that would let the sim's function be used instead: a probe window in
-which a teleport preview is drawn, reading the `sim/sight.ts` and `sim/geometry.ts`
-bytes next to the counted ones, which no scene does today.
+test, `hasLineOfSight`, is a poor fit for a frame that allocates nothing: the
+comment of the bots' copy of it says it allocates about 128 B a call on arena01,
+because each sweep it calls returns a double that V8 boxes
+(`packages/bots/src/sight.ts`).
+
+The preview has no line-of-sight code of its own, and no copy of the rule. The
+block test comes from the sim, in two steps that the package map follows. V1's
+plan takes the test as a function the caller passes in (the two ends of the
+segment in, whether the sim would block it out), so `preview-plan.ts` imports
+none and is tested with a function the test supplies. V3 binds the function that
+F1 of the fog-of-war design exports from the sim (`vision.ts`; issue #382, row F1
+and section 6.1 of `2026-12-07-fog-of-war-design.md`): the allocation-free port of
+`hasLineOfSight` that F1 writes for its `teamSight`, bound to the arena in play.
+The export and its name are F1's to make, so V3 is blocked by F1. That is one
+statement of the rule for both specs, kept equal to `hasLineOfSight` by F1's own
+unit test (random segments and the grid of every arena), and its allocation is
+measured by F1's own allocation test in Node, the one the bots' `sight.ts` has,
+and not by the heap probe. The probe could not measure it in any case:
+`summarise` in `e2e/heap-probe.ts` counts only the client modules of
+`COMBAT_CODE` and files the sim's bytes under `sim/` (`tests/heap-probe.test.ts`,
+"nothing from the sim or the bots"). So V3's probe window needs only a drawn
+preview, and no scene has to make a teleport: both scenes hold M1
+(`e2e/combat.spec.ts`, `e2e/live-probe.spec.ts`), whose windup draws the preview
+under option 1 of decision 2. Of the four teleports only Skerrow's F has a
+windup (18 ticks), so under option 1 the marker shows for that one, and for the
+other three only under option 2.
 
 The preview also has a state, the same one the cast has, and "ready" is defined
 against the order of `step` (`packages/sim/src/step.ts`): in a champion's turn,
@@ -264,12 +270,13 @@ The two ways to read such a set:
 
 | Rule | What it does | Consequences |
 |------|--------------|--------------|
-| Fill, with a collision rule (recommended for V4) | The read keeps the ten saved actions and sets `preview` to `KeyV` when no saved action holds `KeyV`; when one does, the set reads as the defaults whole, as any other duplicate does | Only a player who moved a key onto `V` loses their bindings, and the mute is kept for everyone else. It needs new read code and a case for each branch in `platform.test.ts`, and the case that now reads "a missing action reads the defaults" changes for `preview` |
-| Reset, as #162 chose for the self-cast key | No fill: a set without `preview` reads as the defaults whole and the mute resets to false, with no version bump (`docs/architecture/client.md`, Platform; `platform.test.ts`, "a set saved before the self-cast key existed") | No new read code, and no collision to decide. Every player who rebound any key loses all of them once, and loses the mute |
+| Fill, with a collision rule (recommended for V4) | The read keeps the ten saved actions and sets `preview` to `KeyV` when no saved action holds `KeyV`; when one does, the set reads as the defaults whole, as any other duplicate does | Only a player who moved a key onto `V` loses their bindings, and the mute and the volume are kept for everyone else. It needs new read code and a case for each branch in `platform.test.ts`, and the case that now reads "a missing action reads the defaults" changes for `preview` |
+| Reset, as #162 chose for the self-cast key | No fill: a set without `preview` reads as the defaults whole and the mute and the volume reset (to false and to 1), with no version bump (`docs/architecture/client.md`, Platform; `platform.test.ts`, "a set saved before the self-cast key existed") | No new read code, and no collision to decide. Every player who rebound any key loses all of them once, and loses the mute and the volume |
 
-Pull request 364 (#339, open and not merged when this was revised) changes the same
-read (`Settings` version 3 with a volume, and a version 1 or 2 text migrates), so V4
-is written against whichever is on `main` when it starts, with the same two rules.
+Pull request 364 (#339) is merged (`cc7dd11`) and changed the same read: `Settings`
+version 3 carries a volume, and a version 1 or 2 text migrates. The default zoom of
+#344 (`722f6e4`) has since made it version 4, so V4 is written against that read, with
+the same two rules.
 
 What option 4 does to the cast rules and the bindings, in full, because it is the
 one the issue asks to mark:
@@ -399,13 +406,13 @@ of decision 2, and pooled meshes.
 
 | # | Package | Size | Blocked by |
 |---|---------|------|------------|
-| V1 | `client`: `preview-plan.ts`, the walk of an ability to shape records for the local champion's kit (all ten members, the dash and teleport origins, the aim clamp, the self ring), the ready test (against the order of `step`, section 5), `preview-sight.ts` (the allocation-free block test of section 5, with its comparison against `hasLineOfSight` on every arena), unit tests including the stat-row comparison, the sim oracles and the roster test | M | this spec |
+| V1 | `client`: `preview-plan.ts`, the walk of an ability to shape records for the local champion's kit (all ten members, the dash and teleport origins, the aim clamp, the self ring), the ready test (against the order of `step`, section 5), the block test of the teleport marker as a function its caller passes in (section 5: no line-of-sight code of its own), unit tests including the stat-row comparison, the sim oracles, the red and the clear marker under a passed function, and the roster test | M | this spec |
 | V2 | `client`: `preview-views.ts`, the pools, geometries and materials, the per-frame placement by field, tests in the style of `entity-views.test.ts` (counts, no new object after startup) | M | V1 (the shape record) |
-| V3 | `client`: the wiring of option 1: `main.ts` (`scene.add`, the call in `draw` after `followCamera`, the `data-preview` hook), `COMBAT_CODE` in `e2e/heap-probe.ts` gains `preview-plan`, `preview-views` and `preview-sight` (its user `summarise` is covered by `tests/heap-probe.test.ts`), a probe window in which a teleport preview is drawn (Skerrow's F, the one teleport with a windup), so that `preview-sight` is measured, `e2e/preview.spec.ts` with a screenshot `preview.png` (added to the list in `CLAUDE.md`), `client.md`, spec section 5 amendment (section 13), `rules.md` is unchanged | M | V1, V2. #336 is merged (`ae72bb9`), so the camera is not a blocker |
-| V4 | `client`: option 2: the `preview` action in `bindings.ts` and its default, the read of saved bindings in `platform.ts` by the rule the owner picks in section 6 (fill with the `KeyV` collision rule, or reset as #162 did) with a case for each branch (the case of `platform.test.ts` that a missing action reads the defaults whole changes for the new action under the fill rule), the `Menu` and menu DOM rows, `toPlayerInput` dropping the slot bits while the key is held and `InputCore` exposing the previewed slot (callers: `main.ts`, `self-cast-scene.test.ts`, `input.test.ts`; `menu.test.ts` and `menu-dom.test.ts` create the core), the tests that pin the ten actions (`bindings.test.ts`, `menu.test.ts`, `platform.test.ts`), an e2e row case in `e2e/menu.spec.ts`, a probe window that holds the key on a teleport slot, `rules.md` section 6 and one sentence of 2.3 | M | V3, and the owner's choice of the default key and of the settings rule. Pull request 364 (#339, open) edits `platform.ts`, `menu.ts`, `menu-dom.ts`, `main.ts` and their tests, so V4 starts from whichever is on `main` |
+| V3 | `client`: the wiring of option 1: `main.ts` (`scene.add`, the call in `draw` after `followCamera`, the `data-preview` hook), the call that binds the export of F1 of the fog-of-war design (the allocation-free port of `hasLineOfSight`, section 5) to the arena and passes it to the plan, `COMBAT_CODE` in `e2e/heap-probe.ts` gains `preview-plan` and `preview-views` (its user `summarise` is covered by `tests/heap-probe.test.ts`), a probe window in which a preview is drawn, which both scenes' held M1 gives under option 1, so no teleport and no Skerrow window (the block test is measured by F1's allocation test in Node, section 5), `e2e/preview.spec.ts` with a screenshot `preview.png` (added to the list in `CLAUDE.md`), `client.md`, spec section 5 amendment (section 13), `rules.md` is unchanged | M | V1, V2 and F1 of the fog-of-war design (#382), which exports the block test. #336 is merged (`ae72bb9`), so the camera is not a blocker |
+| V4 | `client`: option 2: the `preview` action in `bindings.ts` and its default, the read of saved bindings in `platform.ts` by the rule the owner picks in section 6 (fill with the `KeyV` collision rule, or reset as #162 did) with a case for each branch (the case of `platform.test.ts` that a missing action reads the defaults whole changes for the new action under the fill rule), the `Menu` and menu DOM rows, `toPlayerInput` dropping the slot bits while the key is held and `InputCore` exposing the previewed slot (callers: `main.ts`, `self-cast-scene.test.ts`, `input.test.ts`; `menu.test.ts` and `menu-dom.test.ts` create the core), the tests that pin the ten actions (`bindings.test.ts`, `menu.test.ts`, `platform.test.ts`), an e2e row case in `e2e/menu.spec.ts`, a probe window that holds the key on a teleport slot, `rules.md` section 6 and one sentence of 2.3 | M | V3, and the owner's choice of the default key and of the settings rule. Pull request 364 (#339) is merged (`cc7dd11`): V4 starts from `Settings` with a volume and a `Menu` that takes one |
 | V5 | `sim` and `client`: the clipped lane (decision 1): one exported sweep function and its per-frame use, with a probe window | M | V3. Optional: only if the owner wants it after seeing V3 |
 
-Order: V1, V2, V3, then V4 and V5 in either order. Without option 2, V4 is dropped
+Order: V1, V2, V3 (which also waits for F1 of the fog-of-war design), then V4 and V5 in either order. Without option 2, V4 is dropped
 and the preview is the windup preview alone.
 
 # Part 2: the ability icons
@@ -576,7 +583,7 @@ the larger box H1.
 |---|---------|------|------------|
 | I1 | `client`: `ability-glyphs.ts`, the walk of an ability to glyph pieces (all ten members of the union, an `unreachable` default), a table test over the 63 slots and 18 EX variants of the real kits (each makes a piece, the EX variants match their slot's primary glyph), a pinned distinct-glyph count per kit, no shared state | M | this spec |
 | I2 | `client`: the SVG builder (`createElementNS`, once at startup) and the glyph CSS in `hud.css` (stroke and fill from `--hud-text`, sizes in `--hud-u`), the pure part (pieces to SVG attribute text) unit-tested, and the DOM part by `e2e/scene.spec.ts`, since the unit tests run in the node environment with fakes (`vitest.config.ts`, `hud.test.ts`) and no DOM | S | I1 |
-| I3 | `client`: the box: `buildHud` gains the local kit (its one caller is `main.ts`), the sizes and layout in `hud.css`, the name from `abilityText` (`ability-text.ts`), the EX pips, and the key labels following the bindings, which is a link that does not exist yet (section 11, "Key label"): `HudHandles` gains the key element of each slot (`hud-dom.ts`), and `hud.test.ts`, `hud-scene.test.ts` and `hud-ring.test.ts`, which build a `Hud` from handles, change with it; `Hud` gains a method that writes the labels on a change (`hud.ts`); `MenuActions` in `menu.ts` gains `bindingsChanged`, called by `Menu.capture` and `Menu.resetBindings`; `main.ts` supplies it, and also writes the labels once after it applies the saved bindings; `menu.test.ts` and `menu-dom.test.ts` build the actions object by hand and gain the member; `e2e/menu.spec.ts` gains a case that a rebound key shows in its box; the comment of `kit-panel.ts` is reworded; `e2e/scene.spec.ts` (the slot width test at two viewports, a name-fits check, `scene.png` regenerated), `rules.md` section 8 (the Cooldown icons row), `client.md`, the amendment of section 13 | M | I2. Pull request 364 (#339, open) edits `menu.ts`, `menu-dom.ts`, `main.ts` and their tests, so I3 starts from whichever is on `main` |
+| I3 | `client`: the box: `buildHud` gains the local kit (its one caller is `main.ts`), the sizes and layout in `hud.css`, the name from `abilityText` (`ability-text.ts`), the EX pips, and the key labels following the bindings, which is a link that does not exist yet (section 11, "Key label"): `HudHandles` gains the key element of each slot (`hud-dom.ts`), and `hud.test.ts`, `hud-scene.test.ts` and `hud-ring.test.ts`, which build a `Hud` from handles, change with it; `Hud` gains a method that writes the labels on a change (`hud.ts`); `MenuActions` in `menu.ts` gains `bindingsChanged`, called by `Menu.capture` and `Menu.resetBindings`; `main.ts` supplies it, and also writes the labels once after it applies the saved bindings; `menu.test.ts` and `menu-dom.test.ts` build the actions object by hand and gain the member; `e2e/menu.spec.ts` gains a case that a rebound key shows in its box; the comment of `kit-panel.ts` is reworded; `e2e/scene.spec.ts` (the slot width test at two viewports, a name-fits check, `scene.png` regenerated), `rules.md` section 8 (the Cooldown icons row), `client.md`, the amendment of section 13 | M | I2. Pull request 364 (#339) is merged (`cc7dd11`): I3 starts from a `Menu` that takes a volume |
 | I4 | `client`: `kit-panel.ts` (`kitPanelLines` and `buildKitPanel`) shows the same glyphs beside each ability's text, and `kit-panel.test.ts` and `e2e/select.spec.ts` with it | S | I2. Optional |
 
 Order: I1, I2, I3, then I4. If the owner picks B instead of A, I1 and I2 are
@@ -629,7 +636,7 @@ Other documents each part's packages change, so that none goes stale:
 - Part 1: `docs/design/rules.md` section 6 (only with the preview key: the keys
   table, the ten rebindable keys become eleven) and one sentence of 2.3;
   `docs/architecture/client.md` (Scene: the preview views; Input: the held slot);
-  `docs/architecture/testing.md` (the counted code of the probe gains three modules);
+  `docs/architecture/testing.md` (the counted code of the probe gains two modules);
   `CLAUDE.md` (the `npm run e2e` screenshot list gains `preview.png`).
   Decision 2, option 4, were it chosen, would change `rules.md` sections 2.3 and 6
   in the way section 6 describes and nothing else outside the client.
