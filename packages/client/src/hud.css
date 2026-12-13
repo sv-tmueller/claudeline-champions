@@ -490,3 +490,26 @@
   margin-top: calc(var(--hud-u) * 0.6);
   color: var(--hud-energy);
 }
+
+/*
+ * Ability glyphs (glyph-svg.ts builds the svg, ability-glyphs.ts names its pieces). Stroke and fill
+ * come from the HUD text colour, so the glyphs add no colour, and the svg is a square of --hud-u units
+ * that takes no pointer. Nothing in the HUD builds one yet. The stroke width is in the svg's own
+ * 24 by 24 grid, so it scales with the svg and not with the window on its own. An element with
+ * data-fill="solid" is filled; every other element is an outline.
+ */
+#hud svg[data-glyph] {
+  display: block;
+  width: calc(var(--hud-u) * 4);
+  height: calc(var(--hud-u) * 4);
+  fill: none;
+  stroke: var(--hud-text);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+#hud svg[data-glyph] [data-fill='solid'] {
+  fill: var(--hud-text);
+}
