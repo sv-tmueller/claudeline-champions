@@ -527,20 +527,25 @@ What the design leaves open, and what this module decides:
 - `projectileExpired`, `areaTick` and `areaExpired` name no owner. `step`
   removes a projectile or an area in the same pass that emits its expiry
   (`area.ts` `expireAreas`, `projectile.ts` `expireProjectiles` and the sweep,
-  `flow.ts` `endEntities`), so when a batch is filtered the entity is already
-  gone from the state, and the filter finds its owner only from a spawn event
-  in the same batch. Its path that reads the owner from a live entity is taken
-  by no batch of a real `step`; `redact-events.test.ts` builds such batches and
-  names them so. The consequence, under fog: `areaExpired` is never delivered
-  for any area, an allied or a seen one included; an allied bolt's
-  `projectileExpired` is delivered only at a seen point, or when its spawn is in
-  the same batch; an `areaTick` of an area that expires in that step is
-  delivered only when an ally is a target. Nothing hidden leaks. Nothing in the
-  client reads the lost events today (`feedback.ts` skips the `hit` expiry and
-  has no `areaExpired` case); the visible loss is the impact ring of an allied
-  bolt at a point that no living ally sees. F7 needs a source for the owner,
-  an owner on these events or the entities of the step before, if a team is to
-  have them.
+  `flow.ts` `endEntities`), so an expiry event reaches the filter with the entity
+  already gone from the state, and the filter knows its owner only from the
+  spawn event of the same batch: the event is delivered when that owner is an
+  ally or the spawn point is seen, and a `projectileExpired` is also delivered
+  at a seen point. So an area that outlives its spawn step never has its
+  `areaExpired` delivered under fog, while a one-tick area (26 kit entries in
+  six kits have `durationTicks: 1`, Hargrim's M2 for example) spawns and
+  expires in one step and has it delivered by that rule. An `areaTick` of an
+  area that the step has removed follows the same rule and is also delivered
+  when an ally is a target; an `areaTick` of an area still alive is judged by
+  the area's own mark in the state. Reading a live entity for the owner of an
+  expiry (the state path of `projectileIsAlly`, and of `areaSeen` as
+  `areaExpired` uses it) is taken by no batch of a real `step`;
+  `redact-events.test.ts` builds such batches and names them so. Nothing hidden
+  leaks. Nothing in the client reads the lost events today (`feedback.ts` skips
+  the `hit` expiry and has no `areaExpired` case); the visible loss is the
+  impact ring of an allied bolt at a point that no living ally sees. F7 needs a
+  source for the owner, an owner on these events or the entities of the step
+  before, if a team is to have them.
 - `dashStarted` carries a direction and a distance as well as its point: an
   enemy that starts a dash from a seen point into the fog shows where it is going.
   The design accepts the point; the rest is the same event.
