@@ -31,11 +31,7 @@ CI is split by cost:
   the project is Node 26 only). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
   scenes, in a file of its own so that the pins of `allocation.test.ts` stay where they
-  are). The unit job runs it on Node 22: 5.7 s in job 151169386624, with
-  `packages/bots/test/fog.test.ts` (#397: the metamorphic test of the sight-gated
-  reads, 7 matches of 1000 ticks per record, 2 tests of 120 s, and the equivalence of
-  `think(state)` with an all-marked record and with `fog` off over 4 whole matches),
-  which read 41.8 s in the same job (an earlier, larger form of it read 95.5 s). The job has no
+  are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
@@ -97,6 +93,11 @@ from the sequencer's test file, and no other file's count changed.
   headless-kits 65 s, orb-match 37 s, loopback 23 s, ysmeer 15 s, reproduce 12 s, wrenna 11 s and
   roster-fixtures 9.9 s (under 10 s in this mean, kept as it read 10.0 s in one of the three). Files within a few
   seconds of each other swap places between runs, so the order of such neighbours is not exact.
+  #397 applied it to `packages/bots/test/fog.test.ts` (the metamorphic test of the sight-gated reads,
+  and the equivalence of `think(state)` with an all-marked record and with `fog` off): it read 41.8 s
+  in job 151169386624, where it started 424 s into a 489 s Vitest run, and 30.6 s in job 151172848074
+  (an earlier, larger form of it read 95.5 s), so it sits between `orb-match.test.ts` (37 s) and the
+  loopback file (23 s).
 - The result, on the same runner speed: 2.9 workers busy in every attempt
   (2.88), against 2.6, and the job 374 and 369 s on two fast runners (Vitest 302
   and 304 s, typecheck 15 s). On slow runners the job reads 469 s (job

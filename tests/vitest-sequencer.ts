@@ -15,7 +15,8 @@ import type { TestSpecification } from 'vitest/node';
 // harness 119 s, durnhal 118 s, ondrel 99 s, brimwick 79 s, lumeth 72 s, clip-sampler 70 s,
 // headless-kits 65 s, orb-match 37 s, loopback 23 s, ysmeer 15 s, reproduce 12 s, wrenna 11 s and
 // roster-fixtures 9.9 s. Files within a few seconds of each other (harness and durnhal, lumeth and
-// clip-sampler) swap places between runs.
+// clip-sampler) swap places between runs. #397 added `fog.test.ts` between orb-match and loopback
+// (41.8 and 30.6 s in the two unit jobs of its pull request).
 export const SLOW_FIRST: readonly string[] = [
   'packages/bots/test/allocation.test.ts',
   'tools/balance/run.test.ts',
@@ -27,6 +28,7 @@ export const SLOW_FIRST: readonly string[] = [
   'packages/client/src/clip-sampler.test.ts',
   'packages/bots/test/headless-kits.test.ts',
   'packages/bots/test/orb-match.test.ts',
+  'packages/bots/test/fog.test.ts',
   'packages/server/test/loopback.test.ts',
   'packages/bots/test/ysmeer.test.ts',
   'tools/fixtures/reproduce.test.ts',

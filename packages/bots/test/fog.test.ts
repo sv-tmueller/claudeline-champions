@@ -115,13 +115,19 @@ function markAll(record: TeamSight, state: GameState, fog: boolean, mark: 0 | 1)
   record.areas = new Uint8Array(state.areas.length).fill(mark);
 }
 
-/** A record of arbitrary marks: what the team owns is 1, every enemy thing is 1 or 0 by a draw. */
-function randomRecord(record: TeamSight, state: GameState, team: TeamId, rng: Rng): void {
+/**
+ * A record of arbitrary marks: what the team owns is 1, every enemy thing is 1 or 0 by a draw. With
+ * `held` (a mark per champion id, kept by the caller), the mark of an enemy champion is the one held
+ * and not a new draw, so that it stays for as long as the caller keeps it.
+ */
+function randomRecord(record: TeamSight, state: GameState, team: TeamId, rng: Rng, held?: Uint8Array): void {
   record.fog = true;
   record.champions = new Uint8Array(state.champions.length);
   record.projectiles = new Uint8Array(state.projectiles.length);
   record.areas = new Uint8Array(state.areas.length);
-  for (const c of state.champions) record.champions[c.id] = c.team === team || rng() < 0.5 ? 1 : 0;
+  for (const c of state.champions) {
+    record.champions[c.id] = c.team === team || (held === undefined ? rng() < 0.5 : held[c.id] === 1) ? 1 : 0;
+  }
   state.projectiles.forEach((p, i) => {
     record.projectiles[i] = p.team === team || rng() < 0.5 ? 1 : 0;
   });
@@ -334,23 +340,33 @@ function bump(map: Map<string, number>, key: string): void {
   map.set(key, (map.get(key) ?? 0) + 1);
 }
 
-type RecordMode = 'geometry' | 'random';
+type RecordMode = 'geometry' | 'random' | 'sticky';
+
+/**
+ * In `sticky` mode the mark of an enemy champion holds for this many ticks before a new coin: a
+ * target stays seen (or unseen) long enough for a windup, a press run or a cast to see it through,
+ * which a coin on every tick never allows. The blocks of the champions are staggered by id.
+ */
+const STICKY_TICKS = 60;
 
 /**
  * Plays a match of full-vision bots (the world), and each tick lets a twin pair of bots per champion
  * think: one on a clone of the state with bolts and areas added, the other on a second clone with
  * every enemy thing the record leaves unmarked replaced by random values. Both get the same record.
- * `geometry` is `teamSight`'s record; `random` marks enemy things by a coin, so any enemy may be
- * unseen on any tick, which is what makes a read of one visible in every scene.
+ * `geometry` is `teamSight`'s record; `random` marks enemy things by a coin on every tick, so any enemy
+ * may be unseen on any tick, which is what makes a read of one visible in every scene; `sticky`
+ * flips the coin of each enemy champion once per `STICKY_TICKS`, and keeps the coins of bolts and
+ * areas per tick, so that a read that only feeds a press (a run of ticks on one target) is seen too.
  */
 function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: number, mode: RecordMode): Tally {
   const tally = createTally();
-  const rng = makeRng(seed * 7919 + (mode === 'random' ? 1 : 0));
+  const rng = makeRng(seed * 7919 + (mode === 'geometry' ? 0 : mode === 'random' ? 1 : 2));
   const world = createMatch(config, arena, seed, nineKits());
   const drivers = world.champions.map((c) => createBot(c.id, 'normal', seed * 100 + c.id));
   const seen = world.champions.map((c) => createBot(c.id, 'normal', seed * 100 + c.id + 50));
   const twins = world.champions.map((c) => createBot(c.id, 'normal', seed * 100 + c.id + 50));
   const records = { A: createTeamSight(), B: createTeamSight() };
+  const held = { A: new Uint8Array(world.champions.length), B: new Uint8Array(world.champions.length) };
   const inputs: PlayerInput[] = [];
   for (let t = 0; t < ticks; t++) {
     const base = cloneLight(world);
@@ -371,7 +387,13 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
     for (const team of ['A', 'B'] as const) {
       const record = records[team];
       if (mode === 'geometry') teamSight(base, team, record);
-      else randomRecord(record, base, team, rng);
+      else if (mode === 'random') randomRecord(record, base, team, rng);
+      else {
+        for (const c of base.champions) {
+          if ((t + c.id * 20) % STICKY_TICKS === 0) held[team][c.id] = rng() < 0.5 ? 1 : 0;
+        }
+        randomRecord(record, base, team, rng, held[team]);
+      }
       const copy = cloneLight(base);
       const hidden = scramble(copy, record, team, rng);
       if (hidden.champions + hidden.projectiles + hidden.areas > 0) tally.scrambled++;
@@ -432,7 +454,9 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
     }
   });
 
-  for (const mode of ['geometry', 'random'] as const) {
+  // The three modes read 5.8, 12.4 and 4.3 s locally, 8.4, 20.2 s and (not yet read) on the runner; the
+  // timeout of 120 s leaves room for a loaded runner, since the run is a fixed number of ticks.
+  for (const mode of ['geometry', 'random', 'sticky'] as const) {
     it(`gives the same output when every unseen enemy is replaced by random values: ${mode} record, every kit, both modes`, { timeout: 120_000 }, () => {
       const total = createTally();
       for (const { kit, i, size, arena } of cases) {
@@ -461,8 +485,9 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
       expect(total.mixed, 'acting thinks with an unseen enemy alive').toBeGreaterThan(500);
       for (const kit of KIT_IDS) {
         expect(total.actedByKit.get(kit) ?? 0, `${kit} acted`).toBeGreaterThan(200);
-        // With a coin for every mark, a target comes and goes too fast for the longest windups.
-        if (mode === 'geometry') expect(total.presses.get(kit) ?? 0, `${kit} pressed`).toBeGreaterThan(0);
+        // With a coin for every mark on every tick, a target comes and goes too fast for the longest
+        // windups.
+        if (mode !== 'random') expect(total.presses.get(kit) ?? 0, `${kit} pressed`).toBeGreaterThan(0);
       }
     });
   }
@@ -506,7 +531,9 @@ describe('a record that marks everything, and a record with fog off, change noth
     { name: '3v3 arena01', config: configFor(2, 3), arena: arena01, seed: 6 },
     { name: '3v3 arena03', config: configFor(5, 3), arena: arena03, seed: 7 },
   ];
-  it.each(cases)('gives every input of think(state) over a whole match: $name', { timeout: 120_000 }, ({ config, arena, seed }) => {
+  // Each match reads 0.8 to 2.9 s locally and 1.4 to 4.3 s on the runner (job 151169386624), so the
+  // timeout is the smallest of 10, 15 and 20 s that is twice the slowest runner time (docs/architecture/testing.md).
+  it.each(cases)('gives every input of think(state) over a whole match: $name', { timeout: 10_000 }, ({ config, arena, seed }) => {
     const result = playTriple(withOrb(config, arena), arena, seed);
     console.log(`all-marked and fog-off twins, ${result.ticks} ticks, ${result.presses} presses`);
     expect(result.problems).toEqual([]);

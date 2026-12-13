@@ -504,12 +504,17 @@ Gated, with where the record comes in:
 
 Read and left ungated, and why:
 
-- Allies, whole: the ally scans of `casting.ts` (`nearAllyOf`, `allyForSlot`, the Lumeth and
-  Wrenna rules), the own spawn, the own side of `teamAhead`, the held ally of the aim. The record
-  marks every champion of the team, and the promise is about the other team.
+- Allies, whole: the ally scans of `casting.ts` (`nearAllyOf`, `allyForSlot`, the Lumeth rules), the
+  own spawn, the own side of `teamAhead`, the held ally of the aim. The record marks every champion
+  of the team, and the promise is about the other team.
 - The `team` and the `id` of every champion, which each scan reads to tell an enemy from an ally
-  before it tests the mark. They are the roster, not what fog hides: the record is indexed by id and
-  its marks are the sim's `c.team === team` rule. The metamorphic test leaves both alone.
+  before it tests the mark, and `alive`, which the ally scans of `casting.ts` (`nearAllyOf`,
+  `allyForSlot`) read of every champion before the team test (`!c.alive || c.team !== me.team`).
+  The roster is not what fog hides: the record is indexed by id and its marks are the sim's
+  `c.team === team` rule. The `alive` read cannot change a decision, since a champion that fails the
+  team test is skipped whatever it says, but it is a read of an enemy's field, and the metamorphic
+  test replaces `alive` of an unseen enemy (and leaves `id` and `team` alone), so it would be caught
+  if it ever did.
 - The target. `decide`, `computeCues`, `updateRuns`, `chooseEscape`, `kiteStepInto`, `aim` and the
   seek-shot functions take a target that `chooseTarget`, `finisher` or `enemyAlive` returned on the
   same think, so it is a marked one, and read its position, velocity, health, cooldowns, statuses,
@@ -520,19 +525,34 @@ Read and left ungated, and why:
 - The arena, the obstacles, the match state, the orb and the ring: never hidden. `state.kits`,
   the definitions of the game and not the state of a champion.
 
-`packages/bots/test/fog.test.ts` is the proof. Its metamorphic test plays, for each of the nine
-kits in 2v2 and 3v3 on the three arenas with the orb on, a match of full-vision bots, and on every
-tick a twin pair of bots per champion: the first thinks on a clone with bolts and areas of both teams
-added, the second on a second clone in which every enemy champion, projectile and area the record
-does not mark is replaced by random values (position, velocity, facing, aim, health, energy, alive,
-statuses, dash, cooldowns, cast, counter and championId of a champion; every field of a projectile
-or area but its team). The two must give the same input, intent and target on every think, which
-covers the private state too: a bot that read an unseen thing once would drift from its twin from
-then on. It runs twice, with the record of `teamSight` and with a record of coin-flip marks (so any
-enemy is unseen on any tick, in every scene). The same file checks that a record that marks
-everything, and one with `fog` off and every mark 0, give every input of `think(state)` over whole
-matches, and that a bot whose record marks no enemy does what it does with every enemy dead (the idle
-of Decisions), the walk to a collectible orb included.
+`packages/bots/test/fog.test.ts` is the proof. Its metamorphic test plays 7 matches of 1000 ticks
+with the orb on, each on one arena (`INDICES` in the file: 4 in 2v2 and 3 in 3v3, which together
+put every kit on the field in both modes; a test of the file says so), as full-vision bots, and on
+every tick a twin pair of bots per champion: the first thinks on a clone with bolts and areas of
+both teams added, the second on a second clone in which every enemy champion, projectile and area
+the record does not mark is replaced by random values. The orb is shown up in alternate blocks of
+30 ticks (two reaction delays of a normal bot), in the clone only (the clones are never stepped, the
+match plays on without it), beside a champion of the block, so that the orb contest runs and its
+reach tests read the enemies. What the scramble replaces: of a champion, everything but `id` and
+`team` (`championId`, position, velocity, facing, aim, health, maximum health, energy, `alive`,
+statuses, dash, cooldowns, cast and counter); of a projectile, `id`, position, velocity, `radius`,
+`remainingTicks`, `pierce`, `hitIds`, `effects` and `ownerId`, and it keeps `team`, `allyEffects`,
+`endArea`, `bonusDamage` and `castId` (`dodgeInto` reads `allyEffects`, which is an own-side value);
+of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksToNextApply` and
+`effects`, and it keeps `type`, `ownerId`, `team`, `targets`, `fuseTicks`, `bonusDamage` and
+`castId`. The two bots must give the same input, intent and target on every think, which covers the
+private state too: a bot that read an unseen thing once would drift from its twin from then on. It
+runs in three modes, because each catches reads the others miss: the record of `teamSight`
+(geometry, where few enemies are hidden but the hiding is real), a record of coin-flip marks drawn
+on every tick (any enemy is unseen on any tick, in every scene, but a target never stays seen for a
+run of ticks, so the finisher and the deadlock loop show here and a press does not), and a record
+whose marks of the enemy champions hold for 60 ticks before a new coin (staggered by champion id),
+so a target stays seen, or unseen, for the length of a windup, a press run or a cast: the reads
+that only feed a press are visible here (an ally scan of Lumeth's Binding Sigil that counted every
+champion but the target went unseen in the first two and is red in this one). The same file checks
+that a record that marks everything, and one with `fog` off and every mark 0, give every input of
+`think(state)` over whole matches, and that a bot whose record marks no enemy does what it does
+with every enemy dead (the idle of Decisions), the walk to a collectible orb included.
 
 ## Clear shot
 
