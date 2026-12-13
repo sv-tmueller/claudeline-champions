@@ -1,4 +1,4 @@
-import { EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST } from '@claudeline/sim';
+import { CHAMPION_RADIUS, EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST } from '@claudeline/sim';
 import type { AbilityEffect, AbilitySpec, Slot } from '@claudeline/sim';
 
 // The aim and range preview, part one (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
@@ -84,30 +84,95 @@ function shape(kind: ShapeKind, steps: readonly OriginStep[], fields: Partial<Pr
   };
 }
 
-/** The shapes of an effect list, in order, appended to `out`. `steps` is where the list's origin is. */
+/** The ring a dash, a teleport and the self ring share: a champion's own circle, 0.5 m. */
+const RING_RADIUS = CHAMPION_RADIUS;
+
+/** A dash lane is two champion radii wide: the body that travels it. */
+const DASH_LANE_WIDTH = 2 * CHAMPION_RADIUS;
+
+/** The thin line from a teleport's start to its landing, in meters. */
+export const TELEPORT_LINE_WIDTH = 0.1;
+
+/**
+ * The shapes of an effect list, in order, appended to `out`. `steps` is where the list's origin is: a
+ * teleport adds a step for the effects after it, since it moves her at once, and the `then` of a dash
+ * is walked with the dash's step added, while a top-level dash adds none (it moves her only in step 3f,
+ * so what is listed after it fires from the start point).
+ */
 function walk(effects: readonly AbilityEffect[], steps: readonly OriginStep[], out: PreviewShape[]): void {
+  let origin = steps;
   for (const effect of effects) {
     switch (effect.type) {
       case 'projectile': {
         // The Range row of `ability-stats.ts`: speed times lifetime over the tick rate.
         const length = (effect.speed * effect.lifetimeTicks) / TICK_RATE;
         const show = effect.allyEffects === undefined ? 'always' : 'unlessSelfAim';
-        out.push(shape('lane', steps, { reach: 'fixed', reachMeters: length, width: 2 * effect.radius, show }));
+        out.push(shape('lane', origin, { reach: 'fixed', reachMeters: length, width: 2 * effect.radius, show }));
         if (effect.endArea !== undefined) {
           out.push(
-            shape('endArea', steps, { reach: 'fixed', reachMeters: length, radius: effect.endArea.radius, show }),
+            shape('endArea', origin, { reach: 'fixed', reachMeters: length, radius: effect.endArea.radius, show }),
           );
+        }
+        // Spawns nothing when aimed at herself, so the ring stands in for the lane.
+        if (effect.allyEffects !== undefined) {
+          out.push(shape('self', origin, { radius: RING_RADIUS, show: 'onSelfAim' }));
         }
         break;
       }
-      case 'area':
+      case 'area': {
+        const { placement } = effect;
+        switch (placement.type) {
+          case 'self':
+            out.push(shape('area', origin, { radius: effect.radius }));
+            break;
+          case 'ahead':
+            out.push(shape('area', origin, { reach: 'fixed', reachMeters: placement.distance, radius: effect.radius }));
+            break;
+          case 'aim':
+            out.push(shape('area', origin, { reach: 'aim', reachMeters: placement.range, radius: effect.radius }));
+            break;
+          default:
+            return unreachable(placement);
+        }
+        break;
+      }
       case 'meleeArc':
+        out.push(
+          shape('wedge', origin, {
+            radius: effect.radius,
+            cosHalfAngle: effect.cosHalfAngle,
+            halfAngle: Math.acos(effect.cosHalfAngle),
+          }),
+        );
+        break;
       case 'dash':
+        out.push(
+          shape('dash', origin, {
+            reach: 'fixed',
+            reachMeters: effect.distance,
+            radius: RING_RADIUS,
+            width: DASH_LANE_WIDTH,
+          }),
+        );
+        // A dash inside a `then` is skipped by the sim, so it is left unwalked here by its type.
+        walk(effect.then, [...origin, { type: 'dash', distance: effect.distance }], out);
+        break;
       case 'teleport':
+        out.push(
+          shape('teleport', origin, {
+            reach: effect.fixed ? 'fixed' : 'aim',
+            reachMeters: effect.range,
+            radius: RING_RADIUS,
+            width: TELEPORT_LINE_WIDTH,
+          }),
+        );
+        origin = [...origin, { type: 'teleport', range: effect.range, fixed: effect.fixed }];
+        break;
       case 'applyStatus':
       case 'shield':
       case 'heal':
       case 'consumeCounter':
+        // They land on the caster or are markers the sim spends: no place, nothing drawn.
         break;
       default:
         return unreachable(effect);
@@ -124,6 +189,8 @@ function costOf(slot: Slot, ex: boolean): number {
 export function planAbility(slot: Slot, ex: boolean, spec: AbilitySpec): PreviewPlan {
   const shapes: PreviewShape[] = [];
   walk(spec.effects, [], shapes);
+  // Nothing to show for the effects: the ring on her own circle makes the preview visibly answer.
+  if (shapes.length === 0) shapes.push(shape('self', [], { radius: RING_RADIUS }));
   return {
     slot,
     ex,
