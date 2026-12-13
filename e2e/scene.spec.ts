@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { GLYPH_BADGES, GLYPH_PRIMARIES } from '../packages/client/src/glyph-svg';
 import { orFail, waitForPhase, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
 // The slots in the order of SLOTS in the sim, which is the order on screen.
@@ -416,6 +417,93 @@ test('starts on the hard tier from the launch address, and reads an unknown tier
       ['normal', 'true'],
       ['hard', 'false'],
     ]);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+// The SVG builder is not in the page's bundle (nothing calls it yet), so the case loads the module from
+// the dev server, which serves the client's `src` at `/src` (`packages/client` is the Vite root). The
+// specifier sits in a variable so that neither TypeScript nor Playwright's transform resolves it: it is
+// a plain dynamic `import()` in the page.
+test('builds every glyph and badge in the page, each with a box, drawn in the HUD text colour', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(WHOLE_ARENA_MATCH);
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+
+    const read = await page.evaluate(
+      async ({ primaries, badges }) => {
+        const url = '/src/glyph-svg.ts';
+        const { buildGlyphSvg } = (await import(url)) as typeof import('../packages/client/src/glyph-svg');
+        const hud = document.getElementById('hud');
+        if (!hud) throw new Error('no #hud');
+        const container = document.createElement('div');
+        hud.appendChild(container);
+        const rows: {
+          label: string;
+          width: number;
+          height: number;
+          pointerEvents: string;
+          elements: { tag: string; stroke: string; fill: string; solid: boolean }[];
+        }[] = [];
+        const measure = (svg: SVGSVGElement, selector: string, label: string): void => {
+          const part = svg.querySelector(selector);
+          if (!part) throw new Error(`${label} has no piece`);
+          const box = part.getBoundingClientRect();
+          rows.push({
+            label,
+            width: box.width,
+            height: box.height,
+            pointerEvents: getComputedStyle(svg).pointerEvents,
+            elements: [...part.children].map((element) => {
+              const style = getComputedStyle(element);
+              return {
+                tag: element.tagName,
+                stroke: style.stroke,
+                fill: style.fill,
+                solid: element.getAttribute('data-fill') === 'solid',
+              };
+            }),
+          });
+        };
+        for (const primary of primaries) {
+          measure(buildGlyphSvg(container, { primary, badges: [] }), `[data-primary="${primary}"]`, `primary ${primary}`);
+        }
+        for (const badge of badges) {
+          measure(buildGlyphSvg(container, { primary: 'bolt', badges: [badge] }), `[data-badge="${badge}"]`, `badge ${badge}`);
+        }
+        const built = container.querySelectorAll('svg[data-glyph]').length;
+        container.remove();
+        return {
+          text: getComputedStyle(hud).color,
+          built,
+          left: document.querySelectorAll('svg').length,
+          rows,
+        };
+      },
+      { primaries: [...GLYPH_PRIMARIES], badges: [...GLYPH_BADGES] },
+    );
+
+    expect(read.built).toBe(GLYPH_PRIMARIES.length + GLYPH_BADGES.length);
+    expect(read.rows.map((row) => row.label)).toEqual([
+      ...GLYPH_PRIMARIES.map((primary) => `primary ${primary}`),
+      ...GLYPH_BADGES.map((badge) => `badge ${badge}`),
+    ]);
+    for (const row of read.rows) {
+      expect(row.width, `${row.label} width`).toBeGreaterThan(0);
+      expect(row.height, `${row.label} height`).toBeGreaterThan(0);
+      expect(row.pointerEvents, `${row.label} takes no pointer`).toBe('none');
+      expect(row.elements.length, `${row.label} has elements`).toBeGreaterThan(0);
+      for (const element of row.elements) {
+        // Every outline is stroked in the HUD text colour, and a solid element is filled in it too.
+        expect(element.stroke, `${row.label} <${element.tag}> stroke`).toBe(read.text);
+        expect(element.fill, `${row.label} <${element.tag}> fill`).toBe(element.solid ? read.text : 'none');
+      }
+    }
+    // The container is gone, so no glyph stays in the HUD for the screenshots.
+    expect(read.left).toBe(0);
+    expect(await page.locator('svg').count()).toBe(0);
   } finally {
     expect(problems).toEqual([]);
   }

@@ -307,6 +307,27 @@ describe('ability names and tooltips (hud.css)', () => {
   });
 });
 
+describe('ability glyphs (hud.css)', () => {
+  const { rules } = load(SHEETS[0] as Sheet);
+
+  function value(selector: string, property: string): string | undefined {
+    return rules.find((rule) => rule.selector === selector)?.declarations.find((d) => d.property === property)?.value;
+  }
+  const svg = '#hud svg[data-glyph]';
+
+  it('strokes every glyph in the HUD text colour and fills only the solid elements, so they add no colour', () => {
+    expect(value(svg, 'stroke')).toBe('var(--hud-text)');
+    expect(value(svg, 'fill')).toBe('none');
+    expect(value(`${svg} [data-fill='solid']`, 'fill')).toBe('var(--hud-text)');
+  });
+
+  it('sizes the svg from --hud-u and takes no pointer', () => {
+    expect(value(svg, 'width')).toMatch(/^calc\(var\(--hud-u\) \* [\d.]+\)$/);
+    expect(value(svg, 'height')).toBe(value(svg, 'width'));
+    expect(value(svg, 'pointer-events')).toBe('none');
+  });
+});
+
 describe('scoreboard (hud.css)', () => {
   const { rules } = load(SHEETS[0] as Sheet);
 
