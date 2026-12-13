@@ -96,6 +96,7 @@ export { createMatch } from './match';
 export { orbPointFor } from './orb';
 export { checksum } from './checksum';
 export { cloneState } from './state';
+export { redactFor } from './redact';
 export { step } from './step';
 export { hasLineOfSight } from './sight';
 export { createTeamSight, lineOfSight, teamSight } from './vision';
