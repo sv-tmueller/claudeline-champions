@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import skerrowJson from '../../../data/kits/skerrow.json';
+import ondrelJson from '../../../data/kits/ondrel.json';
 import ysmeerJson from '../../../data/kits/ysmeer.json';
 import {
   TELEPORT_LINE_WIDTH,
@@ -12,8 +13,10 @@ import {
   planKit,
   type BlockTest,
   type Placement,
+  type PlacedShape,
   type PreviewPlan,
   type PreviewPlans,
+  type PreviewShape,
 } from './preview-plan';
 import { ARMED_OPACITY, PROJECTILE_ALLY_COLOUR } from './entity-views';
 import { ENEMY_BAR_COLOUR } from './health-bars';
@@ -28,6 +31,7 @@ import {
 const kitOf = (json: unknown): KitDef => json as KitDef;
 const BRIMWICK = kitOf(brimwickJson);
 const HARGRIM = kitOf(hargrimJson);
+const ONDREL = kitOf(ondrelJson);
 const SKERROW = kitOf(skerrowJson);
 const YSMEER = kitOf(ysmeerJson);
 
@@ -322,5 +326,179 @@ describe('preview views, the three looks', () => {
       expect(material.transparent).toBe(true);
       expect(material.depthWrite).toBe(false);
     }
+  });
+});
+
+/** Counts the writes to one property of every mesh: the property becomes an accessor over its value. */
+function countWrites(views: PreviewViews, key: 'material' | 'geometry'): () => number {
+  let writes = 0;
+  for (const mesh of meshes(views)) {
+    let value = mesh[key];
+    Object.defineProperty(mesh, key, {
+      configurable: true,
+      get: () => value,
+      set: (next) => {
+        writes++;
+        value = next;
+      },
+    });
+  }
+  return () => writes;
+}
+
+describe('preview views assign a material only when the state of a mesh changes', () => {
+  it('assigns nothing while the shapes, their places and the state stay', () => {
+    const r = rig(HARGRIM);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0]);
+    const writes = countWrites(r.views, 'material');
+    for (let i = 0; i < 30; i++) frame(r, r.plans.base.M2, [i * 0.1, 0], [10 + i, i]);
+    expect(writes()).toBe(0);
+  });
+
+  it('assigns once for each mesh that goes from ready to not ready, and again on the way back', () => {
+    const r = rig(HARGRIM);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0]);
+    const writes = countWrites(r.views, 'material');
+    frame(r, r.plans.base.M2, [0, 0], [10, 0], false);
+    // The disc and its ring.
+    expect(writes()).toBe(2);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0], false);
+    expect(writes()).toBe(2);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0], true);
+    expect(writes()).toBe(4);
+  });
+
+  it('assigns the blocked look to the two meshes of a teleport and takes it off again', () => {
+    const r = rig(BRIMWICK);
+    frame(r, r.plans.base.SPACE, [0, 0], [4, 0]);
+    const writes = countWrites(r.views, 'material');
+    frame(r, r.plans.base.SPACE, [0, 0], [4, 0], true, BLOCKED);
+    expect(writes()).toBe(2);
+    frame(r, r.plans.base.SPACE, [0, 0], [4.5, 0], true, BLOCKED);
+    expect(writes()).toBe(2);
+    frame(r, r.plans.base.SPACE, [0, 0], [4.5, 0], true, CLEAR);
+    expect(writes()).toBe(4);
+  });
+
+  it('assigns nothing to a slot that keeps its look when another ability takes the pool', () => {
+    const r = rig(HARGRIM);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0]);
+    const writes = countWrites(r.views, 'material');
+    // Q is another circle in the same two pools and the same look.
+    frame(r, r.plans.base.Q, [0, 0], [10, 0]);
+    expect(writes()).toBe(0);
+  });
+
+  it('assigns a wedge geometry only when a wedge slot changes its arc', () => {
+    const r = rig(SKERROW);
+    frame(r, r.plans.base.M1, [0, 0], [5, 0]);
+    const writes = countWrites(r.views, 'geometry');
+    for (let i = 0; i < 10; i++) frame(r, r.plans.base.M1, [0, 0], [5, i]);
+    expect(writes()).toBe(0);
+    frame(r, r.plans.base.F, [0, 0], [5, 0]);
+    expect(writes()).toBe(1);
+    frame(r, r.plans.base.F, [0, 0], [5, 1]);
+    expect(writes()).toBe(1);
+  });
+});
+
+describe('preview views hide what a frame does not draw', () => {
+  it('hides every slot when the placement is empty', () => {
+    const r = rig(HARGRIM);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0]);
+    expect(meshes(r.views).some((mesh) => mesh.visible)).toBe(true);
+    r.placement.count = 0;
+    r.views.draw(r.placement, true);
+    expect(meshes(r.views).filter((mesh) => mesh.visible)).toHaveLength(0);
+  });
+
+  it('hides the slots of the last ability that the next one does not use', () => {
+    const r = rig(HARGRIM);
+    frame(r, r.plans.base.M2, [0, 0], [10, 0]);
+    expect(shown(r.views, 'disc')).toHaveLength(1);
+    frame(r, r.plans.base.R, [0, 0], [0, 0]);
+    expect(shown(r.views, 'disc')).toHaveLength(0);
+    expect(shown(r.views, 'ring')).toHaveLength(1);
+  });
+});
+
+/** A plan of `count` circles of radii 1, 2, 3 ... all at the caster's feet: distinct in size, equal in place. */
+function circlesPlan(count: number): { plan: PreviewPlan; placement: Placement } {
+  const plans = planKit(HARGRIM);
+  const circle = plans.base.Q.shapes[0] as PreviewShape;
+  const shapes = Array.from({ length: count }, (_, i) => ({ ...circle, reach: 'none' as const, radius: i + 1 }));
+  return { plan: { ...plans.base.Q, shapes }, placement: createPlacement(count) };
+}
+
+describe('preview views, equal shapes and a full pool', () => {
+  it("draws Ondrel's Reed Fence, two equal circles, once", () => {
+    const r = rig(ONDREL);
+    frame(r, r.plans.base.Q, [2, 3], [9, 3]);
+    expect(r.placement.count).toBe(2);
+    expect(shown(r.views, 'disc')).toHaveLength(1);
+    expect(shown(r.views, 'ring')).toHaveLength(1);
+  });
+
+  it('draws two circles at one place that differ in size twice', () => {
+    const r = rig(HARGRIM);
+    const { plan, placement } = circlesPlan(2);
+    placePlan(plan, placement, 0, 0, 'A', 100, 0, CLEAR);
+    r.views.draw(placement, true);
+    expect(shown(r.views, 'disc').map((mesh) => mesh.scale.x)).toEqual([1, 2]);
+  });
+
+  it('draws two circles of one size at two places twice', () => {
+    const r = rig(HARGRIM);
+    const { plan, placement } = circlesPlan(2);
+    placePlan(plan, placement, 0, 0, 'A', 100, 0, CLEAR);
+    (placement.shapes[1] as PlacedShape).endX += 1;
+    (placement.shapes[1] as PlacedShape).shape = { ...(placement.shapes[0] as PlacedShape).shape };
+    r.views.draw(placement, true);
+    expect(shown(r.views, 'disc').map((mesh) => mesh.position.x)).toEqual([0, 1]);
+  });
+
+  it('draws two lanes of one place and size twice when their directions differ, and a circle once', () => {
+    const r = rig(BRIMWICK);
+    r.placement = createPlacement(2);
+    frame(r, r.plans.base.M1, [0, 0], [5, 0]);
+    const first = r.placement.shapes[0] as PlacedShape;
+    const second = r.placement.shapes[1] as PlacedShape;
+    Object.assign(second, first, { dirX: 0, dirY: 1 });
+    r.placement.count = 2;
+    r.views.draw(r.placement, true);
+    expect(shown(r.views, 'lane')).toHaveLength(2);
+    const area = rig(HARGRIM);
+    area.placement = createPlacement(2);
+    frame(area, area.plans.base.M2, [0, 0], [10, 0]);
+    Object.assign(area.placement.shapes[1] as PlacedShape, area.placement.shapes[0], { dirX: 0, dirY: 1 });
+    area.placement.count = 2;
+    area.views.draw(area.placement, true);
+    expect(shown(area.views, 'disc')).toHaveLength(1);
+  });
+
+  it('draws the first four circles of a plan with six', () => {
+    const r = rig(HARGRIM);
+    const { plan, placement } = circlesPlan(6);
+    placePlan(plan, placement, 0, 0, 'A', 100, 0, CLEAR);
+    expect(placement.count).toBe(6);
+    r.views.draw(placement, true);
+    expect(shown(r.views, 'disc').map((mesh) => mesh.scale.x)).toEqual([1, 2, 3, 4]);
+    expect(shown(r.views, 'ring').map((mesh) => mesh.scale.x)).toEqual([1, 2, 3, 4]);
+    expect(meshes(r.views)).toHaveLength(16);
+  });
+
+  it('counts the pools apart: a full disc pool leaves the lane pool free', () => {
+    const r = rig(YSMEER);
+    const circle = r.plans.base.Q.shapes[1] as PreviewShape;
+    const lane = r.plans.base.Q.shapes[0] as PreviewShape;
+    const shapes = [
+      ...Array.from({ length: 5 }, (_, i) => ({ ...circle, radius: i + 1 })),
+      lane,
+    ];
+    const placement = createPlacement(6);
+    placePlan({ ...r.plans.base.Q, shapes }, placement, 0, 0, 'A', 500, 0, CLEAR);
+    r.views.draw(placement, true);
+    expect(shown(r.views, 'disc')).toHaveLength(4);
+    expect(shown(r.views, 'lane')).toHaveLength(1);
   });
 });

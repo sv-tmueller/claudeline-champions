@@ -105,8 +105,10 @@ interface Slot {
   sx: number;
   sy: number;
   yaw: number;
-  /** The index of the wedge geometry the mesh holds; 0 for the other pools. */
+  /** The index of the wedge geometry the slot draws this frame; 0 for the other pools. */
   geometry: number;
+  /** The index of the wedge geometry the mesh holds. */
+  heldGeometry: number;
   /** The index in `materials` the mesh holds. */
   material: number;
 }
@@ -179,6 +181,7 @@ export class PreviewViews {
           sy: 1,
           yaw: 0,
           geometry: 0,
+          heldGeometry: 0,
           material: 0,
         });
       }
@@ -317,9 +320,15 @@ export class PreviewViews {
       ANGLES[1] = slot.yaw;
       slot.rotation.fromArray(ANGLES);
     }
-    if (slot.pool === WEDGE) mesh.geometry = this.wedgeGeometries[slot.geometry] as BufferGeometry;
-    mesh.material = this.materials[material] as MeshBasicMaterial;
-    slot.material = material;
+    // A mesh takes a geometry or a material only when it differs from what it holds.
+    if (slot.pool === WEDGE && slot.geometry !== slot.heldGeometry) {
+      slot.heldGeometry = slot.geometry;
+      mesh.geometry = this.wedgeGeometries[slot.geometry] as BufferGeometry;
+    }
+    if (material !== slot.material) {
+      slot.material = material;
+      mesh.material = this.materials[material] as MeshBasicMaterial;
+    }
     mesh.visible = true;
   }
 }
