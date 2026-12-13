@@ -237,9 +237,17 @@ describe('pickSteadyLow', () => {
     );
   });
 
-  it('needs the lead window and at least three more', () => {
-    expect(() => pickSteadyLow(scripted([1, 2, 3]))).toThrow(/at least 4/);
-    expect(() => pickSteadyLow([])).toThrow(/at least 4/);
+  it('needs exactly the lead window and four more, the five the 580 B limit was derived for', () => {
+    expect(() => pickSteadyLow(scripted([1, 2, 3]))).toThrow(/exactly 5 windows, got 3/);
+    expect(() => pickSteadyLow([])).toThrow(/exactly 5 windows, got 0/);
+  });
+
+  it('throws on 4 windows, where it would read the median of windows 1 to 3 that two spikes move', () => {
+    expect(() => pickSteadyLow(scripted([1000, 360, 4824, 384]))).toThrow(/exactly 5 windows, got 4/);
+  });
+
+  it('throws on 6 windows, where it would read a statistic other than the one the limit was derived for', () => {
+    expect(() => pickSteadyLow(scripted([1000, 360, 4824, 384, 420, 400]))).toThrow(/exactly 5 windows, got 6/);
   });
 
   it('passes the failed CI attempt of #378 under the sandbox limit (the median of five read 712 B and failed 600 B)', () => {
