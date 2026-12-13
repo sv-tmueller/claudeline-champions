@@ -38,7 +38,6 @@ difficulty tiers, not hidden information.
   given a record and sees no enemy stands idle, as it does when no enemy is
   alive (Decisions, Idle), keeps its aim and still walks to an orb that is up;
   an enemy that steps out of sight is dropped as a target at once.
-
 - `think` returns the bot's own `PlayerInput` record and the bot's next `think`
   overwrites every field of it (the dead and idle paths too). A caller that keeps
   an input past the next think copies it; `step` already does, since it reads the
@@ -119,7 +118,8 @@ Built so far: engage, kite, retreat, plus idle, casting (see Casting), the
 openers, escapes, dash hold and wait of a profile (see Openers and escapes) and
 the advance of a retreating bot (see Deadlock), the dodge (see Dodge) and the
 contest of the energy orb (see The energy orb). Idle means no enemy is alive:
-the bot stands and keeps its aim.
+the bot stands and keeps its aim. With a sight record (see API, and Fog of war below), an enemy
+that the record does not mark does not count as alive for this: idle means no enemy is seen.
 
 Target: the bot keeps its current target while it is alive, unless another
 alive enemy is more than 1 m nearer. Otherwise the target is the nearest alive

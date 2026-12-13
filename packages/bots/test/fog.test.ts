@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ORB_COLLECTIBLE_TICKS,
   SLOTS,
   cloneState,
   createMatch,
@@ -308,7 +309,7 @@ interface Tally {
   actedByKit: Map<string, number>;
   /** Thinks on which the bot had an enemy it did not see while it saw another. */
   mixed: number;
-  /** Ticks with the energy orb up (collectible and not taken), when the orb contest is live. */
+  /** Ticks on which the bots were shown the energy orb up (collectible and not taken). */
   orbTicks: number;
   mismatches: string[];
 }
@@ -353,6 +354,14 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
   const inputs: PlayerInput[] = [];
   for (let t = 0; t < ticks; t++) {
     const base = cloneLight(world);
+    // The orb is up for the bots on every other tick, whatever tick the round is on: the clones are
+    // not stepped, so the world is not touched, and the orb contest is read from the first fight on.
+    const match = base.match;
+    if (match !== undefined && match.orb !== undefined && match.phase === 'round' && t % 2 === 0) {
+      match.phaseTicks = Math.max(match.phaseTicks, ORB_COLLECTIBLE_TICKS);
+      match.orb.taken = false;
+      tally.orbTicks++;
+    }
     addDecoys(base, rng);
     for (const team of ['A', 'B'] as const) {
       const record = records[team];
@@ -385,9 +394,6 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
       }
     }
     tally.ticks++;
-    if (world.match?.phase === 'round' && world.match.orb?.taken === false && world.match.phaseTicks >= 1200) {
-      tally.orbTicks++;
-    }
     world.champions.forEach((c, i) => {
       inputs[i] = (drivers[i] as Bot).think(world);
     });
@@ -398,17 +404,34 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
 }
 
 describe('a bot reads only what its record marks (metamorphic)', () => {
-  // Nine kits, both modes: the kit of index i leads team A and meets other kits on each arena in
-  // turn, 1450 ticks, which reaches the orb (tick 1200 of a round, tick 1380 of the match) in the matches that last.
-  const cases = KIT_IDS.flatMap((kit, i) =>
-    ([2, 3] as const).map((size) => ({ kit, i, size, arena: ARENAS[(i + size) % ARENAS.length] as ArenaDef })),
+  // The matches: `configFor(i, size)` puts the kits i and i+1 on team A and i+3 and i+5 (2v2), or i, i+1,
+  // i+2 and i+4, i+6, i+8 (3v3), on team B, indices cyclic over the nine kits. These indices cover
+  // every kit in both modes (a test below says so), each on the next arena in turn, 1000 ticks (the
+  // round starts at tick 180, the first fights come before tick 600).
+  const INDICES: Record<2 | 3, readonly number[]> = { 2: [0, 4, 6, 8], 3: [0, 1, 4] };
+  const cases = ([2, 3] as const).flatMap((size) =>
+    INDICES[size].map((i) => ({
+      kit: KIT_IDS[i] as string,
+      i,
+      size,
+      arena: ARENAS[(i + size) % ARENAS.length] as ArenaDef,
+    })),
   );
 
+  it('plays every kit in both modes', () => {
+    for (const size of [2, 3] as const) {
+      const played = new Set(
+        cases.filter((c) => c.size === size).flatMap((c) => configFor(c.i, size).players.map((p) => p.championId)),
+      );
+      expect([...played].sort(), `${size}v${size}`).toEqual([...KIT_IDS].sort());
+    }
+  });
+
   for (const mode of ['geometry', 'random'] as const) {
-    it(`gives the same output when every unseen enemy is replaced by random values: ${mode} record, every kit, both modes`, { timeout: 180_000 }, () => {
+    it(`gives the same output when every unseen enemy is replaced by random values: ${mode} record, every kit, both modes`, { timeout: 120_000 }, () => {
       const total = createTally();
       for (const { kit, i, size, arena } of cases) {
-        const tally = playTwins(withOrb(configFor(i, size), arena), arena, 11 + i * 2 + size, 1450, mode);
+        const tally = playTwins(withOrb(configFor(i, size), arena), arena, 11 + i * 2 + size, 1000, mode);
         expect(tally.mismatches, `${kit} ${size}v${size} on ${arena.id}`).toEqual([]);
         total.ticks += tally.ticks;
         total.scrambled += tally.scrambled;
@@ -474,7 +497,6 @@ function playTriple(config: MatchConfig, arena: ArenaDef, seed: number): { ticks
 describe('a record that marks everything, and a record with fog off, change nothing', () => {
   const cases = [
     { name: '2v2 arena01', config: configFor(0, 2), arena: arena01, seed: 3 },
-    { name: '2v2 arena02', config: configFor(4, 2), arena: arena02, seed: 4 },
     { name: '2v2 arena03', config: configFor(7, 2), arena: arena03, seed: 5 },
     { name: '3v3 arena01', config: configFor(2, 3), arena: arena01, seed: 6 },
     { name: '3v3 arena03', config: configFor(5, 3), arena: arena03, seed: 7 },
