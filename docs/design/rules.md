@@ -73,6 +73,16 @@ Round wins are the only thing that carries over.
 - Dead champions stay dead until the round ends. There is no respawn during a round. A dead champion does not collide with anything and cannot be hit `[tuned]`.
 - There is no win by timer. If both teams are alive when the timer expires, sudden death decides the round.
 
+### 1.4 Vision (fog of war)
+
+Fog of war is decided in the fog of war design (`docs/superpowers/specs/2026-12-07-fog-of-war-design.md`) and built in packages. The sim now answers the question the rest needs, "what does a team see"; nothing yet hides a champion, a projectile or an area from a player or a bot, and that follows in the later packages `[tuned]`.
+
+- **The rule.** A point is seen by a team when any living champion of the team has a clear segment from its centre to the point. Clear means the segment touches no obstacle with `blocksProjectiles`; a tangent counts as blocked and the arena boundary does not matter. It is the sim's line of sight, the rule a projectile's path uses, so the answer is the same as `hasLineOfSight`. There is no range limit, and a dead champion gives no sight `[tuned]`.
+- **What is tested.** A champion, a projectile or an area of the other team is seen by its centre. An area of the other team is also seen when a living champion of the team is within reach of it, the area's radius plus the champion radius (the reach at which the area applies its effects), whatever hides its centre. A team always sees its own champions, projectiles and areas, and a dead champion of the other team is tested by its position like a living one `[tuned]`.
+- **Symmetry.** The segment from A to B is the segment from B to A, so a lone champion sees an enemy exactly when that enemy sees it back `[tuned]`.
+- **When the fog applies.** Only in the `round` phase of a match with match flow. In free play (no `state.match`), in the warmup, in the round end pause and after the match everything is seen. The sudden death ring is public and reveals nothing `[tuned]`.
+- **The map is public.** Obstacles, spawn points, the ring and the orb point are not hidden, and neither are the scores, the deaths and the orb pickups.
+
 ## 2. Abilities
 
 ### 2.1 Slot layout

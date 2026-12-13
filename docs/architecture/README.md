@@ -46,7 +46,9 @@ first.
   may declare, built by the hits of one slot, decayed by a window and reset each
   round, and its two spend verbs (#227, #245; Wrenna's kit of #270 is the first to
   declare one, and she plays since #281); angles through `dmath.ts`; the sweep's
-  heap check in `packages/sim/test/allocation.test.ts`.
+  heap check in `packages/sim/test/allocation.test.ts`; team sight for fog of war
+  (`vision.ts`: `teamSight` and an allocation-free `lineOfSight`, read by no
+  `step`, #382) with its heap check in `packages/sim/test/vision-allocation.test.ts`.
 - `bots`: the navigation grid, A-star and the path follower; engage, kite and
   retreat by utility with the finisher and deadlock rules, the deadlock's entry
   test and latched stand reading a `latchReach` profile double (#222); the

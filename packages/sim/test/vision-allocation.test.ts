@@ -136,9 +136,9 @@ function segments(): { from: Point; to: Point }[] {
  * read, all of them, for the control that a body does allocate.
  *
  * The tier matters. Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and boxes the double
- * it returns, 16 B a call, which the circle sweep makes; Turbofan inlines it and reads 0, and
- * so does Maglev of V8 14.6 (Node 26). The default tiers reach Turbofan after a few thousand calls,
- * on a background thread, so the first rounds may read Maglev's 16 B a call.
+ * it returns, 16 B a call, which the circle sweep makes; Turbofan inlines it and reads 0. The
+ * default tiers reach Turbofan after a few thousand calls, on a background thread, so the first
+ * rounds may read Maglev's 16 B a call.
  */
 function measure(body: () => void, settle: boolean): number {
   for (let i = 0; i < WARM_UP; i++) body();

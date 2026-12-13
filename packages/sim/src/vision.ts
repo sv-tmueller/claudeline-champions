@@ -35,8 +35,9 @@ const tables = new WeakMap<ArenaDef, Float64Array>();
 /**
  * The arena of the last call and its table, read before the map. A call on the arena of the call
  * before it, which is every call but the first of a client or of a room, does not touch the map:
- * `WeakMap.get` in the hot path read 40 B a call in the allocation test, once the code had also
- * been called with other shapes of point, and the single slot reads 0. Callers that alternate
+ * `WeakMap.get` in the hot path read 40 B a call in the allocation test (in the run after the
+ * `teamSight` test, with the same code called with other shapes of point), and the single slot
+ * reads 0. Callers that alternate
  * between arena objects fall back to the map, which still builds each table once.
  */
 let lastArena: ArenaDef | undefined;
