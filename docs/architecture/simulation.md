@@ -451,8 +451,10 @@ reaches last (Turbofan); an allocating copy reads high in every round.
 
 The tier matters. Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and
 boxes the double it returns, which the circle sweep makes: the port read 132 B a
-call there on arena01 (measured locally, Maglev alone). Node 26 (V8 14.6) does
-not box it. `vision-allocation-maglev.test.ts` therefore measures the same
+call there on arena01 (measured locally, Maglev alone). Arena01 has three
+blocking circles, so a call makes at most three `Math.sqrt` calls, 48 to 96 B:
+the figure stands, and its cause is not isolated. Node 26 (V8 14.6) does not box
+`Math.sqrt`. `vision-allocation-maglev.test.ts` therefore measures the same
 scenes in Maglev alone, as a browser match runs them, in the `bots-heap-maglev`
 project of `vitest.heap.config.ts`, which CI runs on Node 26.7.0 only (like the
 bots' Maglev check, it is red by design on Node 24 and Node 22). There

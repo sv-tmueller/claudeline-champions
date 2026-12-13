@@ -28,7 +28,7 @@ CI is split by cost:
   read 0 B in both tiers. The Maglev project also runs
   `packages/sim/test/vision-allocation-maglev.test.ts` (#382: `teamSight` and the
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
-  the project is Node 26 only). The unit job runs it on Node 22. The job has no
+  the project is Node 26 only). The unit job runs the bots' check on Node 22. The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
