@@ -1,5 +1,15 @@
 import { CHAMPION_RADIUS, EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST } from '@claudeline/sim';
-import type { AbilityEffect, AbilitySpec, KitDef, Point, Slot, TeamId } from '@claudeline/sim';
+import type {
+  AbilityEffect,
+  AbilitySpec,
+  ChampionState,
+  KitDef,
+  MatchPhase,
+  Point,
+  Slot,
+  StatusInstance,
+  TeamId,
+} from '@claudeline/sim';
 
 // The aim and range preview, part one (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
 // sections 5 and 8, row V1): what an ability will make on the floor, as plain records built once from
@@ -397,4 +407,36 @@ export function planKit(kit: KitDef): PreviewPlans {
   }
   for (const plan of all) maxShapes = Math.max(maxShapes, plan.shapes.length);
   return { base, ex, all, maxShapes };
+}
+
+/** What the ready test reads of a champion: a subset of `ChampionState`, so the sim's own state is a source. */
+export type ReadySource = Pick<ChampionState, 'alive' | 'energy' | 'cooldowns' | 'cast' | 'statuses'>;
+
+/**
+ * Whether a held button for the plan's slot would start a cast in the next step. A frame reads the state
+ * after a step, and the next step runs (`step.ts`) `tickCooldowns`, then `advanceWindup`, then
+ * `startCast`, so:
+ *
+ * - the match is in its `round` phase, or is free play (`phase` is undefined), and she is alive;
+ * - the slot's cooldown is at most 1, since `tickCooldowns` takes 1 off first;
+ * - no windup is in progress, or its `windupLeft` is at most 1, since `advanceWindup` ends it first;
+ * - the energy is at least the cost (25 for an EX variant, 100 for F);
+ * - she is not stunned or silenced, and not rooted when the ability holds a dash.
+ *
+ * A windup that ends in that step fires first and can change two of those reads (a counter spend cuts a
+ * cooldown, a hit its arc lands adds energy), and a stun another champion lands earlier in the same step
+ * is not known: the test does not model them, so it can be wrong for one step in those cases.
+ */
+export function isReady(plan: PreviewPlan, source: ReadySource, phase: MatchPhase | undefined): boolean {
+  if (!source.alive || (phase !== undefined && phase !== 'round')) return false;
+  if ((source.cooldowns[plan.slotIndex] as number) > 1) return false;
+  if (source.cast !== null && source.cast.windupLeft > 1) return false;
+  if (source.energy < plan.cost) return false;
+  const { statuses } = source;
+  for (let i = 0; i < statuses.length; i++) {
+    const type = (statuses[i] as StatusInstance).type;
+    if (type === 'stun' || type === 'silence') return false;
+    if (type === 'root' && plan.holdsDash) return false;
+  }
+  return true;
 }
