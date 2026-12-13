@@ -98,5 +98,7 @@ export { checksum } from './checksum';
 export { cloneState } from './state';
 export { step } from './step';
 export { hasLineOfSight } from './sight';
+export { createTeamSight, lineOfSight, teamSight } from './vision';
+export type { TeamSight } from './vision';
 export type { Point } from './geometry';
 export * as debug from './debug';
