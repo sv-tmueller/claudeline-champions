@@ -190,9 +190,10 @@ function viewOf(state: GameState, team: TeamId, sight: TeamSight, events: readon
  * An event of a projectile or an area that the step removed names no owner. The filter reads the
  * owner from the state when the entity is still in it, and else from its spawn in the same batch;
  * when neither says (an ally's area that expires in a later step than it spawned), the owner
- * clause cannot apply and the event is delivered only if its point is seen, and an
- * `areaExpired` or `areaTick` with no point is dropped. That is the safe side: nothing hidden
- * leaks, and a team may miss the end of its own area, which no client reads.
+ * clause cannot apply: a `projectileExpired` is delivered only if its point is seen, an `areaTick`
+ * only if an ally is a target, and an `areaExpired`, which has neither, is dropped. That is the
+ * safe side: nothing hidden leaks, and a team may miss the end of its own area, which no client
+ * reads.
  */
 export function filterEventsFor(
   state: GameState,
