@@ -449,7 +449,8 @@ sim steps first and the views read its state afterwards.
   preallocated tuple (the meshes turn in `YXZ` order, flat and then about the vertical,
   so the yaw is the sim's direction); no object, array, closure or string is made, and a
   material or a wedge geometry is assigned only when a slot's state differs from what
-  it last held. `partsOf` is the one switch from a `ShapeKind` to its pools: an `area`
+  it last held. `partsOf` is the one switch from a `ShapeKind` to its pools, and `draw`
+  reads the module-level tables of parts it returns (the same arrays on every call): an `area`
   or `endArea` is a disc and its outline ring, a `lane` a lane, a `wedge` a wedge, a
   `dash` a lane and a ring at its landing, a `teleport` a thin line (a lane of
   `TELEPORT_LINE_WIDTH`, in the outline material so that 0.1 m is seen) and a ring at
@@ -556,7 +557,7 @@ same commit.
 | `impact-rings.ts` | `RING_COLOUR`; a heal bolt's ring reuses the projectile colours below |
 | `champion-look.ts` | `FLASH_COLOUR`, `DEAD_COLOUR` |
 | `entity-views.ts` | `PROJECTILE_ALLY_COLOUR`, `PROJECTILE_ENEMY_COLOUR` |
-| `preview-views.ts` | `NOT_READY_COLOUR` (`#c6c0ec`, a pale cool grey: the arena floor and trim and the champion bodies leave no neutral colour 80 away but black, so it is a light tint that keeps the distance, and `test_champion_models.py` copies it); a ready preview reuses `PROJECTILE_ALLY_COLOUR` and a blocked one `ENEMY_BAR_COLOUR`; all three stay out of the white, ring and overlay boxes of the e2e specs (`preview-views.test.ts`) |
+| `preview-views.ts` | `NOT_READY_COLOUR` (`#606060`, a dark neutral grey that keeps 80 from every arena floor, trim and roster body, and sits 17 from `DEAD_COLOUR`, which is accepted; `test_champion_models.py` copies it); a ready preview reuses `PROJECTILE_ALLY_COLOUR` and a blocked one `ENEMY_BAR_COLOUR`; all three stay out of the white, ring and overlay boxes of the e2e specs (`preview-views.test.ts`) |
 | `orb-view.ts` | `ORB_COLOUR` (`#2f4bff`, the orb and its warning ring; no other colour of the client or of a champion model, arena floor or trim is within 80 of it, and it stays out of the e2e pixel boxes) |
 | `debug-overlay.ts` | the magenta overlay `#ff00ff` |
 

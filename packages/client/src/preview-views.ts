@@ -30,11 +30,12 @@ export const POOL_KINDS: readonly PoolKind[] = ['disc', 'ring', 'lane', 'wedge']
 export const POOL_SLOTS = 4;
 
 /**
- * A preview that is not ready: a pale cool grey, still an aiming aid. A neutral grey cannot be used: the
- * arena floor (#9599a2), the trim and the champion bodies leave no neutral colour 80 away that is not black
- * (tools/blender/test_champion_models.py holds every colour the world view draws to that distance).
+ * A preview that is not ready: a dark neutral grey, still an aiming aid. It keeps 80 from every arena floor,
+ * trim and roster body, which tools/blender/test_champion_models.py holds every colour the world view draws
+ * to (`#5f5f5f` to `#646464` do). It sits 17 from `DEAD_COLOUR`, which the lead accepted: the preview is a
+ * ring on the floor and the dead colour is a champion's.
  */
-export const NOT_READY_COLOUR = '#c6c0ec';
+export const NOT_READY_COLOUR = '#606060';
 
 /** The outline of the armed look of an area (`entity-views.ts`). */
 const OUTLINE_OPACITY = 0.9;

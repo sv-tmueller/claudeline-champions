@@ -768,6 +768,11 @@ function objectsOf(views: PreviewViews): Set<unknown> {
   return all;
 }
 
+// What this catches: an object the views keep that was not there after construction (a new mesh, material,
+// geometry, vector or Euler hung on a mesh), and, with the second case, a fresh tuple given to
+// `rotation.fromArray`. What it does not catch: a temporary allocation inside `draw`, such as a local array,
+// a closure or a string, which dies before the walk. The byte measurement of a frame is the heap probe's
+// (V3 adds this module to `COMBAT_CODE`), not this test's.
 describe('preview views make no new object after startup', () => {
   it('keeps the same objects through a run of frames over every plan of the nine kits', () => {
     for (const [name, kit] of KITS) {
@@ -865,12 +870,10 @@ describe('the colours of the three looks', () => {
     }
   });
 
-  it('keeps the not-ready colour a pale grey: light in every channel, and at most 45 of chroma', () => {
-    // tools/blender/test_champion_models.py holds it 80 away from the floors, trims and bodies, which
-    // no neutral grey can be; the chroma bound keeps it a grey and not a tint.
-    const channels = rgbOf(NOT_READY_COLOUR);
-    expect(Math.min(...channels)).toBeGreaterThanOrEqual(180);
-    expect(Math.max(...channels) - Math.min(...channels)).toBeLessThanOrEqual(45);
+  it('makes the not-ready colour a neutral grey, as the design says', () => {
+    // tools/blender/test_champion_models.py holds it 80 away from the floors, trims and bodies.
+    const [r, g, b] = rgbOf(NOT_READY_COLOUR);
+    expect(r === g && g === b).toBe(true);
   });
 
   it('keeps the blocked colour the enemy bar colour of the health bars', () => {
