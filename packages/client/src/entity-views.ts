@@ -21,7 +21,7 @@ export const PROJECTILE_ALLY_COLOUR = '#5cd6ff';
 export const PROJECTILE_ENEMY_COLOUR = '#ff8a5c';
 const AREA_OPACITY = 0.3;
 /** An armed disc is fainter than a live one, so the ring and the filling disc carry the look. */
-const ARMED_OPACITY = 0.12;
+export const ARMED_OPACITY = 0.12;
 /** The ring and the progress disc sit just above the area disc, in its own units (a lifted local z). */
 const RING_LIFT = 0.004;
 const PROGRESS_LIFT = 0.002;
