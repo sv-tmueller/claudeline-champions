@@ -1,4 +1,5 @@
-import type { ChampionState, GameState, TeamId } from './state';
+import type { ChampionState, GameState, SimEvent, TeamId } from './state';
+import { lineOfSight } from './vision';
 import type { TeamSight } from './vision';
 
 /*
@@ -6,6 +7,209 @@ import type { TeamSight } from './vision';
  * sections 5, 5.1, 6.1 and 6.2). `vision.ts` says what a team sees; this file writes the state for
  * that team. Nothing here is read by `step` and nothing here writes the state it is given.
  */
+
+/** The three classes of design section 5.1, a team's rule for delivering an event. */
+export type EventClass = 'public' | 'champion' | 'place';
+
+type EventOf<K extends SimEvent['type']> = Extract<SimEvent, { type: K }>;
+
+/** What a rule reads of one team's view of a step: the state and the sight after it, and the batch. */
+interface View {
+  /** Whether the champion is an ally of the team. An id that is no champion (-1) is not. */
+  isAlly(championId: number): boolean;
+  /** Whether the champion is an ally or an enemy that the team sees at the end of the step. */
+  seen(championId: number): boolean;
+  /** Whether a living champion of the team has a clear segment to the point (F1's rule). */
+  pointSeen(x: number, y: number): boolean;
+  /** Whether the projectile was fired by an ally; false when the filter cannot tell. */
+  projectileIsAlly(projectileId: number): boolean;
+  /** Whether the team sees the area, or has an ally owner; false when the filter cannot tell. */
+  areaSeen(areaId: number): boolean;
+}
+
+interface Rule<K extends SimEvent['type']> {
+  class: EventClass;
+  /** The event as the team may have it, or null when it may not have it. Never changes `event`. */
+  deliver(event: EventOf<K>, view: View): SimEvent | null;
+}
+
+/** Public: always delivered, whole. */
+function whole<K extends SimEvent['type']>(): Rule<K> {
+  return { class: 'public', deliver: (event) => event };
+}
+
+/** By champion: delivered when the champion the event is about is an ally or is seen. */
+function byChampion<K extends SimEvent['type']>(
+  about: (event: EventOf<K>) => number,
+): Rule<K> {
+  return { class: 'champion', deliver: (event, view) => (view.seen(about(event)) ? event : null) };
+}
+
+/** By place: delivered when `shown` says so; the rule may alter the event it delivers. */
+function byPlace<K extends SimEvent['type']>(
+  deliver: (event: EventOf<K>, view: View) => SimEvent | null,
+): Rule<K> {
+  return { class: 'place', deliver };
+}
+
+/**
+ * The class and the rule of every event type (design 5.1). A `Record` over `SimEvent['type']` is
+ * the compile-time fact: a new event type is a type error here until it has a class.
+ */
+const RULES: { [K in SimEvent['type']]: Rule<K> } = {
+  // Public.
+  roundStarted: whole(),
+  suddenDeathStarted: whole(),
+  roundEnded: whole(),
+  matchEnded: whole(),
+  orbSpawn: whole(),
+  death: whole(),
+  orbTaken: {
+    class: 'public',
+    // An enemy taker's energy is not sent; the pickup, the line and the orb vanishing stay.
+    deliver: (event, view) =>
+      view.isAlly(event.championId) ? event : { ...event, amount: 0, energy: 0 },
+  },
+
+  // By champion: the champion the event is about is the target, or the champion.
+  damage: byChampion((e) => e.targetId),
+  heal: byChampion((e) => e.targetId),
+  statusApplied: byChampion((e) => e.targetId),
+  statusExpired: byChampion((e) => e.targetId),
+  shieldAbsorbed: byChampion((e) => e.targetId),
+  castStarted: byChampion((e) => e.championId),
+  castFired: byChampion((e) => e.championId),
+  castInterrupted: byChampion((e) => e.championId),
+  energyGained: {
+    class: 'champion',
+    // Only an allied caster's, and the target is named only when the team knows it.
+    deliver: (event, view) => {
+      if (!view.isAlly(event.championId)) return null;
+      return view.seen(event.targetId) ? event : { ...event, targetId: -1 };
+    },
+  },
+
+  // By place: the point is seen, or the owner or a target is an ally.
+  projectileSpawned: byPlace((e, view) =>
+    view.isAlly(e.ownerId) || view.pointSeen(e.x, e.y) ? e : null,
+  ),
+  projectileHit: byPlace((e, view) => {
+    const shown = view.isAlly(e.ownerId) || view.isAlly(e.targetId) || view.pointSeen(e.x, e.y);
+    if (!shown) return null;
+    return view.seen(e.targetId) ? e : { ...e, targetId: -1 };
+  }),
+  projectileExpired: byPlace((e, view) =>
+    view.projectileIsAlly(e.projectileId) || view.pointSeen(e.x, e.y) ? e : null,
+  ),
+  areaSpawned: byPlace((e, view) =>
+    view.isAlly(e.ownerId) || view.pointSeen(e.x, e.y) ? e : null,
+  ),
+  areaTick: byPlace((e, view) => {
+    if (!view.areaSeen(e.areaId) && !e.targetIds.some((id) => view.isAlly(id))) return null;
+    return { ...e, targetIds: e.targetIds.filter((id) => view.seen(id)) };
+  }),
+  areaExpired: byPlace((e, view) => (view.areaSeen(e.areaId) ? e : null)),
+  meleeArc: byPlace((e, view) => {
+    const shown =
+      view.isAlly(e.ownerId) ||
+      e.targetIds.some((id) => view.isAlly(id)) ||
+      view.pointSeen(e.x, e.y);
+    if (!shown) return null;
+    const out = { ...e, targetIds: e.targetIds.filter((id) => view.seen(id)) };
+    // An arc ignores obstacles, and the event carries the caster's exact point.
+    if (!view.seen(e.ownerId)) {
+      out.x = 0;
+      out.y = 0;
+    }
+    return out;
+  }),
+  // Both ends: a blink from a seen point to an unseen one would send the unseen point.
+  teleport: byPlace((e, view) =>
+    view.isAlly(e.championId) ||
+    (view.pointSeen(e.fromX, e.fromY) && view.pointSeen(e.toX, e.toY))
+      ? e
+      : null,
+  ),
+  dashStarted: byPlace((e, view) =>
+    view.isAlly(e.championId) || view.pointSeen(e.x, e.y) ? e : null,
+  ),
+  dashEnded: byPlace((e, view) =>
+    view.isAlly(e.championId) || view.pointSeen(e.x, e.y) ? e : null,
+  ),
+};
+
+/** The class of an event type under design section 5.1. */
+export function eventClass(type: SimEvent['type']): EventClass {
+  return RULES[type].class;
+}
+
+function viewOf(state: GameState, team: TeamId, sight: TeamSight, events: readonly SimEvent[]): View {
+  const champions = state.champions;
+  // A projectile or an area that the step removed is no longer in the state, and its events carry
+  // no owner. Its spawn, when it is in the batch, says who owns it and where it began.
+  const spawnedProjectiles = new Map<number, number>();
+  const spawnedAreas = new Map<number, { ownerId: number; x: number; y: number }>();
+  for (const e of events) {
+    if (e.type === 'projectileSpawned') spawnedProjectiles.set(e.projectileId, e.ownerId);
+    else if (e.type === 'areaSpawned') spawnedAreas.set(e.areaId, e);
+  }
+  const view: View = {
+    isAlly: (id) => champions[id]?.team === team,
+    seen: (id) => champions[id]?.team === team || sight.champions[id] === 1,
+    pointSeen: (x, y) => {
+      const point = { x, y };
+      for (const ally of champions) {
+        if (ally.team === team && ally.alive && lineOfSight(state, ally, point)) return true;
+      }
+      return false;
+    },
+    projectileIsAlly: (id) => {
+      const live = state.projectiles.find((p) => p.id === id);
+      if (live !== undefined) return live.team === team;
+      const ownerId = spawnedProjectiles.get(id);
+      return ownerId !== undefined && view.isAlly(ownerId);
+    },
+    areaSeen: (id) => {
+      const at = state.areas.findIndex((a) => a.id === id);
+      if (at >= 0) return (state.areas[at] as { team: TeamId }).team === team || sight.areas[at] === 1;
+      const spawn = spawnedAreas.get(id);
+      return spawn !== undefined && (view.isAlly(spawn.ownerId) || view.pointSeen(spawn.x, spawn.y));
+    },
+  };
+  return view;
+}
+
+/**
+ * The events of one step, or of a batch, as `team` may have them: the three classes of design
+ * section 5.1 (`eventClass`). `state` is the state after the step and `sight` the record of
+ * `teamSight(state, team, sight)` for it, so "seen" means seen at the end of the step. The result
+ * is a new array in the input's order. An event it delivers unchanged is the input's own object,
+ * and an event it alters is a copy; it never changes `events` or `state`. It allocates, like
+ * `redactFor`. With `sight.fog` off every event is delivered whole.
+ *
+ * An event of a projectile or an area that the step removed names no owner. The filter reads the
+ * owner from the state when the entity is still in it, and else from its spawn in the same batch;
+ * when neither says (an ally's area that expires in a later step than it spawned), the owner
+ * clause cannot apply and the event is delivered only if its point is seen, and an
+ * `areaExpired` or `areaTick` with no point is dropped. That is the safe side: nothing hidden
+ * leaks, and a team may miss the end of its own area, which no client reads.
+ */
+export function filterEventsFor(
+  state: GameState,
+  team: TeamId,
+  sight: TeamSight,
+  events: readonly SimEvent[],
+): SimEvent[] {
+  if (!sight.fog) return events.slice();
+  const view = viewOf(state, team, sight, events);
+  const out: SimEvent[] = [];
+  for (const event of events) {
+    const rule = RULES[event.type] as Rule<SimEvent['type']>;
+    const delivered = rule.deliver(event, view);
+    if (delivered !== null) out.push(delivered);
+  }
+  return out;
+}
 
 /** An unseen enemy: the five fields that stay public, and every other field zeroed or emptied. */
 function redactedChampion(c: ChampionState): ChampionState {
@@ -70,7 +274,8 @@ export function redactFor(state: GameState, team: TeamId, sight: TeamSight): Gam
     ? state.areas.filter((a, i) => a.team === team || sight.areas[i] === 1)
     : state.areas;
   const casts = fog ? state.casts.filter((c) => !hidden.includes(c.casterId)) : state.casts;
-  const shell = { ...rest, champions, projectiles, areas, casts, events: [], hidden };
+  const events = filterEventsFor(state, team, sight, state.events);
+  const shell = { ...rest, champions, projectiles, areas, casts, events, hidden };
   // The sim's lib has no deep clone, and a state is plain JSON by contract (`cloneState`).
   const copy = JSON.parse(JSON.stringify(shell)) as Omit<GameState, 'arena' | 'kits'>;
   return { ...copy, arena, kits };

@@ -3,47 +3,10 @@
 // round phase on an open arena with one pillar at the origin, so who sees whom is easy to read:
 // champions 0 and 1 are team A, 2 and 3 are team B.
 import { describe, expect, it } from 'vitest';
-import {
-  WARMUP_TICKS,
-  checksum,
-  cloneState,
-  createMatch,
-  createTeamSight,
-  debug,
-  redactFor,
-  step,
-  teamSight,
-} from '../src/index';
-import type { ArenaDef, ChampionState, GameState, MatchConfig, TeamId } from '../src/index';
-import { champion, config2v2, openArena, place } from './helpers';
-
-/** One blocking pillar of radius 1.5 at the origin. */
-const pillar: ArenaDef = openArena([
-  { type: 'circle', x: 0, y: 0, r: 1.5, height: 2, blocksProjectiles: true },
-]);
-
-/**
- * A 2v2 in its round phase. Team A stands at (-8, 0) and (-8, 0.5): champion 2 of team B at
- * (8, 0) is behind the pillar and unseen, champion 3 at (8, 6) is seen.
- */
-function scene(): GameState {
-  const config: MatchConfig = { ...config2v2(), roundsToWin: 3 };
-  const state = createMatch(config, pillar, 1);
-  for (let i = 0; i < WARMUP_TICKS; i++) step(state, []);
-  expect(state.match?.phase).toBe('round');
-  place(state, 0, -8, 0);
-  place(state, 1, -8, 0.5);
-  place(state, 2, 8, 0);
-  place(state, 3, 8, 6);
-  state.events = [];
-  return state;
-}
-
-function sightOf(state: GameState, team: TeamId) {
-  const out = createTeamSight();
-  teamSight(state, team, out);
-  return out;
-}
+import { checksum, cloneState, createMatch, debug, redactFor } from '../src/index';
+import type { ChampionState, GameState } from '../src/index';
+import { champion, config2v2, place } from './helpers';
+import { pillar, scene, sightOf } from './redact-scene';
 
 /** The copy without its `hidden` key: what a state without redaction would hold. */
 function withoutHidden(state: GameState): GameState {
