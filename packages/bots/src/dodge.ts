@@ -1,5 +1,5 @@
 import { CHAMPION_RADIUS, TICK_RATE } from '@claudeline/sim';
-import type { ChampionState, GameState, ProjectileState } from '@claudeline/sim';
+import type { ChampionState, GameState, ProjectileState, TeamSight } from '@claudeline/sim';
 import { segmentClear } from './geometry';
 import type { NavGrid, Vec2 } from './grid';
 import { KITE_STEP, cellFree } from './kite';
@@ -7,6 +7,7 @@ import { lineOfSight } from './sight';
 import type { SightScratch } from './sight';
 import { steerTowardInto } from './steer';
 import type { MoveCommand } from './steer';
+import { seesProjectile } from './view';
 
 /** Projectiles whose coin the bot remembers; the oldest entry is replaced when all are taken. */
 export const DODGE_MEMO_SIZE = 8;
@@ -61,9 +62,12 @@ export function clearDodgeMemo(scratch: DodgeScratch): void {
 
 /**
  * The dodge of spec section 6, a movement override of the acted intent. Every projectile of
- * another team that can hit the bot is a threat when, with the bot standing where it is, the
- * centre line of the projectile reaches the bot's reach (the two radii) within the sweeps the
- * projectile has left and nothing that blocks projectiles lies on the way. The first think a
+ * another team that the bot sees and that can hit the bot is a threat when, with the bot standing
+ * where it is, the centre line of the projectile reaches the bot's reach (the two radii) within
+ * the sweeps the projectile has left and nothing that blocks projectiles lies on the way. The bot
+ * sees every projectile with no `view`, and with a `view` whose `fog` is off; with the sight
+ * record of its team it sees the ones the record marks, by index in `state.projectiles`, and an
+ * unmarked one is not read at all. The first think a
  * projectile is a threat is written to the memo; `reaction` thinks later, while it still is, one
  * coin is drawn for it, a yes when it is under the chance. Among the threats with a yes coin the
  * one that hits first, the lower index on a tie, is dodged: the bot steps one metre sideways
@@ -84,6 +88,7 @@ export function dodgeInto(
   me: ChampionState,
   grid: NavGrid,
   sight: SightScratch,
+  view?: TeamSight,
 ): boolean {
   const { ids, seen, coins, from, to } = scratch;
   const thinks = scratch.thinks;
@@ -93,7 +98,7 @@ export function dodgeInto(
   let bestSweep = 0;
   for (let i = 0; i < projectiles.length; i++) {
     const p = projectiles[i] as ProjectileState;
-    if (p.team === me.team) continue;
+    if (p.team === me.team || !seesProjectile(view, i)) continue;
     // An ally bolt with no effect on enemies passes the other team.
     if (p.allyEffects !== undefined && p.effects.length === 0) continue;
     let hitBefore = false;

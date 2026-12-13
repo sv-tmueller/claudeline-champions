@@ -51,6 +51,26 @@ const KIT_IDS: readonly string[] = [
 
 type Rng = () => number;
 
+/**
+ * `cloneState` for a test that clones every tick: the arena and the kits are shared, not copied (a
+ * bot keeps them by identity, so a copy of each would rebuild its grid and kit cache every tick),
+ * and the JSON round trip skips them.
+ */
+function cloneLight(state: GameState): GameState {
+  const { arena, kits } = state;
+  state.arena = {} as ArenaDef;
+  state.kits = [];
+  try {
+    const copy = cloneState(state);
+    copy.arena = arena;
+    copy.kits = kits;
+    return copy;
+  } finally {
+    state.arena = arena;
+    state.kits = kits;
+  }
+}
+
 /** mulberry32: a seeded generator for the test's own draws (the bots keep their own). */
 function makeRng(seed: number): Rng {
   let s = seed >>> 0;
@@ -329,18 +349,13 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
   const records = { A: createTeamSight(), B: createTeamSight() };
   const inputs: PlayerInput[] = [];
   for (let t = 0; t < ticks; t++) {
-    const base = cloneState(world);
-    // The bots keep the arena and the kits by identity, as they do in a match.
-    base.arena = world.arena;
-    base.kits = world.kits;
+    const base = cloneLight(world);
     addDecoys(base, rng);
     for (const team of ['A', 'B'] as const) {
       const record = records[team];
       if (mode === 'geometry') teamSight(base, team, record);
       else randomRecord(record, base, team, rng);
-      const copy = cloneState(base);
-      copy.arena = world.arena;
-      copy.kits = world.kits;
+      const copy = cloneLight(base);
       const hidden = scramble(copy, record, team, rng);
       if (hidden.champions + hidden.projectiles + hidden.areas > 0) tally.scrambled++;
       tally.hiddenChampions += hidden.champions;
@@ -410,7 +425,8 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
       expect(total.mixed, 'acting thinks with an unseen enemy alive').toBeGreaterThan(500);
       for (const kit of KIT_IDS) {
         expect(total.actedByKit.get(kit) ?? 0, `${kit} acted`).toBeGreaterThan(200);
-        expect(total.presses.get(kit) ?? 0, `${kit} pressed`).toBeGreaterThan(0);
+        // With a coin for every mark, a target comes and goes too fast for the longest windups.
+        if (mode === 'geometry') expect(total.presses.get(kit) ?? 0, `${kit} pressed`).toBeGreaterThan(0);
       }
     });
   }
@@ -487,17 +503,17 @@ function put(state: GameState, id: number, x: number, y: number): void {
 }
 
 /** The state twice: with the enemies alive and in plain view of champion 0, and with them dead. */
-function enemiesAliveAndDead(): { alive: GameState; dead: GameState } {
+function enemiesAliveAndDead(meX: number, meY: number): { alive: GameState; dead: GameState } {
   const alive = setupDuel();
-  put(alive, 0, -5, -4);
+  put(alive, 0, meX, meY);
   put(alive, 1, -9, -6);
   put(alive, 2, 5, -4);
   put(alive, 3, 6, -5);
   // A bolt of the enemy that flies straight at champion 0: a dodge would sidestep it.
   debug.spawnProjectile(alive, {
     ownerId: 2,
-    x: 3,
-    y: -4,
+    x: meX + 8,
+    y: meY,
     dirX: -1,
     dirY: 0,
     speed: 20,
@@ -508,17 +524,15 @@ function enemiesAliveAndDead(): { alive: GameState; dead: GameState } {
   });
   debug.spawnArea(alive, {
     ownerId: 2,
-    x: -5,
-    y: -4,
+    x: meX,
+    y: meY,
     radius: 2,
     durationTicks: 600,
     intervalTicks: 30,
     targets: 'enemies',
     effects: [{ type: 'damage', amount: 2 }],
   });
-  const dead = cloneState(alive);
-  dead.arena = alive.arena;
-  dead.kits = alive.kits;
+  const dead = cloneLight(alive);
   for (const id of [2, 3]) (dead.champions[id] as ChampionState).alive = false;
   dead.projectiles = [];
   dead.areas = [];
@@ -528,7 +542,7 @@ function enemiesAliveAndDead(): { alive: GameState; dead: GameState } {
 describe('a bot with a record that marks no enemy', () => {
   for (const orbUp of [false, true]) {
     it(`decides what it decides when no enemy is alive${orbUp ? ', with the orb up' : ''}`, () => {
-      const { alive, dead } = enemiesAliveAndDead();
+      const { alive, dead } = orbUp ? enemiesAliveAndDead(-3, 2.5) : enemiesAliveAndDead(-5, -4);
       if (orbUp) {
         for (const s of [alive, dead]) {
           const match = s.match;
@@ -568,24 +582,25 @@ describe('a bot with a record that marks no enemy', () => {
     // Champions 2 and 3 are seen, so the bot has a target; the bolt at champion 0 is the only thing
     // the record leaves out. Unmarked, the bot decides what it decides with no bolt in the state;
     // marked, the dodge reads it and the output differs on some think (a coin of the bot's own).
-    const { alive } = enemiesAliveAndDead();
+    const { alive } = enemiesAliveAndDead(-5, -4);
     const marked = createTeamSight();
     markAll(marked, alive, true, 1);
     const unmarked = createTeamSight();
     markAll(unmarked, alive, true, 1);
     unmarked.projectiles[0] = 0;
-    const bare = cloneState(alive);
-    bare.arena = alive.arena;
-    bare.kits = alive.kits;
+    const bare = cloneLight(alive);
     bare.projectiles = [];
-    const ignoring = createBot(0, 'hard', 4);
-    const without = createBot(0, 'hard', 4);
-    const reading = createBot(0, 'hard', 4);
     let differ = 0;
-    for (let i = 0; i < 120; i++) {
-      const ignored = outcome(ignoring, ignoring.think(alive, unmarked));
-      expect(ignored, `think ${i}`).toBe(outcome(without, without.think(bare)));
-      if (outcome(reading, reading.think(alive, marked)) !== ignored) differ++;
+    // One coin a bolt decides whether the bot dodges it: eight seeds, so that some draw a yes.
+    for (let seed = 1; seed <= 8; seed++) {
+      const ignoring = createBot(0, 'hard', seed);
+      const without = createBot(0, 'hard', seed);
+      const reading = createBot(0, 'hard', seed);
+      for (let i = 0; i < 60; i++) {
+        const ignored = outcome(ignoring, ignoring.think(alive, unmarked));
+        expect(ignored, `seed ${seed} think ${i}`).toBe(outcome(without, without.think(bare)));
+        if (outcome(reading, reading.think(alive, marked)) !== ignored) differ++;
+      }
     }
     expect(differ, 'thinks on which reading the bolt changed the output').toBeGreaterThan(0);
   });
