@@ -435,6 +435,39 @@ sim steps first and the views read its state afterwards.
 - `impact-rings.ts`: a fixed pool of rings that grow and fade where a
   projectile ended, aged in sim ticks. A hit on the owner's own team (a heal
   bolt) draws its ring in the owner team's projectile colour.
+- `preview-views.ts`: the meshes of the aim and range preview
+  ([design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md),
+  section 7 option A, package V2). It draws the `Placement` that `preview-plan.ts` (V1)
+  writes, and is not wired into `main.ts` yet (V3). Four pools of four flat meshes
+  (disc, ring, lane, wedge: 16 meshes in one group) and six `MeshBasicMaterial`s (a
+  fill and an outline for each of ready, not ready and blocked) are made once from
+  the `PreviewPlans` of the local kit; the geometries are a unit disc, a unit ring, a
+  unit lane that starts at its origin and one wedge per distinct `cosHalfAngle` of
+  the kit, shared by every mesh. `PreviewViews.draw(placement, ready)` takes the next
+  free slot of a pool for each part of each placed shape, and writes the position, the
+  scale and `visible` by field and the yaw through `rotation.fromArray` over a
+  preallocated tuple (the meshes turn in `YXZ` order, flat and then about the vertical,
+  so the yaw is the sim's direction); no object, array, closure or string is made, and a
+  material or a wedge geometry is assigned only when a slot's state differs from what
+  it last held. `partsOf` is the one switch from a `ShapeKind` to its pools: an `area`
+  or `endArea` is a disc and its outline ring, a `lane` a lane, a `wedge` a wedge, a
+  `dash` a lane and a ring at its landing, a `teleport` a thin line (a lane of
+  `TELEPORT_LINE_WIDTH`, in the outline material so that 0.1 m is seen) and a ring at
+  its landing, and `self` a ring. Two parts of one pool at the same place, size and
+  direction are drawn once (Ondrel's Reed Fence), a pool with more than four draws the
+  first four, and a roster test pins that no ability or EX variant of the nine kits
+  needs more than four of one pool. The looks: ready is
+  `PROJECTILE_ALLY_COLOUR` (the fill at the faint opacity of the armed look,
+  `ARMED_OPACITY`, the outline at 0.9), not ready is `NOT_READY_COLOUR` and blocked is
+  `ENEMY_BAR_COLOUR`; a teleport the block test refuses takes the blocked look even when
+  the slot is not ready, since the block is about the aim, and the shapes after it keep
+  the look of the slot. They sit at `PREVIEW_Y` (0.05), above the overlay at 0.02, the
+  areas at 0.03 and the impact rings at 0.04. `preview-views.test.ts` pins the counts,
+  draws every slot and EX variant of the nine kits from `planKit` and `placePlan` against
+  an oracle written from the design's table, counts the material and geometry
+  assignments, and keeps the same objects through a run of frames (the "no new object
+  after startup" check; the byte count of a frame is the heap probe's, once V3 adds the
+  module to `COMBAT_CODE`).
 - `orb-view.ts`: the energy orb. Two meshes of one material (`ORB_COLOUR`,
   `#2f4bff`), built once from `state.match.orb` and never added to or removed:
   a flat ring on the floor at the point, as wide as the reach of a champion
@@ -523,6 +556,7 @@ same commit.
 | `impact-rings.ts` | `RING_COLOUR`; a heal bolt's ring reuses the projectile colours below |
 | `champion-look.ts` | `FLASH_COLOUR`, `DEAD_COLOUR` |
 | `entity-views.ts` | `PROJECTILE_ALLY_COLOUR`, `PROJECTILE_ENEMY_COLOUR` |
+| `preview-views.ts` | `NOT_READY_COLOUR` (`#c6c0ec`, a pale cool grey: the arena floor and trim and the champion bodies leave no neutral colour 80 away but black, so it is a light tint that keeps the distance, and `test_champion_models.py` copies it); a ready preview reuses `PROJECTILE_ALLY_COLOUR` and a blocked one `ENEMY_BAR_COLOUR`; all three stay out of the white, ring and overlay boxes of the e2e specs (`preview-views.test.ts`) |
 | `orb-view.ts` | `ORB_COLOUR` (`#2f4bff`, the orb and its warning ring; no other colour of the client or of a champion model, arena floor or trim is within 80 of it, and it stays out of the e2e pixel boxes) |
 | `debug-overlay.ts` | the magenta overlay `#ff00ff` |
 

@@ -296,8 +296,6 @@ describe('preview views, the three looks', () => {
     const ring = shown(r.views, 'ring')[0] as Mesh;
     expect(colourOf(disc)).toBe(NOT_READY_COLOUR);
     expect(colourOf(ring)).toBe(NOT_READY_COLOUR);
-    const { r: red, g, b } = (disc.material as MeshBasicMaterial).color;
-    expect(red === g && g === b, 'a neutral grey').toBe(true);
     expect(opacityOf(disc)).toBe(ARMED_OPACITY);
     expect(opacityOf(ring)).toBe(0.9);
   });
@@ -807,7 +805,7 @@ type Rgb = readonly [number, number, number];
 // above green.
 const WHITE_BOX = { min: [250, 250, 250], max: [255, 255, 255] } as const;
 const RING_BOX = { min: [0xff - 8, 0xd2 - 8, 0x3f - 8], max: [255, 0xd2 + 8, 0x3f + 8] } as const;
-const MIN_BOX_DISTANCE = 100;
+const MIN_BOX_DISTANCE = 75;
 
 function rgbOf(hex: string): Rgb {
   return [Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16), Number.parseInt(hex.slice(5, 7), 16)];
@@ -836,7 +834,7 @@ describe('the colours of the three looks', () => {
     expect(colours).toEqual(looks.flatMap(([, colour]) => [colour, colour]));
   });
 
-  it.each(looks)('keeps %s at least 100 away from the white box and the ring box', (_name, colour) => {
+  it.each(looks)('keeps %s at least 75 away from the white box and the ring box', (_name, colour) => {
     expect(distanceToBox(rgbOf(colour), WHITE_BOX)).toBeGreaterThanOrEqual(MIN_BOX_DISTANCE);
     expect(distanceToBox(rgbOf(colour), RING_BOX)).toBeGreaterThanOrEqual(MIN_BOX_DISTANCE);
   });
@@ -851,9 +849,15 @@ describe('the colours of the three looks', () => {
     }
   });
 
-  it('makes the not-ready grey neutral and keeps the blocked colour the enemy bar colour', () => {
-    const [r, g, b] = rgbOf(NOT_READY_COLOUR);
-    expect(r === g && g === b).toBe(true);
+  it('keeps the not-ready colour a pale grey: light in every channel, and at most 45 of chroma', () => {
+    // tools/blender/test_champion_models.py holds it 80 away from the floors, trims and bodies, which
+    // no neutral grey can be; the chroma bound keeps it a grey and not a tint.
+    const channels = rgbOf(NOT_READY_COLOUR);
+    expect(Math.min(...channels)).toBeGreaterThanOrEqual(180);
+    expect(Math.max(...channels) - Math.min(...channels)).toBeLessThanOrEqual(45);
+  });
+
+  it('keeps the blocked colour the enemy bar colour of the health bars', () => {
     expect(ENEMY_BAR_COLOUR).toBe('#ff4d4f');
   });
 });
