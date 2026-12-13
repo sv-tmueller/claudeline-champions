@@ -130,10 +130,14 @@ function segments(): { from: Point; to: Point }[] {
 
 /**
  * The bytes a block of `body` reads above an empty block: the median over the block's windows, and
- * for a round the lowest of them. With `settle`, rounds are read until one is under the limit, at
- * most SETTLE_ROUNDS, and the figure is the lowest: a body that allocates reads high in every
- * round, and one that does not reads 0 once V8's last tier has it. Without it, ROUNDS rounds are
- * read, all of them, for the control that a body does allocate.
+ * for a round the one nearest to 0. With `settle`, rounds are read until one is under the limit in
+ * absolute value, at most SETTLE_ROUNDS, and the figure is that nearest one: a body that allocates
+ * reads far from 0 in every round, and one that does not reads 0 once V8's last tier has it.
+ * Without it, ROUNDS rounds are read, all of them, for the control that a body does allocate.
+ *
+ * The figure is signed and a check bounds its absolute value. A block that allocates a lot has a
+ * garbage collection fall in most of its windows, which pulls the median far below 0, so a figure
+ * checked from above only (and a settle loop stopped by a negative round) would pass it (#390).
  *
  * The tier matters. Maglev of V8 13.6 (Node 24) does not inline `Math.sqrt` and boxes the double
  * it returns, 16 B a call, which the circle sweep makes; Turbofan inlines it and reads 0. The
@@ -152,8 +156,9 @@ function measure(body: () => void, settle: boolean): number {
       for (let c = 0; c < CALLS; c++) body();
       deltas[i] = heap() - before;
     }
-    best = Math.min(best, median(deltas, WINDOW) - median(bases, WINDOW));
-    if (settle && best < BLOCK_LIMIT_BYTES) break;
+    const bytes = median(deltas, WINDOW) - median(bases, WINDOW);
+    if (Math.abs(bytes) < Math.abs(best)) best = bytes;
+    if (settle && Math.abs(best) < BLOCK_LIMIT_BYTES) break;
   }
   return best;
 }
@@ -195,9 +200,10 @@ describe('vision allocation', () => {
         expect(seen, `${arena.id} ${team} seen`).toBeGreaterThan(0);
         expect(hidden, `${arena.id} ${team} hidden`).toBeGreaterThan(0);
       }
-      expect(bytes, `${arena.id}: bytes a block of ${CALLS} calls reads above an empty block`).toBeLessThan(
-        BLOCK_LIMIT_BYTES,
-      );
+      expect(
+        Math.abs(bytes),
+        `${arena.id}: bytes a block of ${CALLS} calls reads above an empty block (${bytes} read)`,
+      ).toBeLessThan(BLOCK_LIMIT_BYTES);
     }
   });
 
@@ -216,7 +222,10 @@ describe('vision allocation', () => {
     const bytes = measure(body, true);
     expect(clear).toBeGreaterThan(0);
     expect(blocked).toBeGreaterThan(0);
-    expect(bytes, `bytes a block of ${CALLS} segments reads above an empty block`).toBeLessThan(BLOCK_LIMIT_BYTES);
+    expect(
+      Math.abs(bytes),
+      `bytes a block of ${CALLS} segments reads above an empty block (${bytes} read)`,
+    ).toBeLessThan(BLOCK_LIMIT_BYTES);
   });
 
   it('measures an allocation: the sim hasLineOfSight, which the port replaces, reads far over the limit', () => {
