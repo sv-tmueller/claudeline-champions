@@ -308,6 +308,8 @@ interface Tally {
   actedByKit: Map<string, number>;
   /** Thinks on which the bot had an enemy it did not see while it saw another. */
   mixed: number;
+  /** Ticks with the energy orb up (collectible and not taken), when the orb contest is live. */
+  orbTicks: number;
   mismatches: string[];
 }
 
@@ -322,6 +324,7 @@ function createTally(): Tally {
     presses: new Map(),
     actedByKit: new Map(),
     mixed: 0,
+    orbTicks: 0,
     mismatches: [],
   };
 }
@@ -372,7 +375,7 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
         if (aText !== bText && tally.mismatches.length < 3) {
           tally.mismatches.push(`tick ${base.tick}, champion ${c.id} (${c.championId}), ${mode}: ${aText} against ${bText}`);
         }
-        if (c.alive && bot.inspect().intent !== 'idle') {
+        if (c.alive && aText.split(',')[5] !== 'idle') {
           tally.acted++;
           bump(tally.actedByKit, c.championId);
           if (a.buttons !== 0) bump(tally.presses, c.championId);
@@ -382,6 +385,9 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
       }
     }
     tally.ticks++;
+    if (world.match?.phase === 'round' && world.match.orb?.taken === false && world.match.phaseTicks >= 1200) {
+      tally.orbTicks++;
+    }
     world.champions.forEach((c, i) => {
       inputs[i] = (drivers[i] as Bot).think(world);
     });
@@ -393,7 +399,7 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
 
 describe('a bot reads only what its record marks (metamorphic)', () => {
   // Nine kits, both modes: the kit of index i leads team A and meets other kits on each arena in
-  // turn, 1700 ticks, which reaches the orb (tick 1200 of a round) in the matches that last.
+  // turn, 1450 ticks, which reaches the orb (tick 1200 of a round, tick 1380 of the match) in the matches that last.
   const cases = KIT_IDS.flatMap((kit, i) =>
     ([2, 3] as const).map((size) => ({ kit, i, size, arena: ARENAS[(i + size) % ARENAS.length] as ArenaDef })),
   );
@@ -402,7 +408,7 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
     it(`gives the same output when every unseen enemy is replaced by random values: ${mode} record, every kit, both modes`, { timeout: 180_000 }, () => {
       const total = createTally();
       for (const { kit, i, size, arena } of cases) {
-        const tally = playTwins(withOrb(configFor(i, size), arena), arena, 11 + i * 2 + size, 1700, mode);
+        const tally = playTwins(withOrb(configFor(i, size), arena), arena, 11 + i * 2 + size, 1450, mode);
         expect(tally.mismatches, `${kit} ${size}v${size} on ${arena.id}`).toEqual([]);
         total.ticks += tally.ticks;
         total.scrambled += tally.scrambled;
@@ -411,6 +417,7 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         total.hiddenAreas += tally.hiddenAreas;
         total.acted += tally.acted;
         total.mixed += tally.mixed;
+        total.orbTicks += tally.orbTicks;
         for (const [k, n] of tally.presses) total.presses.set(k, (total.presses.get(k) ?? 0) + n);
         for (const [k, n] of tally.actedByKit) total.actedByKit.set(k, (total.actedByKit.get(k) ?? 0) + n);
       }
@@ -422,6 +429,7 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
       expect(total.hiddenChampions).toBeGreaterThan(1000);
       expect(total.hiddenProjectiles).toBeGreaterThan(1000);
       expect(total.hiddenAreas).toBeGreaterThan(100);
+      expect(total.orbTicks, 'ticks with the orb up').toBeGreaterThan(500);
       expect(total.mixed, 'acting thinks with an unseen enemy alive').toBeGreaterThan(500);
       for (const kit of KIT_IDS) {
         expect(total.actedByKit.get(kit) ?? 0, `${kit} acted`).toBeGreaterThan(200);
