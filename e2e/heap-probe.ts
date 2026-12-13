@@ -282,13 +282,15 @@ export function pickAsserted(windows: readonly Allocations[]): Allocations {
 }
 
 /**
- * The window whose figure the sandbox asserts: the second-lowest by counted bytes of windows 1 and
- * up. Window 0 is left out, since it holds the volley's first-frame acquire, and of the others one
- * or two spiked windows do not move the figure, while a regression, which raises every window,
- * does (#378; see COMBAT_ALLOCATION_LIMIT_BYTES). The live probe keeps `pickAsserted`.
+ * The window whose figure the sandbox asserts: the second-lowest by counted bytes of windows 1 to
+ * 4, so of exactly five windows (the 580 B limit was derived for that statistic only, and fewer or
+ * more windows would read another one). Window 0 is left out, since it holds the volley's
+ * first-frame acquire, and of the others one or two spiked windows do not move the figure, while a
+ * regression, which raises every window, does (#378; see COMBAT_ALLOCATION_LIMIT_BYTES). The live
+ * probe keeps `pickAsserted`.
  */
 export function pickSteadyLow(windows: readonly Allocations[]): Allocations {
-  if (windows.length < 4) throw new Error(`the steady pick needs at least 4 windows, got ${windows.length}`);
+  if (windows.length !== 5) throw new Error(`the steady pick needs exactly 5 windows, got ${windows.length}`);
   const sorted = windows.slice(1).sort((a, b) => a.combat - b.combat);
   return sorted[1] as Allocations;
 }
