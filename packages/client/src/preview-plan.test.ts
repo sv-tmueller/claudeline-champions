@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, hasLineOfSight, parseArenaDef } from '@claudeline/sim';
-import type { AbilitySpec, KitDef, TeamId } from '@claudeline/sim';
+import { SLOTS, createMatch, hasLineOfSight, parseArenaDef } from '@claudeline/sim';
+import type { AbilitySpec, KitDef, Slot, TeamId } from '@claudeline/sim';
 import arena01Json from '../../../data/arenas/arena01.json';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import durnhalJson from '../../../data/kits/durnhal.json';
@@ -11,7 +11,9 @@ import quillonJson from '../../../data/kits/quillon.json';
 import skerrowJson from '../../../data/kits/skerrow.json';
 import wrennaJson from '../../../data/kits/wrenna.json';
 import ysmeerJson from '../../../data/kits/ysmeer.json';
-import { createPlacement, placePlan, planAbility } from './preview-plan';
+import { abilityStats } from './ability-stats';
+import type { AbilityStatRow } from './ability-stats';
+import { createPlacement, placePlan, planAbility, planKit } from './preview-plan';
 import type { BlockTest, PlacedShape, PreviewPlan, PreviewShape } from './preview-plan';
 
 // The numbers below are read off the kit files by hand on purpose (speed times lifetime over the
@@ -405,4 +407,151 @@ describe('placePlan, the placement', () => {
     first.forEach((record, i) => expect(out.shapes[i]).toBe(record));
     expect(out.count).toBe(2);
   });
+});
+
+const KITS: readonly KitDef[] = [HARGRIM, QUILLON, LUMETH, SKERROW, ONDREL, BRIMWICK, DURNHAL, WRENNA, YSMEER];
+
+/** Every slot and every EX variant of a kit, with the ability it casts. */
+function abilitiesOf(kit: KitDef): { slot: Slot; ex: boolean; spec: AbilitySpec }[] {
+  const list: { slot: Slot; ex: boolean; spec: AbilitySpec }[] = [];
+  for (const slot of SLOTS) {
+    list.push({ slot, ex: false, spec: kit.slots[slot] });
+    const ex = kit.slots[slot].ex;
+    if (ex !== undefined) list.push({ slot, ex: true, spec: ex });
+  }
+  return list;
+}
+
+describe('planKit', () => {
+  it('makes a plan for each of the 7 slots and each of the 2 EX variants of every kit, 81 in all', () => {
+    let total = 0;
+    for (const kit of KITS) {
+      const plans = planKit(kit);
+      expect(plans.all).toHaveLength(9);
+      for (const slot of SLOTS) {
+        expect(plans.base[slot]).toMatchObject({ slot, ex: false, slotIndex: SLOTS.indexOf(slot) });
+        expect(plans.ex[slot] !== undefined).toBe(kit.ex.includes(slot));
+        if (kit.ex.includes(slot)) expect(plans.ex[slot]).toMatchObject({ slot, ex: true });
+      }
+      total += plans.all.length;
+    }
+    expect(total).toBe(81);
+  });
+
+  it('puts the energy cost on the EX variants (25) and the ultimate (100) and nothing on the rest', () => {
+    const plans = planKit(HARGRIM);
+    expect(plans.base.F.cost).toBe(100);
+    expect(plans.base.M1.cost).toBe(0);
+    expect(plans.ex.M2?.cost).toBe(25);
+    expect(plans.ex.SPACE?.cost).toBe(25);
+  });
+
+  it('marks the plans that hold a top-level dash, so a rooted champion is not ready for them', () => {
+    const plans = planKit(HARGRIM);
+    expect(plans.base.SPACE.holdsDash).toBe(true);
+    expect(plans.ex.SPACE?.holdsDash).toBe(true);
+    expect(plans.base.F.holdsDash).toBe(true);
+    expect(plans.base.M1.holdsDash).toBe(false);
+    expect(planKit(SKERROW).base.SPACE.holdsDash).toBe(true);
+    expect(planKit(QUILLON).base.SPACE.holdsDash).toBe(false);
+  });
+
+  it('counts the shapes of the 81 abilities as the spec does: 3 with none, 68 with one, 10 with two', () => {
+    const counts = new Map<number, number>();
+    for (const kit of KITS) {
+      for (const plan of planKit(kit).all) {
+        const effects = plan.shapes.filter((shape) => shape.kind !== 'self').length;
+        // A plan with no effect shape holds the self ring and nothing else.
+        if (effects === 0) expect(plan.shapes.map((shape) => shape.kind)).toEqual(['self']);
+        counts.set(effects, (counts.get(effects) ?? 0) + 1);
+      }
+    }
+    expect(Object.fromEntries(counts)).toEqual({ 0: 3, 1: 68, 2: 10 });
+  });
+
+  it('has no ability with more than four shapes of one kind, the size of a pool of the views', () => {
+    for (const kit of KITS) {
+      for (const plan of planKit(kit).all) {
+        const perKind = new Map<string, number>();
+        for (const shape of plan.shapes) perKind.set(shape.kind, (perKind.get(shape.kind) ?? 0) + 1);
+        for (const [kind, n] of perKind) expect(n, `${kit.id} ${plan.slot} ${kind}`).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+
+  it('reports the most shapes of any plan, which sizes a placement', () => {
+    for (const kit of KITS) {
+      const plans = planKit(kit);
+      expect(plans.maxShapes).toBe(Math.max(...plans.all.map((plan) => plan.shapes.length)));
+    }
+  });
+});
+
+// Must not break: a number on the floor equals the number in the panel. Each stat row of an ability that
+// names a length or a radius is matched with the shape that draws it, as the multiset of its values.
+
+/** The `num` of ability-stats.ts: at most two decimals, no trailing zeros. */
+function num(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+function rowValues(rows: AbilityStatRow[], matches: (label: string) => boolean): string[] {
+  return rows.filter((row) => matches(row.label)).map((row) => row.value).sort();
+}
+
+function ofKind(plan: PreviewPlan, ...kinds: string[]): PreviewShape[] {
+  return plan.shapes.filter((shape) => kinds.includes(shape.kind));
+}
+
+describe('the numbers of the preview against the stat rows of ability-stats.ts', () => {
+  for (const kit of KITS) {
+    for (const { slot, ex, spec } of abilitiesOf(kit)) {
+      it(`${kit.id} ${slot}${ex ? ' EX' : ''}: every length and radius on the floor is a row of the panel`, () => {
+        const plan = planAbility(slot, ex, spec);
+        const rows = abilityStats(kit, slot, ex);
+        const sorted = (values: string[]): string[] => [...values].sort();
+
+        // A projectile's Range is its lane's length and a melee arc's Range its wedge's radius.
+        expect(rowValues(rows, (l) => l.toLowerCase().endsWith('range'))).toEqual(
+          sorted([
+            ...ofKind(plan, 'lane').map((shape) => `${num(shape.reachMeters)} m`),
+            ...ofKind(plan, 'wedge').map((shape) => `${num(shape.radius)} m`),
+          ]),
+        );
+        // Radius is half a lane's width, an area's radius and an end area's radius.
+        expect(rowValues(rows, (l) => l.toLowerCase().endsWith('radius'))).toEqual(
+          sorted([
+            ...ofKind(plan, 'lane').map((shape) => `${num(shape.width / 2)} m`),
+            ...ofKind(plan, 'area', 'endArea').map((shape) => `${num(shape.radius)} m`),
+          ]),
+        );
+        // The arc in degrees, the full angle: -1 is 360.
+        expect(rowValues(rows, (l) => l.toLowerCase().endsWith('arc'))).toEqual(
+          sorted(ofKind(plan, 'wedge').map((shape) => `${num((2 * shape.halfAngle * 180) / Math.PI)} degrees`)),
+        );
+        // Where an area is centred.
+        expect(rowValues(rows, (l) => l.toLowerCase().endsWith('centre'))).toEqual(
+          sorted(
+            ofKind(plan, 'area').map((shape) => {
+              if (shape.reach === 'none') return 'around caster';
+              if (shape.reach === 'fixed') return `${num(shape.reachMeters)} m ahead`;
+              return `at the aim, up to ${num(shape.reachMeters)} m`;
+            }),
+          ),
+        );
+        // A dash's distance, before its duration.
+        expect(rowValues(rows, (l) => l.toLowerCase().endsWith('dash')).map((value) => value.split(' in ')[0])).toEqual(
+          sorted(ofKind(plan, 'dash').map((shape) => `${num(shape.reachMeters)} m`)),
+        );
+        // A teleport's range, and whether it goes up to it.
+        expect(rowValues(rows, (l) => l.toLowerCase().endsWith('teleport'))).toEqual(
+          sorted(
+            ofKind(plan, 'teleport').map(
+              (shape) => `${shape.reach === 'aim' ? 'up to ' : ''}${num(shape.reachMeters)} m toward the aim`,
+            ),
+          ),
+        );
+      });
+    }
+  }
 });

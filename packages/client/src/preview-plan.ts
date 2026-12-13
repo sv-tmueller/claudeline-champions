@@ -1,5 +1,5 @@
 import { CHAMPION_RADIUS, EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST } from '@claudeline/sim';
-import type { AbilityEffect, AbilitySpec, Point, Slot, TeamId } from '@claudeline/sim';
+import type { AbilityEffect, AbilitySpec, KitDef, Point, Slot, TeamId } from '@claudeline/sim';
 
 // The aim and range preview, part one (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
 // sections 5 and 8, row V1): what an ability will make on the floor, as plain records built once from
@@ -363,4 +363,38 @@ export function placePlan(
     count++;
   }
   out.count = count;
+}
+
+/** The plans of a kit: one for each slot and one for each of its two EX variants. */
+export interface PreviewPlans {
+  base: Record<Slot, PreviewPlan>;
+  /** Only the kit's two EX slots have an entry. */
+  ex: Partial<Record<Slot, PreviewPlan>>;
+  /** The nine plans, in the order of `SLOTS` with each EX variant after its slot. */
+  all: readonly PreviewPlan[];
+  /** The most shapes any plan holds: the capacity a `Placement` needs. */
+  maxShapes: number;
+}
+
+/**
+ * Builds the plans of a kit, once when the match starts, for the local champion's kit only. A frame
+ * picks a plan and places it; it reads no kit and builds no record.
+ */
+export function planKit(kit: KitDef): PreviewPlans {
+  const base = {} as Record<Slot, PreviewPlan>;
+  const ex: Partial<Record<Slot, PreviewPlan>> = {};
+  const all: PreviewPlan[] = [];
+  let maxShapes = 0;
+  for (const slot of SLOTS) {
+    const spec = kit.slots[slot];
+    base[slot] = planAbility(slot, false, spec);
+    all.push(base[slot]);
+    if (spec.ex !== undefined) {
+      const variant = planAbility(slot, true, spec.ex);
+      ex[slot] = variant;
+      all.push(variant);
+    }
+  }
+  for (const plan of all) maxShapes = Math.max(maxShapes, plan.shapes.length);
+  return { base, ex, all, maxShapes };
 }
