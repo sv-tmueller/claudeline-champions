@@ -91,8 +91,10 @@ These are the facts the options rest on.
   the entity views; `draw` places every champion, projectile, area and health
   bar. The local player is champion 0 on team A (`HUMAN_ID` in `main.ts`, and
   section 9 of the online design lists it as an assumption to remove).
-- The camera is fixed and frames the arena (`fitCamera` in
-  `packages/client/src/camera.ts`).
+- The camera follows the local champion's drawn position and zooms, and at zoom 1
+  or while she is dead it frames the whole arena (`followCamera` and `fitCamera` in
+  `packages/client/src/camera.ts`; #336, merged as `ae72bb9`; `docs/architecture/client.md`,
+  Camera).
 - Online, `Room.snapshots` writes the whole state once and splices it into each
   client's envelope (`packages/server/src/room.ts`, `packages/protocol/src/codec.ts`,
   `snapshotStateJson` and `encodeSnapshot`). `PROTOCOL_VERSION` is 1
@@ -157,7 +159,7 @@ list of fields.
 |-------|----------------|--------|
 | Public | Always, to both teams | `roundStarted`, `suddenDeathStarted`, `roundEnded`, `matchEnded`, `orbSpawn`, `death`, `orbTaken` (the `amount` and `energy` of an enemy taker are zeroed) |
 | By champion | The champion the event is about is an ally, or is seen at the end of the step. That champion is the `targetId` of `damage`, `heal`, `statusApplied`, `statusExpired` and `shieldAbsorbed`, and the `championId` of the others | `damage`, `heal`, `statusApplied`, `statusExpired`, `shieldAbsorbed`, `castStarted`, `castFired`, `castInterrupted`, and `energyGained` (the caster must be an ally: nothing in the client reads an enemy's energy, or `energyGained` at all; its `targetId` is set to -1 when that champion is an unseen enemy) |
-| By place | The point of the event is seen, or its owner or target is an ally | `projectileSpawned`, `projectileHit`, `projectileExpired`, `areaSpawned`, `areaTick`, `areaExpired`, `meleeArc`, `teleport`, `dashStarted`, `dashEnded` (a `targetIds` list is cut to the delivered champions, and the `targetId` of a `projectileHit` is set to -1 when that champion is an unseen enemy: `feedback.ts` `hit` already reads an unknown champion as a yellow ring) |
+| By place | The point of the event is seen, or its owner or target is an ally | `projectileSpawned`, `projectileHit`, `projectileExpired`, `areaSpawned`, `areaTick`, `areaExpired`, `meleeArc`, `teleport`, `dashStarted`, `dashEnded` (a `targetIds` list is cut to the delivered champions, and the `targetId` of a `projectileHit` is set to -1 when that champion is an unseen enemy: `feedback.ts` `hit` already reads an unknown champion as a yellow ring; the `x` and `y` of a `meleeArc` are zeroed when its owner is an unseen enemy: an arc ignores obstacles, so an unseen enemy can hit an ally through a wall, and the event carries the caster's exact point, `packages/sim/src/melee.ts`) |
 
 What is still revealed, accepted. The kill feed gives the killer of a death and
 the taker of an orb pickup (`kill-feed.ts`), so an unseen enemy's identity but not
@@ -167,7 +169,11 @@ champion (`scoreboard.ts`), counts from the death events. The sounds give a
 death, a round start, a round end and the orb warning to everyone, and they do
 not pan, so they carry no place. `damage` carries the `sourceId` of an unseen
 enemy that hit you, and a `projectileHit` on an ally carries its `ownerId` (both
-an identity). `state.nextEntityId` counts the projectiles and
+an identity). A `meleeArc` of an unseen enemy that hits an ally is delivered,
+because its target is an ally, with its point zeroed:
+the arc's direction, radius and half-angle stay, so the team learns that the
+enemy swung from within the kit's reach of its ally, which the `damage` already
+says, and not where the enemy stood. `state.nextEntityId` counts the projectiles and
 casts of both teams (enemy activity as a number). A seen enemy's whole record,
 cooldowns and energy included, is sent (decision 3 weighs stripping it). An
 ally's bolt that hits an unseen enemy delivers a `projectileHit` (its owner is an
@@ -197,9 +203,13 @@ An illustration; the package picks the names.
   calls, and that F4's floor refresh calls, is not the sim's `hasLineOfSight`:
   that function allocates about 128 B a call on arena01 (`packages/bots/src/sight.ts`,
   the comment on `lineOfSight`), so nine champion pairs a tick, a team of three
-  against three, would write about 1.2 KB in one tick, more than the 600 B and 780 B
-  that a whole probe window may, and a floor refresh, 2400 cells against up to three
-  allies, would write up to 7200 calls times 128 B, about 0.9 MB. It is a port
+  against three, would write about 1.2 KB in one tick, and a floor refresh, 2400
+  cells against up to three allies, would write up to 7200 calls times 128 B, about
+  0.9 MB. The probe's limits would not catch it: the 600 B and 780 B cover
+  `COMBAT_CODE`, the client's files, and `summarise` files the sim's bytes under
+  `sim/`, outside the limit (`e2e/heap-probe.ts`). F1's own allocation test, the one
+  the bots' `sight.ts` has, is what keeps `vision.ts` at 0 B, and the 0.9 MB a refresh
+  is the reason for the port. It is a port
   of it into `vision.ts`: the circle sweep and the slab test with a radius of 0,
   over the arena's blockers as numbers in a typed array, the same operations in
   the same order, as the bots' copy does (`lineOfSight`, `packages/bots/src/sight.ts`).
@@ -366,15 +376,17 @@ full vision, whichever of F5 and F6 are in.
 ## 8. Decision 5: how it is drawn, and its cost with a following camera
 
 The camera of [#336](https://github.com/sv-tmueller/claudeline-champions/issues/336)
-is the approved design, in review as PR #360 and not on main yet. Per the issue:
-the camera follows the local champion's drawn position, the wheel zooms from 12 m
-away at zoom 0 to today's whole-arena view at zoom 1, a match starts at zoom 0.4
-(about 25 m of ground across at 16:9), the camera moves before the aim is
-sampled in a frame, and the view is the whole arena while the local champion is
-dead. Its follow update allocates nothing per frame, and PR #360 reports
-`main.ts:frameMany` at 312 to 528 B in the probe windows of `e2e/combat.spec.ts`
-against the limit the spec keeps. Today `packages/client/src/camera.ts` frames
-the whole arena (`fitCamera`) and nothing follows.
+is the approved design, and it is on main (PR #360, merged as `ae72bb9`; the
+settings' default zoom is #344). As built: the camera follows the local
+champion's drawn position, the wheel and the zoom keys zoom from 12 m away at zoom
+0 to the whole-arena view at zoom 1, a match starts at zoom 0.4 until the player
+stores another default zoom (about 25 m of ground across at 16:9), the camera
+moves before the aim is sampled in a frame, and the view is the whole arena while
+the local champion is dead. Its follow update (`followCamera`) allocates nothing
+per frame, and PR #360 reported `main.ts:frameMany` at 312 to 528 B in the probe
+windows of `e2e/combat.spec.ts` against the limit the spec keeps.
+`packages/client/src/camera.ts` still has `fitCamera`, which is the whole-arena
+view at zoom 1.
 
 What the camera changes for fog is small, and it is listed so no one has to
 guess:
@@ -423,7 +435,11 @@ count what is delivered and drawn, in its measured windows (:312, :313). The
 rule is that a spec that reads an enemy's hook runs with a dev address
 `fog=off`, as #336 gives the pixel-mapping specs `zoom=1`. So both probe specs
 run with `fog=off` too, which keeps their assertions as they are, and then
-neither runs the fog's frame path. F3 therefore adds a fog-on scene to the
+neither runs the fog's frame path. `fog=off` also gives the bot driver no sight
+record (F9): the local bots keep full vision under it, so `live-probe.spec.ts`
+plays the match it plays today, its windows stand, and its 18 000 B bots limit
+(`LIVE_BOTS_LIMIT_BYTES` in `e2e/heap-probe.ts`), which was set on full-vision
+bots, stands with them. F3 therefore adds a fog-on scene to the
 probe, in `e2e/fog.spec.ts`: the sandbox or the live scene, as F3 picks, with the
 machinery of `e2e/heap-probe.ts` that the two probe specs share, the median of
 five windows held to the limit of that scene, and no assertion on an enemy's
@@ -451,7 +467,8 @@ more than 0.5 m clear of every obstacle, blocking or low: the distance from the
 point to the edge of the circle or rectangle is above 0.5 m. A point at exactly
 0.5 m is out, and the grid puts one beside every obstacle with an edge on a whole
 metre; with "at least 0.5 m" the counts would be 532, 540 and 532, and the
-figures below would move by up to 1.5 points. That leaves 524, 500 and 488 points on
+figures below would move by up to 1.8 points (the mean share seen within 14 m on
+arena02 goes from 38.7 to 40.5 percent). That leaves 524, 500 and 488 points on
 the three arenas, and every unordered pair of them is tested.
 
 Share of pairs with no line of sight, by the distance between the two:
@@ -557,7 +574,7 @@ nothing is contradicted silently. A dash means unchanged.
 | 8 Snapshots | - | "Content" (the client no longer rebuilds the server's `GameState` or its checksum: it rebuilds the redacted one), "Off cadence", "Events" (filtered), "Cost" (the state is serialized once per team), "Backpressure" and the measured sizes (measured again) | as 3B, sizes grow | - |
 | 9 Client rendering | A visibility pass in the client's draw and its sound routing; the "No prediction" bullet is untouched | The buffer and the interpolation read `hidden`; an entity that enters or leaves sight between snapshot A and B follows the existing rule "an entity only in B gets a slot where B has it and does not move in between", with the ghost marker of decision 2; the assumptions list gains "fog uses the local team of `matchStart.you`". The "No prediction" bullet is untouched, but P6a and P6b (prediction, section 13) must step with the `hidden` champions removed or dead, because a redacted enemy is an alive body at the origin (section 6.1) | as 3B | - |
 | 10 Reconnect | - | "In a match": the snapshot sent at once and the batch of the tick just stepped are redacted for the returning seat's team; the ghost memory of the client starts empty | as 3B | The bot that takes a seat after the grace period gets the team's sight |
-| 11 Security baseline, first bullet ("no hidden information to leak, because the game has none and the bots read the full state too") | The sentence becomes false: it must say that fog is cosmetic online and a wallhack is possible | The sentence becomes: the server withholds what a team cannot see; the residue is listed in decision 2 (`damage.sourceId`, `nextEntityId`, a seen enemy's whole record, the contact point of an ally's bolt that hits an unseen enemy) | as 3B | "and the bots read the full state too" is dropped |
+| 11 Security baseline, first bullet ("no hidden information to leak, because the game has none and the bots read the full state too") | The sentence becomes false: it must say that fog is cosmetic online and a wallhack is possible | The sentence becomes: the server withholds what a team cannot see; the residue is listed in decision 2 (`damage.sourceId`, `nextEntityId`, a seen enemy's whole record, the contact point of an ally's bolt that hits an unseen enemy, and the direction and reach of a melee swing from an unseen enemy that hit an ally, whose point is zeroed) | as 3B | "and the bots read the full state too" is dropped |
 | 12 Test strategy | - | The protocol round trip and the headless test: the checksum rebuilt by the client equals the checksum of the redacted state; new rows: no hidden entity in a redacted snapshot, and the filter of each event class | as 3B | The bots' metamorphic test (decision 4) |
 | 13 The package map | - | New rows F7 and F8 of this design's section 12; P6a and P6b gain the rule of row 9; P7 sends a difference between two redacted states of one team, and takes the next version after F7's, or F7 takes the next after P7's | as 3B | - |
 
@@ -593,14 +610,14 @@ merged this design, as the non-goals say.
 | # | Package | Size | Blocked by |
 |---|---------|------|------------|
 | F1 | `sim`: `vision.ts`, an allocation-free `teamSight` over champions, projectiles and areas, with its own allocation-free port of the line-of-sight test (section 6.1) exported for F4, off outside the `round` phase and in free play, unit tests (the port gives the answer of `hasLineOfSight` on random segments and on every arena's grid, symmetry, the dead give no sight, the phase gating, the allocation test the bots' `sight.ts` has), `rules.md` vision subsection, `simulation.md` | M | this spec |
-| F2 | `sim`: `redactFor` for the state and the three classes of events, `hidden`, tests including a fuzz that no hidden champion's position, health or energy survives, and the check that `step` and every committed checksum are unchanged | M | F1 |
-| F3 | `client`, local path: the per-tick sight in `stepSim`, hidden enemy views, bars, projectiles, areas, impact rings and flashes, the sound gating, the debug overlay rule of decision 7, the `fog=off` address parameter and the hooks the e2e needs, the probe's `COMBAT_CODE` entry, `e2e/fog.spec.ts` with `fog.png` and its fog-on probe scene (section 8), `client.md`, `rules.md` sections 7 and 8, spec section 5 amendment, the screenshot list of `CLAUDE.md` | M | F1, F2, and #336 for the dead view |
+| F2 | `sim`: `redactFor` for the state and the three classes of events, including the zeroed point of a `meleeArc` whose owner is an unseen enemy, `hidden`, tests including a fuzz that no hidden champion's position, health or energy survives and a test that no `meleeArc` of an unseen owner carries its point, and the check that `step` and every committed checksum are unchanged | M | F1 |
+| F3 | `client`, local path: the per-tick sight in `stepSim`, hidden enemy views, bars, projectiles, areas, impact rings and flashes, the sound gating, the debug overlay rule of decision 7, the `fog=off` address parameter and the hooks the e2e needs, the probe's `COMBAT_CODE` entry, `e2e/fog.spec.ts` with `fog.png` and its fog-on probe scene (section 8), `client.md`, `rules.md` sections 7 and 8, spec section 5 amendment, the screenshot list of `CLAUDE.md` | M | F1, F2 (#336 for the dead view is on main) |
 | F4 | `client`: the ghost marker of decision 2, and the unseen-floor overlay (the 60 by 40 texture, 20 Hz), their coverage in the fog-on probe scene and a screenshot per arena | M | F3 |
 | F5 | `bots`: `think(state, sight?)`, the memory of 5 s and the search, the metamorphic test, the heap check, `bots.md`, spec section 6 amendment | M | F1 |
 | F6 | `balance`: the harness plays the bots with their team's sight, `--vision full`, the regenerated block, the reading of it against the block of `b6978fa`, `balance.md` sections 1, 3, 4 and 7, CLAUDE.md's `npm run balance` entry | M | F5 (and about 125 minutes of local play, or the manual workflow's two jobs, 98 minutes on the runner) |
 | F7 | `protocol` and `server`: `hidden` in `SnapshotState`, `PROTOCOL_VERSION` raised by one (2, or 3 after P7), a snapshot per team, filtered batches, the bots given their sight, the redacted-checksum test, sizes and tick cost measured again, the amendment lines of section 11 | M | F2, F5 for the bots, P2 (built) |
 | F8 | `client`, online path: the buffer and interpolation read `hidden` and the ghost memory, the online draw shares F3's code | M | F7, F3 and P4b of the online design (not built) |
-| F9 | `client`, the local game's bots: `stepSim` fills a `teamSight` record for each team that has a bot, `bot-driver.ts` passes each bot the record of its champion's team (`think(state, inputs, sights)`, the old call keeps full vision), a unit test that a bot of the driver ignores an unseen enemy, the heap probe still at its limits (`bot-driver.ts` is in `COMBAT_CODE`), `client.md` | S | F3 (the record in `stepSim`) and F5 (`think(state, sight?)`) |
+| F9 | `client`, the local game's bots: `stepSim` fills a `teamSight` record for each team that has a bot, `bot-driver.ts` passes each bot the record of its champion's team (`think(state, inputs, sights)`, the old call keeps full vision), `fog=off` gives the driver no sight record, so the local bots keep full vision under it and the live probe's match and limits stand (section 8), a unit test that a bot of the driver ignores an unseen enemy, the heap probe still at its limits (`bot-driver.ts` is in `COMBAT_CODE`; the driver's sight path runs only in F3's fog-on scene, since the two probe specs run with `fog=off`), `client.md` | S | F3 (the record in `stepSim`) and F5 (`think(state, sight?)`) |
 
 Order: F1, then F2, then F3, F4, F5 and F7 in parallel, then F6 after F5, F8
 after F7 and P4b, and F9 after F3 and F5. Until F9 lands, the bots of a local game
