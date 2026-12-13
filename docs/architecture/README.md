@@ -212,9 +212,10 @@ Batch decisions that shaped the structure (none of them is a new ADR):
   Recorded in [ADR-003](decisions/ADR-003-typed-ability-modules.md) and
   [Simulation](simulation.md#kit-contract-and-registration).
 - The heap probe runs through the dev-only counted frame hook on two scenes,
-  asserting the median of five windows: 600 B for the sandbox and 780 B for the
-  live match, both by the limit rule (about 100 B above the largest clean
-  median, below the smallest mutation the scene gates), and 18 000 B for the
+  asserting the second-lowest of windows 1 to 4 in the sandbox (580 B since
+  #378) and the median of five windows in the live match (780 B), both by the
+  limit rule (about 100 B above the largest clean value, below the smallest
+  mutation the scene gates), and 18 000 B for the
   bots' bytes in the live match (50 percent above the largest clean median):
   [batch #53 decision 9](https://github.com/sv-tmueller/claudeline-champions/issues/53#issuecomment-5996986020),
   [batch #53 decision 18](https://github.com/sv-tmueller/claudeline-champions/issues/53#issuecomment-5998600236),

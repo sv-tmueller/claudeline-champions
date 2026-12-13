@@ -47,40 +47,59 @@ const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // 66f4828). The sanity floor below leaves them out, so it does not depend on
 // them.
 const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
-// The sandbox's limit, 600 B, on the median of five measured windows. In a warm
-// steady state every counted function reads 0 B but the hook's frameMany, which reads
-// 300 to 588 B per window (9 to 18 B per frame, one boxed number per frame, whatever
-// its argument: it stayed with the timestamp as an argument, as an integer, in a field
-// of the loop clock and with no argument at all) and counts the bytes of the callees
-// inlined into it. The largest clean median of five is 504 B, from the 24 runner
-// attempts of the isolation of #77 (run 37434090996, before the fixes of #87 and #89)
-// and, with the fixes in, once locally on b7df9fb (2 attempts: 336 and 504 B). The other
-// figures with the fixes in: at most 456 B over 15 local attempts at limit 1 B on
-// 1670d1b (5 batches of 3 repeats, none blind: see testing.md), at most 480 B over the
-// tester's 3 local attempts on 3def3bc (360, 480 and 480 B), and at most 456 B over the
-// 6 runner attempts on 3def3bc (384, 360, 432, 432, 456 and 408 B, run 37456539110).
-// The limit is 96 B above 504 B (about 100 B, to a round 600 B) and 292 B under the
-// smallest mutation (892 B). It was 640 B, 136 B above the largest figure, which is
-// outside the margins the rule has accepted (96 to 120 B).
-// Rechecked against 600 B: the eight per-call mutations below all failed 3 of 3 on the
-// sandbox (medians 940 to 3132 B).
-// The worst window is not a stable figure: window 0 holds the first frame's acquire of
-// the volley's 8 views and reads 744 to 1032 B counted in the 15 local attempts (636 to
-// 1068 B over the 59 earlier ones, 24 runner and 35 local; 792 to 1092 B in the 6 runner
-// attempts on 3def3bc), and a one-off spike lands in one window of some attempts (1224 to
-// 2140 B).
-// Each of these fails the limit alone, as the median of the windows per attempt over 3
-// attempts, on 1670d1b plus the line of testing.md: an escaping array in frame (1600 to
-// 1728 B), a template string written to data-p0x on every writeHooks call (2844 to
-// 3068 B), a closure made per call in routeEvents (1884 to 2020 B), an escaping object
-// in the entity views' draw (3024 to 3144 B), a fresh literal from toPlayerInput (2016
-// to 2088 B), a template string per Hud.update call (1612 to 1776 B), an escaping array
-// per BotDriver.think call (1320 to 1996 B) and a template string per
-// ResultScreen.update call (892 to 944 B). The per-change writes of the human's
-// position and facing (336 to 408 B) and the canvas rect asked from the DOM on every
-// sampleAim call (336 to 504 B) are the live scene's (see LIVE_ALLOCATION_LIMIT_BYTES):
-// the sandbox's pointer never moves, so here they pass. See testing.md.
-export const COMBAT_ALLOCATION_LIMIT_BYTES = 600;
+// The sandbox's limit, 580 B, on the second-lowest of the counted bytes of windows 1 to 4
+// (`pickSteadyLow`). Window 0 is left out, since it always holds the first frame's acquire of
+// the volley's 8 views (720 to 1176 B counted in the 15 local attempts of #378, and as much on
+// the runner), and a compile, an install or a collection lands as a one-off in one window or
+// two (9540 B in `hud.ts:updateRing`, 16 756 B on the runner, 4824 B in `entity-views.ts:find`
+// on the failed attempt). Of the other four the second-lowest decides, so one or two spiked
+// windows do not move it and three high windows fail it, while a mutation raises every window.
+// In a warm steady state every counted function reads 0 B but the hook's frameMany, which reads
+// 252 to 552 B per window (9 to 18 B per frame, one boxed number per frame, whatever its
+// argument: it stayed with the timestamp as an argument, as an integer, in a field of the loop
+// clock and with no argument at all) and counts the bytes of the callees inlined into it.
+// The statistic was the median of five, with a limit of 600 B, until #378: a CI attempt read
+// 712 B (run 48995896254, windows 1004, 360, 4824, 384 and 712 B: window 0 and one more window
+// high, so the median is the largest of the other three, here one `hud.ts:updateShield` of 208 B
+// in window 4 above a `frameMany` of 504 B), and no limit of the median fit the limit rule.
+// Read at 1 B with `expect.soft` (15 local attempts in 5 batches of 3 repeats on af330db, none
+// blind) and on the runner attempts of the temporary workflow runs 49081646398 and
+// 49082182101. The largest clean value of the statistic, per source:
+// - 480 B over the 24 plain runner attempts (windows 1008, 480, 16 756, 504 and 384 B; its
+//   median of five was 504 B),
+// - 456 B over the 45 runner attempts with V8's `--trace-deopt --trace-opt`,
+// - 432 B over the 10 earlier CI attempts of the PR's table (312 to 432 B),
+// - 408 B over the 15 local attempts (288 to 408 B; the median of five read 336 to 480 B),
+// - 384 B on the failed attempt (1004, 360, 4824, 384 and 712 B).
+// The limit is 100 B above the largest, 480 B. (500 B is 20 B above a runner value, so it was
+// not used.) The attempts also read `hud.ts:updateShield` at 180 or 208 B in window 4 of 7 of
+// the 51 local attempts (never in windows 0 to 3), which is not steady code (a Maglev install
+// landing in a window), and `hud-tooltip.ts` at 0 B in every window.
+// Eleven mutations are gated, each failing the limit alone as the second-lowest of windows 1 to
+// 4 over 3 local attempts (af330db; the ranges are of the three attempts), the smallest 412 B
+// over the limit: a template string per Hud.update call (992 to 1088 B, the smallest, and the one
+// that failed the real assertion in 3 of 3 attempts, 968 to 1168 B), a template per
+// Scoreboard.update call (1028 to 1056 B), an escaping array per BotDriver.think call (1136 to
+// 1240 B), a closure made per call in routeEvents (1224 to 1364 B), an escaping array in frame
+// (1440 to 1464 B), clip time as an argument of the clip updates (1728 to 1852 B), a fresh
+// literal from toPlayerInput (1968 to 2088 B), a template string written to data-p0x on every
+// writeHooks call (2240 to 2312 B), an escaping object in the entity views' draw (2760 to
+// 2940 B), a binding table built per poseChampion call (3084 to 3228 B) and an escaping object
+// per poseChampion call (3096 to 3364 B).
+// NOT GATED BY ANY PROBE: the template string per ResultScreen.update call. The live probe
+// never gated it (see below), and the sandbox no longer does: it reads 544 to 704 B over 6
+// attempts (672, 704 and 640 B, then 544, 568 and 652 B on the real spec), and at 580 B the real
+// assertion missed it in 2 of 3 attempts. The mutation adds 128 to 448 B a window in
+// `result-screen.ts:update` on a `frameMany` of 192 to 552 B, so it sits 64 B above the largest
+// clean runner value, and no statistic and limit of those windows keeps about 100 B on both
+// sides (the lowest of the four: 464 B against 432 B clean; the mean of the middle two: 622 B
+// against the 548 B of the failed attempt; the median of five: 672 B against its 712 B). It was
+// gated at 892 to 944 B as the median of five against 600 B. A gate of its own is #391.
+// The per-change writes of the human's position and facing (336 to 408 B) and the canvas rect
+// asked from the DOM on every sampleAim call (336 to 504 B) are the live scene's (see
+// LIVE_ALLOCATION_LIMIT_BYTES): the sandbox's pointer never moves, so here they pass.
+// See testing.md.
+export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
 // The live match's limit: 780 B, its own literal, on the median of five measured
 // windows. The measured windows hold the first projectiles and hits of round 3, whose
 // event paths (the view acquire, routeEvents, the impact rings) cost 24 to 330 B in a
@@ -104,11 +123,10 @@ export const COMBAT_ALLOCATION_LIMIT_BYTES = 600;
 // BotDriver.think, 1720 to 1876 B for the array in frame, 1800 to 1988 B for the closure
 // in routeEvents, 2216 to 2320 B for the toPlayerInput literal, 2428 to 2628 B for the
 // p0x template and 3068 to 3348 B for the escaping object in the entity views' draw
-// (which fails on both scenes). One mutation is gated by the sandbox and not by this
-// limit: the template per ResultScreen.update call (836 to 860 B here over 3 attempts,
-// all red, but only 56 B over the limit, and 704 B and 752 B passed under 780 B in
-// the earlier 12, so it is not a live gate; 892 to 944 B against 600 B on the
-// sandbox). See testing.md.
+// (which fails on both scenes). The template per ResultScreen.update call is not a live
+// gate (836 to 860 B here over 3 attempts, all red, but only 56 B over the limit, and
+// 704 B and 752 B passed under 780 B in the earlier 12), and since #378 the sandbox does
+// not gate it either (see COMBAT_ALLOCATION_LIMIT_BYTES; #391). See testing.md.
 export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
@@ -261,6 +279,18 @@ export function pickAsserted(windows: readonly Allocations[]): Allocations {
   if (sorted.length === 0) throw new Error('no windows to pick from');
   if (sorted.length % 2 === 0) throw new Error(`the median needs an odd count of windows, got ${sorted.length}`);
   return sorted[(sorted.length - 1) / 2] as Allocations;
+}
+
+/**
+ * The window whose figure the sandbox asserts: the second-lowest by counted bytes of windows 1 and
+ * up. Window 0 is left out, since it holds the volley's first-frame acquire, and of the others one
+ * or two spiked windows do not move the figure, while a regression, which raises every window,
+ * does (#378; see COMBAT_ALLOCATION_LIMIT_BYTES). The live probe keeps `pickAsserted`.
+ */
+export function pickSteadyLow(windows: readonly Allocations[]): Allocations {
+  if (windows.length < 4) throw new Error(`the steady pick needs at least 4 windows, got ${windows.length}`);
+  const sorted = windows.slice(1).sort((a, b) => a.combat - b.combat);
+  return sorted[1] as Allocations;
 }
 
 /** One line per attempt, so every log shows the figures of all its measured windows. */
