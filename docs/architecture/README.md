@@ -48,7 +48,9 @@ first.
   declare one, and she plays since #281); angles through `dmath.ts`; the sweep's
   heap check in `packages/sim/test/allocation.test.ts`; team sight for fog of war
   (`vision.ts`: `teamSight` and an allocation-free `lineOfSight`, read by no
-  `step`, #382) with its heap check in `packages/sim/test/vision-allocation.test.ts`.
+  `step`, #382) with its heap check in `packages/sim/test/vision-allocation.test.ts`,
+  and what a team may be sent of a state and of its events (`redact.ts`:
+  `redactFor` and `filterEventsFor`, read by no `step`, #396).
 - `bots`: the navigation grid, A-star and the path follower; engage, kite and
   retreat by utility with the finisher and deadlock rules, the deadlock's entry
   test and latched stand reading a `latchReach` profile double (#222); the

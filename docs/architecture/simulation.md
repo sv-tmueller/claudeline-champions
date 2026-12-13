@@ -397,7 +397,8 @@ matter because the arena is convex.
 `docs/superpowers/specs/2026-12-07-fog-of-war-design.md`, section 6.1). `step`
 does not call it, the state has no field for it and the checksum does not cover
 it: a caller asks for the sight of a state it already holds, so every replay
-fixture and committed checksum is unchanged. It exports three names.
+fixture and committed checksum is unchanged. It exports three names. What a team
+may be sent of a state and of its events is the next section.
 
 - `lineOfSight(state, from, to)`: the answer of `hasLineOfSight` from a port
   that allocates nothing. The sim's function allocates about 128 B a call on
@@ -459,6 +460,98 @@ bots' Maglev check, it is red by design on Node 24 and Node 22). There
 `teamSight` of both teams on arena01 and arena03 and the port read 0 B a block
 of a thousand calls, and the control of `hasLineOfSight` reads 276 B a call.
 It is skipped everywhere else, `npm run test` included.
+
+## What a team may be sent
+
+`redact.ts` is the second half of fog of war (design
+`docs/superpowers/specs/2026-12-07-fog-of-war-design.md`, sections 5, 5.1 and
+6.1): it writes a state and a batch of events for one team from the sight of
+`vision.ts`. `step` does not call it and it never changes what it is given, so
+the server may call it twice a snapshot on its one authoritative state, and
+every replay fixture and committed checksum is unchanged. Both functions
+allocate: they run every third tick on the server, not in the client's frame.
+
+- `redactFor(state, team, sight)`: `sight` is what `teamSight(state, team, sight)`
+  wrote for the same state. The result is a copy of the state in which the
+  champions array keeps its length and order, because a champion's id is its
+  index. An unseen enemy (not of `team`, mark not 1; a dead one too) keeps `id`,
+  `team`, `championId`, `alive` and `maxHealth`; its position, velocity, aim,
+  facing, health and energy are 0, `statuses` is empty, `dash` and `cast` are
+  null, `cooldowns` is as long as before and all 0, and `counter` is
+  `{ count: 0, lastHitTick: 0 }` when the kit declares one (the key is absent
+  when it does not). A seen enemy and every ally are whole (design 6.2).
+  `hidden: number[]` holds the ids of the redacted champions in id order. An
+  unseen enemy projectile or area is removed, the arrays stay in id order, and
+  `casts` loses the records of hidden casters. `events` of the copy is
+  `filterEventsFor` of the state's own events, so a hidden champion's step does
+  not reach the client through it. Every other field is copied as it is
+  (`arena` and `kits` are the same objects as the input's, as they never change
+  after the match starts, and a table that `vision.ts` cached for the arena
+  serves the copy). A mark that is not 1, one past the end of the record
+  included, is not seen. With `sight.fog` off (outside the `round` phase, and in
+  free play) nothing is removed and `hidden` is empty.
+- `filterEventsFor(state, team, sight, events)`: the events as `team` may have
+  them, in order. `state` and `sight` are the state after the step that made the
+  events and the sight of it: "seen" means seen at the end of the step. An event
+  it delivers unchanged is the input's own object, an altered one is a copy.
+  With `sight.fog` off every event is delivered whole.
+- `eventClass(type)`: the class of an event type. The rules live in one
+  `Record<SimEvent['type'], Rule>`, so a 27th event type does not compile until
+  it has a class and a rule. The three classes are those of design 5.1:
+  - Public, always delivered: `roundStarted`, `suddenDeathStarted`,
+    `roundEnded`, `matchEnded`, `orbSpawn`, `death` and `orbTaken`, whose `amount`
+    and `energy` are 0 when the taker is an enemy.
+  - By champion, delivered when the champion the event is about is an ally or is
+    seen (the `targetId` of `damage`, `heal`, `statusApplied`, `statusExpired`
+    and `shieldAbsorbed`, the `championId` of `castStarted`, `castFired` and
+    `castInterrupted`). `energyGained` only for an allied caster, with `targetId`
+    -1 when the target is an unseen enemy.
+  - By place, delivered when the point of the event is seen or an owner or a
+    target is an ally: `projectileSpawned`, `projectileHit`, `projectileExpired`,
+    `areaSpawned`, `areaTick`, `areaExpired`, `meleeArc`, `teleport`,
+    `dashStarted` and `dashEnded`. The point is seen when a living champion of
+    `team` has a clear segment to it by `lineOfSight`, F1's rule and not a second
+    one. A `targetIds` list is cut to the champions that are allies or seen; the
+    `targetId` of a `projectileHit` is -1 when that champion is an unseen enemy;
+    the `x` and `y` of a `meleeArc` are 0 when its owner is an unseen enemy (an
+    arc ignores obstacles, so an unseen enemy can hit an ally through a wall, and
+    the event would carry its exact point).
+
+What the design leaves open, and what this module decides:
+
+- An event with two points, `teleport`, is delivered when its champion is an
+  ally or when both points are seen: a blink from a seen point to an unseen one
+  would send the unseen point.
+- `projectileExpired`, `areaTick` and `areaExpired` name no owner, and the step
+  has removed the projectile or the area when they are filtered. The owner is
+  read from the state when the entity is still in it, else from its spawn event
+  in the same batch. When neither says (an area that expires in a later step
+  than it spawned), the owner clause cannot apply: `projectileExpired` is
+  delivered only for a seen point, `areaTick` only when an ally is a target of the
+  tick, and `areaExpired`, which has no point and no target, not at all. Nothing hidden leaks and a
+  team may miss the end of its own area, which no client reads (`feedback.ts`
+  ignores `areaExpired`). A caller that needs the end of an ally's area adds
+  an owner to the events or hands the filter the entities of the step before.
+- `dashStarted` carries a direction and a distance as well as its point: an
+  enemy that starts a dash from a seen point into the fog shows where it is going.
+  The design accepts the point; the rest is the same event.
+
+`checksum` covers `hidden` like any other field and was not changed: the key is
+absent in every state the sim makes, so a state without it has the checksum it
+always had, and `redactFor` writes `hidden` in id order, so the checksum of a
+redacted state is defined and stable (the server's later check compares with
+`checksum(redactFor(state, team, sight))`). A redacted state is never equal to
+its input by checksum, even with the fog off, because `hidden` is there with an
+empty list; without that key its content is the input's, which
+`redact.test.ts` compares.
+
+The tests: `redact.test.ts` (the copy, the champions, the entities, fog off, the
+input untouched), `redact-events.test.ts` (a case for each of the 26 types,
+delivered, dropped and altered, against the design's table written again) and
+`redact-fuzz.test.ts` (seeded matches of nine kits in both modes on the three
+arenas, where at every step and for each team no hidden champion's position,
+health or energy is in the state or in an event, by field and by a search of the
+text for the exact coordinates; and a melee arc through a wall).
 
 ## Damage, healing and death
 
