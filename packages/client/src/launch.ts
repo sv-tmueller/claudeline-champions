@@ -30,9 +30,9 @@ const DEFAULT_ARENA = 'arena01';
  * honoured only when `dev` is true. Takes the string, not the location, so a
  * later platform layer can pass its own launch arguments. The champion is the
  * first kit of the roster order unless the query names another kit; the
- * sandbox reads it too, and plays it only when it has the kit (`createLocalMatch`:
- * Hargrim or Quillon, so the heap probe of the preview key can hold a teleport slot,
- * #436). The arena is the id the query names if it is loaded,
+ * sandbox keeps it only for Quillon (`createLocalMatch` swaps her to champion 0, so
+ * the heap probe of the preview key can hold a teleport slot, #436) and reads any
+ * other as the first kit, which it plays. The arena is the id the query names if it is loaded,
  * else arena01, else the first loaded id; the sandbox ignores it too, since
  * the walk spec and the heap probe stand on the coordinates of arena01.
  * The team size is 3 only for the exact string "3", else 2, and the sandbox
@@ -48,7 +48,9 @@ export function parseLaunch(
   const fallback = ROSTER_IDS.find((id) => kitIds.includes(id)) ?? kitIds[0] ?? (ROSTER_IDS[0] as string);
   const asked = params.get('champion') ?? '';
   const sandbox = dev && params.get('scene') === 'sandbox';
-  const champion = kitIds.includes(asked) ? asked : fallback;
+  // The sandbox plays Quillon or Hargrim only (`createLocalMatch`), and the menu and the result screen show this id, so
+  // it keeps the pick for Quillon alone and reads every other as the fallback.
+  const champion = kitIds.includes(asked) && (!sandbox || asked === 'quillon') ? asked : fallback;
   const difficulty = DIFFICULTIES.find((tier) => tier === params.get('difficulty')) ?? 'normal';
   const fallbackArena = arenaIds.includes(DEFAULT_ARENA) ? DEFAULT_ARENA : (arenaIds[0] ?? DEFAULT_ARENA);
   const askedArena = params.get('arena') ?? '';

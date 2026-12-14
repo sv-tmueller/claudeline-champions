@@ -1277,7 +1277,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   the first scene's four volleys: a first attempt with 4 windows read 28 KB counted, all of it in the camera, the
   hooks and the aim sampling still in the lower tiers, and none in the preview modules (they read 0 B, warmed by
   `AimPreview.prime()`). Then the same five windows and the same figure as the first scene, the second-lowest of
-  windows 1 to 4 against `COMBAT_ALLOCATION_LIMIT_BYTES`, 580 B. Seven local attempts (a load of 11 to 21)
+  windows 1 to 4 against `COMBAT_ALLOCATION_LIMIT_BYTES`, 580 B, after the same profiler sanity floor
+  (`PROFILER_SANITY_BYTES`, 80 KB outside the sweep files; this scene reads 365 to 383 KB). Seven local attempts (a load of 11 to 21)
   read 360, 312, 408, 408, 432, 360 and 456 B, the largest 124 B under the limit; the counted bytes of a window
   are `frameMany` alone (264 to 528 B), with one-off windows of 1200 B and 2652 B in two attempts that
   the second-lowest does not take. A positive control: an array of four numbers made in the key's branch of

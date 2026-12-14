@@ -378,6 +378,9 @@ test('holding V on a teleport slot draws its marker in every frame and allocates
     expect(hooks.projectiles).toBe(0);
     await page.keyboard.up('Space');
     await page.keyboard.up('KeyV');
+    expect(measured.lowestOutsideSweep, 'the profiler saw too few allocations outside the sweep files').toBeGreaterThan(
+      PROFILER_SANITY_BYTES,
+    );
     const asserted = pickSteadyLow(measured.windows);
     expect(asserted.combat, `combat code allocated ${JSON.stringify(asserted.combatByFunction)}`).toBeLessThan(
       COMBAT_ALLOCATION_LIMIT_BYTES,

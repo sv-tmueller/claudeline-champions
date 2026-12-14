@@ -63,6 +63,16 @@ describe('parseLaunch', () => {
     expect(parseLaunch('?scene=sandbox&champion=nobody', KITS, ARENAS, true).champion).toBe('hargrim');
   });
 
+  // The menu's kit view and the result screen show `launch.champion`, so it must be the champion the sandbox plays:
+  // another loaded kit (Lumeth here) is not one of the sandbox's two, and reads as Hargrim, who is the one played.
+  it('reads a loaded kit the sandbox does not play as Hargrim, so the pick shown is the pick played', () => {
+    const kits = ['hargrim', 'quillon', 'lumeth'];
+    expect(parseLaunch('?scene=sandbox&champion=lumeth', kits, ARENAS, true).champion).toBe('hargrim');
+    expect(parseLaunch('?scene=sandbox&champion=hargrim', kits, ARENAS, true).champion).toBe('hargrim');
+    expect(parseLaunch('?scene=sandbox&champion=quillon', kits, ARENAS, true).champion).toBe('quillon');
+    expect(parseLaunch('?champion=lumeth', kits, ARENAS, true).champion, 'a match plays any loaded kit').toBe('lumeth');
+  });
+
   it('keeps the difficulty in the sandbox', () => {
     expect(parseLaunch('?scene=sandbox&difficulty=hard', KITS, ARENAS, true).difficulty).toBe('hard');
   });

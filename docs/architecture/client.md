@@ -230,7 +230,7 @@ must not reach a production file (the dist grep).
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
   kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
-  and plays it only for Quillon (see Launch and match, the sandbox).
+  and keeps it only for Quillon, so the pick shown is the pick played (see Launch and match, the sandbox).
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
@@ -579,7 +579,7 @@ sim steps first and the views read its state afterwards.
   `state.match?.phase`), `update` draws that slot's plan (its EX plan when Shift is held and the slot
   has one, as `startCast` does) with no cast in progress, in the ready look when `isReady` says a held
   button would start the cast in the next step and dimmed otherwise; the windup preview is not drawn
-  while a slot is previewed, and returns once none is. The three-argument form of the windup is the
+  while a slot is previewed, and returns once none is. The four-argument form of the windup is the
   default of the last three parameters. The three instant teleports (Brimwick's and Quillon's SPACE, Skerrow's
   R) show their marker this way, red when the block test says the sim would block it. `prime()` places each plan
   in both looks. (The text below is V3's, for the windup.) `main.ts` builds it once at startup, for the local champion's kit only

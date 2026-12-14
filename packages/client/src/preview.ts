@@ -6,10 +6,11 @@ import type { BlockTest, PlacedShape, Placement, PreviewPlan, PreviewPlans } fro
 import { createPreviewViews, type PreviewViews } from './preview-views';
 
 // The aim and range preview, part three (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
-// sections 6 to 8, row V3): option 1 of decision 2, the preview of the cast that is in its windup. The plan
-// (`preview-plan.ts`, V1) says what a cast makes, the views (`preview-views.ts`, V2) draw it, and this joins
-// them for the local champion. It reads the champion's cast and nothing else of the sim, steps nothing and
-// sends nothing, and a frame allocates nothing: the placement and the views are made once.
+// sections 6 to 8, rows V3 and V4): option 1 of decision 2, the preview of the cast that is in its windup, and
+// option 2, the preview of the slot of the held preview key. The plan (`preview-plan.ts`, V1) says what a cast
+// makes, the views (`preview-views.ts`, V2) draw it, and this joins them for the local champion. It reads the
+// champion's cast and, for the key's slot, its cooldowns, energy and statuses (`isReady`), and nothing else of
+// the sim, steps nothing and sends nothing, and a frame allocates nothing: the placement and the views are made once.
 
 /**
  * Rounds of `prime` over every plan: enough calls for V8 to leave its lower tiers (client.md, the frame path). One
@@ -30,7 +31,7 @@ const PRIME_AIMS: readonly (readonly [number, number, number])[] = [
   [-1200, -400, 0],
 ];
 
-/** The preview of the local champion's cast in its windup. */
+/** The preview of the local champion's cast in its windup, or of the slot of the held preview key. */
 export class AimPreview {
   private readonly views: PreviewViews;
   private readonly placement: Placement;
