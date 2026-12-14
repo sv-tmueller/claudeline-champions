@@ -131,6 +131,27 @@ describe('summarise', () => {
     });
   });
 
+  it('counts the aim preview, its plans and its views, and not a module that only starts with their names', () => {
+    const root = node('', '(root)', 0, [
+      node(`${CLIENT}main.ts`, 'draw', 0, [
+        node(`${CLIENT}preview.ts`, 'update', 8, [
+          node(`${CLIENT}preview-plan.ts`, 'placePlan', 16),
+          node(`${CLIENT}preview-views.ts`, 'draw', 24, [node(`${CLIENT}preview-views.ts`, 'commit', 40)]),
+        ]),
+      ]),
+      node(`${CLIENT}preview-plan.test.ts`, 'other', 500),
+      node(`${CLIENT}preview-extra.ts`, 'other', 700),
+    ]);
+    const result = summarise(root);
+    expect(result.combat).toBe(88);
+    expect(result.combatByFunction).toEqual({
+      'preview.ts:update': 8,
+      'preview-plan.ts:placePlan': 16,
+      'preview-views.ts:draw': 24,
+      'preview-views.ts:commit': 40,
+    });
+  });
+
   it('counts the scoreboard writer, and not its DOM module or a module that only starts with its name', () => {
     const root = node('', '(root)', 0, [
       node(`${CLIENT}scoreboard.ts`, 'update', 48),

@@ -18,7 +18,9 @@ import type { CDPSession, Page } from '@playwright/test';
 // champion views' visibility; it runs in every tick and frame of a fog-on scene, which e2e/fog.spec.ts measures),
 // the champions' clips (champion-anim.ts, the state machine, and clip-sampler.ts, the
 // sampler that poses the bones: both run for every champion in every frame, and the
-// clip time is read from fields inside them) and every function in main.ts (stepSim,
+// clip time is read from fields inside them), the aim preview (preview.ts, which picks the cast's
+// plan, runs in every frame; preview-plan.ts and preview-views.ts, which place and draw it, run only in the frames
+// of a windup, and the probes' held M1 has one, which is why `prime()` warms them at startup) and every function in main.ts (stepSim,
 // sampleAim, draw and the hook writers). The
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
@@ -40,7 +42,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|preview|preview-plan|preview-views)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -363,6 +365,26 @@ export async function runWindow(page: Page): Promise<void> {
     if (!hook) throw new Error('the dev-only frame hook is missing');
     hook(frames);
   }, WINDOW_FRAMES);
+}
+
+/**
+ * Runs single frames through the client's dev-only hook until the aim preview draws a shape (`data-preview`
+ * above 0) and returns how many frames it took, or -1 when `limit` frames drew none. The probes hold M1, whose
+ * windup draws a preview, so this is the proof that the counted preview code runs in the scene; it runs outside
+ * every measured window, since a read between frames is no part of one.
+ */
+export async function framesUntilPreview(page: Page, limit: number): Promise<number> {
+  return page.evaluate((max) => {
+    const hook = (window as unknown as { __runProbeFrames?: (frames: number) => void }).__runProbeFrames;
+    if (!hook) throw new Error('the dev-only frame hook is missing');
+    const canvas = document.querySelector('canvas');
+    if (!canvas) throw new Error('no canvas');
+    for (let frames = 0; frames <= max; frames++) {
+      if (Number(canvas.dataset['preview']) > 0) return frames;
+      hook(1);
+    }
+    return -1;
+  }, limit);
 }
 
 /**
