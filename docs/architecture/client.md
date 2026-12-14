@@ -432,6 +432,8 @@ sim steps first and the views read its state afterwards.
   kits and reads the radius, the placement and the release;
   `e2e/lingering.spec.ts` reads `data-areas` in the browser.
 - `fog.ts`: the fog of war on the local path (fog of war F3, below).
+- `floor-overlay.ts` and `ghost-markers.ts`: the unseen floor and the ghost marker of the fog (fog of war F4,
+  below).
 - `health-bars.ts`: a world-space bar above each champion, green for allies
   and red for enemies. A champion whose kit declares an on-hit counter (rules.md
   section 2.6) also gets one pooled pip row, built once in the constructor from the
@@ -571,7 +573,9 @@ sim steps first and the views read its state afterwards.
   in centimetres), `data-f0` (its facing in radians, three decimals),
   `data-projectiles`, `data-areas` (the views drawn, so an unseen enemy's are not counted), `data-hits`, `data-deaths`, `data-flashing`,
   `data-rings`, `data-orb` (hidden, warning or up), `data-fog` (`on`, or `off` under `fog=off`),
-  `data-preview` (the shapes the aim preview draws), `data-seen` (the ids of the champion views that are drawn, as `flashTexts` writes a mask: `0,1,3`), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
+  `data-preview` (the shapes the aim preview draws), `data-seen` (the ids of the champion views that are drawn, as `flashTexts` writes a mask: `0,1,3`), `data-ghosts`
+  (the ids of the champions whose ghost marker shows, in the same text; empty for none), `data-floor` (`on` while the
+  unseen floor is drawn, else `off`), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
   champion's fill percent, "x" for a bar that is not drawn: a dead champion's or an unseen enemy's), `data-anim0` to `data-anim3`,
   or to `data-anim5` in a 3v3 (what a champion's clips play, see Animation),
   `data-overlay`,
@@ -590,7 +594,7 @@ sim steps first and the views read its state afterwards.
 
 The client hides what the human's team does not see, in the `round` phase of the local match
 ([fog of war design](../superpowers/specs/2026-12-07-fog-of-war-design.md), sections 5, 8 and 10;
-fog of war F3, #410; `rules.md` section 1.4 is the rule and sections 7 and 8 are the client's).
+fog of war F3, #410, and F4, #412; `rules.md` section 1.4 is the rule and sections 7 and 8 are the client's).
 The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `filterEventsFor`
 (`redact.ts`, F2) are the sim's, and the client reads them.
 
@@ -613,7 +617,42 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   to the `sync` of the two `EntityViews`, whose `count` is the views drawn. Every one of them writes a
   visibility only when it changes, as `orb-view.ts` does, so a steady frame writes nothing: a hard cut,
   no fade. A hidden champion's clips, flash look and pose are still maintained, so a view that comes into
-  sight is where it is and doing what it does.
+  sight is where it is and doing what it does. `data-flashing` is the flashes masked with the champions drawn
+  (`drawnMask`, `fog.ts`), so an enemy hit while it was seen stops reading as flashing the step it leaves sight,
+  and not up to 8 ticks later.
+- **The unseen floor.** `FloorOverlay` (`floor-overlay.ts`, design 5B) is a plane at y = 0.02, above the floor and
+  under the area discs (0.03), the impact rings and the orb ring, drawn before the other transparent things
+  (`renderOrder` -1). Its texture is 60 by 40 bytes on the arenas, one a cell of the bots' grid
+  (`NAV_CELL_SIZE`, 0.5 m, row 0 south), 0 where a living ally has a line of sight to the cell's centre and 255
+  where none has; the texture is `RedFormat`, one channel, and the material is black with its map chunk patched to read the red channel as alpha (an alpha-only texture cannot be immutable storage), so the byte is the plane's
+  alpha (opacity 0.55 at 255), with linear filtering, so the edge of a shadow is soft by about a cell. `stepSim`
+  calls `floorOverlay.update(state, fog)` after `fog.update`, which refreshes on the first tick of the fog and
+  then on the ticks divisible by 3 (20 Hz): 2400 cells, each tested against the living allies and stopping at the
+  first that sees it, with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), written in
+  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of 2400 B. "Allocation-free"
+  covers the client's write and not three's upload: each 20 Hz upload calls `getTextureCacheKey` in three's `initTexture`
+  (three 0.186.1), which builds a 14-item array and a joined string, and three is not in the heap probe's `COMBAT_CODE`,
+  so the probe never counts it. The
+  plane is hidden outside the fog (`fog.sight.fog` false: free play, the warmup, the round end, `fog=off`) and
+  nothing is computed then. The texture only paints: the exact test decides what is drawn, so the edge can
+  disagree with it by up to a cell, and a champion can be hidden a hair inside a lit area. Three ticks at
+  5.5 m/s is 0.275 m, under a cell, so the lag is inside the softness of the edge.
+  The refresh measured 0.23 to 0.28 ms in Node (one run 0.44 ms) on the three arenas with three allies each,
+  on a shared 6-core host at a load average of 38, against the design's 0.12 to 0.13 ms on a quiet one:
+  at 20 Hz that is 0.5 percent of a core under that load. `floor-overlay-allocation.test.ts` is the Node allocation test of the refresh (arena01 and arena03, with
+  `hasLineOfSight` as the control). `data-floor` reads `on` while the plane is drawn, and the dev-only hook
+  `__floorBytes()` copies the bytes for `e2e/fog.spec.ts`.
+- **The ghost marker.** `GhostMarkers` (`ghost-markers.ts`, design decision 2) is one pooled ring a champion by id
+  (flat on the floor, the enemy projectile's orange, a width of 0.15 m, at y = 0.045). `stepSim` calls
+  `ghosts.update(state, fog.championMarks())` after every step: a living enemy whose mark is 1 has its position
+  copied into the marker's memory (two `Float64Array`s), and the update its mark turns to 0 starts the ring
+  there, at the place it was last seen and never at the place it is now. `draw` places a live ring and fades it
+  over `GHOST_TICKS` = 120 ticks (2 s, a starting value, by the tick and the clock's `alpha`), and the ring is
+  gone at once when the enemy is seen again or dies. An enemy that was not seen alive in the fog leaves no ring
+  (so a round that starts with an enemy out of sight shows none), a corpse leaves none, and the memory is
+  cleared the update the fog is off, so nothing crosses a round. The visibility is written only when it changes.
+  `data-ghosts` reads the ids of the champions whose ring shows. It is the client's memory of what it was shown,
+  so it tells nothing the team had not seen.
 - **The events.** `delivered(state, fog, event)` (`fog.ts`) is the answer of `filterEventsFor` for one event,
   without allocating: the three classes of design section 5.1 (public, by champion, by place), judged by
   the sight record of the state after the step and, for a place, by the sim's `lineOfSight` from each living
@@ -650,9 +689,12 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   ally's bolt that ends at a place no living ally has a line to makes no ring. The `damage` of an unseen
   enemy starts no flash, which the design's table (hit flash hidden with the champion) reads as the same
   thing. Design 5 keeps an enemy's hit flash and bar with the champion; both go with its view here.
-  The ghost marker and the dark unseen floor are F4, and the debug overlay's rule is decision 7's.
-- **The probe.** `fog.ts` is in `COMBAT_CODE`. `e2e/fog.spec.ts` plays the fog on: a visibility test on the
-  sandbox and a heap-probe scene on the live match (see [testing](testing.md)).
+  The debug overlay's rule is decision 7's.
+- **The probe.** `fog.ts`, `floor-overlay.ts` and `ghost-markers.ts` are in `COMBAT_CODE`. `e2e/fog.spec.ts` plays
+  the fog on: a visibility test and a ghost marker test on the sandbox, a screenshot of the floor for each
+  arena, a heap-probe scene on the live match, which counts the refresh and the markers' draw, and a heap-probe
+  scene of five windows that each hold a change of what the team sees, the hide and show path (see
+  [testing](testing.md)).
 
 The frame path allocates nothing in steady state: views are pooled, text comes
 from tables and is written only on a change, and the numbers a frame carries

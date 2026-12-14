@@ -59,10 +59,10 @@ export interface FeedbackHandlers {
  *
  * `fog` is the local team's sight (fog.ts), written for the state after the step: what the team is not told
  * of (design 5.1, `delivered`) makes no flash and no ring, and does not count as a hit. That is the damage
- * of an unseen enemy, a bolt that hits or ends where nobody of the team sees. The clips are not gated: an
- * unseen champion's cast, dash and death still move its clip, whose view is hidden, so a view that comes into
- * sight shows what it is doing and no clip is left running when a dash ends out of sight. Without `fog`, or
- * with the fog off, every event is routed.
+ * of an unseen enemy, a bolt that hits or ends where nobody of the team sees. The clips are not gated, except
+ * that the Hit clip follows the gated `damage` event: an unseen champion's cast, dash and death still move its
+ * clip, whose view is hidden, so a view that comes into sight shows what it is doing and no clip is left running
+ * when a dash ends out of sight. Without `fog`, or with the fog off, every event is routed.
  */
 export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: FogView): void {
   const events = state.events;

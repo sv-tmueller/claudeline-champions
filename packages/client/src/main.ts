@@ -32,8 +32,10 @@ import { createClipRig, poseChampion, type ClipRig } from './clip-sampler';
 import { buildDebugOverlay, updateChampionCircles } from './debug-overlay';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { createAreaViews, createProjectileViews } from './entity-views';
-import { Fog, showChampions } from './fog';
+import { createFloorOverlay } from './floor-overlay';
+import { Fog, drawnMask, showChampions } from './fog';
 import { CombatFeedback, flashText, flashTexts, routeEvents } from './feedback';
+import { createGhostMarkers } from './ghost-markers';
 import { createHealthBars } from './health-bars';
 import { cmText, facingKey, facingText, intText, percentText } from './hook-text';
 import { Hud } from './hud';
@@ -153,7 +155,11 @@ const orbView = createOrbView(state);
 const feedback = new CombatFeedback(state.champions, human.team, impactRings, killFeed, anims, orbView, () => {
   startRoundZoom();
 });
-scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.group, orbView.group);
+// The unseen floor and the ghost markers of the fog (floor-overlay.ts, ghost-markers.ts): both hidden until the fog
+// shows what they draw. Both are built in every match, `fog=off` included, and neither is ever shown by a match without it.
+const floorOverlay = createFloorOverlay(arena);
+const ghosts = createGhostMarkers(state.champions, human.team);
+scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, orbView.group);
 // The aim and range preview of the local champion's kit (preview.ts): its plans are built here, once, and the
 // teleport marker asks the sim's own line of sight, bound to this match's arena. A champion with no kit has
 // none. The frame path only writes the pooled meshes.
@@ -298,6 +304,10 @@ const BAR_ATTRIBUTES = state.champions.map((_, id) => `data-bar${id}`);
 const FLASH_TEXTS = flashTexts(state.champions.length);
 // The champions whose views are drawn, as the mask of their ids (`data-seen`): the same table of texts as the flashes.
 const SEEN_TEXTS = FLASH_TEXTS;
+// The champions whose ghost markers show (`data-ghosts`), as the mask of their ids: the same table of texts again.
+const GHOST_TEXTS = FLASH_TEXTS;
+// Whether the unseen floor is drawn (`data-floor`), by its visibility: the index is the hook's code.
+const FLOOR_TEXTS = ['off', 'on'];
 const ANIM_ATTRIBUTES = state.champions.map((_, id) => `data-anim${id}`);
 // What the clip hook reads, by code: the nine clip texts, then `x` at HIDDEN_ANIM_CODE while the champion's view is
 // not drawn (the fog hides its clip as it hides its bar, which reads `x`).
@@ -357,7 +367,7 @@ function writeHooks(): void {
 }
 
 // The last value written to each combat hook, so the DOM is only touched on a change.
-const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1 };
+const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1, ghosts: -1, floor: -1 };
 
 function writeCombatHooks(): void {
   if (projectileViews.count !== written.projectiles) {
@@ -381,10 +391,17 @@ function writeCombatHooks(): void {
     written.orb = orbView.mode;
     canvas.setAttribute('data-orb', ORB_TEXTS[written.orb] as string);
   }
-  const mask = feedback.flashMask(state.tick);
+  // A flash is a mask of the champions that flash, and the fog hides a champion's hook with its view: an enemy hit
+  // while it was seen keeps its bit for 8 ticks after it leaves sight, so the bit follows the marks.
+  const mask = feedback.flashMask(state.tick) & drawnMask(fog.championMarks(), state.champions.length);
   if (mask !== written.flashMask) {
     written.flashMask = mask;
     canvas.setAttribute('data-flashing', FLASH_TEXTS[mask] ?? flashText(mask));
+  }
+  const floor = floorOverlay.mesh.visible ? 1 : 0;
+  if (floor !== written.floor) {
+    written.floor = floor;
+    canvas.setAttribute('data-floor', FLOOR_TEXTS[floor] as string);
   }
 }
 
@@ -407,6 +424,9 @@ function stepSim(steps: number): void {
     // Every step: what the local team sees of the state after it (a dead local champion adds none, her living
     // allies do), then the events, which are routed by it: an unseen enemy makes no ring, flash or sound.
     fog.update(state);
+    // The unseen floor, from the same sight (a refresh every third tick), and the ghost marker of an enemy that left it.
+    floorOverlay.update(state, fog);
+    ghosts.update(state, fog.championMarks());
     // And what the other team sees, for its bots at the next think.
     if (botSights) updateBotSights(state, botSights, localChampion.team);
     // Every step: the sim clears its events at the start of the next one.
@@ -480,6 +500,12 @@ function draw(): void {
   projectileViews.draw(clock);
   areaViews.draw(clock);
   impactRings.draw(state.tick, clock);
+  // Only draw retires a ghost marker, as it retires a ring, so the mask is written here.
+  ghosts.draw(state.tick, clock);
+  if (ghosts.mask !== written.ghosts) {
+    written.ghosts = ghosts.mask;
+    canvas.setAttribute('data-ghosts', GHOST_TEXTS[written.ghosts] as string);
+  }
   // Only draw retires a ring, so the count is written here.
   if (impactRings.visibleCount !== written.rings) {
     written.rings = impactRings.visibleCount;
@@ -577,6 +603,9 @@ if (import.meta.env.DEV) {
     window as unknown as { __fireDebugFrom: (ownerId: number, area: boolean, xcm: number, ycm: number) => number | null }
   ).__fireDebugFrom = (ownerId, area, xcm, ycm) =>
     area ? fireDebugArea(state, ownerId, xcm, ycm) : fireDebugShot(state, ownerId, xcm, ycm);
+  // The unseen floor's bytes, one a cell (255 where no living ally sees it), for e2e/fog.spec.ts: the texture is the
+  // GPU's, and the spec reads what the refresh wrote. A copy, so the spec never holds the live array.
+  (window as unknown as { __floorBytes: () => number[] }).__floorBytes = () => Array.from(floorOverlay.bytes);
 }
 // Draw once so the arena and champions are on the canvas before the hook.
 draw();
