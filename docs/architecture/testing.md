@@ -1254,9 +1254,18 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   windows are measured, south, north, south, north, south, with the keys pressed and released between windows. Each
   window's read is asserted: hidden after a south window (`data-seen` without 2, `data-bar2` and `data-anim2` `x`,
   `data-ghosts` with 2, the floor under her dark) and seen after a north one. The median of the five is held to
-  `FOG_HIDE_ALLOCATION_LIMIT_BYTES`, 500 B (see its comment in `heap-probe.ts`): four attempts read medians of 408, 408,
-  408 and 384 B, and an array of 24 numbers made on each visibility change (136 B a window) fails it 2 of 2, while an
-  array of 10 (64 B a window) is below what these windows tell. The sandbox's bot is not asserted.
+  `FOG_HIDE_ALLOCATION_LIMIT_BYTES`, 580 B (see its comment in `heap-probe.ts`), read by the limit rule on the head
+  that merged F9: 15 local attempts in 5 batches of 3 (the limit at 1 B, `expect.soft`) read medians of 336, 384
+  (7 times), 408 (4 times), 432, 456 and 480 B, and 3 runner attempts 312, 360 and 432 B (one on the head before F9
+  read 412 B). Everything counted but `frameMany` (192 to 552 B a window) reads 0 B; one-window spikes in
+  `champion-look.ts:set` (976 and 3744 B) and `clip-sampler.ts:slerpFlat` (3532 B) do not move a median. The
+  limit is 100 B above the largest clean median (480 B). What it gates: an array of 64 numbers made on each
+  visibility change (280 B a window) read medians of 640, 688 and 712 B and fails it 3 of 3. What it does not: an
+  array of 24 numbers (120 to 136 B a window) read medians of 456, 576 and 576 B (520 and 520 B before F9), under
+  the limit, and an array of 10 (64 B a window) is below that. No limit fits beside the 24-number array (the largest
+  clean median is 480 B and the rule's accepted margin is 96 to 120 B), and the limit is not pulled down to fail it,
+  as the rule says; a change path that allocates under about 200 B a window is below what five windows of 30
+  frames, with the hook's own 192 to 552 B, can tell. The sandbox's bot is not asserted.
 - The live scene on the bots of #213 (a melee champion stands inside its reach).
   The first two rounds now run until tick 7529, not 4289, so round 3 is no longer
   the measured round: on the old constants (warm-up 2100, lead 2, windows 2 to 6

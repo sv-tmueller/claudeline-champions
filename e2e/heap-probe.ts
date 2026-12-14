@@ -154,21 +154,27 @@ export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
 // views and the markers' draw. A runner median above
 // 780 B reopens it, as the live scene's does. See testing.md.
 export const FOG_ALLOCATION_LIMIT_BYTES = 780;
-// The fog-on hide and show scene's limit (e2e/fog.spec.ts): 500 B, its own literal, on the median of five measured
+// The fog-on hide and show scene's limit (e2e/fog.spec.ts): 580 B, its own literal, on the median of five measured
 // windows. The scene is the sandbox with the fog on, and the human walks south for a window and north for the next,
 // so every window holds one change of what the team sees: Lumeth's view, her bar, her clip hook, `data-seen`,
 // `data-ghosts`, the floor's refresh and the start or the end of her ghost marker (the three even windows hide
-// her, the two odd ones show her; the engine is warmed up on 12 such cycles first). Four local attempts read
-// medians of 408 (windows 384 480 288 408 456), 408 (432 336 408 408 384), 408 (408 336 456 408 360) and 384 B
-// (312 384 456 288 432), the first with a `ghost-markers.ts:show` of 24 B in each hiding window (a double loaded in
-// the interpreter) that is gone since `show` leaves the position to `draw`; `frameMany` accounts for 264 to 504 B
-// and everything else counted reads 0 B. The limit is 92 B above the largest clean median (408 B) and under the
-// smallest mutation it gates, one array of 24 numbers made in the visibility write of `showChampions` (136 B a window:
-// medians 520 and 520 B in 2 of 2 attempts; at the 520 B the limit was first set the strict comparison failed it
-// 2 of 2); an array of 10 numbers (64 B a window) read medians 472 and 424 B and is not gated. A change path that
-// allocates under about 100 B a window is below what five windows of 30 frames, with the hook's own 264 to 504 B,
-// can tell. A runner median above 500 B reopens it. See testing.md.
-export const FOG_HIDE_ALLOCATION_LIMIT_BYTES = 1; // MEASUREMENT COMMIT, to be replaced
+// her, the two odd ones show her; the engine is warmed up on 12 such cycles first). Read by the limit rule on the
+// head that merged F9 (the limit at 1 B, `expect.soft`): 15 local attempts in 5 batches of 3 read medians of 336,
+// 384 (7 times), 408 (4 times), 432, 456 and 480 B, and 3 runner attempts 360, 432 and 312 B (a fourth, on the head
+// before F9, read 412 B); `frameMany` accounts for 192 to 552 B a window and everything else counted reads 0 B.
+// The limit is 100 B above the largest clean median (480 B, local; the runner's largest is 432 B). Spikes of one
+// window, none of which moves a median: `champion-look.ts:set` of 976 B and, on the merged head, 3744 B,
+// `clip-sampler.ts:slerpFlat` of 3532 B (all local). The runner window of 2332 B that the first review read (head
+// 85d9a8e) is not explained: its log is gone and the function was not recorded; the 3 runner attempts of the merged
+// head show no window over 456 B.
+// What it gates and what it does not: an array of 64 numbers made in the visibility write of `showChampions`
+// (280 B a window) read medians of 640, 688 and 712 B in 3 of 3 attempts and fails it. An array of 24 numbers
+// (120 B a window) read 456, 576 and 576 B locally (520 and 520 B before) and is NOT gated: no limit fits beside it,
+// since the largest clean median is 480 B and the margin the rule accepts is 96 to 120 B, so the limit is not pulled
+// down to fail it (the rule's "if none fits, stop and report"). A change path that allocates under about 200 B a
+// window is below what five windows of 30 frames, with the hook's own 192 to 552 B, can tell. A runner median above
+// 580 B reopens it. See testing.md.
+export const FOG_HIDE_ALLOCATION_LIMIT_BYTES = 580;
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
 // bots figure of the window that is the median by counted bytes. On bc1d6f1 the bots read
