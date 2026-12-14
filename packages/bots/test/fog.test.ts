@@ -27,6 +27,7 @@ import arena03Json from '../../../data/arenas/arena03.json';
 import orbsJson from '../../../data/orbs.json';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
+import { MEMORY_TICKS } from '../src/memory';
 import { arena01, arena02, nineKits } from './helpers';
 
 // The sight of a bot (fog of war F5a, docs/architecture/bots.md API): `think(state, sight?)` reads an
@@ -659,6 +660,14 @@ describe('a bot with a record that marks no enemy', () => {
         const blind = createBot(0, tier, 9);
         const me = alive.champions[0] as ChampionState;
         const moved: string[] = [];
+        // The first think of a bot in a round remembers where the enemies spawn (F5b, bots.md, the
+        // memory), and a bot that remembers an enemy it does not see searches for it. So the bot thinks
+        // once, and the pin is of the think that comes after the memory has run out: no enemy seen, none
+        // remembered, which is the idle of Decisions. Both bots take the first think, to keep step.
+        alive.tick = dead.tick = 1000;
+        idle.think(dead);
+        blind.think(alive, record);
+        alive.tick = dead.tick = 1000 + MEMORY_TICKS + 1;
         for (let i = 0; i < 90; i++) {
           const expected = outcome(idle, idle.think(dead));
           const got = outcome(blind, blind.think(alive, record));
