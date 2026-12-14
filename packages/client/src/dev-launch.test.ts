@@ -3,8 +3,8 @@ import { DEV_LAUNCH_KEYS, MAX_TIME_SCALE, readDevLaunch } from './dev-launch';
 
 describe('readDevLaunch', () => {
   it('reads no time scale as 1', () => {
-    expect(readDevLaunch('')).toEqual({ timeScale: 1 });
-    expect(readDevLaunch('?champion=quillon')).toEqual({ timeScale: 1 });
+    expect(readDevLaunch('')).toEqual({ timeScale: 1, fog: true });
+    expect(readDevLaunch('?champion=quillon')).toEqual({ timeScale: 1, fog: true });
   });
 
   it('reads an integer from 1 to the maximum', () => {
@@ -23,6 +23,20 @@ describe('readDevLaunch', () => {
 
   it('reads the scale next to the other launch parameters', () => {
     expect(readDevLaunch('?scene=sandbox&timescale=100&champion=quillon').timeScale).toBe(100);
+  });
+});
+
+describe('readDevLaunch, the fog', () => {
+  it('plays with the fog unless the address says fog=off', () => {
+    expect(readDevLaunch('').fog).toBe(true);
+    expect(readDevLaunch('?fog=off').fog).toBe(false);
+    expect(readDevLaunch('?scene=sandbox&fog=off&zoom=1').fog).toBe(false);
+  });
+
+  it('reads any other value of fog as the fog on, like a missing one', () => {
+    for (const other of ['on', 'OFF', 'Off', '0', 'false', '', 'off ']) {
+      expect(readDevLaunch(`?fog=${other}`).fog, other).toBe(true);
+    }
   });
 });
 

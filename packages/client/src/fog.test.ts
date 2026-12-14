@@ -1,60 +1,14 @@
 import {
-  WARMUP_TICKS,
   createMatch,
   debug,
   eventClass,
   filterEventsFor,
-  parseArenaDef,
-  step,
-  type ArenaDef,
   type GameState,
   type SimEvent,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
-import { Fog, delivered } from './fog';
-
-// A 2v2 in its round phase on the size and spawns of arena01 with one pillar of radius 1.5 at the origin, the
-// scene of the sim's redaction tests: team A stands at (-8, 0) and (-8, 0.5), champion 2 of team B at (8, 0) is
-// behind the pillar and unseen, champion 3 at (8, 6) is seen. Champions 0 and 1 are team A.
-const arena: ArenaDef = {
-  ...parseArenaDef(arena01Json),
-  obstacles: [{ type: 'circle', x: 0, y: 0, r: 1.5, height: 2, blocksProjectiles: true }],
-};
-const SEEN = { x: 0, y: 5 };
-const HIDDEN = { x: 8.5, y: 0.2 };
-
-function place(state: GameState, id: number, x: number, y: number): void {
-  const champion = state.champions[id];
-  if (!champion) throw new Error(`no champion ${id}`);
-  champion.x = x;
-  champion.y = y;
-}
-
-function scene(): GameState {
-  const state = createMatch(
-    {
-      teamSize: 2,
-      roundsToWin: 3,
-      players: [
-        { championId: 'hargrim', team: 'A' },
-        { championId: 'quillon', team: 'A' },
-        { championId: 'lumeth', team: 'B' },
-        { championId: 'skerrow', team: 'B' },
-      ],
-    },
-    arena,
-    1,
-  );
-  for (let i = 0; i < WARMUP_TICKS; i++) step(state, []);
-  expect(state.match?.phase).toBe('round');
-  place(state, 0, -8, 0);
-  place(state, 1, -8, 0.5);
-  place(state, 2, 8, 0);
-  place(state, 3, 8, 6);
-  state.events = [];
-  return state;
-}
+import { Fog, delivered, showChampions } from './fog';
+import { HIDDEN, PLAYERS, SEEN, arena, place, scene } from './fog-scene';
 
 function marks(array: Uint8Array | undefined, n: number): number[] | undefined {
   return array === undefined ? undefined : Array.from(array.subarray(0, n));
@@ -91,7 +45,7 @@ describe('Fog.update', () => {
 
   it('draws everything outside the round phase, the warmup included', () => {
     const state = createMatch(
-      { teamSize: 2, roundsToWin: 3, players: scene().champions.map((c) => ({ championId: c.championId, team: c.team })) },
+      { teamSize: 2, roundsToWin: 3, players: [...PLAYERS] },
       arena,
       1,
     );
@@ -312,5 +266,50 @@ describe('delivered', () => {
     for (const event of events(state)) {
       if (eventClass(event.type) === 'public') expect(delivered(state, fog, event), event.type).toBe(true);
     }
+  });
+});
+
+describe('showChampions', () => {
+  const views = (n: number): { visible: boolean }[] => Array.from({ length: n }, () => ({ visible: true }));
+
+  it('hides the view of a champion whose mark is 0 and gives the mask of the drawn ones', () => {
+    const list = views(4);
+    const mask = showChampions(list, Uint8Array.of(1, 1, 0, 1));
+    expect(list.map((view) => view.visible)).toEqual([true, true, false, true]);
+    expect(mask).toBe(0b1011);
+  });
+
+  it('shows it again when its mark turns to 1', () => {
+    const list = views(4);
+    showChampions(list, Uint8Array.of(1, 1, 0, 1));
+    expect(showChampions(list, Uint8Array.of(1, 1, 1, 1))).toBe(0b1111);
+    expect(list.every((view) => view.visible)).toBe(true);
+  });
+
+  it('draws every view when there are no marks, the fog being off', () => {
+    const list = views(3);
+    list[1]!.visible = false;
+    expect(showChampions(list, undefined)).toBe(0b111);
+    expect(list.every((view) => view.visible)).toBe(true);
+  });
+
+  it('writes a view only when its visibility changes', () => {
+    const list = views(3);
+    let writes = 0;
+    for (const view of list) {
+      let value = view.visible;
+      Object.defineProperty(view, 'visible', {
+        get: () => value,
+        set: (next: boolean) => {
+          writes += 1;
+          value = next;
+        },
+      });
+    }
+    const marks = Uint8Array.of(1, 0, 1);
+    showChampions(list, marks);
+    expect(writes, 'the first call hides one').toBe(1);
+    for (let i = 0; i < 5; i++) showChampions(list, marks);
+    expect(writes, 'five steady calls').toBe(1);
   });
 });

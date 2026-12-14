@@ -58,9 +58,21 @@ export class Fog implements FogView {
   }
 }
 
-/** Whether the mark of entry `index` says it is drawn: no marks at all means every entry is. */
-export function isSeen(marks: Uint8Array | undefined, index: number): boolean {
-  return marks === undefined || marks[index] === 1;
+/**
+ * Shows or hides each champion view by its mark (`Fog.championMarks`, one per champion by id, the same order
+ * as `views`), and returns the mask of the drawn champions, bit `i` for champion `i`. A view's `visible` is
+ * written only when it changes, so a steady frame writes none; a hard cut, no fade. Without marks the fog is
+ * off and every view is drawn. Allocates nothing.
+ */
+export function showChampions(views: readonly { visible: boolean }[], marks: Uint8Array | undefined): number {
+  let mask = 0;
+  for (let i = 0; i < views.length; i++) {
+    const view = views[i] as { visible: boolean };
+    const drawn = marks === undefined || marks[i] === 1;
+    if (view.visible !== drawn) view.visible = drawn;
+    if (drawn) mask |= 1 << i;
+  }
+  return mask;
 }
 
 // A teleport names two points, and the sight test takes one point object: these hold each in turn.
