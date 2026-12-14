@@ -219,8 +219,10 @@ const NO_RULES: ChampionRules = Object.freeze({
  * Iron Hide, Skip and Hush Ward are the escapes of the roster sketches: Skip first, then Hush Ward.
  * Skerrow's Lunge is the base dash with its derived band (5 to 6 m); Quiet Dart keeps its kit
  * band and needs a target with an escape ready (the roster: "Q first if the target has an escape
- * ready"); Vanish Step is her escape on the common trigger (decision 6 of batch #80, not the
- * roster's 50 percent health: that would send her back in at once); Reaper's Dance is held.
+ * ready"); Vanish Step, then Lunge away, are her escapes on the common trigger (decision 6 of
+ * batch #80, not the roster's 50 percent health: that would send her back in at once). Lunge is a
+ * dash, so its landing is found like Glide's (#438); the dash opener keeps its band, as the slot is
+ * no escape-only one. Reaper's Dance is held.
  * Skerrow waits for Lunge: she stands from 6 to 8 m with a clear shot while Lunge has 2 to 90
  * ticks left, bounded so a long cooldown is no stall (the roster: "waits at 6 to 8 m for the
  * opening"; decision 3 of batch #91 fixes the bound).
@@ -281,7 +283,7 @@ const RULES = new Map<string, ChampionRules>([
         { slot: 'SPACE', band: 'dash', motion: null, when: null },
         { slot: 'Q', band: null, motion: null, when: 'escapeReady' },
       ],
-      ['R'],
+      ['R', 'SPACE'],
       true,
       { slot: 'SPACE', band: [6, 8], maxTicks: 90 },
     ),

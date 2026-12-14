@@ -155,13 +155,13 @@
 }
 
 /*
- * The binding rows run down two columns of six (#344): twelve rows in one column are 900 px tall at
- * 1280 x 720 and push the title and the Back button out of the viewport.
+ * The binding rows run down two columns, seven and six (#344, #436): thirteen rows in one column are 975 px tall
+ * at 1280 x 720 and push the title and the Back button out of the viewport.
  */
 #menu [data-part='bindings'] {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(6, auto);
+  grid-template-rows: repeat(7, auto);
   grid-template-columns: 1fr 1fr;
   gap: calc(var(--menu-u) * 0.6) calc(var(--menu-u) * 4);
   width: 100%;

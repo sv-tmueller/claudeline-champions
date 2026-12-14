@@ -318,7 +318,7 @@ of #281).
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------- |
 | hargrim  | SPACE (Rush, the dash band); E (Chain Hook), 4 to 7 m, target walking away                                                                            | R (Iron Hide)                                           | pressed in reach                  |
 | quillon  | Q (Snare Orb), kit band, target walking toward her                                                                                                    | SPACE (Skip), then R (Hush Ward)                        | pressed in reach                  |
-| skerrow  | SPACE (Lunge, the dash band); Q (Quiet Dart), kit band, target with an escape ready; waits at 6 to 8 m while SPACE has 2 to 90 ticks of cooldown left | R (Vanish Step)                                         | held for a low or cornered target |
+| skerrow  | SPACE (Lunge, the dash band); Q (Quiet Dart), kit band, target with an escape ready; waits at 6 to 8 m while SPACE has 2 to 90 ticks of cooldown left | R (Vanish Step), then SPACE (Lunge away)                | held for a low or cornered target |
 | lumeth   | Q (Binding Sigil), kit band, target within 6 m of an ally                                                                                             | E (Lantern Burst), then SPACE (Glide), on a 3 m trigger | allies only, see Ally slots       |
 | ondrel   | E (Undertow), kit band, target walking away                                                                                                           | SPACE (Reed Step), then R (Reed Screen)                 | pressed in reach                  |
 | brimwick | Q (Flash Powder), kit band, target walking toward her                                                                                                 | SPACE (Flare Step), then R (Smoke Pot)                  | held for a low or cornered target |
@@ -960,9 +960,9 @@ Openers: a slot with an opener rule is pressed on a condition narrower than its 
   ready"): one of the escapes of the target's own rule (`rulesFor` with the kit
   of its champion id) has a cooldown of at most 1, and the target is neither
   stunned nor silenced. The target's rule decides, so a Quillon counts Skip and
-  Hush Ward, a Hargrim Iron Hide, a Lumeth Lantern Burst or Glide, and a
-  champion with no rule (any champion without a kit, a kitless Lumeth included)
-  never has one: Skerrow goes on to M2 there. It
+  Hush Ward, a Hargrim Iron Hide, a Lumeth Lantern Burst or Glide, a Skerrow
+  Vanish Step or Lunge away, and a champion with no rule (any champion without a
+  kit, a kitless Lumeth included) never has one: Skerrow goes on to M2 there. It
   restricts the press the way Chain Hook's motion test restricts E, and it is
   worked out once per think into a cue, only for a champion that has such an
   opener. The point is the silence: Quiet Dart is what stops Skip and Hush Ward
@@ -1022,8 +1022,8 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   The field is a Float64Array of the kit cache, -1 for the common trigger.
 - On an escape think the escape slots count the trigger, with no band and no shot test, and
   `chooseEscape` (escape.ts) tries the slots of the rule in order before the usual order: Hargrim
-  R; Quillon SPACE, then R; Skerrow R; Lumeth E, then SPACE; Ondrel SPACE, then R; Brimwick
-  SPACE, then R; Durnhal SPACE, then R; Wrenna SPACE, then R (Tumble, then Fade Step: the order
+  R; Quillon SPACE, then R; Skerrow R, then SPACE (Vanish Step, then Lunge away); Lumeth E, then
+  SPACE; Ondrel SPACE, then R; Brimwick SPACE, then R; Durnhal SPACE, then R; Wrenna SPACE, then R (Tumble, then Fade Step: the order
   keeps Fade Step's cut of 120 ticks a stack for a Tumble that is on cooldown, and it spends all
   her stacks); Ysmeer SPACE, then R (Drift, then Eclipse: a dash with a landing, then a push and a
   shield; Eclipse also has a 2.5 m band, so the walk presses it too). "SPACE, then R" is a priority
@@ -1074,9 +1074,25 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   E is refused. Reed Step comes first in Ondrel's order, ahead of Reed Screen. Bulwark Charge
   (Durnhal SPACE, a dash of 5 m with a knock-away area of 1.5 m where he lands) is the third
   dash escape, and the first escape of his order, ahead of Aegis Line.
+- Lunge away (#438): Skerrow's SPACE is the second escape of her order, after Vanish Step (R, which
+  stays first), and is found like Glide: a dash of 6 m (the kit's distance, with its haste after)
+  whose landing is the first of the five directions with a free end cell and a clear straight path,
+  and the press is aimed at it, so the Lunge carries her away from the target and not along her aim
+  toward it. It has no condition of its own, neither a cooldown nor a distance: the trigger
+  (a retreat, health below 30 percent, with the target within 6 m) and the cast gates decide, as
+  they do for Glide. It is pressed when Vanish Step is refused (on cooldown or with no landing),
+  and the cost is her opener: a Lunge spent on leaving is on its 360 tick cooldown, so the wait
+  and the dash opener come back 6 s later. It is always the base Lunge (an escape press is never an EX
+  variant, as for every escape slot), so with 25 or more energy she still presses it with no
+  SHIFT: `chooseEscape` marks the slot tried before any gate, so the walk skips it and the EX Lunge
+  (8 m and an arc at the end) is never pressed on an escape think, and an EX Lunge away is not
+  built. Boxed in (no direction passes), it is skipped and the walk goes on. The slot is not
+  escape-only: its dash band of 5 to 6 m for the opener (and the wait) is unchanged off an escape
+  think. The committed balance block (`docs/design/balance.md`) predates Lunge away: its prose says
+  "no Lunge away" for Skerrow, and her rows move at the next regeneration.
 - The dash hold: on an escape think no slot whose ability starts with a dash is
   pressed, base or EX variant (the one that would be cast), for every kit:
-  Hargrim's Rush, EX Rush and ultimate, and Skerrow's Lunge and EX Lunge. A dash
+  Hargrim's Rush, EX Rush and ultimate. A dash
   carries the bot along its aim, toward the target it is leaving: a cornered
   Skerrow with Vanish Step cooling down used to Lunge into the Hargrim she was
   fleeing, and Rush did the same. The kit cache holds a flag per slot for each
@@ -1087,8 +1103,12 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   Charge the third): on an escape
   think `chooseEscape` marks it tried the same way, so the walk skips it before
   the hold; off one, its band of 1 m from its area lets the walk press it only
-  at a target that touches her. A dash escape for another kit (Lunge away) is
-  not built. A press the hold withholds leaves the slot unpressed on that think:
+  at a target that touches her. Skerrow's Lunge is the fourth dash escape (Lunge
+  away, above): `chooseEscape` marks SPACE tried, so the hold never sees it, and the
+  case that gave the hold its name now Lunges away from the Hargrim and not into it;
+  the walk skips her SPACE, so the EX Lunge is not pressed either. What the hold
+  withholds is Hargrim's Rush and ultimate. A dash escape for Hargrim (Rush away) is not
+  built. A press the hold withholds leaves the slot unpressed on that think:
   the walk goes on to the next slot, and a dash with an EX variant that would be
   cast is not replaced by its base.
 - Smoke Pot (Brimwick R) is the second escape of her order, with no landing: its
@@ -2275,8 +2295,10 @@ match replays exactly from its input stream.
   dodges but does not press or aim, and a bot with nothing remembered does not dodge; the spawn points
   are the only guess about an enemy that was never seen; and the 300 ticks and the 30-tick projection
   are starting values, not measured.
-- A dash away from the target for Skerrow (Lunge away): the dash hold leaves it
-  unpressed on an escape think. Glide is built, see Openers and escapes.
+- A dash away from the target for Hargrim (Rush away), and an EX Lunge away for
+  Skerrow (the dash of 8 m with its arc): the dash hold leaves Rush unpressed on an
+  escape think, and the tried mark of `chooseEscape` keeps the walk from Skerrow's SPACE. Glide, Reed Step, Bulwark Charge and Skerrow's base Lunge away are
+  built, see Openers and escapes.
 - More of the orb than the contest of #225 and its walk from the warning (#437; see The energy
   orb): no per-champion or per-profile orb rule (the rule is generic), no
   hysteresis on the threat test (a ranged bot that kites across its reach flips the
@@ -2349,7 +2371,8 @@ fires on that tick. The EX variants of M2 and R have no row and fail the run.
 The ultimates of Skerrow and Brimwick pass only for a target at 40 or 55 health
 or less (the damage F does, written from each kit file), or one the oracle finds
 cornered by its own walk of the five points. The dash rows (Rush, EX Rush,
-Hargrim's ultimate, Lunge, EX Lunge, Reed Step) fail a press on an escape think,
+Hargrim's ultimate, EX Lunge) fail a press on an escape think (the dash escapes,
+Lunge among them, have a row with a landing instead),
 and Quiet Dart's row fails a press at a target the oracle finds with no escape
 ready (its own table of escape slots, a cooldown of at most 1, no stun or
 silence). A tally (`tallyTeleports` in the test helpers) counts the escape
@@ -2412,10 +2435,10 @@ skips a direction, a low wall does not), the boxed-in Hush Ward, the draw
 cadence across an escape press, the reach and condition clauses of the reserve,
 the wide-ultimate stand and the hold of Reaper's Dance. A differential test
 compares the landing with the sim's teleport end bit for bit over 2000 seeded
-aims. The rules of #98 have theirs: `escapes.test.ts` pins the dash hold (Lunge
-at 5.5 m, EX Lunge at 4 m with 50 energy, Rush at 4.5 m and Hargrim's ultimate
-on a retreat are not pressed, and are pressed on a think that is no escape
-think; two edited kits tell the base flag from the EX flag), `openers.test.ts`
+aims. The rules of #98 have theirs: `escapes.test.ts` pins the dash hold (Rush at
+4.5 m and Hargrim's ultimate on a retreat are not pressed, and Lunge at 5.5 m is
+pressed away from the target, not toward it; they are pressed on a think that is no
+escape think; two edited kits of Hargrim tell the base flag from the EX flag), `openers.test.ts`
 Quiet Dart (Q at a Quillon with Skip or Hush Ward ready, M2 with both cooling
 down, at a cooldown of 1 and of 2, at a silenced and at a stunned Quillon, Q at
 a Hargrim with Iron Hide ready, M2 at a champion with no rule) and
@@ -2428,6 +2451,22 @@ test of below 1 or at most 2, and never worked out; each edge of the wait moved
 past the pin (the band at 5.9, 6.05, 7.95 and 8.1, the cooldown bounds at 1, 3,
 89 and 91, each comparison made strict) and the clear shot dropped; the tally
 counting every teleport and every block.
+
+The rules of #438 (Lunge away): `escapes.test.ts` pins it with Vanish Step cooling
+down (aimed 6 m straight away with no aim error on the easy tier, and the base Lunge
+with 50 energy, no SHIFT), after Vanish Step (R when both are ready), not with its own
+cooldown running, on the trigger (6 m inclusive, not 6.05 m, not at a healthy
+Skerrow), the first free direction (+45 before -45 behind a wall, a low wall that
+only a teleport crosses, along the wall when cornered at the west edge), not boxed in
+at the corner nor rooted, and the sim's dash
+(it starts away from the target and ends 6 m off, 10 m from it); `profile.test.ts`
+pins the escape order. The press oracle has the row (`skerrow:SPACE`, a dash of 6
+with Vanish Step before it). The cells with Skerrow in `ondrel.test.ts` and
+`durnhal.test.ts` leave the dash-escape count (6 cells where there were 8), and the
+Durnhal against Skerrow cell on arena02 is measured again (2674 ticks, a longest
+round of 857). Mutations that turn each red: Lunge before Vanish Step, the path of a dash
+read as a line of sight, the escape press an EX variant with the energy for it, the
+landing not required, Lunge no escape, and the root ignored.
 
 The rules of #106 (the trigger field, Binding Sigil and Glide):
 `escapes.test.ts` pins Lumeth's trigger (E at 3 m and not at 3.05 m on a kite
@@ -3235,9 +3274,9 @@ and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
 Lumeth 6551 and 1710, 6159 and 2325, Skerrow 4057 and 1226, 2323 and 552. Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
-dashes away in each of the 8 cells without another dash escaper (her own
-`glides`, since Lumeth's Glide counts in the others), and Brimwick casts Flare
-Step in all 8, each cast an escape because it has no band, no ally row and no EX
+dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
+#438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
+and Brimwick casts Flare Step in all 8, each cast an escape because it has no band, no ally row and no EX
 (`slots['brimwick:SPACE']`, not `tally.escapes`, which counts Quillon's Skip and
 Skerrow's Vanish Step too). Each alone, these turn the rows red: champion 0's
 dash escapes left out of `glides` (the earlier summed row stayed green on
@@ -3371,10 +3410,11 @@ Each passes the oracle, no escape is blocked, no bot stalls for more than 120 ti
 is 27 in the 12 cells), each match ends before its budget and no ordinary round passes its
 term. The end ticks and the longest ordinary round, which set the budgets: Hargrim 3291 and
 1069 (arena01), 4764 and 1193; Quillon 2732 and 696, 3301 and 899; Lumeth 3937 and 1140, 4647
-and 1217; Skerrow 2390 and 558, 2523 and 706; Ondrel 5132 and 1493, 3971 and 1706; Brimwick
+and 1217; Skerrow 2390 and 558, 2674 and 857 (2523 and 706 until Lunge away, #438); Ondrel 5132 and 1493, 3971 and 1706; Brimwick
 5103 and 1674, 3889 and 1202. Across the cells every slot but F is started, and Bulwark
-Charge, which only an escape presses, dashes away in each of the 8 cells without another
-dash escaper (his own `glides`; Lumeth's Glide and Ondrel's Reed Step count in the others, and
+Charge, which only an escape presses, dashes away in each of the 6 cells without another
+dash escaper (8 until Lunge away, #438; his own `glides`; Lumeth's Glide, Ondrel's Reed Step
+and Skerrow's Lunge away count in the others, and
 every `durnhal:SPACE` press passes the escape row of the oracle, which fails a press off the
 trigger). Three declared start edits (the precedent of Drowned Ground) run the whole play
 loop: Durnhal at 100 energy starts Last Bastion; at 20 percent health, rooted with an enemy

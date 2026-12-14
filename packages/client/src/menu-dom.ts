@@ -22,6 +22,7 @@ const ACTION_LABELS: Readonly<Record<Action, string>> = {
   selfCast: 'Self-cast (hold)',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
+  preview: 'Preview (hold)',
 };
 
 /** The things the menu listens to for a click. Elements in the page, event targets in a test. */

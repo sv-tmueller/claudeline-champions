@@ -95,6 +95,11 @@ export const ESCAPES: Record<string, EscapeRow> = {
   'quillon:R': { slot: 'R', teleport: null, after: { slot: 'SPACE', teleport: 4 } },
   // Vanish Step: a 5 m teleport that is not fixed (the shipped Skerrow kit only).
   'skerrow:R': { slot: 'R', teleport: 5, after: null },
+  // Lunge away (#438): a 6 m dash with a landing of its own, pressed only with Vanish Step not
+  // ready or without a landing. The slot has the opener band of 5 to 6 m too (below), which passes
+  // a press off the trigger; on the trigger the dash hold lets only this row through, and the press
+  // is never the EX Lunge.
+  'skerrow:SPACE': { slot: 'SPACE', teleport: null, dash: 6, after: { slot: 'R', teleport: 5 } },
   // Lantern Burst: the trigger is Lumeth's own (3 m, any intent but idle), and it costs nothing.
   'lumeth:E': { slot: 'E', teleport: null, after: null },
   // Glide: a 4 m dash with a landing of its own, pressed only with Lantern Burst not ready.
