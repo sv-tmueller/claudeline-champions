@@ -195,19 +195,20 @@ function viewOf(state: GameState, team: TeamId, sight: TeamSight, events: readon
  * - A `projectileExpired` is delivered when its spawn in the same batch names an allied owner, or
  *   when its own point is seen.
  * - An `areaExpired` is delivered when its spawn in the same batch names an allied owner or a seen
- *   point. That happens only for an area that spawns and expires in one step. It never happens for
- *   an area that outlives its spawn step: a fused area (it lives its fuse plus its duration), an
- *   end area spawned at a projectile's lifetime end (it gets one more tick), and every area of a
- *   longer duration.
+ *   point. That happens only for an area whose spawn is in the same batch; in a one-step batch, one
+ *   that spawns and expires in that step. It never happens for an area whose spawn is in an earlier
+ *   batch, and so, in a one-step batch, for an area that outlives its spawn step: a fused area (it
+ *   lives its fuse plus its duration), an end area spawned at a projectile's lifetime end (it gets
+ *   one more tick), and every area of a longer duration.
  * - An `areaTick` is delivered when an ally is a target; otherwise by the area's mark while it
  *   lives, or by the `areaExpired` rule once the step has removed it.
  * - Reading a live entity for the owner of an expiry (the state path of `projectileIsAlly`, and of
  *   `areaSeen` as `areaExpired` uses it) is taken by no batch of a real `step`; the tests build
  *   such batches and say so. That is the safe side: nothing hidden leaks.
- * - Nothing in the client reads what is lost today (`feedback.ts` skips the `hit` expiry and has no
- *   `areaExpired` case); the visible loss is the impact ring of an allied bolt at a point no living
- *   ally sees. F7 needs a source for the owner (an owner on these events, or the entities of the
- *   step before) if a team is to have them.
+ * - The client reads one lost event today: an allied bolt's obstacle, edge or lifetime expiry at a
+ *   point no living ally sees, whose impact ring is then not drawn (`feedback.ts:93`). It skips the
+ *   `hit` expiry and has no area case. F7 needs a source for the owner (an owner on these events,
+ *   or the entities of the step before) if a team is to have them.
  */
 export function filterEventsFor(
   state: GameState,
@@ -260,7 +261,10 @@ function redactedChampion(c: ChampionState): ChampionState {
  * (the server calls it twice a snapshot on the one authoritative state), and it allocates: it
  * copies the state and runs every third tick on the server, not in the client's frame. `arena`
  * and `kits` are data that never changes after the match starts, so the copy holds the same
- * objects as the input and a table that `vision.ts` cached for the arena still serves it.
+ * objects as the input and a table that `vision.ts` cached for the arena still serves it. `rng` and
+ * `nextEntityId` are copied as they are, and are accepted (design 5.1): the first is drawn only at a
+ * tied orb pickup (`orb.ts`), so it lets a client predict the next tie-break there, and the second
+ * counts the projectiles and casts of both teams.
  *
  * - The champions array keeps its length and order. An unseen enemy keeps `id`, `team`,
  *   `championId`, `alive` and `maxHealth`; its position, velocity, aim, facing, health, energy,
@@ -269,6 +273,9 @@ function redactedChampion(c: ChampionState): ChampionState {
  * - `hidden` holds the ids of the redacted champions, in id order.
  * - An unseen enemy projectile or area is removed from its array, which stays in id order, and
  *   `casts` loses the records of hidden casters.
+ * - A kept projectile's `hitIds` and a kept cast's `credited` lose the ids of `hidden`: they are
+ *   lists of champions that a cast hit, in hit order, and the filter already gives an unseen enemy
+ *   target as -1 on the events.
  *
  * A mark that is not 1, including one past the end of the record, is not seen. With `sight.fog`
  * off (outside the `round` phase, and in free play) nothing is redacted and `hidden` is empty.
@@ -281,13 +288,22 @@ export function redactFor(state: GameState, team: TeamId, sight: TeamSight): Gam
     hidden.push(c.id);
     return redactedChampion(c);
   });
+  // A list of champion ids that names no champion of `hidden`: the id of an unseen enemy that a cast
+  // hit is what the filter replaces with -1 on the events, and it is no more sent in a list.
+  const delivered = (ids: number[]) => (hidden.length === 0 ? ids : ids.filter((id) => !hidden.includes(id)));
   const projectiles = fog
-    ? state.projectiles.filter((p, i) => p.team === team || sight.projectiles[i] === 1)
+    ? state.projectiles
+        .filter((p, i) => p.team === team || sight.projectiles[i] === 1)
+        .map((p) => ({ ...p, hitIds: delivered(p.hitIds) }))
     : state.projectiles;
   const areas = fog
     ? state.areas.filter((a, i) => a.team === team || sight.areas[i] === 1)
     : state.areas;
-  const casts = fog ? state.casts.filter((c) => !hidden.includes(c.casterId)) : state.casts;
+  const casts = fog
+    ? state.casts
+        .filter((c) => !hidden.includes(c.casterId))
+        .map((c) => ({ ...c, credited: delivered(c.credited) }))
+    : state.casts;
   const events = filterEventsFor(state, team, sight, state.events);
   // Every key of the state is named here, and the assignment below is a compile-time check that none
   // is missing: a new `GameState` field fails to compile until it has a line in this object (and a

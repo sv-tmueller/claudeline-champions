@@ -267,6 +267,40 @@ describe('redactFor: projectiles, areas and casts', () => {
     expect(out.casts.map((c) => c.id)).toEqual([21, 22]);
   });
 
+  it('names no unseen enemy in the credited list of a cast or the hitIds of a piercing bolt', () => {
+    const state = scene();
+    // Champion 2 is unseen, 3 is seen. An allied piercing bolt has hit both; an allied cast has
+    // credited both, and a cast of the seen enemy 3 has credited its unseen teammate 2 and itself.
+    const bolt = debug.spawnProjectile(state, {
+      ownerId: 0,
+      x: -6,
+      y: 0,
+      dirX: -1,
+      dirY: 0,
+      speed: 1,
+      radius: 0.2,
+      lifetimeTicks: 50,
+      pierce: true,
+      effects: [],
+    });
+    const spawned = state.projectiles.find((p) => p.id === bolt)!;
+    spawned.hitIds.push(2, 3, 1);
+    state.casts.push(
+      { id: 20, casterId: 0, slot: 'Q', ex: false, credited: [3, 2, 1] },
+      { id: 21, casterId: 3, slot: 'Q', ex: false, credited: [2, 3] },
+    );
+    const sight = sightOf(state, 'A');
+    expect(sight.champions[2]).toBe(0);
+    expect(sight.champions[3]).toBe(1);
+    const out = redactFor(state, 'A', sight);
+    expect(out.projectiles.find((p) => p.id === bolt)?.hitIds).toEqual([3, 1]);
+    expect(out.casts.find((c) => c.id === 20)?.credited).toEqual([3, 1]);
+    expect(out.casts.find((c) => c.id === 21)?.credited).toEqual([3]);
+    // The input keeps what it had, and the copy shares no array with it.
+    expect(spawned.hitIds).toEqual([2, 3, 1]);
+    expect(state.casts.find((c) => c.id === 20)?.credited).toEqual([3, 2, 1]);
+  });
+
   it('keeps the rest of the state: tick, match, arena, kits, nextEntityId', () => {
     const state = scene();
     const out = redactFor(state, 'A', sightOf(state, 'A'));
