@@ -1225,11 +1225,11 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with real changes. The clock is paused before the page loads and never runs a
   frame, so the first read is tick 0 and every tick is the hook's. The warm-up
   is plain windows with no profiler from tick 0 to the first round that begins
-  after tick 2100 (round 3, begun by tick 3149 on the bots of #225 on every run
-  so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
+  after tick 2100 (round 3, begun by tick 3869 on the bots of #437, which walk to the orb from its
+  warning, and by tick 3149 on those of #225, on every run so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
   8969, on the bots of #213, and round 3, begun by tick 4289, on the bots of #137),
-  then 11 plain windows of the round (the lead, 330 ticks), then the next 5 windows
-  are measured, ticks 3479 to 3629. The figures
+  then 12 plain windows of the round (the lead, 360 ticks; 11 on the bots of #225), then the next 5 windows
+  are measured, ticks 4259 to 4379 (3479 to 3629 on the bots of #225). The figures
   that follow are those of round 3 on the bots of #137 (the warm-up and the
   lead of 2 windows, ticks 4349 to 4499), kept as the derivation of the lead; the
   #213 paragraph below says what moved them. The
@@ -1324,6 +1324,18 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with `--repeat-each=3` (2.2 min locally with other jobs running), and the
   variants above in a scratch copy of the tree; the match-end rows moved with
   the rest of the cascade (see match-end.spec.ts above).
+- The live scene on the bots of #437 (the bots walk to the energy orb from its warning at tick 1020).
+  The match moves from the first orb round on: round 3 begins by tick 3869 (3149 before) and the lead
+  11 left every measured read without a champion staggered by a hit (the assertion "a champion staggered
+  by a hit in some measured read" failed in 2 runs of 2, once under a full `npm run check` and once alone
+  with `--workers=1`). A scan of 40 plain windows of round 3 (not committed: the lead loop with a log of
+  each read) read the first projectile live by window 2, the first death at tick 4439 (window 18, bar 2
+  of the four) and a champion in `+Hit` at tick 4379 only (window 16). The lead is 12: the five windows
+  are 12 to 16 of round 3, ticks 4259 to 4379, 60 ticks before the first death (the floor). Limits and
+  warm-up (2100) do not move. `--repeat-each=3`, local, Node 24: 3 of 3 passed, counted-code medians
+  of 528 and 600 B in the two attempts read (limit 780), bots medians of 3440 and 3248 B (limit 18 000),
+  the projectile, hit, cast, preview and stagger assertions held in all three. The windows are before the
+  warning, so the figures moved with the match and not with the orb code.
 - The live scene on the bots of #225 (the bots contest the energy orb, which is on
   in this match since #224). The match now ends at tick 4619 in the page, so the
   warm-up to tick 8000 of the bots of #213 finds no round and fails the spec ("the
