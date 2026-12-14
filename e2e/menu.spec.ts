@@ -425,6 +425,58 @@ test('rebinds a key from the menu, refuses a duplicate, and keeps the binding ac
   }
 });
 
+// The HUD boxes show the key bound to the slot, not the slot's name: a rebinding shows in its box at once
+// (`MenuActions.bindingsChanged`), the saved key shows after a reload (main.ts writes the labels once after
+// it applies the saved bindings), and a reset puts the defaults back. The mouse buttons are not rebindable.
+test('shows a rebound key in its HUD box, keeps it across a reload and resets it', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  const boxKeys = async (): Promise<string[]> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-slot]')].map((box) => box.querySelector('[data-part="key"]')?.textContent ?? '?'),
+    );
+  const keyOf = (action: string) => page.locator(`[data-menu="panel"] [data-binding="${action}"] [data-part="key"]`);
+  const rebind = (action: string) => page.locator(`[data-menu="panel"] [data-rebind="${action}"]`);
+  const keysView = async (): Promise<void> => {
+    await openMenu(page);
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    await expectMenu(page, true, 'keys');
+  };
+  try {
+    await open(page, DEFAULT_MATCH, failed);
+    expect(await boxKeys(), 'the default keys').toEqual(['M1', 'M2', 'Space', 'Q', 'E', 'R', 'F']);
+
+    // Q to KeyZ and SPACE to Digit1: each box shows its new key while the menu is still open, the others stay.
+    await keysView();
+    await rebind('Q').click();
+    await page.keyboard.press('KeyZ');
+    await expect(keyOf('Q')).toHaveText('Z');
+    expect(await boxKeys()).toEqual(['M1', 'M2', 'Space', 'Z', 'E', 'R', 'F']);
+    await rebind('SPACE').click();
+    await page.keyboard.press('Digit1');
+    expect(await boxKeys()).toEqual(['M1', 'M2', '1', 'Z', 'E', 'R', 'F']);
+
+    // A refused key changes nothing in the boxes: KeyE is E's.
+    await rebind('Q').click();
+    await page.keyboard.press('KeyE');
+    expect(await page.locator('[data-menu="panel"] [data-section="keys"]').getAttribute('data-error')).toBe('duplicate');
+    expect(await boxKeys()).toEqual(['M1', 'M2', '1', 'Z', 'E', 'R', 'F']);
+    await page.keyboard.press('Escape');
+
+    // The saved keys show in the boxes of a new page.
+    await page.reload();
+    await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    expect(await boxKeys(), 'the saved keys after a reload').toEqual(['M1', 'M2', '1', 'Z', 'E', 'R', 'F']);
+
+    // Reset puts the defaults back in the boxes.
+    await keysView();
+    await page.locator('[data-menu="panel"] [data-action="reset"]').click();
+    expect(await boxKeys(), 'the defaults after a reset').toEqual(['M1', 'M2', 'Space', 'Q', 'E', 'R', 'F']);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
 test('relaunches on the hard tier from the menu select, and a restart keeps the tier', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);

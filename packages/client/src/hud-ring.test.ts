@@ -34,7 +34,7 @@ function rig() {
     ultimateMark: fake(),
     shield: { root: fake(), fill: fake() },
     pips: { root: fake(), slots: [] },
-    slots: SLOTS.map(() => ({ icon: fake(), seconds: fake() })),
+    slots: SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake() })),
     score: fake(),
     timer: fake(),
     ring,

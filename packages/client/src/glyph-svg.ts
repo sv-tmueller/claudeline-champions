@@ -125,15 +125,19 @@ export const GLYPH_BADGES = Object.keys(BADGE) as readonly GlyphBadge[];
 /**
  * The SVG of an icon as attribute text, read from the pieces `abilityGlyph` returns: the view box, the
  * primary glyph and each badge, the first at the top of the right column and the second under it.
- * More than two badges are an error of the caller; the extra ones are not drawn.
+ * More than two badges are an error of the caller: it throws, and draws none of them (`abilityGlyph`
+ * returns at most two).
  *
  * Returns new objects on every call and holds no state. Call it when an icon is built, never in a frame.
  */
 export function glyphSvg(pieces: GlyphPieces): GlyphSvg {
+  if (pieces.badges.length > BADGE_Y.length) {
+    throw new Error(`a glyph has at most ${BADGE_Y.length} badges, got ${pieces.badges.length}`);
+  }
   return {
     viewBox: VIEW_BOX,
     primary: { name: pieces.primary, elements: PRIMARY[pieces.primary]() },
-    badges: pieces.badges.slice(0, BADGE_Y.length).map((badge, i) => ({
+    badges: pieces.badges.map((badge, i) => ({
       name: badge,
       elements: BADGE[badge](BADGE_X, BADGE_Y[i] as number),
     })),

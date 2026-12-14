@@ -20,7 +20,8 @@ difficulty tiers, not hidden information.
   and `state.areas`), and an unmarked enemy does not exist for it: the target,
   the finisher, the reach tests, the team sums of a retreat, the dodge, the orb
   contest and the acted target (the target of `delay` thinks ago, which may
-  have stepped out of sight since) skip it. Allies, the arena, the match state,
+  have stepped out of sight since) skip it, but for what the bot remembers of an enemy it
+  saw (the memory, below), which is its own state. Allies, the arena, the match state,
   the orb and the ring are never hidden. With a record whose `fog` is off the
   bot reads everything, as with no record, whatever the marks say. The record
   is read, never written and never kept, and `think` allocates nothing with or
@@ -32,12 +33,14 @@ difficulty tiers, not hidden information.
   passes a record yet: the harness of `tools/balance` (F6), the server (F7) and
   the client's driver (F9) do not, so no match played anywhere changes with it.
   The readers and what stays ungated are listed under Fog of war below.
-- Not built yet, as of 2026-12-13 (#397 is F5a): the memory of 5 s of each
-  enemy's last seen position and velocity, the search of the last seen place and
-  the orb contest counting a remembered enemy are F5b. Until then a bot that is
-  given a record and sees no enemy stands idle, as it does when no enemy is
-  alive (Decisions, Idle), keeps its aim and still walks to an orb that is up;
-  an enemy that steps out of sight is dropped as a target at once.
+- The memory and the search (fog of war F5b, #409; the section Fog of war: the memory and the
+  search, below). A bot with a record whose `fog` is on keeps, for each enemy it has seen, where it
+  saw it last, how it was moving and when, for 300 ticks (5 s). With no enemy seen and one
+  remembered it walks to the place it was last seen (or to where it would be a few tenths of a second
+  on); the orb contest counts a remembered enemy as near; the dodge reads only projectiles the
+  record marks. When the memory has run out a bot that sees no enemy stands idle, as it does when no
+  enemy is alive (Decisions, Idle), keeps its aim and still walks to an orb that is up. With no
+  record, or with `fog` off, none of it exists and a bot decides what it decided before.
 - `think` returns the bot's own `PlayerInput` record and the bot's next `think`
   overwrites every field of it (the dead and idle paths too). A caller that keeps
   an input past the next think copies it; `step` already does, since it reads the
@@ -119,7 +122,9 @@ openers, escapes, dash hold and wait of a profile (see Openers and escapes) and
 the advance of a retreating bot (see Deadlock), the dodge (see Dodge) and the
 contest of the energy orb (see The energy orb). Idle means no enemy is alive:
 the bot stands and keeps its aim. With a sight record (see API, and Fog of war below), an enemy
-that the record does not mark does not count as alive for this: idle means no enemy is seen.
+that the record does not mark does not count as alive for this: idle means no enemy is seen. A bot
+that is idle for that reason and remembers an enemy searches for it instead of standing (see
+Fog of war: the memory and the search); once the memory has run out it stands.
 
 Target: the bot keeps its current target while it is alive, unless another
 alive enemy is more than 1 m nearer. Otherwise the target is the nearest alive
@@ -494,10 +499,11 @@ Gated, with where the record comes in:
 - The deadlock entry loop in `move` (bot.ts): the reach test with `latchReach`, written out in
   place (see the comment there), gated like `enemyInReach`.
 - `teamAhead` (bot.ts): the enemy's side of the health sums counts the alive enemies the record
-  marks. A team that cannot see an enemy counts it for nothing, so it is ahead more often until the
-  memory of F5b.
+  marks. A team that cannot see an enemy counts it for nothing, so it is ahead more often. The
+  memory does not change this: it holds a place and a velocity, not a health.
 - `nearerThanEnemies` (orb.ts): the orb contest's "nearer than every enemy" skips an unmarked
-  enemy.
+  enemy that the bot does not remember, and measures one it remembers at the place it last saw it
+  (the memory, below).
 - `dodgeInto` (dodge.ts): the threat scan skips a projectile of the other team that is not marked,
   by its index in `state.projectiles`, before it reads any field of it. The sidestep reads the
   projectile it chose, which is a marked one.
@@ -533,15 +539,27 @@ both teams added, the second on a second clone in which every enemy champion, pr
 the record does not mark is replaced by random values. The orb is shown up in alternate blocks of
 30 ticks (two reaction delays of a normal bot), in the clone only (the clones are never stepped, the
 match plays on without it), beside a champion of the block, so that the orb contest runs and its
-reach tests read the enemies. What the scramble replaces: of a champion, everything but `id` and
+reach tests read the enemies. Every champion of the clone carries full energy in alternate blocks of
+60 ticks, in the clone only too: the ultimate costs 100 and the bars of a match rarely get there, and
+with no F press a read that only feeds F (its band, the cues that gate it, the energy it holds back)
+is invisible to the test. The bots press F on 3288 thinks in the geometry mode and 1574 in the sticky
+mode (every kit presses it in both; the random mode shows none, as it shows no press), and the test
+asserts the floor. The mutation of PR #400 review round 2, a read in `computeCues` that sets `fOk`
+false when any other enemy, seen or not, is within 3 m of the target, was green before the energy
+blocks and is red after them. What the scramble replaces: of a champion, everything but `id` and
 `team` (`championId`, position, velocity, facing, aim, health, maximum health, energy, `alive`,
 statuses, dash, cooldowns, cast and counter); of a projectile, `id`, position, velocity, `radius`,
 `remainingTicks`, `pierce`, `hitIds`, `effects` and `ownerId`, and it keeps `team`, `allyEffects`,
-`endArea`, `bonusDamage` and `castId` (`dodgeInto` reads `allyEffects`, which is an own-side value);
+`endArea`, `bonusDamage` and `castId` (`dodgeInto` reads `allyEffects` of a bolt of the other team, and only after the mark test
+of its own loop, dodge.ts: a read of it before the mark would go uncaught, because the scramble
+keeps the field);
 of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksToNextApply` and
 `effects`, and it keeps `type`, `ownerId`, `team`, `targets`, `fuseTicks`, `bonusDamage` and
 `castId`. The two bots must give the same input, intent and target on every think, which covers the
-private state too: a bot that read an unseen thing once would drift from its twin from then on. It
+private state too, the memory of F5b included: a bot that read an unseen thing once would drift from
+its twin from then on. The random and sticky modes have the bots search on 3903 and 3243 thinks (a
+bot that stands idle and walks with no orb shown), the geometry mode on 14, and the test asserts the
+floor for the first two. It
 runs in three modes, because each catches reads the others miss: the record of `teamSight`
 (geometry, where few enemies are hidden but the hiding is real), a record of coin-flip marks drawn
 on every tick (any enemy is unseen on any tick, in every scene, but a target never stays seen for a
@@ -551,8 +569,82 @@ so a target stays seen, or unseen, for the length of a windup, a press run or a 
 that only feed a press are visible here (an ally scan of Lumeth's Binding Sigil that counted every
 champion but the target went unseen in the first two and is red in this one). The same file checks
 that a record that marks everything, and one with `fog` off and every mark 0, give every input of
-`think(state)` over whole matches, and that a bot whose record marks no enemy does what it does
-with every enemy dead (the idle of Decisions), the walk to a collectible orb included.
+`think(state)` over whole matches, and that a bot whose record marks no enemy, once its memory has
+run out, does what it does with every enemy dead (the idle of Decisions), the walk to a collectible
+orb included.
+
+### Fog of war: the memory and the search (#409)
+
+`packages/bots/src/memory.ts`, with the readers in `bot.ts` and `orb.ts`. The memory is what 4C of
+the design adds beyond reading only what the record marks: a bot that has lost sight of every enemy
+walks to the place it last saw one instead of standing. It exists only for a bot with a record
+whose `fog` is on; with no record, or with `fog` off, the bot sees everything, writes nothing and
+decides what it decided before.
+
+- What it holds, by champion id (six slots, a match has at most two teams of three): the tick of the
+  last sighting (an `Int32Array`, -1 for none) and the position and the velocity, four
+  `Float64Array`s, all made once in `createBot` and rewritten in place, so a think allocates nothing
+  with it. It is per bot: two bots of one team do not share it. The two integer fields `round` and
+  `tick` say which round and which tick the last write was.
+- The write, on every think of a bot with a record whose fog is on (`observe`, after the dead bot's
+  early return): every enemy the record marks and that is alive is written as it stands, with this
+  tick; one the record marks and that is dead is forgotten; one it does not mark is left as it was,
+  and none of its fields is read. So everything in the memory was seen when it was written, which is
+  why the metamorphic test still holds.
+- Kept 300 ticks (`MEMORY_TICKS`, 5 s, the design's starting value, not measured): an enemy last
+  seen at tick T is remembered at every tick from T to T + 300 and forgotten from T + 301. The age
+  is read from `state.tick`, so it is a function of the state and the memory.
+- The round reset: a round starts with the champions at their spawns, and the record hides the
+  other side on two of the three arenas (arena02 and arena03, in both modes: nothing is seen at the
+  start of a round, measured), so a memory that started empty would leave a bot standing at its spawn
+  for as long as it saw nobody. When the round of the match is another than the last think's (or the
+  tick of the state is earlier than the last think's, which is another match), the memory drops every
+  sighting and writes each enemy at its spawn point, standing, as of this tick (the spawn of a
+  champion is its rank among its team by id, as `createMatch` places them, and as `ownSpawnInto`
+  reads the bot's own). The spawns are the arena's and the roster's, public, and not a read of an
+  enemy's field. It is the first think of a bot under fog that does this as well. The spawns are
+  therefore a remembered place like any other: they run out 300 ticks later, and a sighting
+  replaces them.
+- The search (`searchPointInto`, and the branch in `think`): when this think's decision is idle (no
+  enemy is seen, see Decisions) and the memory holds an enemy, the move of the bot is the path
+  follower toward the place. The place is of the remembered enemies of the other team the one nearest
+  to the bot (a tie goes to the lower id), and is its last seen position moved along its last seen
+  velocity for the ticks since, at most `PROJECT_TICKS` (30, half a second) of them, and clamped to
+  0.5 m inside the arena: the velocity is what makes the bot head for where an enemy that rounded a
+  pillar at a run is, and not for the pillar. The velocity is the walking one before the sim's
+  collision, so an enemy last seen pushing along an obstacle projects into it: when the projected
+  place is one a champion's centre may not stand at (`segmentClear` of a segment of no length), the
+  place is the last seen position instead, which the sim had resolved clear. A goal inside an
+  obstacle has no cell for the path planner, and the bot would stand for the rest of its memory. The goal kind is `search`, so the follower is fresh on
+  the change from another kind, as for the orb. The search replaces the move only, as the orb contest
+  does: the bot keeps its aim and presses nothing, because the acted decision is idle (an acted
+  target that is out of sight is no target, see `enemyAlive`), and `inspect()` says idle, target -1,
+  while it walks. It does not wait for the reaction delay: it acts on its own memory, which is not a
+  change of the world to react to. The orb contest goes first when both apply: the bot walks to an orb
+  it is nearer to than any enemy it sees or remembers, as an idle bot did before.
+- At the place the bot stands, with the path follower's arrival, until the memory has run out; then
+  it does what it does with no enemy alive, the idle of Decisions, the walk to a collectible orb
+  included. A bot does not drop a place it can see is empty.
+- The orb contest (`nearerThanEnemies`, orb.ts): an enemy the record does not mark counts as near
+  when the memory holds it, measured at the place it last saw it (as written, not projected), and
+  is not counted when it does not. The reach test that stops the contest (`enemyInReach`) is still
+  of the enemies the bot sees: a remembered place is not a clear shot.
+- The dodge stays on projectiles the record marks. The memory has no projectile and the dodge does
+  not read it: a bolt of an enemy the bot does not see, and that the record does not mark, is not
+  dodged, as in F5a. A searching bot does not dodge at all, since its think returns before the dodge
+  as an idle bot's does (see Not built yet).
+- The team sums (`teamAhead`), the finisher and the reach tests do not read the memory either: a
+  remembered enemy has a place and a velocity, not a health or a clear shot.
+
+Tests. `packages/bots/test/memory.test.ts` pins it: an enemy seen and then hidden is remembered for
+300 ticks and forgotten after, a sighting refreshes it, a seen death or a round reset drops it, the
+first think of a round writes the spawns, the memory is per bot and with no record writes nothing;
+the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena, the last seen one when the projected one is inside an obstacle, and a bot that walks to it); a bot that lost
+sight of its target walks straight to the place, from the first think and with no delay, arrives and
+stands; it stands as it does with every enemy dead once the memory has run out; it fights an enemy
+it sees again; and the orb contest with an enemy it remembers near the orb (it leaves the orb and
+searches) and with one it remembers far from it (it walks to the orb whatever stands near it now). The
+heap check has two more scenes (below, Allocation).
 
 ## Clear shot
 
@@ -1024,9 +1116,18 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  13 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
-  enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing,
-  and one with `fog` off), the same warm-up, windows and limits as allocation.test.ts.
+  15 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
+  and remembers nothing, and one with `fog` off; and two of the memory of #409: a search toward
+  an enemy the bot remembers, and an orb contest that reads a remembered enemy), the same warm-up,
+  windows and limits as allocation.test.ts.
+  The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
+  `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
+  `searchPointInto` read and write them in place, keep every double in a local, pass none to a call
+  (a champion's id and the tick are integers) and write the place into the `Vec2` of the bot. The
+  round reset writes through the same arrays, and the spawn points it reads are the arena's, which
+  are not all integers (arena02 and arena03 put the third spawn at 12.5). The obstacle test of the
+  search writes the place into one module-level `Vec2` of doubles and hands it to `segmentClear`.
 - `hypot2` is V8's algorithm for `Math.hypot` of two numbers, which allocates
   32 B per call, so a bot that measures a dozen distances allocated 400 B for
   them. A test compares it, bit for bit, with `Math.hypot`. That test pins the
@@ -1842,7 +1943,11 @@ rng has two uses, the aim
 draw and the dodge's coin), and stores copies of numbers and ids
 rather than references into the state. The sight record that `think(state, sight)` takes
 (see API) is an argument of one think: it is read there, never written and never kept, so
-the bot's output is a pure function of the state, the record and the bot's private state.
+the bot's output is a pure function of the state, the record and the bot's private state. The
+memory of a bot under fog (see Fog of war: the memory and the search) is private state; `think`
+stays a pure function of the state and that state: the memory is written from the state and the
+record of the think and the arena's spawn points, ages by `state.tick`, and is never read from the
+clock, a counter of calls or an unmarked enemy.
 The exceptions are three references the
 bot
 keeps for identity checks, each rebuilt when the object it was built from is
@@ -1908,6 +2013,11 @@ match replays exactly from its input stream.
   presses (Hargrim Q), and the rest of the roster's bot sketches: a target
   choice by lowest health (the target is the nearest enemy), and per-slot
   finishers (the one finisher is the rule above).
+- More of the search than the memory of #409 (see Fog of war: the memory and the search): a bot at the
+  place it searches stands until the memory has run out and does not drop a place it can see is
+  empty; the search goes to one remembered place, the nearest, and does not sweep several; a bot that
+  searches does not dodge, press or aim; the spawn points are the only guess about an enemy that was
+  never seen; and the 300 ticks and the 30-tick projection are starting values, not measured.
 - A dash away from the target for Skerrow (Lunge away): the dash hold leaves it
   unpressed on an escape think. Glide is built, see Openers and escapes.
 - More of the orb than the contest of #225 (see The energy orb): no

@@ -328,6 +328,40 @@ describe('ability glyphs (hud.css)', () => {
   });
 });
 
+describe('the ability box (hud.css)', () => {
+  const { rules } = load(SHEETS[0] as Sheet);
+
+  function value(selector: string, property: string): string | undefined {
+    return rules.find((rule) => rule.selector === selector)?.declarations.find((d) => d.property === property)?.value;
+  }
+  const box = '#hud [data-slot]';
+  const units = (text: string | undefined): number => Number(/^calc\(var\(--hud-u\) \* ([\d.]+)\)$/.exec(text ?? '')?.[1]);
+
+  it('makes the box and its cell 6.5 units wide, the glyph 4 units, so a name has room', () => {
+    expect(units(value(box, 'width'))).toBe(6.5);
+    expect(units(value("#hud [data-part='cell']", 'width'))).toBe(6.5);
+    expect(units(value('#hud svg[data-glyph]', 'width'))).toBe(4);
+  });
+
+  it('draws the names small enough for the longest of them, 14 characters, in 6.5 units', () => {
+    // 14 characters at an average 0.52 of the font size (the design's estimate, measured by the e2e).
+    expect(units(value("#hud [data-part='ability-name']", 'font-size')) * 14 * 0.52).toBeLessThan(6.5 - 2 * 0.15);
+  });
+
+  it('draws the EX pip in the HUD text colour on a border of its own, so it adds no colour', () => {
+    const pip = "#hud [data-part='ex']";
+    expect(value(pip, 'color')).toBe('var(--hud-text)');
+    expect(value(pip, 'border')).toMatch(/solid var\(--hud-text\)$/);
+  });
+
+  it('keeps the key label inside the box, cut by an ellipsis rather than over the glyph', () => {
+    const key = "#hud [data-part='key']";
+    expect(value(key, 'overflow')).toBe('hidden');
+    expect(value(key, 'text-overflow')).toBe('ellipsis');
+    expect(units(value(key, 'max-width'))).toBeGreaterThan(0);
+  });
+});
+
 describe('scoreboard (hud.css)', () => {
   const { rules } = load(SHEETS[0] as Sheet);
 

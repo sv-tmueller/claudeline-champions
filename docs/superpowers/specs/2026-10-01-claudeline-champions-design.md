@@ -288,9 +288,17 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
 - Scene: arena model and champion models loaded from glTF under
   `assets/models/`. Projectiles and areas are simple meshes. Effects start as
   meshes and billboards. Animations come from glTF clips once rigs exist.
-- HUD: an HTML and CSS overlay. Health and energy bars, cooldown icons per
-  slot, round score, round timer, ring warning, kill feed. A debug overlay
-  draws collision circles, obstacles, projectiles and line of sight.
+- HUD: an HTML and CSS overlay. Health and energy bars, one box per slot (the
+  former cooldown icons), each with a glyph generated from the ability's effects,
+  the key bound to the slot and the name of the ability, round score, round
+  timer, ring warning, kill feed. A debug overlay draws collision circles,
+  obstacles, projectiles and line of sight.
+  Amended 2026-12-14 by [batch #359](https://github.com/sv-tmueller/claudeline-champions/issues/359)
+  ([#341](https://github.com/sv-tmueller/claudeline-champions/issues/341);
+  package I3, [#414](https://github.com/sv-tmueller/claudeline-champions/issues/414)), on the
+  owner's design approval of 2026-12-07 (the merge of the design pull request, #365): the glyph
+  is built once at startup from the kit data in the HUD text colour; there is no icon file. The
+  box shows the cooldown, the windup, the silence and the energy block as before.
   Amended 2026-12-14 by [#410](https://github.com/sv-tmueller/claudeline-champions/issues/410)
   (fog of war F3, [the fog of war design](2026-12-07-fog-of-war-design.md), sections 5, 8 and
   10; batch [#407](https://github.com/sv-tmueller/claudeline-champions/issues/407)): in a local
@@ -342,6 +350,13 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   Bots run inside the same process as the sim (browser locally, server online).
   They read the full state; fairness comes from difficulty tiers, not hidden
   information.
+  Amended 2026-12-14 by [#409](https://github.com/sv-tmueller/claudeline-champions/issues/409)
+  (fog of war F5a and F5b, [the fog-of-war design](2026-12-07-fog-of-war-design.md), section 7,
+  option 4C): `think(state, sight?)` takes an optional sight record, the `TeamSight` of the
+  sim for the bot's own team. With no record, or one whose `fog` is off, a bot reads the full state
+  as above. With a record it reads an enemy champion, projectile or area only when the record
+  marks it, plus a private memory of 5 s of each enemy's last seen position and velocity,
+  from which it searches for an enemy it no longer sees (bots.md, Fog of war).
 - Navigation: A-star over a coarse grid (0.5 m cells) baked from the arena
   definition, plus local steering to avoid champions and projectiles.
 - Decisions: utility scoring over candidate intents: engage, kite, dodge a
