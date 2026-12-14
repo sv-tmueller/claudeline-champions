@@ -6,17 +6,18 @@ import { fake } from './test-fake';
 /*
  * The gate of `ResultScreen.update` (#391). The sandbox probe of e2e/combat.spec.ts gated a
  * template string built on every `update` call until #378 moved its statistic, and then no probe
- * did: the mutation adds 16 B a call, which the browser's windows cannot tell from the 192 to
- * 552 B a window of the hook's own `frameMany` (see docs/architecture/testing.md). `update` needs
- * nothing of a browser, only two handles that take writes, so Node measures it directly: the
- * figure is the median over WINDOWS of the `heapUsed` delta around CALLS steady calls, per call.
- * The median is not moved by the one window a scavenge shrinks or a compile inflates.
+ * did: the mutation adds 128 to 448 B a window there, which the browser's windows cannot tell
+ * from the 192 to 552 B a window of the hook's own `frameMany` (see docs/architecture/testing.md).
+ * `update` needs nothing of a browser, only three handles that take writes, so Node measures it
+ * directly: the figure is the median over WINDOWS of the `heapUsed` delta around CALLS steady
+ * calls, per call. The median is not moved by the one window a scavenge shrinks or a compile
+ * inflates.
  *
- * The limit is bytes per call. A clean `update` reads 0 (the empty pair, `process.memoryUsage()`
- * allocating by itself, is a few hundred bytes over 1000 calls, under a byte a call), and the
- * template string of the mutation reads 16 B a call. The control builds that string in the test
+ * The limit is bytes per call. A clean `update` reads 0: the empty pair (`process.memoryUsage()`
+ * allocates by itself) is 144 to 256 B over 1000 calls, 0.3 B a call. The template string of the
+ * mutation reads 24 B a call (Node 22.24 and 24.22). The control builds that string in the test
  * itself, in the same loop, and must read over the limit: it is the proof that the measurement
- * sees a string made per call and is not folded away.
+ * sees a string made per call and that V8 does not fold it away.
  */
 const LIMIT_BYTES_PER_CALL = 4;
 

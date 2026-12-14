@@ -227,7 +227,7 @@ describe('pickAsserted', () => {
 // The sandbox's windows, counted bytes, window 0 first. The failed attempt is run 48995896254
 // (job 150704153349). The mutation windows are local attempts of #378 on af330db: the template per
 // Hud.update call, the smallest mutation the sandbox still gates (the first three at limit 1 B, the
-// last three on the real spec), and the template per ResultScreen.update call, which no probe gates any more.
+// last three on the real spec), and the template per ResultScreen.update call, which no browser probe gates any more (a Node test does since #391).
 const FAILED_CI_ATTEMPT = [1004, 360, 4824, 384, 712];
 const HUD_TEMPLATE_ATTEMPTS = [
   [1860, 1140, 864, 1028, 996],

@@ -90,15 +90,19 @@ const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
 // writeHooks call (2240 to 2312 B), an escaping object in the entity views' draw (2760 to
 // 2940 B), a binding table built per poseChampion call (3084 to 3228 B) and an escaping object
 // per poseChampion call (3096 to 3364 B).
-// NOT GATED BY ANY PROBE: the template string per ResultScreen.update call. The live probe
-// never gated it (see below), and the sandbox no longer does: it reads 544 to 704 B over 6
+// NOT GATED BY EITHER BROWSER PROBE: the template string per ResultScreen.update call. The live
+// probe never gated it (see below), and the sandbox no longer does: it reads 544 to 704 B over 6
 // attempts (672, 704 and 640 B, then 544, 568 and 652 B on the real spec), and at 580 B the real
 // assertion missed it in 2 of 3 attempts. The mutation adds 128 to 448 B a window in
 // `result-screen.ts:update` on a `frameMany` of 192 to 552 B, so it sits 64 B above the largest
 // clean runner value, and no statistic and limit of those windows keeps about 100 B on both
 // sides (the lowest of the four: 464 B against 432 B clean; the mean of the middle two: 622 B
 // against the 548 B of the failed attempt; the median of five: 672 B against its 712 B). It was
-// gated at 892 to 944 B as the median of five against 600 B. A gate of its own is #391.
+// gated at 892 to 944 B as the median of five against 600 B. IT IS GATED since #391 by a Node
+// test of its own, packages/client/src/result-screen-allocation.test.ts (a `heapUsed` delta per
+// steady call on fake elements: 24.2 B a call for the mutation against a limit of 4 B, failing 3
+// of 3 attempts, and 0.14 to 0.26 B clean, passing 15 of 15), which runs in the `client` project
+// of `npm run test`. See testing.md.
 // The per-change writes of the human's position and facing (336 to 408 B) and the canvas rect
 // asked from the DOM on every sampleAim call (336 to 504 B) are the live scene's (see
 // LIVE_ALLOCATION_LIMIT_BYTES): the sandbox's pointer never moves, so here they pass.
@@ -130,7 +134,8 @@ export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
 // (which fails on both scenes). The template per ResultScreen.update call is not a live
 // gate (836 to 860 B here over 3 attempts, all red, but only 56 B over the limit, and
 // 704 B and 752 B passed under 780 B in the earlier 12), and since #378 the sandbox does
-// not gate it either (see COMBAT_ALLOCATION_LIMIT_BYTES; #391). See testing.md.
+// not gate it either; the Node test of #391 does (see COMBAT_ALLOCATION_LIMIT_BYTES).
+// See testing.md.
 export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
 // The fog-on live scene's limit (e2e/fog.spec.ts): 780 B, its own literal, on the median of five measured windows.
 // The scene is the live match with the fog of war on (the same address, keys, pointer and windows as the live scene;

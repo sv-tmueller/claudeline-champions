@@ -1527,7 +1527,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   at 208 B. When window 0 and one more window are high, the median is the largest
   of the other three, so one more one-off of 200 B or so in them decides the
   attempt. Over 95 attempts of the probe with the limit at 1 B (15 local in 5
-  batches of 3 repeats, 11 earlier CI attempts, and 69 runner attempts of the
+  batches of 3 repeats, 11 earlier CI attempts (the 10 clean ones of the table below and the failed one, which has its own row), and 69 runner attempts of the
   temporary workflow runs 49081646398 and 49082182101, 24 of them plain and 45
   with V8's `--trace-deopt --trace-opt`) the medians were 336 to 480 B locally,
   288 to 528 B on the runner (504 B at most without the trace flags) and 712 B once.
@@ -1607,7 +1607,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   for the windows). The other ten are shown from the windows, since the
   statistic is a pure function of them.
 
-  The `ResultScreen.update` template is no longer gated by any probe. The live
+  The `ResultScreen.update` template was not gated by any probe after this
+  change, and is gated since #391 by a Node allocation test of its own (see
+  "The Node allocation test of `ResultScreen.update`" below). The live
   probe never gated it (836 to 860 B against 780 B, and 704 B and 752 B passed
   in the 12 attempts before), and the sandbox no longer does: it reads 544 to
   704 B as the second-lowest of windows 1 to 4 over 6 attempts (672, 704, 640
@@ -1620,7 +1622,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   the four: 464 B against 432 B clean; the mean of the middle two: 622 B against
   548 B; the median of five: 672 B against the 712 B of the failed attempt).
   The owner took the loss of this gate over a limit that fails clean
-  attempts. A gate of its own is #391.
+  attempts, and #391 gave the mutation the gate of its own described below.
 - `main.ts:sampleAim`, `camera.ts` and `entity-views.ts:draw` read 0 B. On
   1670d1b the three read 0 B in all 75 windows of the 15 live attempts (the
   pointer present and moving), and `draw` and the camera module in all 75
@@ -1733,8 +1735,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   criterion: the per-change pair and the rect row are the live scene's (the
   sandbox never changes the position or the facing in a window and never moves
   the pointer). The `ResultScreen.update` template is gated by no scene since
-  #378 (it read 892 to 944 B as the median of five against 600 B, and 544 to
-  704 B as the second-lowest of windows 1 to 4 against 580 B; on the live scene
+  #378 but by a Node test since #391 (it read 892 to 944 B as the median of five against 600 B,
+  and 544 to 704 B as the second-lowest of windows 1 to 4 against 580 B; on the live scene
   it read red in 3 of 3 attempts here, but only 56 B over the limit, and 704 B
   and 752 B passed under 780 B in the 12 attempts before). The limit is 580 B
   on the sandbox (the second-lowest of windows 1 to 4) and 780 B on the live
@@ -1750,7 +1752,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   | `toPlayerInput` literal | `input.ts:toPlayerInput`, replacing `return out;` | `return { moveX: out.moveX, moveY: out.moveY, aimX, aimY, buttons };` | 2016 to 2088 | 2216 to 2320 |
   | template per `Hud.update` | `hud.ts:update`, first line | `` (globalThis as unknown as { __t?: unknown }).__t = `t${state.tick}`; `` | 1612 to 1776 | 1352 to 1468 |
   | array per `BotDriver.think` | `bot-driver.ts:think`, first line | `(globalThis as unknown as { __b?: unknown }).__b = [state.tick, inputs.length];` | 1320 to 1996 | 1536 to 1568 |
-  | template per `ResultScreen.update` | `result-screen.ts:update`, first line | `` (globalThis as unknown as { __r?: unknown }).__r = `r${state.match?.round}`; `` | 892 to 944 (not gated since #378: 544 to 704 against 580, see #391) | 836 to 860 (not gated: red here, 56 B over the limit) |
+  | template per `ResultScreen.update` | `result-screen.ts:update`, first line | `` (globalThis as unknown as { __r?: unknown }).__r = `r${state.match?.round}`; `` | 892 to 944 (not gated since #378: 544 to 704 against 580; gated by the Node test of #391: 24.2 B a call against 4 B) | 836 to 860 (not gated: red here, 56 B over the limit; gated by the Node test of #391) |
   | rect per frame in `sampleAim` | `main.ts:sampleAim`, the rect argument of `groundAimFromPointer` | `renderer.domElement.getBoundingClientRect()` in place of `canvasRect` | 336 to 504 (passes: no pointer) | 1020 to 1148 (live-gated) |
   | object per view update | `clip-sampler.ts:poseChampion`, first line | `(globalThis as unknown as { __m?: unknown }).__m = { t: rig.time[0] };` | 3728 to 3820 | 3584 to 3740 |
   | binding table per frame | `clip-sampler.ts:poseChampion`, first line | `(globalThis as unknown as { __m?: unknown }).__m = rig.bones.map((bone) => bone.quaternion);` | 3604 to 3740 | 3588 to 3848 |
@@ -1870,6 +1872,44 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   hidden and reads 0 B, and the event paths of the windows are the old ones
   (`entity-views.ts:acquire`, `feedback.ts:routeEvents` at 24 B in 3 of 15
   windows). The limits did not move.
+- The Node allocation test of `ResultScreen.update` (#391) is the gate of the
+  template string per `update` call, which neither probe gates (the live one
+  never did; the sandbox's statistic lost it in #378: 544 to 704 B against
+  580 B, with no limit that keeps about 100 B on both sides). The test is
+  `packages/client/src/result-screen-allocation.test.ts`, in the `client`
+  project of `npm run test`, so the unit job runs it on Node 22. `update` reads
+  a match state and writes through three handles, so it runs in Node with the
+  `fake()` elements the client's other tests use (no browser, no jsdom, no new
+  dependency). The figure is the median over 15 windows of the `heapUsed` delta
+  around 1000 steady calls, per call, after 30 000 warm-up calls through the
+  same loop; the median is not moved by the one window a scavenge shrinks or a
+  compile inflates. It runs two states, a `matchEnd` one (the panel shown once,
+  and the test asserts that no measured call wrote) and a `round` one (hidden).
+  The limit is 4 B a call. Clean `update` reads 0.14 to 0.26 B a call, which is
+  the empty pair (`process.memoryUsage()` allocates by itself) over 1000 calls,
+  and the mutation, the template of the mutation table (`` `r${state.match?.round}` ``
+  kept in `globalThis.__r`, first line of `update`), reads 24.2 B a call: 24.16
+  to 24.26 B in `matchEnd` and 24.26 B in `round`. The V8 constant-folding check
+  is a control in the same test: the same string made in the test's own call
+  wrapper, kept reachable, must read over the limit (24.0 to 24.3 B a call), so a
+  measurement that folded the string away would fail the control, and the
+  mutation applied to `result-screen.ts` itself reads the same. The table of
+  attempts, all on a loaded host (Node 24.22.3 unless said otherwise):
+
+  | Attempts | Result |
+  |---|---|
+  | Clean, 15 alone in a row | 15 of 15 pass |
+  | Clean, 15 as 5 batches of 3 in parallel (the host loaded) | 15 of 15 pass |
+  | Clean, Node 22.24.0, 15 alone | 15 of 15 pass |
+  | Mutation, Node 24.22.3 | 3 of 3 fail, 24.16 to 24.26 B against 4 B, both states |
+  | Mutation, Node 22.24.0 | 3 of 3 fail, 24.24 to 24.26 B against 4 B, both states |
+
+  What it does not gate: an allocation on a branch the two steady states do
+  not reach (the writes run once, in the call that shows the panel, which the
+  warm-up has made), and anything that depends on how a browser tiers `update`
+  up. `result-screen` stays in `COMBAT_CODE`, so the browser probes still
+  count its bytes. A new branch of `update` that runs in a steady state needs a
+  state of its own in the test.
 - The history, which is why the windows use a hook: with the windows on the fake
   clock, `onAnimationFrame` had two modes. Playwright's fake clock hands out ids
   of 1e12 and up, so each `requestAnimationFrame` call boxes about three heap
