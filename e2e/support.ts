@@ -264,13 +264,18 @@ export async function readKitPanel(page: Page, scope: string): Promise<{ kit: st
   }, scope);
 }
 
+/** The kit file of a champion, `data/kits/<id>.json`. */
+export function readKit(id: string): KitDef {
+  return JSON.parse(readFileSync(new URL(`../data/kits/${id}.json`, import.meta.url), 'utf8')) as KitDef;
+}
+
 /**
  * Checks that every line of a kit panel shows exactly the rows `abilityStats` gives for the same slot of
  * the kit file `data/kits/<id>.json`, so a spec holds no number of its own and follows every balance change.
  */
 export function expectKitRows(read: { kit: string | null; lines: KitLineRead[] }, id: string): void {
   expect(read.kit, 'the kit panel shows this champion').toBe(id);
-  const kit = JSON.parse(readFileSync(new URL(`../data/kits/${id}.json`, import.meta.url), 'utf8')) as KitDef;
+  const kit = readKit(id);
   expect(read.lines.length, `${id} has lines`).toBeGreaterThan(0);
   for (const line of read.lines) {
     const slot = line.slot as Parameters<typeof abilityStats>[1];

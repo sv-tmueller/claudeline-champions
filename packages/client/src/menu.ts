@@ -1,4 +1,4 @@
-import { ACTIONS, DEFAULT_BINDINGS, keyLabel, rebind, type Action } from './bindings';
+import { ACTIONS, DEFAULT_BINDINGS, keyLabel, rebind, type Action, type Bindings } from './bindings';
 import type { HudElement } from './hud';
 import type { InputCore } from './input';
 import type { Platform } from './platform';
@@ -30,6 +30,8 @@ export interface MenuActions {
   restart(): void;
   /** Drops every held key and mouse button of the input core. */
   releaseInput(): void;
+  /** The keys changed, by a rebinding or a reset: called with the new set once the input core holds it. */
+  bindingsChanged(bindings: Bindings): void;
 }
 
 const TRUE = 'true';
@@ -182,6 +184,7 @@ export class Menu {
       return;
     }
     this.input.setBindings(result.bindings);
+    this.actions.bindingsChanged(result.bindings);
     this.endCapture();
     this.refreshRows();
     this.save();
@@ -241,6 +244,7 @@ export class Menu {
   resetBindings(): void {
     this.endCapture();
     this.input.setBindings(DEFAULT_BINDINGS);
+    this.actions.bindingsChanged(DEFAULT_BINDINGS);
     this.refreshRows();
     this.save();
   }

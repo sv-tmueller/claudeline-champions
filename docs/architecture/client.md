@@ -825,8 +825,21 @@ eighth, under the same root.
   the bar: `data-part="pips"` carries `data-visible` and each pip `data-filled`,
   written only on a change like every other HUD value. A kit with no counter builds
   no pips at all and the container stays hidden.
-- Cooldown icons: seven, in `SLOTS` order and labelled M1, M2, SPACE, Q, E, R
-  and F. `hud-views.ts` turns a champion into seven `SlotView`s: whole seconds
+- Cooldown icons (the ability boxes): seven, in `SLOTS` order. A box (`data-slot`) is 6.5
+  `--hud-u` wide and 5.4 tall, in a `data-part="cell"` of the same width, so the row of seven is 49.5
+  units (`e2e/scene.spec.ts` reads the box, the glyph and the row at 1280x720 and 1920x1080). It holds
+  the glyph (a `<svg data-glyph>` child, 4 units, centred, see Ability glyphs), the key label
+  (`data-part="key"`, top left), the seconds (over the glyph) and, on the two slots of the kit's `ex`, a
+  static EX pip (`data-part="ex"`, top right); the name is under the box (below). `buildHud` takes the
+  local kit file as its last argument (`main.ts` finds it in `state.kits`, one caller) and builds the
+  glyphs and pips once at startup; a champion with no kit has neither. An EX variant has no glyph of its
+  own. The key label starts as the slot's name and follows the bindings: `HudHandles.slots[i].key` is the
+  element, and `Hud.writeKeys(bindings)` writes `keyLabel(bindings[slot])` for SPACE, Q, E, R and F (M1
+  and M2 are the mouse buttons and are never written), only where it differs from the label last written.
+  It is event code, not the frame path: `main.ts` calls it once after it applies the saved bindings, and
+  the menu calls it through `MenuActions.bindingsChanged` (see Menu and keybinding), so the heap probe
+  sees no write. The key of a tooltip (`tip-key`) and of the kit panel are still the slot's name.
+  `hud-views.ts` turns a champion into seven `SlotView`s: whole seconds
   of cooldown left, a windup flag, a blocked flag and a silenced flag. Its
   source is the sim's own fields, `Pick<ChampionState, 'energy' | 'cooldowns' |
   'cast' | 'statuses'>`, so a rename in the sim breaks the build. A slot shows
@@ -839,9 +852,11 @@ eighth, under the same root.
   energy gate alone. The energy marks and the ultimate cost are the sim's
   `EX_ENERGY_COST`, `ULTIMATE_ENERGY_COST` and `MAX_ENERGY`.
 - Ability names and tooltips (`hud-tooltip.ts`). Each box sits in a
-  `data-part="cell"` with the ability's name under it (`data-part="ability-name"`),
-  cut with an ellipsis at the cell, so no name changes the width of the row; the
-  cell is a little wider than the box to give a name room. `tooltipModels(kits,
+  `data-part="cell"` with the ability's name under it (`data-part="ability-name"`, 0.75 units, one
+  line), cut with an ellipsis at the cell as a safeguard, so no name changes the width of the row;
+  the cell is as wide as the box (6.5 units), where the longest of the 63 names (14 characters) fits
+  uncut (`e2e/scene.spec.ts` writes each of the 63 into a cell and compares `scrollWidth` with
+  `clientWidth`). `tooltipModels(kits,
   id)` builds the seven models once at match start for the local champion: the
   key, name and description of `kitPanelLines`, the rows of `abilityStats` (never
   a copy) and, on the two slots of the kit's `ex`, the EX line (`Shift + <key>`,
@@ -849,7 +864,7 @@ eighth, under the same root.
   hidden `data-tooltip="<key label>"` under `#hud` (not a `data-hud` element) with
   `tip-head` (`tip-name`, `tip-key`), `tip-text`, `tip-rows` (a `tip-label` and a
   `tip-value` per row) and `tip-ex`. All seven sit in one place, right of the row
-  of boxes and on its bottom line, growing upward, so none covers the champion in
+  of boxes (25.5 units from the centre, 23.5 wide) and on its bottom line, growing upward, so none covers the champion in
   the middle of the screen. A champion with no kit or no text has no names and no
   tooltips.
   The HUD stays `pointer-events: none`, so a click or right click over a box
@@ -1098,8 +1113,8 @@ line up with world-space footprints under the perspective camera.
 A third root, `#menu`, next to `#hud` and `#result`, built once at startup by
 `menu-dom.ts` and hidden. Escape toggles it in every phase (rules.md section 6).
 A pure `Menu` (`menu.ts`) holds the state and takes element handles (the tests
-pass fakes, as for the HUD) and three actions from `main.ts`: `setPaused`,
-`restart` and `releaseInput`. `bindMenu` connects the window keydown (Escape, and
+pass fakes, as for the HUD) and four actions from `main.ts`: `setPaused`,
+`restart`, `releaseInput` and `bindingsChanged`. `bindMenu` connects the window keydown (Escape, and
 the key of a capture) and a plain DOM click on each button.
 
 - **Pause.** `setPaused(true)` is `renderer.setAnimationLoop(null)`: no frame runs,
@@ -1175,7 +1190,10 @@ the key of a capture) and a plain DOM click on each button.
   the keys section and the row): a key that applies is saved once, Escape cancels
   the capture and leaves the menu open, and a duplicate or reserved key sets
   `data-error` and changes and saves nothing. Reset restores the defaults and
-  saves them.
+  saves them. A key that applies and Reset also call `MenuActions.bindingsChanged(bindings)`, after
+  the input core holds the new set and before the save; `main.ts` wires it to `Hud.writeKeys`, so the
+  HUD boxes show the new keys at once. A refused key and Escape do not call it. `main.ts` also calls
+  `Hud.writeKeys` once after it applies the saved bindings.
 - **Pointer.** The menu reads no pointer position and calls no
   `getBoundingClientRect`. The window `mousemove` listener of the input core
   keeps setting `input.pointer`, so after a menu click `main.ts:sampleAim`
@@ -1281,12 +1299,21 @@ the `<svg>` with `document.createElementNS` (never `innerHTML`): `data-glyph` th
 code, once per icon, and never for a frame. `hud.css` gives the svg its size (`--hud-u` units) and strokes it
 in `--hud-text`, filling the solid elements with it, so a glyph adds no colour; nothing takes the pointer.
 
-Nothing in the HUD builds a glyph yet: the HUD box that shows one is package I3 of the
-[icons design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md#12-package-map-part-2). The
-builder is imported by nothing, so the production bundle does not hold it, and the DOM part is tested by `e2e/scene.spec.ts`,
-which loads the module from the dev server with a dynamic `import()` in the page, builds every glyph and
-badge in a container under `#hud`, checks that each has a box and is drawn in the text colour, and removes
-the container.
+`glyphSvg` throws for a third badge (`abilityGlyph` returns at most two), as its doc comment says; it does
+not drop it quietly.
+
+`buildHud` builds the glyph of each ability box, from `abilityGlyph(kit.slots[slot])`, once at startup
+(package I3 of the
+[icons design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md#12-package-map-part-2), see
+HUD). The DOM part is tested by `e2e/scene.spec.ts`: one case reads the seven boxes of the default match
+(the glyph and its badges from the same walk over the kit file, the name, the key, the EX pips on the two
+slots of the kit's `ex`, the glyph inside its box); another loads the module from the dev server with a
+dynamic `import()` in the page, builds every glyph and badge in a container under `#hud`, checks that each
+has a box and is drawn in the text colour, and removes the container, which leaves the seven of the HUD. That
+case reads no `pointer-events`: `#hud *` sets none on every descendant, so the computed value of the svg
+reads none with or without the glyph rule and could not fail. The case of the default match hit-tests the
+middle of a line or a solid piece of every glyph in the boxes with `document.elementFromPoint`, and the
+hit must be the canvas; an svg with `pointer-events: auto` makes it the svg and fails it.
 
 ## Platform interface
 

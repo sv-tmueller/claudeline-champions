@@ -30,8 +30,11 @@ CI is split by cost:
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
   the project is Node 26 only). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
-  scenes, in a file of its own so that the pins of `allocation.test.ts` stay where they
-  are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
+  scenes, 15 since #409 added the memory and the search, in a file of its own so that the
+  pins of `allocation.test.ts` stay where they are). The unit job runs both files on Node 22
+  (`allocation.test.ts` and `fog-allocation.test.ts`; the `bots` project of
+  `vitest.config.ts` includes every file of `packages/bots/test`; 5.7 s for the second in
+  job 151169386624). The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
@@ -39,6 +42,16 @@ CI is split by cost:
   that are ready for review and on pushes to main. They skip draft pull
   requests. They start only after the typecheck, lint, unit test and asset
   check job passes.
+- The gate job ("Build and Playwright gate") runs last, always, and passes
+  only if the build job and the Playwright job both ended `success`. GitHub
+  counts a skipped job as passing, so on a draft the two jobs' own checks are
+  green without having run; the gate is red there (#405), so a draft cannot
+  merge. Marking the pull request ready starts a new run (`ready_for_review`)
+  and the gate turns green when both jobs pass. Branch protection on main
+  today requires "Production build", "Playwright smoke test", the unit job,
+  the two heap jobs and `orchestrai/review`. The gate is not a required check
+  until the owner adds it to the branch protection; it then replaces
+  "Production build" and "Playwright smoke test" in that list.
 - Changes that touch only `docs/` or Markdown files run the full CI on pull
   requests, because the required checks must always report and `assets:test`
   reads `docs/architecture/assets.md`. A push to main that touches only those
@@ -97,7 +110,8 @@ from the sequencer's test file, and no other file's count changed.
   and the equivalence of `think(state)` with an all-marked record and with `fog` off): it read 41.8 s
   in job 151169386624, where it started 424 s into a 489 s Vitest run, and 30.6 s in job 151172848074
   (an earlier, larger form of it read 95.5 s); with the sticky mode of its third metamorphic test, which
-  adds about 4 s, it read 29.5 s in job 151186803340. It sits between `orb-match.test.ts` (37 s) and the
+  adds about 4 s, it read 29.5 s in job 151186803340, and 33.8 s in job 151189150851. #409 added full-energy blocks to
+  it (the bots press F, which they did not) and the memory of 5 s, and it read 38.3 s in job 151456836545. It sits between `orb-match.test.ts` (37 s) and the
   loopback file (23 s).
 - The result, on the same runner speed: 2.9 workers busy in every attempt
   (2.88), against 2.6, and the job 374 and 369 s on two fast runners (Vitest 302
@@ -765,7 +779,14 @@ the follow update on a zoomed camera.
   normal as current. The default test lists eight `data-hud` elements (the
   eighth is `scoreboard`, hidden and not displayed) and reads
   `data-silenced="false"` on all seven slots, while only F reads
-  `data-blocked="true"`: the silence flag is not the energy gate.
+  `data-blocked="true"`: the silence flag is not the energy gate. The box (package I3 of the icons
+  design): a case reads the seven boxes of the default match, each with the glyph and badges the walk
+  of `abilityGlyph` gives for Hargrim's kit file (`readKit` of `support.ts`), the name of the ability text
+  table, the key (`Space` for SPACE, `M1` and `M2` for the mouse) and the EX pip on his two `ex` slots only;
+  a case writes the 63 names of the nine kits one after another into the name cell and fails on any whose
+  `scrollWidth` passes its `clientWidth`; and the default test checks a box 6.5 units wide, a glyph 4 and a
+  row of 49.5 at 1280x720 and 1920x1080, and that the middle of a line or a solid piece of every glyph
+  hits the canvas (`elementFromPoint`), so no glyph takes the pointer.
 - `hud.spec.ts`: the shield, the scoreboard and the silence flag, on the
   sandbox (`/?scene=sandbox`) with a paused clock and tick budgets, like
   `combat.spec.ts` (`scoreboard.png`, at 1280x720). At the start the
@@ -1002,7 +1023,9 @@ the follow update on a zoomed camera.
   link reloads to six bars with the menu hidden and Restart keeps it, and a
   rebinding of right to KeyL is refused on a second action as a duplicate,
   survives `page.reload()`, moves the champion east on KeyL and not on KeyD, and
-  is reset. The menu is clicked at 1280x720 and the frames run at 320x180. The
+  is reset. Another case rebinds Q to KeyZ and SPACE to Digit1 and reads the HUD boxes (`Z` and `1`,
+  the others unchanged, a refused duplicate changing none), reloads (the boxes show the saved keys) and
+  resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
   menu's select reads the difficulty row (normal current, the three hrefs), its
   hard link reloads to
   `?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2` with hard current

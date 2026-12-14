@@ -9,6 +9,7 @@ import {
 } from '@claudeline/sim';
 import { describe, expect, it, vi } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
+import { DEFAULT_BINDINGS } from './bindings';
 import { Hud, type HudHandles } from './hud';
 import { KILL_FEED_LINES, KILL_FEED_TICKS, createKillFeed, type KillFeed } from './kill-feed';
 import type { SlotSource } from './hud-views';
@@ -27,7 +28,7 @@ interface Rig {
     ultimateMark: Fake;
     shield: { root: Fake; fill: Fake };
     pips: { root: Fake; slots: Fake[] };
-    slots: { icon: Fake; seconds: Fake }[];
+    slots: { icon: Fake; seconds: Fake; key: Fake }[];
     score: Fake;
     timer: Fake;
     ring: { root: Fake; countdown: Fake; radius: Fake; distance: Fake };
@@ -74,7 +75,7 @@ function rig(threeVThree = false, counterCap = 0): Rig {
     ultimateMark: fake(),
     shield: { root: fake(), fill: fake() },
     pips: { root: fake(), slots: Array.from({ length: counterCap }, () => fake()) },
-    slots: SLOTS.map(() => ({ icon: fake(), seconds: fake() })),
+    slots: SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake() })),
     score: fake(),
     timer: fake(),
     ring: { root: fake(), countdown: fake(), radius: fake(), distance: fake() },
@@ -97,7 +98,7 @@ function allElements(elements: Rig['elements']): Fake[] {
     elements.shield.fill,
     elements.pips.root,
     ...elements.pips.slots,
-    ...elements.slots.flatMap((slot) => [slot.icon, slot.seconds]),
+    ...elements.slots.flatMap((slot) => [slot.icon, slot.seconds, slot.key]),
     elements.score,
     elements.timer,
     elements.ring.root,
@@ -903,5 +904,47 @@ describe('HUD counter pips', () => {
     hud.update(state);
     expect(elements.pips.slots).toHaveLength(2);
     for (const slot of elements.pips.slots) expect(slot.log).toEqual(['data-filled=true']);
+  });
+});
+
+describe('the key labels of the boxes', () => {
+  const keyLogs = (elements: Rig['elements']): string[][] => elements.slots.map((slot) => slot.key.log);
+
+  it('writes the key bound to each of SPACE, Q, E, R and F, and nothing for the mouse buttons', () => {
+    const { hud, elements } = rig();
+    hud.writeKeys(DEFAULT_BINDINGS);
+    expect(keyLogs(elements)).toEqual([[], [], ['text=Space'], ['text=Q'], ['text=E'], ['text=R'], ['text=F']]);
+  });
+
+  it('writes nothing when the bindings are the ones it last wrote', () => {
+    const { hud, elements } = rig();
+    hud.writeKeys(DEFAULT_BINDINGS);
+    clearLogs(elements);
+    hud.writeKeys(DEFAULT_BINDINGS);
+    hud.writeKeys({ ...DEFAULT_BINDINGS, up: 'KeyI' });
+    expect(writeCount(elements)).toBe(0);
+  });
+
+  it('writes only the label of a rebound slot, and the old one back on a reset', () => {
+    const { hud, elements } = rig();
+    hud.writeKeys(DEFAULT_BINDINGS);
+    clearLogs(elements);
+    hud.writeKeys({ ...DEFAULT_BINDINGS, Q: 'KeyZ' });
+    expect(keyLogs(elements)).toEqual([[], [], [], ['text=Z'], [], [], []]);
+    clearLogs(elements);
+    hud.writeKeys(DEFAULT_BINDINGS);
+    expect(keyLogs(elements)).toEqual([[], [], [], ['text=Q'], [], [], []]);
+  });
+
+  it('writes the label of a key that is not a letter as keyLabel names it', () => {
+    const { hud, elements } = rig();
+    hud.writeKeys({ ...DEFAULT_BINDINGS, SPACE: 'Digit1', E: 'ArrowUp', R: 'Numpad5' });
+    expect(keyLogs(elements).slice(2)).toEqual([['text=1'], ['text=Q'], ['text=Up'], ['text=Num 5'], ['text=F']]);
+  });
+
+  it('is not part of an update: a frame writes no key label', () => {
+    const { hud, state, elements } = rig();
+    hud.update(state);
+    expect(keyLogs(elements).flat()).toEqual([]);
   });
 });

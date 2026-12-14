@@ -160,7 +160,13 @@ const ghosts = createGhostMarkers(state.champions, human.team);
 scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, orbView.group);
 
 // Built before the models load, so the HUD shows while they do.
-const hudDom = buildHud(hudRoot, roundsToWin, localCounterCap, tooltipModels(state.kits, human.championId));
+const hudDom = buildHud(
+  hudRoot,
+  roundsToWin,
+  localCounterCap,
+  tooltipModels(state.kits, human.championId),
+  state.kits.find((kit) => kit.id === human.championId),
+);
 const hud = new Hud(hudDom, state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
 // The hover of the ability boxes: a hit test of the pointer against the box rectangles, which resize() reads.
 const abilityTooltips = new HudTooltips(hudDom.boxes, hudDom.tooltips);
@@ -233,6 +239,8 @@ window.addEventListener('keydown', (event) => {
 
 const input = createInputCore();
 input.setBindings(settings.bindings);
+// The HUD boxes show the keys that are bound; the menu calls the same writer when a key is rebound or reset.
+hud.writeKeys(input.bindings);
 platform.sound.setMuted(settings.muted);
 platform.sound.setVolume(settings.volume);
 bindSoundUnlock(window, platform.sound);
@@ -599,6 +607,7 @@ const menu = new Menu(menuDom.handles, input, platform, {
     input.releaseAll();
     scoreboard.hide();
   },
+  bindingsChanged: (bindings) => hud.writeKeys(bindings),
 }, settings.muted, settings.volume, settings.zoom);
 bindMenu(window, menu, menuDom.buttons);
 // The wheel and the zoom keys zoom, while the menu is closed. The session zoom is on the canvas for the e2e
