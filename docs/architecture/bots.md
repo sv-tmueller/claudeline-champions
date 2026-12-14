@@ -1531,11 +1531,11 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | fix: persistent |
 | C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | fix |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix |
-| C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way |
-| C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix |
+| C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
+| C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix; not fixed by #346 (see below) |
 | C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix (class X) |
 | C3 | the same wave, 10349 to 11069 | | 720 | 1.1 | 1.1 | accept (the functions still down are not called) |
-| C3 | `dodgeInto @806` (compare, 3 of 3) | 11189 | 150 to 180 | 101 (bot 1: 168 or 264 B; second measurement 78.4 on a strict tier-read stint and 107.7 over 11129 to 11339) | 30 | fix |
+| C3 | `dodgeInto @806` (compare, 3 of 3) | 11189 | 150 to 180 | 101 (bot 1: 168 or 264 B; second measurement 78.4 on a strict tier-read stint and 107.7 over 11129 to 11339) | 30 | fix; fixed by #346 (see below) |
 | C3 | `chooseEscape` after the wave (marked at 9749, never recompiled in 3 of 3 hook-free traces; Sparkplug from 11099) | 9749 | open, 1440 (tier reads) | 11.4 (bots 1 and 3 read 168 and 192 B in 11099 to 11129); 8.8 without the windows of `dodgeInto @806`, 11159 to 11339 (joint row; second measurement 10.1 to 10.3 and 6.7 to 6.8) | 11.4; 8.8 (6.8) | fix (class X; whole-stint E is 8 B or more in both measurements) |
 | C3 | `enemyInReach` (private), `nearerThanEnemies` (exported, status 1 from 9749 to 12179): the wave leaves them without code | 9749 | over 1800 (compiled again at 12179 to 12239); not called | 0.4 over 28 windows | - | fix: persistent (class X); accepted when a hook-free trace shows the wave not marking either at 9749 (the unfixed code marks both in 4 of 4 traced runs) |
 | C3 | `think @691` (wrong call target, 3 of 3) | 12239 to 12269 | 90 to 180 | 0.0 | 0.0 | accept (3) |
@@ -1547,6 +1547,40 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C5 | `decide @51`, `orbUpInto @51` (3 of 3) | 3959 to 4019 | open, 180 to 240 | 0.0 (29 thinks) | 0 | accept (3) |
 | C5 | `dodgeInto @404`, `dodgeInto` (`embedded weak objects cleared`) | - | - | - | - | not reproduced (0 of 3) |
 | C5 | `kiteDirectionInto @213`, `findPath @79`, `insideShrunkBoundary @0` | 0 to 2159 | open | at most 4.0 | - | fix: persistent |
+
+**`dodgeInto` in C3 after #346 (slice 2 of #303).** Two clients, because F9 (#423) put the local bots on
+their team's sight record in the dev page: `npm run trace` runs the page as it is, with fog on, and a
+scratch copy of `tools/trace/run.ts` that differs only in `&fog=off` on the URL (not committed; the
+runner is unchanged) runs the client #318 measured. Both on a tree with 2c217d9, three hook-free runs
+before (main 2c217d9) and three after, each run identical to the others; the load average was 2 to 23.
+Since F5a the code of `dodgeInto` is 14 bytes longer before `@123` and `@806`: they are `@137` and
+`@820` in a trace of this tree, and `@52` is unchanged.
+
+- Fog off (the match of #318: warm-up end 2639, match end 12539). Before: `@52` at 359 and 3959,
+  `@137` (keyed access, the `hitIds[k]` load) at 3329 and `@820` (compare, `best < 0`) at 11189, the
+  figures of the table above. After: `@137` and `@820` are gone in 3 of 3 runs; `@52` at 3959 stays
+  (3 of 3). Run 3 of 3 also showed `@68` (generic named access, `p.team`) at the wave of 9779 once,
+  which belongs to the wave of slice 5.
+- Fog on (the default match now: warm-up end 2489, match end 3599, so the three drops of the table do
+  not happen in it). Before: `@52` at 359, `@820` at 959. After: `@52` at 359 and 1349. All before the
+  warm-up end, back in Maglev within 300 ticks, accepted by step 2 of the rule; none after it.
+
+What changed: the `hitIds` loop takes one turn when the list is empty (it loads `undefined`, which is
+not `me.id`), so its keyed load has feedback for every projectile; and `best < 0` and `sweep <
+bestSweep` are taken before the guards and read through two locals, for every projectile that gets that
+far. The pick is the same: the per-step checksums over the seeded matches equal main's (PR #425). Two
+pins, Maglev alone, in `packages/bots/test/dodge-feedback.test.ts` (a file of its own: V8 shares the
+feedback of a function between all bots of a process, so a scene of allocation.test.ts that meets a
+case warms it for every pin after): two yes coins (848 B a think before, 0 after) and a bolt that has
+hit (416 B before, 0 after), each red on its own, 3 of 3 runs. The first yes coin has no pin: with its
+compare fixed, Node's Maglev deopts on the sidestep behind it (operations no think has run), so a pin
+reads red with the fix too; its evidence is the Chromium trace. `@52` is not fixed: the loop condition
+`projectiles.length` deopts for a wrong map at the start of a round that follows live projectiles (3959
+in the fog-off match, 1349 in the fog-on one), together with `stepProjectiles @12`, `expireProjectiles
+@12` and the client's `needsUpdate @33`, though a probe of the maps of `state.projectiles`, `state` and
+the bot's champion over the whole match saw two array maps, both before 359, and one of each other.
+The cause is outside `dodgeInto`, and a feedback hoist cannot add a map it has not seen: slice 2's
+`@52` stays open.
 
 In Chromium's bytecode `computeCues @267` is `cache.hasBase[F_INDEX]`, the first load of the
 `cues.reserve` chain, although the reason text says named access: a reported offset can be the start
