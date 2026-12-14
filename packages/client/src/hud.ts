@@ -57,9 +57,15 @@ export interface HudHandles {
   /**
    * One per slot in `SLOTS` order: the box, its seconds, and its key label (`Hud.writeKeys` writes it).
    * `tipKey` is the key in the slot's tooltip and `exKey` the key of its EX line (`Shift + <key>`), which
-   * `writeKeys` writes with the label; each is absent when the champion has no tooltip or the slot no EX line.
+   * `writeKeys` writes with the label; each is null when the champion has no tooltip or the slot no EX line.
    */
-  slots: readonly { icon: HudElement; seconds: HudElement; key: HudElement; tipKey?: HudElement; exKey?: HudElement }[];
+  slots: readonly {
+    icon: HudElement;
+    seconds: HudElement;
+    key: HudElement;
+    tipKey: HudElement | null;
+    exKey: HudElement | null;
+  }[];
   score: HudElement;
   timer: HudElement;
   /** The ring warning: its root carries the flags, the three spans carry the values. */

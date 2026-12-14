@@ -28,7 +28,7 @@ interface Rig {
     ultimateMark: Fake;
     shield: { root: Fake; fill: Fake };
     pips: { root: Fake; slots: Fake[] };
-    slots: { icon: Fake; seconds: Fake; key: Fake; tipKey: Fake; exKey: Fake | undefined }[];
+    slots: { icon: Fake; seconds: Fake; key: Fake; tipKey: Fake; exKey: Fake | null }[];
     score: Fake;
     timer: Fake;
     ring: { root: Fake; countdown: Fake; radius: Fake; distance: Fake };
@@ -81,7 +81,7 @@ function rig(threeVThree = false, counterCap = 0): Rig {
       seconds: fake(),
       key: fake(),
       tipKey: fake(),
-      exKey: slot === 'Q' || slot === 'F' ? fake() : undefined,
+      exKey: slot === 'Q' || slot === 'F' ? fake() : null,
     })),
     score: fake(),
     timer: fake(),

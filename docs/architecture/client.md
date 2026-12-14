@@ -1485,11 +1485,15 @@ slots of the kit's `ex`, the glyph inside its box); another loads the module fro
 dynamic `import()` in the page, builds every glyph and badge in a container under `#hud`, checks that each
 has a box and is drawn in the text colour, and removes the container, which leaves the seven of the HUD. That
 case reads no `pointer-events`: `#hud *` sets none on every descendant, so the computed value of the svg
-reads none with or without the glyph rule and could not fail. The case of the default match hit-tests the
-middle of a line or a solid piece of every glyph in the boxes with `document.elementFromPoint`, and the
-hit must be the canvas. The mutation that the check catches is `pointer-events: auto` on
-`#hud svg[data-glyph]` in `hud.css`: the `hits` loop's assertion on each piece (`expect(entry.hit, ...)
-.toBe('CANVAS')`) then fails with `svg` received, and with `none` it passes.
+reads none with or without the glyph rule, and a read of it would not notice the rule's `none` being
+deleted. The case of the default match hit-tests instead. It checks the middle of the Q box (the canvas must be
+the topmost element, `scene.spec.ts:337`) and the middle of a line or a solid piece of every glyph in the
+boxes with `document.elementFromPoint`, and each hit must be the canvas (the `hits` loop, `:351`). The two
+mutations are told apart by level. `pointer-events: auto` on `#hud svg[data-glyph]` makes the svg take the
+pointer over the whole box, so the Q-box check at `:337` fails first and the loop never runs. The loop is
+the one that catches the piece-level mutation, `pointer-events: visiblePainted` on
+`#hud svg[data-glyph] line, #hud svg[data-glyph] [data-fill='solid']` (it fails with, for example, "the M2
+glyph's <circle> takes no pointer"); with `none` both pass.
 
 ## Platform interface
 

@@ -131,7 +131,9 @@ export function buildHud(
     const seconds = make(icon, 'span', { 'data-part': 'seconds' });
     const model = models[i];
     if (model) make(cell, 'span', { 'data-part': 'ability-name' }, model.name);
-    return { icon: icon as HudElement, seconds: seconds as HudElement, key: key as HudElement };
+    // Every record has all five fields from the start, so that the per-frame readers see one map: the
+    // tooltip keys are filled in below, once the tooltips exist, and stay null where there is none.
+    return { icon: icon as HudElement, seconds: seconds as HudElement, key: key as HudElement, tipKey: null, exKey: null };
   });
 
   const score = make(root, 'div', { 'data-hud': 'round-score' });
@@ -177,7 +179,7 @@ export function buildHud(
     const slot = slots[i];
     if (!slot) return;
     slot.tipKey = entry.key as HudElement;
-    if (entry.exKey) slot.exKey = entry.exKey as HudElement;
+    slot.exKey = entry.exKey as HudElement | null;
   });
 
   return {

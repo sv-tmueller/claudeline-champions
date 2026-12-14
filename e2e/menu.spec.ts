@@ -491,7 +491,7 @@ test('shows a rebound key in its HUD box, keeps it across a reload and resets it
     );
   const keyOf = (action: string) => page.locator(`[data-menu="panel"] [data-binding="${action}"] [data-part="key"]`);
   const rebind = (action: string) => page.locator(`[data-menu="panel"] [data-rebind="${action}"]`);
-  const keysView =async (): Promise<void> => {
+  const keysView = async (): Promise<void> => {
     await openMenu(page);
     await page.locator('[data-menu="panel"] [data-action="keys"]').click();
     await expectMenu(page, true, 'keys');

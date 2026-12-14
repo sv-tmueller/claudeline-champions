@@ -1695,7 +1695,10 @@ different drop in its place in 3 of 3 runs, `computeCues @131` (`generic named a
 before the warm-up end; it is not attributed here (the paragraph's cause was shown for `@267` and `@308` only).
 Two facts point `@131` away from the change, as an inference and not a measurement: its offset, 131, is
 before 267, the first load of the chain the change rewrote; and main's own `@267` stint covers 659, where
-`think @1021` and `move @419` drop in 6 of 6 runs, so a drop at 659 is not the change's alone. The `@109` drop (a compare, at 749 in C3
+`think @1021` and `move @419` drop in 6 of 6 runs, so a drop at 659 is not the change's alone. The
+conclusion, also an inference: on main `computeCues` has no optimized code at 659 to drop (its `@267` drop at
+629 left it in baseline code), so the change most likely exposes `@131` rather than adds it: with `@267` gone
+the function stays in Maglev, and the load at `@131` is then the first to drop. The `@109` drop (a compare, at 749 in C3
 and 779 in C4, 150 and 240 ticks) is the same on main and the head. C3 on a fog-on match ends at 3599, not 12 539: it has no wave
 at 9779 and no TurboFan compile of `computeCues`, so the `wrong map @0` row above cannot show in it. C4 compiles `computeCues`
 in TurboFan in 3 of 3 runs of main and of the head, and none dropped it. The change is still valid on the full-vision

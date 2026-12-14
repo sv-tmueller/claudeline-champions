@@ -294,8 +294,13 @@ describe('the router, over real sockets', () => {
     await first.next('pong');
     expect(r.rooms.size).toBe(0);
     const second = await connect();
+    // The first thing the second client hears: a refusal. Were the room made, the child would answer
+    // with a pong, so a wrong cap fails here as a wrong answer and not as a wait that runs out.
+    const firstAnswer = new Promise<ServerMessage>((resolve) => {
+      second.onMessage = resolve;
+    });
     second.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Bo' });
-    expect(await second.next('error')).toEqual({ t: 'error', code: 'roomFull', fatal: true });
+    expect(await firstAnswer).toEqual({ t: 'error', code: 'roomFull', fatal: true });
   }, 30_000);
 
   it('closes a socket that sends no first message in time', async () => {
