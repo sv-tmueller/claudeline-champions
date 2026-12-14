@@ -550,11 +550,13 @@ timeouts stand.
   bots with inputs, and the child's pid is gone after they leave. A seeded match
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
-  Rows for each refusal and close of the router, and an `afterEach` that fails
-  any test that leaves a child alive. Beside it: `room-code.test.ts`,
+  Rows for each refusal and close of the router (the congested close through
+  `congestionBytes: -1`, and a child in `test/room-child-rogue.ts` that
+  addresses another room's socket), and an `afterEach` that closes the clients,
+  waits at most 8 s for every room to end, and fails any test whose room does not
+  or leaves a child alive. Beside it: `room-code.test.ts`,
   `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
-  loopback). The file takes about 10 s locally. The router's own congestion
-  measurement is not provoked by a test.
+  loopback). The file takes about 10 s locally.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
   and responds to input; each spec writes its screenshots to the test output
   for human review (the live probe spec has no picture).

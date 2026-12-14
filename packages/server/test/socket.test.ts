@@ -13,6 +13,7 @@ import { SocketClient } from './socket-client';
 // plain checks and `room-child-fast.ts` where a match must play in seconds.
 
 const FAST_CHILD = new URL('./room-child-fast.ts', import.meta.url);
+const ROGUE_CHILD = new URL('./room-child-rogue.ts', import.meta.url);
 const CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{5}$`);
 const TOKEN_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{5}\\.[A-Za-z0-9_-]{22}$`);
 
@@ -303,4 +304,38 @@ describe('the router, over real sockets', () => {
     client.sendRaw('x'.repeat(1025));
     expect(await client.closed()).toBe(1009);
   });
+
+  it('fails to start on a port that is taken, with the listen error', async () => {
+    const first = await start();
+    await expect(startRouter({ port: first.port })).rejects.toMatchObject({ code: 'EADDRINUSE' });
+  });
+
+  it('closes a client the router measures congested, after 120 ticks with matchStart and no snapshot', async () => {
+    // A limit of -1 bytes: every relay is congested, so the child is told before the match starts.
+    await start({ congestionBytes: -1, child: fastChild({ scale: 10, roundsToWin: 1 }) });
+    const host = await connect();
+    host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
+    await host.next('welcome');
+    host.send({ t: 'ready', ready: true });
+    await host.next('matchStart');
+    await host.closed();
+    expect(host.inbox.filter((m) => m.t === 'snapshot')).toHaveLength(0);
+  }, 30_000);
+
+  it('drops what a room child says about a connection that is not in its room', async () => {
+    // The child of the second room addresses connection 1, the first room's client.
+    await start({ child: { entry: ROGUE_CHILD, args: ['1'] } });
+    const bystander = await connect();
+    bystander.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
+    expect((await bystander.next('pong')).id).toBe(1);
+    const other = await connect();
+    other.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Bo' });
+    expect((await other.next('pong')).id).toBe(1);
+
+    // The bystander's socket carries its messages in order: its next answer comes after anything the
+    // second room's child sent it by mistake, and the socket must still be open to get it.
+    bystander.send({ t: 'ready', ready: true });
+    expect((await bystander.next('pong')).id).toBe(2);
+    expect(bystander.closeCode).toBeNull();
+  }, 30_000);
 });

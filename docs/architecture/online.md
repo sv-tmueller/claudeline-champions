@@ -189,20 +189,24 @@ it open:
   port, which it prints). SIGINT and SIGTERM close it. It needs Node 22.15 or
   later, as the resolve hook does. The hook (`tools/balance/register.ts`) stayed
   where it is, and its source trees now are the sim, bots and protocol `src` and
-  the whole server package, so the router and every child load the same way.
+  the server's `src` and `test`, so the router and every child load the same way.
 - **The router (`router.ts`).** `startRouter(options)` listens with `ws`
   (`maxPayload` 1024, `permessage-deflate` off) and gives each socket a
   connection id. The first message must arrive within 5 s and is decoded with
   `decodeFirstMessage`: a failure, or a binary frame, is a fatal error and a
   close. `createRoom` draws a code, forks a child and attaches the socket; at 16
-  rooms it is `roomFull`. `joinRoom` and `reconnect` look the code up (a
+  child processes still running it is `roomFull` (a room that is empty and has
+  dropped its code counts until its child has exited). `joinRoom` and `reconnect` look the code up (a
   token's first five characters), `roomNotFound` when it is not in the table.
   The first message's text goes on to the child unchanged, so the `Room` decides
   the rest (`matchRunning`, a full room, `badToken` until P5). After that each
   text frame goes to the child as `{ t: 'text', conn, text }` and back the same
   way, unparsed; a binary frame goes on as the empty text, which no decoder
   accepts, so it counts as a bad message. A socket silent for 30 s is closed
-  with 1008. The router never reads the match.
+  with 1008. The router never reads the match. A child may address only the
+  connections of its own room: what it says about another room's socket is
+  dropped. An error of the listening socket after the start (`accept EMFILE`) is
+  logged and the router keeps running.
 - **Room codes (`room-code.ts`).** Five characters, each from the low five bits
   of one `node:crypto` byte; the index 31 has no character and is redrawn, so
   no character is likelier, and a code a live room holds is drawn again. The
@@ -222,11 +226,13 @@ it open:
   64 KB or falls back. `Room.congested(conn, on)` sets a flag: a congested
   client gets no snapshot and its batches stay pending, and one whose last
   snapshot is more than 120 ticks old (`CONGESTION_CLOSE_TICKS`) is closed like
-  a disconnect. The `Room` half is tested on the loopback. The router half has
-  no test that provokes it: a socket's buffer fills only after the kernel's own
-  buffers do, which takes minutes of match.
+  a disconnect. The `Room` half is tested on the loopback. The router half is
+  tested with `RouterOptions.congestionBytes: -1`, which marks every relay
+  congested (a real buffer fills only after the kernel's own do, which takes
+  minutes of match): a socket row sees `matchStart`, no snapshot, and the close
+  after 120 ticks.
 - **Test seams.** `RouterOptions.child` names the child's entry file and extra
-  arguments, `randomBytes` the router's entropy, and `onRoom` receives
+  arguments, `congestionBytes` the congestion limit, and `onRoom` receives
   `opened` and `closed` with the child's pid. The production entry takes no
   option: the socket test starts `test/room-child-fast.ts`, the same
   `runRoomChild` with a clock that runs faster than the wall clock, a shorter
@@ -262,8 +268,10 @@ One line a layer
   inputs, and the child's pid is gone afterwards; a seeded match in the child has
   the checksum of the in-process `Room` at every snapshot; and rows for each
   router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull`, a token
-  routed to its room, the first-message and idle closes, the 1009 size close).
-  `afterEach` fails a test that leaves a child running.
+  routed to its room, the first-message and idle closes, the 1009 size close, the
+  congested close, a child that addresses another room's socket). `afterEach`
+  closes the clients, waits (8 s at most) for each room to end and its child to
+  exit, and only then ends the router, so a room that never ends fails the test.
 - Client units: the snapshot buffer, the render clock, event release, input
   ticks.
 - One Playwright e2e against a local server: the lobby, ready, bots, the round

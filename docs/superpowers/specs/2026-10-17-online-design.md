@@ -164,7 +164,8 @@ imports in the source and the test block (the entry `ws` only, so a deep path
 such as `ws/lib/websocket` stays red), with `ws` pinned in
 `packages/server/package.json` and `@types/ws` as a dev dependency, which the
 typecheck needs. The hook stayed `tools/balance/register.ts`, shared, and its
-source trees now include `/packages/protocol/src/` and `/packages/server/`.
+source trees now include `/packages/protocol/src/`, `/packages/server/src/` and
+`/packages/server/test/`.
 
 ### client
 
@@ -827,6 +828,9 @@ Each layer, and what it asserts:
   and Node's built-in `WebSocket` client (typed by `@types/node`): a client
   creates a room, a second joins by its code, they ready up and the first
   snapshot arrives. A second process, a forked room, is covered here once.
+  Amended 2026-12-14 for package P3 (#433): the clients are `ws` clients, not
+  Node's built-in `WebSocket`: the router already depends on `ws`, so one
+  library speaks both ends, and a test can send a binary frame or an oversize one.
 - **Client units** (`packages/client/src/*.test.ts`): the snapshot buffer, the
   render clock, the event release, the input tick counter, the anims time base.
 - **Lint rows** (`tests/lint-boundaries.test.ts`): a firing row and an allowed

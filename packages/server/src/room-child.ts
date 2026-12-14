@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { parseToChild } from './ipc';
 import type { ToRouter } from './ipc';
 import { loadRoomData } from './data';
-import type { RoomData } from './data';
 import { Room } from './room';
 
 /**
@@ -14,8 +13,6 @@ export const WAKE_MS = 4;
 
 export interface RoomChildOptions {
   roomCode: string;
-  /** The shipped data unless a test passes its own. */
-  data?: RoomData;
   /** Milliseconds on a monotonic clock, `performance.now()` unless a test scales it. */
   now?: () => number;
   /** `node:crypto` unless a test seeds it. */
@@ -52,7 +49,7 @@ export function runRoomChild(options: RoomChildOptions): void {
 
   const room = new Room({
     roomCode: options.roomCode,
-    data: options.data ?? loadRoomData(),
+    data: loadRoomData(),
     send: (conn, text) => toRouter({ t: 'text', conn, text }),
     close: (conn) => toRouter({ t: 'close', conn }),
     now: options.now ?? (() => performance.now()),

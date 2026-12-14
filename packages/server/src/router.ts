@@ -1,6 +1,6 @@
 import { fork } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { randomBytes as cryptoRandomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import {
   decodeFirstMessage,
@@ -61,10 +61,10 @@ export interface RouterOptions {
   maxRooms?: number;
   firstMessageMs?: number;
   idleMs?: number;
+  /** `CONGESTION_BYTES` unless a test lowers it (-1 marks every socket congested). */
+  congestionBytes?: number;
   /** The production entry, `room-child-main.ts`, unless a test starts its own. */
   child?: ChildSpec;
-  /** `node:crypto` unless a test seeds it: only the room codes come from it here. */
-  randomBytes?: (n: number) => Uint8Array;
   onRoom?: (event: RoomEvent) => void;
 }
 
@@ -81,7 +81,8 @@ interface RoomEntry {
   code: string;
   child: ChildProcess;
   pid: number;
-  clients: Set<Client>;
+  /** The sockets attached to this room, by connection id: the only ones its child may address. */
+  clients: Map<number, Client>;
 }
 
 interface Client {
@@ -118,7 +119,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const firstMessageMs = options.firstMessageMs ?? FIRST_MESSAGE_MS;
   const idleMs = options.idleMs ?? IDLE_MS;
   const spec = options.child ?? DEFAULT_CHILD;
-  const entropy = options.randomBytes ?? ((n: number) => cryptoRandomBytes(n));
+  const congestionBytes = options.congestionBytes ?? CONGESTION_BYTES;
 
   const rooms = new Map<string, RoomEntry>();
   /** Every child still running, listed or not: `close` ends all of them. */
@@ -134,10 +135,17 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
     // Compression costs CPU on the 60 Hz loop and the stream is small (online design section 4).
     perMessageDeflate: false,
   });
+  let listening = false;
   await new Promise<void>((resolve, reject) => {
+    // Kept after the start: the HTTP server can fail again while it runs (`accept EMFILE`), and an
+    // 'error' with no listener would end the router and every room with it.
+    wss.on('error', (error) => {
+      if (!listening) reject(error);
+      else console.error('router: the listening socket failed, the router keeps running:', error);
+    });
     wss.once('listening', resolve);
-    wss.once('error', reject);
   });
+  listening = true;
 
   const toChild = (room: RoomEntry, message: ToChild): void => {
     if (room.child.connected) room.child.send(message);
@@ -153,7 +161,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
 
   const attach = (client: Client, room: RoomEntry, firstText: string): void => {
     client.room = room;
-    room.clients.add(client);
+    room.clients.set(client.id, client);
     toChild(room, { t: 'open', conn: client.id });
     toChild(room, { t: 'text', conn: client.id, text: firstText });
   };
@@ -162,17 +170,18 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const ended = (room: RoomEntry): void => {
     if (!running.delete(room)) return;
     if (rooms.get(room.code) === room) rooms.delete(room.code);
-    for (const client of room.clients) client.ws.close(CLOSE_ROOM_GONE, 'the room ended');
+    for (const client of room.clients.values()) client.ws.close(CLOSE_ROOM_GONE, 'the room ended');
     room.clients.clear();
     options.onRoom?.({ type: 'closed', code: room.code, pid: room.pid });
   };
 
   const create = (client: Client, text: string): void => {
-    if (rooms.size >= maxRooms) {
+    // Every child still running counts: one whose code is dropped (its room is empty) has not exited yet.
+    if (running.size >= maxRooms) {
       refuse(client, 'roomFull');
       return;
     }
-    const code = drawRoomCode(entropy, (c) => rooms.has(c));
+    const code = drawRoomCode(randomBytes, (c) => rooms.has(c));
     const child = fork(spec.entry, [code, ...(spec.args ?? [])], { execArgv: CHILD_EXEC_ARGV });
     if (child.pid === undefined) {
       // The process did not start (fork failed): the nearest answer is that no room can be made.
@@ -180,7 +189,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       refuse(client, 'roomFull');
       return;
     }
-    const room: RoomEntry = { code, child, pid: child.pid, clients: new Set() };
+    const room: RoomEntry = { code, child, pid: child.pid, clients: new Map() };
     rooms.set(code, room);
     running.add(room);
     options.onRoom?.({ type: 'opened', code, pid: room.pid });
@@ -190,7 +199,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       if (message === null) return;
       switch (message.t) {
         case 'text': {
-          const target = clients.get(message.conn);
+          const target = room.clients.get(message.conn);
           if (target !== undefined && target.ws.readyState === target.ws.OPEN) {
             target.ws.send(message.text);
             measure(target);
@@ -198,7 +207,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
           break;
         }
         case 'close':
-          clients.get(message.conn)?.ws.close();
+          room.clients.get(message.conn)?.ws.close();
           break;
         case 'empty':
           // No human is left: the code is free to go. The child exits on its own.
@@ -242,7 +251,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   function measure(client: Client): void {
     const room = client.room;
     if (room === null) return;
-    const congested = client.ws.bufferedAmount > CONGESTION_BYTES;
+    const congested = client.ws.bufferedAmount > congestionBytes;
     if (congested === client.congested) return;
     client.congested = congested;
     toChild(room, { t: 'congested', conn: client.id, on: congested });
@@ -278,7 +287,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       clients.delete(client.id);
       const room = client.room;
       if (room !== null) {
-        room.clients.delete(client);
+        room.clients.delete(client.id);
         toChild(room, { t: 'close', conn: client.id });
       }
     });
