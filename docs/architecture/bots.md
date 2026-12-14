@@ -703,7 +703,10 @@ decides what it decided before.
 - The dodge stays on projectiles the record marks. The memory has no projectile and the dodge does
   not read it: a bolt of an enemy the bot does not see, and that the record does not mark, is not
   dodged, as in F5a. A searching bot dodges (#439): on a think that searched, `dodgeInto` runs after
-  the follow as it does for an acting bot, with the same record and scratch. It draws its coin from
+  the follow as it does for an acting bot, with the same record and scratch, and the move is copied from
+  `command` into the input on every searching think, whatever `dodgeInto` returns (it writes `command`
+  only when it returns true, dodge.ts, so a false leaves the move as the follow made it): the two stores
+  have feedback from the first search think and not from the first sidestep (#346). It draws its coin from
   the bot's own generator (the idle path drew none before) and, when it steps aside, rewrites the move
   alone: the follower, the goal kind and `inspect()` (idle, target -1) stay as they were, and the aim
   and the buttons too. A bot that does not search, with no record, with `fog` off or with nothing

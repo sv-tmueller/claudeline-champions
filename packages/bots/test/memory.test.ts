@@ -21,7 +21,7 @@ function wall(x: number, y: number, w: number, h: number): Obstacle {
   return { type: 'rect', x, y, w, h, height: 2, blocksProjectiles: true };
 }
 
-/** The west half of the arena cannot see the east half: a wall from y -6 to 6 across the middle. */
+/** A wall from y -6 to 6 across the middle: a bot level with its middle cannot see across it, one past its ends can. */
 const SCREEN: ArenaDef = { ...OPEN, id: 'screen', obstacles: [wall(0, 0, 1, 12)] };
 
 // The memory of 5 s and the search (fog of war F5b, docs/architecture/bots.md, Fog of war: the memory
@@ -462,7 +462,7 @@ describe('a bot that sees no enemy and remembers one', () => {
   // 0.25).
   /**
    * Champion 0 at (-10.25, 0.25) has just seen champion 2 at (8.25, 0.25), on the other side of the screen
-   * (a wall from y -3 to 3 across the middle), and champion 3 is dead and seen. Its ally is dead, so what
+   * (a wall from y -6 to 6 across the middle, so the line between them is blocked at y 0.25), and champion 3 is dead and seen. Its ally is dead, so what
    * the bot sees is what it sees itself.
    */
   function lostSight(): { state: GameState; bot: Bot } {

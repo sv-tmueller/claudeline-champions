@@ -688,8 +688,12 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         input.buttons = 0;
         // A searching bot dodges the bolts it sees, as an acting one does (below); a bot that stands,
         // with no record or with nothing to search for, does not. The coin is a draw of the bot's own
-        // generator, which the idle path has not drawn from, and the follower stands as it was.
-        if (searching && dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight, view)) {
+        // generator, which the idle path has not drawn from, and the follower stands as it was. The move
+        // is copied on every searching think, whatever `dodgeInto` returns (it writes `command` only when
+        // it returns true, so a false leaves the move as it was): the two stores then have feedback from
+        // the first search think, and not from the first sidestep, long after `think` is compiled (#346).
+        if (searching) {
+          dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight, view);
           input.moveX = command.moveX;
           input.moveY = command.moveY;
         }
