@@ -1,4 +1,4 @@
-import { ORB_COLLECTIBLE_TICKS } from '@claudeline/sim';
+import { ORB_WARNING_TICKS } from '@claudeline/sim';
 import type { ChampionState, GameState, TeamSight } from '@claudeline/sim';
 import type { Vec2 } from './grid';
 import { isRemembered } from './memory';
@@ -9,16 +9,18 @@ import { seesChampion } from './view';
 // each function reads the state and writes into a record the caller owns.
 
 /**
- * Whether the orb is up, meaning collectible: a match in its round phase whose orb is not taken and
- * whose phaseTicks have reached `ORB_COLLECTIBLE_TICKS`, the tick from which the sim's next step
- * lets a champion take it. Writes the orb's point into `out` when it is, and leaves `out` alone
- * when it is not. The warning (tick 1020) is no reason to walk: there is no pre-positioning.
+ * Whether the orb is up for the walk, meaning warned or collectible: a match in its round phase whose
+ * orb is not taken and whose phaseTicks have reached `ORB_WARNING_TICKS` (1020, the tick of the sim's
+ * `orbSpawn`), so that a bot the contest rule sends walks from the warning and arrives near
+ * `ORB_COLLECTIBLE_TICKS` (1200), when the sim lets a champion take it (#437). The take is the
+ * sim's, not the bot's: no bot reads 1200. Writes the orb's point into `out` when it is up, and leaves
+ * `out` alone when it is not.
  */
 export function orbUpInto(out: Vec2, state: GameState): boolean {
   const match = state.match;
   if (match === undefined || match.phase !== 'round') return false;
   const orb = match.orb;
-  if (orb === undefined || orb.taken || match.phaseTicks < ORB_COLLECTIBLE_TICKS) return false;
+  if (orb === undefined || orb.taken || match.phaseTicks < ORB_WARNING_TICKS) return false;
   out.x = orb.x;
   out.y = orb.y;
   return true;

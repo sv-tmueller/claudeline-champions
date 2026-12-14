@@ -20,10 +20,11 @@ first.
   the result with Three.js and an HTML HUD.
 - Online (milestone 6, designed in the
   [online design](../superpowers/specs/2026-10-17-online-design.md); only
-  `protocol`, the client's net core and the `server` with its router are built
-  so far), the same sim runs on the server (`server`): clients send their input
-  stream, the server stays authoritative, and both sides read and write the
-  messages through the `protocol` codec.
+  `protocol`, the client's net core, the `server` with its router and the
+  client's online start (#434, unreachable until P4c) are built so far), the
+  same sim runs on the server (`server`): clients send their input stream, the
+  server stays authoritative, and both sides read and write the messages
+  through the `protocol` codec.
 - Arenas are JSON. The sim reads them for collision and Blender scripts read
   them to generate the committed `.glb` models.
 - Roster kits are JSON too, under `data/kits/<id>.json`: plain data that the
@@ -60,8 +61,8 @@ first.
   openers and escapes for Hargrim, Quillon and Skerrow (#81), Skerrow's wait at
   6 to 8 m and her Quiet Dart opener, and no dash pressed on an escape think for
   any kit (#98); aim leading and three tiers; the contest of the energy orb (a
-  bot walks to it once it is collectible when no enemy is in its own reach and it
-  is nearer than every enemy, #225). A think allocates 0 B in the optimizing
+  bot walks to it from the warning, tick 1020, so that it is on it at 1200, when no enemy is in its own reach and it
+  is nearer than every enemy, #225, #437). A think allocates 0 B in the optimizing
   tiers in the steady state and a plan search only its path
   (`packages/bots/test/allocation.test.ts`; baseline code after a first-time deopt
   does allocate, see [Bots](bots.md#what-the-rule-guarantees-in-a-match-290)). Lumeth has Binding Sigil beside an

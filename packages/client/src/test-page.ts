@@ -67,7 +67,7 @@ export interface FakePage {
 }
 
 function fakeHudDom(): FakeMatchDom['hud'] {
-  const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake() }));
+  const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake(), tipKey: null, exKey: null }));
   const score = fake();
   return {
     healthText: fake(),

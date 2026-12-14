@@ -695,11 +695,11 @@ function buildScenes(): Scene[] {
       configMirror(),
       5,
     ),
-    // An orb contest: Hargrim 7 m from the orb at (0, 2.5), the round at tick 1200 (collectible), the
-    // enemy Hargrim 11.9 m from it and far beyond reach: the orb is up, no enemy is in reach and the
-    // bot is nearer, so every think reads the orb, scans the enemies twice (nearer, reach) and walks
-    // the path to the orb with the follower of the 'orb' goal. The state is frozen, so the bot never
-    // arrives.
+    // An orb contest: Hargrim 7 m from the orb at (0, 2.5), the round at tick 1100 (warned, not yet
+    // collectible: the pre-walk of #437), the enemy Hargrim 11.9 m from it and far beyond reach: the
+    // orb is up, no enemy is in reach and the bot is nearer, so every think reads the orb, scans the
+    // enemies twice (nearer, reach) and walks the path to the orb with the follower of the 'orb'
+    // goal. The state is frozen, so the bot never arrives. The other orb scene stays at tick 1200.
     scene(
       'orb contest',
       0,
@@ -707,7 +707,7 @@ function buildScenes(): Scene[] {
       false,
       true,
       (state) => {
-        arrangeOrb(state);
+        arrangeOrb(state, WARNED_TICKS);
         put(state, 0, -7, 3);
         put(state, 2, 11, 7);
       },
@@ -832,13 +832,16 @@ function configOrb(): MatchConfig {
   return { ...configMirror(), roundsToWin: 3, energyOrb: { x: 0, y: 2.5 } };
 }
 
-/** The round of the orb scenes: round 1 at tick 1200, the first tick the orb is collectible. */
-function arrangeOrb(state: GameState): void {
+/** A tick between the warning (1020) and the first tick the orb is collectible (1200), #437. */
+const WARNED_TICKS = 1100;
+
+/** The round of the orb scenes: round 1 at tick `ticks`, by default 1200, the first tick the orb is collectible. */
+function arrangeOrb(state: GameState, ticks = 1200): void {
   const match = state.match;
   if (match === undefined) throw new Error('the orb scenes need the match flow');
   match.phase = 'round';
   match.round = 1;
-  match.phaseTicks = 1200;
+  match.phaseTicks = ticks;
 }
 
 /**

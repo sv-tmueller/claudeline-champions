@@ -1023,7 +1023,10 @@ eighth, under the same root.
   and M2 are the mouse buttons and are never written), only where it differs from the label last written.
   It is event code, not the frame path: `main.ts` calls it once after it applies the saved bindings, and
   the menu calls it through `MenuActions.bindingsChanged` (see Menu and keybinding), so the heap probe
-  sees no write. The key of a tooltip (`tip-key`) and of the kit panel are still the slot's name.
+  sees no write. The same call writes the key into the tooltip of the slot (`tip-key`) and into its EX line
+  (`tip-ex-key`, `Shift + <key>`, in a span of its own so that the rest of the line is not rewritten); a
+  slot with no tooltip or no EX line has no such handle (`HudHandles.slots[i].tipKey` and `exKey`), and M1
+  and M2 keep their own names there too. The kit panel is still the slot's name.
   `hud-views.ts` turns a champion into seven `SlotView`s: whole seconds
   of cooldown left, a windup flag, a blocked flag and a silenced flag. Its
   source is the sim's own fields, `Pick<ChampionState, 'energy' | 'cooldowns' |
@@ -1048,7 +1051,8 @@ eighth, under the same root.
   the sim's `EX_ENERGY_COST` and the EX text). `buildHud` turns each model into a
   hidden `data-tooltip="<key label>"` under `#hud` (not a `data-hud` element) with
   `tip-head` (`tip-name`, `tip-key`), `tip-text`, `tip-rows` (a `tip-label` and a
-  `tip-value` per row) and `tip-ex`. All seven sit in one place, right of the row
+  `tip-value` per row) and `tip-ex` (`EX (`, the `tip-ex-key` span, then the cost and the text). The two
+  key spans start as the slot's name and follow a rebind (`Hud.writeKeys`, see Cooldown icons). All seven sit in one place, right of the row
   of boxes (25.5 units from the centre, 23.5 wide) and on its bottom line, growing upward, so none covers the champion in
   the middle of the screen. A champion with no kit or no text has no names and no
   tooltips.
@@ -1441,8 +1445,13 @@ heap code). The names under the HUD boxes and the hover tooltip read the same ta
 no digit (above) and every number is in a row. `kit-panel.test.ts` compares the rows of each line of the
 nine champions with `abilityStats` for the same kit and the glyph of each with `abilityGlyph`, and the e2e
 specs (`expectKitRows` in `support.ts`) do the same for the rows of the panel in the page. `select.spec.ts`
-also checks one glyph on each of the nine lines of every champion at 1280 x 720 and 1920 x 1080, equal to the
-walk over the kit file, inside the panel, in the line's text colour and taking no pointer. The CSS of the
+also checks, at 1280 x 720 and 1920 x 1080 and for every champion, that the panel box is inside the viewport
+and that each of the nine lines has one glyph, equal to the walk over the kit file, inside the panel, in the
+line's text colour and taking no pointer; every solid piece (`data-fill="solid"`) is filled in that colour
+and every other piece is an outline (fill `none`), and some glyph of the roster has a solid piece.
+`menu.spec.ts` checks the Escape menu's panel on a Quillon match at 1280 x 720 the same way for the walk, the
+size, the position and the pointer, and that the panel holds exactly nine `svg` elements, one glyph a line,
+and nothing else drawn as an svg. The CSS of the
 glyph is in `select.css` and `menu.css` (`stroke: currentColor`, a size in the panel's own unit, a negative
 vertical margin so the glyph does not make the key and name line taller): the `#hud` rules do not reach it.
 
@@ -1518,9 +1527,15 @@ slots of the kit's `ex`, the glyph inside its box); another loads the module fro
 dynamic `import()` in the page, builds every glyph and badge in a container under `#hud`, checks that each
 has a box and is drawn in the text colour, and removes the container, which leaves the seven of the HUD. That
 case reads no `pointer-events`: `#hud *` sets none on every descendant, so the computed value of the svg
-reads none with or without the glyph rule and could not fail. The case of the default match hit-tests the
-middle of a line or a solid piece of every glyph in the boxes with `document.elementFromPoint`, and the
-hit must be the canvas; an svg with `pointer-events: auto` makes it the svg and fails it.
+reads none with or without the glyph rule, and a read of it would not notice the rule's `none` being
+deleted. The case of the default match hit-tests instead. It checks the middle of the Q box (the canvas must be
+the topmost element, `scene.spec.ts:337`) and the middle of a line or a solid piece of every glyph in the
+boxes with `document.elementFromPoint`, and each hit must be the canvas (the `hits` loop, `:351`). The two
+mutations are told apart by level. `pointer-events: auto` on `#hud svg[data-glyph]` makes the svg take the
+pointer over the whole box, so the Q-box check at `:337` fails first and the loop never runs. The loop is
+the one that catches the piece-level mutation, `pointer-events: visiblePainted` on
+`#hud svg[data-glyph] line, #hud svg[data-glyph] [data-fill='solid']` (it fails with, for example, "the M2
+glyph's <circle> takes no pointer"); with `none` both pass.
 
 ## Platform interface
 

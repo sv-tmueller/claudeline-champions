@@ -486,7 +486,8 @@ timeouts stand.
   36-match row on the four v1 kits (with the orb, timeout 180 s; the CLI's 3v3 row at six
   kits is 360 matches, so
   it was replaced, not given a longer timeout). The CLI's error rows pin the
-  message of each rule, so a parser that rejects `--mode 3v3` fails them. Two
+  message of each rule, so a parser that rejects `--mode 3v3` fails them; the case spawns the CLI ten
+  times in a row and has a 20 s timeout (3.3 to 3.5 s alone, 4.5 to 8.7 s on a host at load 38 to 72, #426). Two
   smoke rows play Brimwick v Ondrel at seed 1, one match a mode, to a decision.
   One `playMatch` row plays the match of #123 (Quillon v Skerrow, 3v3, arena01,
   seed 6) and asserts that it ends in a decision, with no end tick. The same
@@ -551,8 +552,10 @@ timeouts stand.
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
   Rows for each refusal and close of the router (the congested close through
-  `congestionBytes: -1`, and a child in `test/room-child-rogue.ts` that
-  addresses another room's socket), and an `afterEach` that closes the clients,
+  `congestionBytes: -1`, a child in `test/room-child-rogue.ts` that
+  addresses another room's socket, and a child in `test/room-child-empty.ts`
+  that says `empty` and stays alive, so the cap `roomFull` row counts a running
+  child and not a code in the table), a start on a taken port (`EADDRINUSE`), and an `afterEach` that closes the clients,
   waits at most 30 s for every room to end, and fails any test whose room does not
   or leaves a child alive. Beside it: `room-code.test.ts`,
   `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
@@ -665,7 +668,9 @@ attempt 26 and Ysmeer's attempt 7 on the current kits, and Skerrow's attempt 6 a
 searched on (the Rend damage 20 and the Binding Sigil radius 1.5 put back in
 memory, as #125 changed those numbers and regenerated only the checkpoints),
 with the checkpoints of the current kits. Each row of the test names the kit
-numbers it is pinned on, with the change that moved them. It runs on the CI
+numbers it is pinned on, with the change that moved them. Each row has a 15 s timeout since #426: a row
+reads 0.7 to 2.3 s on a host at load 25 and up to 6.1 s beside two e2e loops (load 38 to 72), over the 5 s
+default. It runs on the CI
 unit job, on Linux x86, which is the cross-platform proof of the tool. The
 record is in the header of `roster-fixtures.test.ts`.
 
@@ -832,23 +837,24 @@ the follow update on a zoomed camera.
   to 75 ms, so the body takes about 17 s and the page load and the screenshot
   make it about 22 s. The timeout is more than twice that, as the rule asks.
 - `orb.spec.ts`: the energy orb in the browser (`orb.png`, at 1280x720), on
-  `?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&timescale=10`
-  with a paused clock in frames of 16 ms (about 10 ticks each) and a read after
-  every frame at 320x180. The easy bots leave the human alive, where the normal
-  ones kill it before the orb. The first test reads `data-orb` hidden through
-  the warmup, then `warning`, then `up`, then `hidden`, in that order, with no
-  orb-coloured pixel (`#2f4bff`, tolerance 24) in a 1280x720 picture before the
-  warning and more than 100 in `orb.png`, taken while the orb is up (379 in the
-  last run, the sphere and its ring); the idle human takes nothing and the bots
-  contest the orb since #225, so a bot takes it a few dozen ticks after it is up (up at tick
-  1392 and taken at tick 1468 in the last run) and the line names the taker; a round that
-  ended first would leave it hidden with no line, which the test also accepts.
-  The second walks the human right (KeyD) from the warning to a touch of the
-  orb at (0, 2.5) and waits for the pickup: a feed line `data-kind="orb"` that
-  names a champion (any taker; Hargrim in the last run) with an ally or enemy
-  `data-team`, and an orb part "Energy orb". No tick is pinned. The units behind
-  it are the client's orb tests above and the server's loopback orb spec. It is
-  not in the heap probe: the probe's windows fall before the warning.
+  `?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&fog=off` with a paused clock in frames of
+  16 ms and a read after every frame at 320x180. The easy bots leave the human alive, where the normal
+  ones kill it before the orb. The bots walk to the orb from the warning (tick 1020, #437), so a bot
+  stands on it at tick 1200 and takes it on the first step that can: the orb is up for the one state
+  that reads 1200. The first test therefore runs at `timescale=1` (a frame is a tick, so a read sees
+  that state; the second test keeps `timescale=10`). It reads `data-orb` hidden through the warmup,
+  then `warning`, then `up`, then `hidden`, in that order, with no orb-coloured pixel (`#2f4bff`,
+  tolerance 24) in a 1280x720 picture before the warning and more than 100 in `orb.png`, taken in the
+  state that reads `up` with no frame after it (212 in the last run, the sphere and its ring): the
+  viewport is set to 1280x720 30 ticks before the orb, because a resize clears the canvas until the
+  next frame. The idle human takes nothing, a bot takes the orb on the next step (up at tick 1380 and
+  hidden at 1381 in the last run) and the line names the taker; a round that ended first would leave it
+  hidden with no line, which the test also accepts. The second leaves the human at its spawn and waits
+  for the pickup: a feed line `data-kind="orb"` that names a champion (any taker; an enemy Quillon in
+  the last run) with an ally or enemy `data-team`, and an orb part "Energy orb". It used to walk the
+  human to the orb; since the pre-walk the bots meet it there and the round ended before the pickup
+  (tick 1324). No tick is pinned. The units behind it are the client's orb tests above and the
+  server's loopback orb spec. It is not in the heap probe: the probe's windows fall before the warning.
 - `lingering.spec.ts`: the first lingering area a match draws
   (`lingering.png`, at 1280x720), on `?champion=ondrel&difficulty=normal&arena=arena01&teamsize=2`
   with a paused clock and tick budgets, like `hud.spec.ts`. After the warmup,
@@ -1058,8 +1064,9 @@ the follow update on a zoomed camera.
   rebinding of right to KeyL is refused on a second action as a duplicate,
   survives `page.reload()`, moves the champion east on KeyL and not on KeyD, and
   is reset. Another case rebinds Q to KeyZ and SPACE to Digit1 and reads the HUD boxes (`Z` and `1`,
-  the others unchanged, a refused duplicate changing none), reloads (the boxes show the saved keys) and
-  resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
+  the others unchanged, a refused duplicate changing none) and each tooltip's key and EX key (`Z`, `1`
+  and `Shift + 1`; `hud.test.ts` "writes a rebound key into the tooltip of its slot" is its unit), reloads
+  (the boxes and the tooltips show the saved keys) and resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
   menu's select reads the difficulty row (normal current, the three hrefs), its
   hard link reloads to
   `?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2` with hard current
@@ -1103,7 +1110,9 @@ the follow update on a zoomed camera.
   `CI=1` it always starts its own, and fails with "already used" when something
   holds the port. `npm run check` does not set it (its last step is
   `npm run e2e`, which is plain `playwright test`), so run `CI=1 npm run check`.
-  CI sets it itself.
+  CI sets it itself. `CI=1` on a development host does not make the live probe and the fog-on probe take
+  their runner timeouts: those are chosen by `GITHUB_ACTIONS` (see Timeouts under host load), so a host run
+  with `CI=1` keeps their 1200 s.
 - The port is `CLAUDELINE_PORT`, default 5173. It sets Vite's port, `baseURL`
   and `webServer.url` together, read and validated by `e2e/port.ts`: a plain
   decimal from 1024 to 65535, and any other value, an empty one included, stops
@@ -1124,6 +1133,45 @@ the follow update on a zoomed camera.
   `data-tick` and by the other hooks and HUD attributes, and never by a
   wall-clock wait, so a slow machine cannot change what it sees. The combat
   spec installs a paused Playwright clock and runs it frame by frame.
+- Timeouts under host load (#426). A case that plays time on the paused page clock (`hud.spec.ts`,
+  `lingering.spec.ts`) or through the dev-only frame hook (`live-probe.spec.ts` and the fog-on probe of
+  `fog.spec.ts`, whose fake clock never runs) waits on no wall clock, so the load of the host cannot
+  change what it sees; it changes how long the case takes, since the wall time is the cost of its frames
+  (software WebGL, or the frames of the hook) and of its page round trips. No clock can move that wait,
+  so the timeout is the fix, sized from a measurement beside two other `npm run e2e` loops on a
+  shared six-core Linux host (load average 40 to 75), where the cases took up to six times their time alone
+  and the timeouts sized from runner times went red although each case passed alone. The rule is the one
+  above for unit tests: more than twice the slowest run that finished (a cut run has no reading), and a
+  run past half of the timeout applies it again. The readings, with the loops running beside three
+  `npm run check` runs of the same code:
+  - `hud.spec.ts` 60 s to 240 s. 5 s locally alone; beside the loops 6 of 10 runs were cut at 60 s and the
+    4 that finished read 49.0 to 57.2 s, and 5 more runs read 48.7 to 57.4 s. Beside the checks the slowest
+    readings were 1.8, 1.7 and 1.5 min, so the timeout is above twice 1.8 min (216 s).
+  - `lingering.spec.ts` 45 s to 150 s. 10 to 15 s alone; 4 of 10 runs were cut at 45 s and the 6 that
+    finished read 26.2 to 44.6 s, and 5 more runs read 30.4 to 41.7 s. Beside the checks the slowest
+    readings were 1.1, 1.1 and 1.0 min, so the timeout is above twice 1.1 min (132 s, 138 s with the
+    rounding of the minute).
+  - `live-probe.spec.ts` 360 s to 1200 s on a development host. 45 to 57 s alone; 6.1 min twice beside the
+    loops, two runs of the full suite cut at 360 s (6.0 and 6.1 min), and with a long timeout 5.1 to 8.0 min
+    in the loops and 9.0, 5.7 and 4.4 min in the checks. Twice 9.0 min is 1080 s.
+  - the fog-on probe of `fog.spec.ts` (its own constant): the same frames, 1200 s on a development host.
+    4.2 to 7.2 min in the loops and 8.5, 4.8 and 4.7 min in the checks; twice 8.5 min is 1020 s.
+  - the fog-on hide and show case of `fog.spec.ts` keeps 360 s: 36.8 s to 2.1 min in the same runs.
+
+  On the Actions runner the two probes get shorter timeouts, selected by `GITHUB_ACTIONS`, which only
+  Actions sets (not by `CI`, which a development host sets by hand: `CI=1 npm run check`, above, keeps the
+  1200 s values there):
+  `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s is the whole `timeout-minutes: 20` of the
+  e2e job, so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
+  timeout bounds would be the job's. The sizes come from the runner's own readings in 8 runs on main (runs
+  49249095845 to 49362098342): the live probe read 1.0 to 2.5 min (2.5 min twice, 150 s), the fog-on probe
+  49.7 s to 1.6 min (96 s), and 360 s is 2.4 times 150 s, 240 s is 2.5 times 96 s. A hung probe fails on the
+  runner with its name, and the slowdown it tolerates there is 2.4 to 2.5 times the slowest reading of main.
+  The load figures above are the development host's. They do not make the whole suite load-proof (a
+  non-goal of #426): at that load three `npm run check` runs passed the five cases every time, but one
+  failed on `scene.spec.ts` (its 30 s default) and one on `combat.spec.ts` (4.1 min against its 240 s), and
+  the loops also saw `fuse.spec.ts`, `preview.spec.ts`, `walk.spec.ts`, `self-cast.spec.ts` and
+  `camera.spec.ts:103` time out.
 - Global retries are 0 in `playwright.config.ts`. A flaky spec is a bug.
 - No spec has retries. `combat.spec.ts` had two, because 1 runner attempt in 6
   on 791b232 (job 111860976393) failed the probe with a first-window spike of
@@ -1245,11 +1293,11 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with real changes. The clock is paused before the page loads and never runs a
   frame, so the first read is tick 0 and every tick is the hook's. The warm-up
   is plain windows with no profiler from tick 0 to the first round that begins
-  after tick 2100 (round 3, begun by tick 3149 on the bots of #225 on every run
-  so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
+  after tick 2100 (round 3, begun by tick 3869 on the bots of #437, which walk to the orb from its
+  warning, and by tick 3149 on those of #225, on every run so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
   8969, on the bots of #213, and round 3, begun by tick 4289, on the bots of #137),
-  then 11 plain windows of the round (the lead, 330 ticks), then the next 5 windows
-  are measured, ticks 3479 to 3629. The figures
+  then 12 plain windows of the round (the lead, 360 ticks; 11 on the bots of #225), then the next 5 windows
+  are measured, ticks 4229 to 4379 (3479 to 3629 on the bots of #225). The figures
   that follow are those of round 3 on the bots of #137 (the warm-up and the
   lead of 2 windows, ticks 4349 to 4499), kept as the derivation of the lead; the
   #213 paragraph below says what moved them. The
@@ -1290,8 +1338,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   ring that began and ended between two reads. A two-element array per `Fog.update` call failed it 3 of 3 (medians 1216 to
   1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
   champion view hidden (13 of 117, none in the measured windows, which all end with the four champions in
-  sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
-  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
+  sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout fired before the run ended (a live attempt is
+  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout of the fog-on probe is 1200 s on a development host (`CI=1` or not) and 240 s on the Actions runner (`GITHUB_ACTIONS`) since #426 (see Timeouts
+  under host load above; the hide and show case keeps 360 s); the figures above were read on
   a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
   `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B
   against 18 000), with 4 of 104 reads finding a champion view hidden and none in the windows.
@@ -1344,6 +1393,18 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with `--repeat-each=3` (2.2 min locally with other jobs running), and the
   variants above in a scratch copy of the tree; the match-end rows moved with
   the rest of the cascade (see match-end.spec.ts above).
+- The live scene on the bots of #437 (the bots walk to the energy orb from its warning at tick 1020).
+  The match moves from the first orb round on: round 3 begins by tick 3869 (3149 before) and the lead
+  11 left every measured read without a champion staggered by a hit (the assertion "a champion staggered
+  by a hit in some measured read" failed in 2 runs of 2, once under a full `npm run check` and once alone
+  with `--workers=1`). A scan of 40 plain windows of round 3 (not committed: the lead loop with a log of
+  each read) read the first projectile live by window 2, the first death at tick 4439 (window 18, bar 2
+  of the four) and a champion in `+Hit` at tick 4379 only (window 16). The lead is 12: the five windows
+  are 12 to 16 of round 3, ticks 4229 to 4379, 60 ticks before the first death (the floor). Limits and
+  warm-up (2100) do not move. `--repeat-each=3`, local, Node 24: 3 of 3 passed, counted-code medians
+  of 528 and 600 B in the two attempts read (limit 780), bots medians of 3440 and 3248 B (limit 18 000),
+  the projectile, hit, cast, preview and stagger assertions held in all three. The windows are before the
+  warning, so the figures moved with the match and not with the orb code.
 - The live scene on the bots of #225 (the bots contest the energy orb, which is on
   in this match since #224). The match now ends at tick 4619 in the page, so the
   warm-up to tick 8000 of the bots of #213 finds no round and fails the spec ("the
@@ -1356,7 +1417,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   the median of the bots' bytes over each run of five: leads 0 to 9 read 57 628, 38 356,
   36 668, 33 120, 21 552, 33 120, 33 120, 24 696, 20 768 and 20 768 B (the plans of
   the chase, `splitPath` 12 to 35 KB a window, over the limit of 18 000 B; the orb is
-  not up before tick 1200, so no walk to it runs in them), lead 10 reads 8724, lead 11
+  not warned before tick 1020, so no walk to it runs in them), lead 10 reads 8724, lead 11
   6928 and lead 12 2320 B, and the
   first death of the round is read at tick 3719, so lead 12 would leave the floor of
   60 ticks and lead 11 leaves 90. The five windows are 11 to 15 of round 3, ticks 3479
@@ -1978,7 +2039,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   call, the `memoryUsage` pair's 256 B over 1000 calls) and 20 B below the
   mutation's (24.24 to 24.26 B a call), so one V8 object per call (a heap
   number is 12 to 16 B) would cross it. The probes' "about 100 B" is a per-window margin
-  over 1000 calls, not a per-call one. Clean `update` reads 0.14 to 0.26 B a call, which is
+  (a probe window is 30 frames), not a per-call one. Clean `update` reads 0.14 to 0.26 B a call, which is
   the empty pair (`process.memoryUsage()` allocates by itself) over 1000 calls,
   and the mutation, the template of the mutation table (`` `r${state.match?.round}` ``
   kept in `globalThis.__r`, first line of `update`), reads 24.2 B a call: 24.16
@@ -1999,7 +2060,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   | Clean, with the lost-match state (three states), 15 alone in a row | 15 of 15 pass |
   | Mutation, with the lost-match state (three states) | 3 of 3 fail, 24.256 B against 4 B, all three states |
 
-  What it does not gate: an allocation on a branch the two steady states do
+  What it does not gate: an allocation on a branch the three steady states do
   not reach (the writes run once, in the call that shows the panel, which the
   test makes before the warm-up), and anything that depends on how a browser tiers `update`
   up. `result-screen` stays in `COMBAT_CODE`, so the browser probes still

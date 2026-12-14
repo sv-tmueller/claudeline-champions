@@ -19,6 +19,8 @@ import { buildFixture, searchFixture } from './search.ts';
 // The Ysmeer row (attempt 7) searches in about 0.7 s locally and took 1.78 s on the runner (the unit
 // job of #295, run 43596034449, ubuntu-latest, Node 22.23.4), under the 2.5 s mark, so it carries no
 // timeout either; the rule applies to it when the runner passes 2.5 s.
+// Since #426 every row carries a timeout for a loaded development host all the same (above `describe`):
+// the runner times above are why none was needed on CI, the load times there are why one is now.
 //
 // What a kit change does to a row (decisions 12 and 13 of batch #134, balance.md section 6.3):
 // - A change that turns the fixture coverage red rebuilds the fixture with the tool in the same
@@ -100,9 +102,15 @@ function searchedKit(id: string, pins: Pin[]): KitDef {
   return kit as unknown as KitDef;
 }
 
+// Every row carries a timeout of 15 s (#426). The rows read 0.7 to 2.3 s on a six-core Linux host (Node 24) with
+// the other packages running (load average 25), but 1.3 to 6.1 s beside two other `npm run e2e` loops (load
+// average 38 to 72, six runs of the file with the CLI file, Quillon's and Lumeth's rows red on the 5 s default
+// in two of them). The timeout is the smallest of 10, 15 or 20 s that is at least twice the slowest time seen
+// (testing.md, Check suite): twice 6.1 s is 12.2 s, so 15 s.
 describe('the fixture search reproduces the committed fixtures', () => {
   it.each(ROWS.map((row) => [row.kit, row.attempt, row] as const))(
     '%s settles on attempt %i on the kit as searched and writes the committed file',
+    { timeout: 15_000 },
     (id, attempt, row) => {
       const outcome = searchFixture(searchedKit(id, row.pins));
       if (!outcome.ok) throw new Error(`${id}: ${JSON.stringify(outcome)}`);

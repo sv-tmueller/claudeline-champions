@@ -307,7 +307,7 @@ test('draws one glyph on each line of the kit panel, the HUD box glyph of its sl
         const kit = readKitFile(id);
         const lines = await page.evaluate((selector) => {
           const panel = document.querySelector(selector)?.getBoundingClientRect();
-          const lines = [...document.querySelectorAll(`${selector} [data-part="kit-panel"] [data-part="ability"]`)].map((line) => {
+          return [...document.querySelectorAll(`${selector} [data-part="kit-panel"] [data-part="ability"]`)].map((line) => {
             const glyphs = [...line.querySelectorAll('svg[data-glyph]')];
             const box = glyphs[0]?.getBoundingClientRect();
             const style = glyphs[0] ? getComputedStyle(glyphs[0]) : undefined;
@@ -337,7 +337,6 @@ test('draws one glyph on each line of the kit panel, the HUD box glyph of its sl
                 .map((element) => getComputedStyle(element).fill),
             };
           });
-          return lines;
         }, PANEL);
         const label = `${id} at ${viewport.width}`;
         await expectPanelInViewport(label);

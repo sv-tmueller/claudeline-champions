@@ -28,7 +28,7 @@ interface Rig {
     ultimateMark: Fake;
     shield: { root: Fake; fill: Fake };
     pips: { root: Fake; slots: Fake[] };
-    slots: { icon: Fake; seconds: Fake; key: Fake }[];
+    slots: { icon: Fake; seconds: Fake; key: Fake; tipKey: Fake; exKey: Fake | null }[];
     score: Fake;
     timer: Fake;
     ring: { root: Fake; countdown: Fake; radius: Fake; distance: Fake };
@@ -75,7 +75,14 @@ function rig(threeVThree = false, counterCap = 0): Rig {
     ultimateMark: fake(),
     shield: { root: fake(), fill: fake() },
     pips: { root: fake(), slots: Array.from({ length: counterCap }, () => fake()) },
-    slots: SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake() })),
+    // The tooltip of every slot has its key; the kit of the rig has an EX line on Q and F.
+    slots: SLOTS.map((slot) => ({
+      icon: fake(),
+      seconds: fake(),
+      key: fake(),
+      tipKey: fake(),
+      exKey: slot === 'Q' || slot === 'F' ? fake() : null,
+    })),
     score: fake(),
     timer: fake(),
     ring: { root: fake(), countdown: fake(), radius: fake(), distance: fake() },
@@ -98,7 +105,7 @@ function allElements(elements: Rig['elements']): Fake[] {
     elements.shield.fill,
     elements.pips.root,
     ...elements.pips.slots,
-    ...elements.slots.flatMap((slot) => [slot.icon, slot.seconds, slot.key]),
+    ...elements.slots.flatMap((slot) => [slot.icon, slot.seconds, slot.key, slot.tipKey, ...(slot.exKey ? [slot.exKey] : [])]),
     elements.score,
     elements.timer,
     elements.ring.root,
@@ -956,6 +963,25 @@ describe('the key labels of the boxes', () => {
     const { hud, elements } = rig();
     hud.writeKeys({ ...DEFAULT_BINDINGS, SPACE: 'Digit1', E: 'ArrowUp', R: 'Numpad5' });
     expect(keyLogs(elements).slice(2)).toEqual([['text=1'], ['text=Q'], ['text=Up'], ['text=Num 5'], ['text=F']]);
+  });
+
+  it('writes a rebound key into the tooltip of its slot, and its EX line, and the old one back on a reset', () => {
+    const { hud, elements } = rig();
+    hud.writeKeys(DEFAULT_BINDINGS);
+    clearLogs(elements);
+    hud.writeKeys({ ...DEFAULT_BINDINGS, Q: 'KeyZ' });
+    expect(elements.slots.map((slot) => slot.tipKey.log)).toEqual([[], [], [], ['text=Z'], [], [], []]);
+    expect(elements.slots.map((slot) => slot.exKey?.log)).toEqual([undefined, undefined, undefined, ['text=Shift + Z'], undefined, undefined, []]);
+    clearLogs(elements);
+    hud.writeKeys(DEFAULT_BINDINGS);
+    expect(elements.slots[3]?.tipKey.log).toEqual(['text=Q']);
+    expect(elements.slots[3]?.exKey?.log).toEqual(['text=Shift + Q']);
+  });
+
+  it('leaves the tooltip of M1 and M2 as built', () => {
+    const { hud, elements } = rig();
+    hud.writeKeys({ ...DEFAULT_BINDINGS, Q: 'KeyZ' });
+    expect([0, 1].map((i) => elements.slots[i]?.tipKey.log)).toEqual([[], []]);
   });
 
   it('is not part of an update: a frame writes no key label', () => {

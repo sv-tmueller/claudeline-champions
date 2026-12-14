@@ -60,7 +60,7 @@ interface Hooks {
 // its own, so the first read is tick 0.
 const PAUSE_AT_MS = 60_000;
 // The warm-up: plain windows, no profiler, until this tick, then on to the start
-// of the next round: round 3, begun by tick 3149 on the bots of #225, which contest the energy
+// of the next round: round 3, begun by tick 3149 on the bots of #225 (3869 on those of #437), which contest the energy
 // orb (round 3 is the measured round again, as on the bots of #137 where it began by tick 4289;
 // round 4 began by tick 8969 on the bots of #213, which the 8000 of that package waited for, and
 // the match now ends at tick 4619 in this scene). Round 2 begins before tick 2100, so the first round
@@ -113,13 +113,22 @@ const WARM_UP_BUDGET_TICKS = 9_100;
 // (`--repeat-each=3`) read bots medians of 6644, 6936 and 7196 B and counted-code medians of 396, 432
 // and 456 B (the limits are 18 000 and 780 B), the first window of each with a 24 KB plan; the projectile, hit, cast and stagger
 // assertions hold in all three.
-const EVENT_LEAD_WINDOWS = 11;
-// The windows measured, after the lead: windows 11 to 15 of round 3, ticks 3479 to 3629 (windows 4 to 8
+// The bots of #437 walk to the energy orb from its warning, which moves the match from the first orb round on:
+// round 3 now begins by tick 3869 (3149 on the bots of #225) and the lead 11 left the windows without a champion
+// staggered by a hit in any read ("a champion staggered by a hit in some measured read" failed in 2 runs of 2, alone
+// with --workers=1 too). A scan of 40 plain windows of round 3 (not committed: the lead loop with a log of each read)
+// read the first projectile live by window 2, the first death at tick 4439 (window 18) and a champion in `+Hit` at
+// tick 4379 only (window 16), so the lead is 12: the five windows are 12 to 16 of round 3, ticks 4229 to 4379, 60
+// ticks before the first death (the floor is 60). `--repeat-each=3`: 3 of 3 passed; counted-code medians of 528 and
+// 600 B in two attempts read (limit 780) and bots medians of 3440 and 3248 B (limit 18 000), every assertion held.
+const EVENT_LEAD_WINDOWS = 12;
+// The windows measured, after the lead: windows 12 to 16 of round 3, ticks 4229 to 4379 on the bots of #437 (windows 11 to 15,
+// ticks 3479 to 3629, on those of #225; windows 4 to 8
 // of round 4, ticks 9089 to 9239, on the bots of #213, and windows 2 to 6 of round 3, ticks 4349 to
 // 4499, on the bots of #137).
 // The median of the five is the asserted figure (see testing.md).
-// The last of them ends 90 ticks before the first death of the round on the bots of #225 (the floor is 60; 300 on
-// #213 and 360 on #137).
+// The last of them ends 60 ticks before the first death of the round on the bots of #437, the floor (90 on those of
+// #225; 300 on #213 and 360 on #137).
 const MEASURED_WINDOWS = 5;
 // The window ticks, 29 to 31: the hook's first frame only starts the loop clock.
 const WINDOW_TICKS_MIN = 29;
@@ -140,11 +149,27 @@ const RUN_ON_BUDGET_TICKS = 1200;
 // 1.1 min on the 4900 frames per attempt (1.1 min, 50.8 s, 40.9 s, 51.3 s, 1.1 min and 47.4 s on
 // 3def3bc, run 37456539110; the whole Playwright run of 19 tests took 2.7 to 4.2 min), about
 // 18 ms a frame, so 180 s was a margin of about 2x there and would be about 1.05x at 9600
-// frames: the timeout is 360 s, about 2x again. The earlier shape took 1.0 to 1.1 min (jobs
+// frames: the timeout was 360 s, about 2x again. The earlier shape took 1.0 to 1.1 min (jobs
 // 112201476995 and 112203346352 on 7b80afd). The warm-up budget above (9 100 frames, about
 // 160 s at that rate) is reached only when the spec is already failing, and then the timeout
 // may fire first.
-const TEST_TIMEOUT_MS = 360_000;
+// Beside other work the 360 s was not enough (#426). The case waits on no wall clock and no page clock:
+// the fake clock is paused and never runs, and the dev-only hook runs every frame in the page, so the
+// wall time is the CPU the 3800 frames take, which no clock can move. On a six-core Linux host alone
+// (load average 15 to 40) 3 runs read 57.2, 57.5 and 45.2 s; beside two other `npm run e2e` loops (load
+// average 45 to 67) 2 runs read 6.1 and 6.1 min, and 2 of 2 runs timed out at 360 s in the first full-suite
+// loop (6.0 and 6.1 min). With a long timeout the loops read 5.3, 5.2, 7.8, 6.5, 5.8, 5.1, 8.0, 6.1, 5.7
+// and 5.5 min for this case, and the three `npm run check` runs beside them 9.0, 5.7 and 4.4 min (the 9.0
+// min at a load average of 62 to 66). On a development host the timeout is 1200 s: more than twice the
+// slowest reading (9.0 min is 540 s; twice it is 1080 s), and a run past half of it applies the rule of
+// testing.md again.
+// On the Actions runner the timeout is 360 s. The 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
+// there a hang would end as a cancelled job with no test name, and the slowdown it bounds would be the
+// job's. The runner read 1.0 to 2.5 min in 8 runs on main (2.5 min in runs 49339114472 and 49291781145,
+// 2.0 in 49298199703, 1.0 to 1.5 in the other five), and 360 s is 2.4 times the slowest, 150 s. The
+// runner is told apart by `GITHUB_ACTIONS`, which only Actions sets: `CI=1` is set by hand on a development host
+// too (testing.md tells local sessions to run `CI=1 npm run check`), and there the 1200 s stays.
+const TEST_TIMEOUT_MS = process.env['GITHUB_ACTIONS'] ? 360_000 : 1_200_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {
