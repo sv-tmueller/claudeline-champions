@@ -1310,18 +1310,26 @@ balance change that renames nothing needs no change here.
 model, one line per slot with an EX line right under its base ability: `key` (the HUD's label, or
 `Shift + <label>`), `name`, `text` and `rows`, which are the rows `abilityStats(kit, slot, ex)` returns for
 the kit of that id in `kits`, unchanged (the energy cost of an EX variant and of the ultimate is one of
-them); an unknown id has no lines, and a champion with no kit file in `kits` has its lines with no rows.
+them), and `glyph`, the pieces `abilityGlyph(kit.slots[slot])` returns, the same walk as the HUD box (an
+EX line has its slot's, since an EX variant is drawn as its slot); an unknown id has no lines, and a
+champion with no kit file in `kits` has its lines with no rows and no glyph.
 `buildKitPanel(root, id, kits)` is the DOM builder over it, with `data-part="kit-panel"`, `data-kit`, one
 `data-part="ability"` per line (`data-kit-slot`, which is not `data-slot`, the HUD boxes' hook that the e2e specs read over the whole page, and
-`data-ex`) with `key` and a `body` of `name`, `text` and
+`data-ex`) with the glyph (`buildGlyphSvg` of the line's pieces, a direct `<svg data-glyph>` child, the first
+one, built with the panel and so once per pick in the select and once at startup in the menu, never in a
+frame; see Ability glyphs), the `key` and a `body` of `name`, `text` and
 `stats`, one `stat` (`label` and `value`) per row, and no title, state or listener. It takes the root, the
 id and the kits, so the select and the Escape menu build the same panel: the pre-match select builds it
 once per pick and the Escape menu once at startup, never in a frame (like the select, outside the counted
 heap code). The names under the HUD boxes and the hover tooltip read the same table and `kitPanelLines`
 (see HUD), not the DOM builder. The panel adds no number of its own: the text has
 no digit (above) and every number is in a row. `kit-panel.test.ts` compares the rows of each line of the
-nine champions with `abilityStats` for the same kit, and the e2e specs (`expectKitRows` in `support.ts`) do the
-same for the panel in the page.
+nine champions with `abilityStats` for the same kit and the glyph of each with `abilityGlyph`, and the e2e
+specs (`expectKitRows` in `support.ts`) do the same for the rows of the panel in the page. `select.spec.ts`
+also checks one glyph on each of the nine lines of every champion at 1280 x 720 and 1920 x 1080, equal to the
+walk over the kit file, inside the panel, in the line's text colour and taking no pointer. The CSS of the
+glyph is in `select.css` and `menu.css` (`stroke: currentColor`, a size in the panel's own unit, a negative
+vertical margin so the glyph does not make the key and name line taller): the `#hud` rules do not reach it.
 
 ## Ability stat rows
 
@@ -1379,6 +1387,9 @@ the `<svg>` with `document.createElementNS` (never `innerHTML`): `data-glyph` th
 `<g data-primary>` and a `<g data-badge>` for each badge. It allocates every element, so it is for startup
 code, once per icon, and never for a frame. `hud.css` gives the svg its size (`--hud-u` units) and strokes it
 in `--hud-text`, filling the solid elements with it, so a glyph adds no colour; nothing takes the pointer.
+The kit panel of the select and of the Escape menu builds the same glyph on each line (package I4, see Ability
+text) and draws it in `select.css` and `menu.css` in the panel's text colour, since `--hud-text` and the `#hud`
+rules are the HUD's.
 
 `glyphSvg` throws for a third badge (`abilityGlyph` returns at most two), as its doc comment says; it does
 not drop it quietly.
