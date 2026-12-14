@@ -44,6 +44,8 @@ import { HudTooltips, tooltipModels } from './hud-tooltip';
 import { counterCap, primeStatusReads } from './hud-views';
 import { createImpactRings } from './impact-rings';
 import { createKillFeed } from './kill-feed';
+import { createAimPreview } from './preview';
+import { arenaBlockTest, planKit } from './preview-plan';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import { opensSelect, parseLaunch } from './launch';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
@@ -158,14 +160,23 @@ const feedback = new CombatFeedback(state.champions, human.team, impactRings, ki
 const floorOverlay = createFloorOverlay(arena);
 const ghosts = createGhostMarkers(state.champions, human.team);
 scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, orbView.group);
+// The aim and range preview of the local champion's kit (preview.ts): its plans are built here, once, and the
+// teleport marker asks the sim's own line of sight, bound to this match's arena. A champion with no kit has
+// none. The frame path only writes the pooled meshes.
+const localKit = state.kits.find((kit) => kit.id === human.championId);
+const aimPreview = localKit === undefined ? undefined : createAimPreview(planKit(localKit), human, arenaBlockTest(state));
+if (aimPreview !== undefined) {
+  scene.add(aimPreview.group);
+  aimPreview.prime();
+}
 
-// Built before the models load, so the HUD shows while they do.
+// Built before the models load, so the HUD shows while they do. `localKit` is the one lookup of the kit, above.
 const hudDom = buildHud(
   hudRoot,
   roundsToWin,
   localCounterCap,
   tooltipModels(state.kits, human.championId),
-  state.kits.find((kit) => kit.id === human.championId),
+  localKit,
 );
 const hud = new Hud(hudDom, state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
 // The hover of the ability boxes: a hit test of the pointer against the box rectangles, which resize() reads.
@@ -356,7 +367,7 @@ function writeHooks(): void {
 }
 
 // The last value written to each combat hook, so the DOM is only touched on a change.
-const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, ghosts: -1, floor: -1 };
+const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1, ghosts: -1, floor: -1 };
 
 function writeCombatHooks(): void {
   if (projectileViews.count !== written.projectiles) {
@@ -446,6 +457,16 @@ const rigs: ClipRig[] = [];
 function draw(): void {
   interpolatePoses(previousPoses, state.champions, clock, drawnPoses);
   followCamera(camera, cameraRig, humanPose, localChampion.alive);
+  // The aim preview, from the drawn pose and the aim the sim was last given: `step` writes the input's aim to the
+  // champion every step, so `localChampion.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
+  // walking champion) while it is held, and `input.selfCast` says so (the last mapping's flag, an integer): the
+  // preview then draws the self ring for the shapes that depend on the direction. Only a draw changes the count, so
+  // the hook is written here.
+  const previewShapes = aimPreview === undefined ? 0 : aimPreview.update(humanPose, localChampion.aimX, localChampion.aimY, input.selfCast);
+  if (previewShapes !== written.preview) {
+    written.preview = previewShapes;
+    canvas.setAttribute('data-preview', intText(previewShapes));
+  }
   // The views of what the team does not see are not drawn (a hard cut), and `data-seen` reads the ones that are.
   const marks = fog.championMarks();
   const seen = showChampions(champions.children, marks);

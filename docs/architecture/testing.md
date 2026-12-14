@@ -844,6 +844,17 @@ the follow update on a zoomed camera.
   (320x180) and 2 at 105 to 210 ms, about 50 reads at 32 to 75 ms, so the body
   takes about 9 to 13 s and the test about 15 s with the load; the 45 s
   timeout is more than twice that. It does not use `__runProbeFrames`.
+- `preview.spec.ts`: the aim preview (`preview.png`, at 1280x720), on the dev-only
+  sandbox with a paused clock and tick budgets, like `fuse.spec.ts`. After the warmup
+  the cursor goes east of the centre and `data-preview` reads 0; M1 held (Hargrim's arc,
+  windup 9) reads 1, one wedge, and goes back to 0 with the windup; E held (the bolt,
+  windup 18) reads 1, one lane, for longer. The units behind it are `preview.test.ts`,
+  `preview-plan.test.ts` and `preview-views.test.ts`. Both probe specs hold M1, whose
+  windup draws a preview: the sandbox runs single frames through the hook until
+  `data-preview` is above 0 before its measured windows (`framesUntilPreview` in
+  `heap-probe.ts`), and the live spec reads `data-preview` with the M1 box's
+  `data-windup` at every read (the two agree) and requires a preview at one of the
+  measured reads.
 - `fuse.spec.ts`: the armed look of a fused area (`fuse.png`, at 1280x720), on
   the dev-only sandbox with a paused clock and tick budgets, like
   `lingering.spec.ts`. Only Ysmeer's kit has fuses (#271; she is in the select
@@ -1400,8 +1411,12 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   Web Audio), the champions' clips (`champion-anim.ts`, the state machine, and
   `clip-sampler.ts`, which poses the bones: both run for every champion in every
   frame), the orb view (`orb-view.ts`, whose `sync` runs after every step; it is
-  hidden in the windows, which fall before the warning, and reads 0 B) and
-  everything in `main.ts`, including the hook's `frameMany` and the
+  hidden in the windows, which fall before the warning, and reads 0 B), the aim
+  preview (`preview.ts`, which picks the plan of the cast in its windup, and
+  `preview-plan.ts` and `preview-views.ts`, which place and draw it; the sim's
+  `lineOfSight` behind the teleport marker is `sim/vision.ts` and is not counted,
+  and no window plays a teleport: its allocation is the sim's own allocation test)
+  and everything in `main.ts`, including the hook's `frameMany` and the
   one `opensSelect` call of its module evaluation. The pre-match select
   (`select-dom.ts`, with `launch.ts` and `result-dom.ts`, uncounted builders
   like `hud-dom.ts`) never runs in a frame and never runs in either probe, since

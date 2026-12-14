@@ -70,6 +70,12 @@ export interface InputCore {
    * given, the aim is `self` in whole centimetres, as `groundAimFromPointer` rounds.
    */
   toPlayerInput(aimX: number, aimY: number, self?: SelfPosition): PlayerInput;
+  /**
+   * 1 when the last `toPlayerInput` gave the aim as her own position (the self-cast key held and `self` given), else
+   * 0, and 0 before the first call. An integer, so a caller passes it on without a double: the aim preview reads it
+   * to tell that aim from a pointer that happens to lie on her (aim.preview, client.md).
+   */
+  readonly selfCast: number;
 }
 
 // The zoom keys are presses that `zoomDelta` reads, not held state, so the translation leaves them out.
@@ -102,6 +108,7 @@ export function createInputCore(): InputCore {
   let mouseBits = 0;
   let pointer: { clientX: number; clientY: number } | null = null;
   const out: PlayerInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
+  let selfCast = 0;
 
   const axis = (positive: string, negative: string): MoveAxis =>
     ((held.has(positive) ? 1 : 0) - (held.has(negative) ? 1 : 0)) as MoveAxis;
@@ -137,6 +144,9 @@ export function createInputCore(): InputCore {
     mouseUp(button) {
       mouseBits &= ~(MOUSE_BUTTONS[button] ?? 0);
     },
+    get selfCast() {
+      return selfCast;
+    },
     get pointer() {
       return pointer;
     },
@@ -156,7 +166,8 @@ export function createInputCore(): InputCore {
       // The subtraction of two 0/1 values is never -0.
       out.moveX = axis('KeyD', 'KeyA');
       out.moveY = axis('KeyW', 'KeyS');
-      if (self !== undefined && held.has(SELF_CAST)) {
+      selfCast = self !== undefined && held.has(SELF_CAST) ? 1 : 0;
+      if (selfCast === 1 && self !== undefined) {
         // `+ 0` turns -0 into 0, as the sim does for aim.
         out.aimX = Math.round(self.x * 100) + 0;
         out.aimY = Math.round(self.y * 100) + 0;
