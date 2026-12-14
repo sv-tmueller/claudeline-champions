@@ -32,6 +32,7 @@ import { createClipRig, poseChampion, type ClipRig } from './clip-sampler';
 import { buildDebugOverlay, updateChampionCircles } from './debug-overlay';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { createAreaViews, createProjectileViews } from './entity-views';
+import { Fog, showChampions } from './fog';
 import { CombatFeedback, flashText, flashTexts, routeEvents } from './feedback';
 import { createHealthBars } from './health-bars';
 import { cmText, facingKey, facingText, intText, percentText } from './hook-text';
@@ -245,6 +246,9 @@ bindInput(window, renderer.domElement, input);
 // goes with it, so a production page has no time scale.
 const devLaunch = import.meta.env.DEV ? readDevLaunch(location.search) : undefined;
 const clock = createFixedStepClock(devLaunch?.timeScale ?? 1);
+// The fog of war (fog.ts): the local team's sight, written once a tick in stepSim, and what the views, the
+// bars, the rings and the sounds read of it. A production page always has it; a dev page may say `fog=off`.
+const fog = new Fog(human.team, devLaunch?.fog ?? true);
 
 // The pose before the latest tick, the one being drawn, and the inputs array
 // the sim reads. Champion 0 is the human, the bots write their own entries
@@ -277,18 +281,24 @@ function sampleAim(): void {
 // probe, and a String(), a template or a toFixed() leaves garbage on every
 // change. The position is two hooks, p0x and p0y, since one "x,y" text cannot
 // come from a table, and so is every bar (data-bar0 to data-barN) and every
-// champion's clip state (data-anim0 to data-animN, one of the nine ANIM_TEXTS).
+// champion's clip state (data-anim0 to data-animN, one of the nine ANIM_TEXTS, or `x` while the champion's view is not drawn).
 const canvas = renderer.domElement;
 const BAR_ATTRIBUTES = state.champions.map((_, id) => `data-bar${id}`);
 const FLASH_TEXTS = flashTexts(state.champions.length);
+// The champions whose views are drawn, as the mask of their ids (`data-seen`): the same table of texts as the flashes.
+const SEEN_TEXTS = FLASH_TEXTS;
 const ANIM_ATTRIBUTES = state.champions.map((_, id) => `data-anim${id}`);
+// What the clip hook reads, by code: the nine clip texts, then `x` at HIDDEN_ANIM_CODE while the champion's view is
+// not drawn (the fog hides its clip as it hides its bar, which reads `x`).
+const HIDDEN_ANIM_CODE = ANIM_TEXTS.length;
+const ANIM_HOOK_TEXTS = [...ANIM_TEXTS, 'x'];
 // The last anim code written to each champion's hook, -1 before the first write.
 const wroteAnim = new Int8Array(state.champions.length).fill(-1);
 
 // The last value written to each of these hooks, so a steady frame builds no
 // strings. Fields of an object, not `let`s: a number in a closure slot is a new
 // heap number on every store. `facing` is the key in milliradians.
-const wrote = { tick: -1, x: NaN, y: NaN, facing: NaN, round: -1, phase: '', view: -1 };
+const wrote = { tick: -1, x: NaN, y: NaN, facing: NaN, round: -1, phase: '', view: -1, seen: -1 };
 // The two views the camera has, the index into this table is the hook's code: `data-view` reads
 // `follow` while the camera follows the local champion and `arena` while it shows the whole arena
 // (zoom 1, or she is dead).
@@ -382,15 +392,18 @@ function stepSim(steps: number): void {
     areaViews.capture(state.areas);
     bots.think(state, inputs);
     step(state, inputs);
+    // Every step: what the local team sees of the state after it (a dead local champion adds none, her living
+    // allies do), then the events, which are routed by it: an unseen enemy makes no ring, flash or sound.
+    fog.update(state);
     // Every step: the sim clears its events at the start of the next one.
-    routeEvents(state, feedback);
-    routeSounds(state, platform.sound, HUMAN_ID);
+    routeEvents(state, feedback, fog);
+    routeSounds(state, platform.sound, HUMAN_ID, fog);
     // After the events: the warning becomes the orb when the state reads 1200 ticks of the round.
     orbView.sync(state);
   }
   // `step` replaces the projectile and area arrays, so read them fresh here.
-  projectileViews.sync(state.projectiles);
-  areaViews.sync(state.areas);
+  projectileViews.sync(state.projectiles, fog.projectileMarks());
+  areaViews.sync(state.areas, fog.areaMarks());
   writeHooks();
   writeCombatHooks();
   hud.update(state);
@@ -424,6 +437,13 @@ function draw(): void {
     written.preview = previewShapes;
     canvas.setAttribute('data-preview', intText(previewShapes));
   }
+  // The views of what the team does not see are not drawn (a hard cut), and `data-seen` reads the ones that are.
+  const marks = fog.championMarks();
+  const seen = showChampions(champions.children, marks);
+  if (seen !== wrote.seen) {
+    wrote.seen = seen;
+    canvas.setAttribute('data-seen', SEEN_TEXTS[seen] as string);
+  }
   for (let i = 0; i < drawnPoses.length; i++) {
     const pose = drawnPoses[i];
     const view = champions.children[i];
@@ -440,9 +460,11 @@ function draw(): void {
     const anim = anims[i];
     if (!rig || !anim) continue;
     poseChampion(rig, anim);
-    if (anim.code !== wroteAnim[i]) {
-      wroteAnim[i] = anim.code;
-      canvas.setAttribute(ANIM_ATTRIBUTES[i] as string, ANIM_TEXTS[anim.code] as string);
+    // A champion the team does not see reads `x`, not its clip; the clip itself is still maintained.
+    const code = marks !== undefined && marks[i] !== 1 ? HIDDEN_ANIM_CODE : anim.code;
+    if (code !== wroteAnim[i]) {
+      wroteAnim[i] = code;
+      canvas.setAttribute(ANIM_ATTRIBUTES[i] as string, ANIM_HOOK_TEXTS[code] as string);
     }
   }
   projectileViews.draw(clock);
@@ -453,12 +475,12 @@ function draw(): void {
     written.rings = impactRings.visibleCount;
     canvas.setAttribute('data-rings', intText(written.rings));
   }
-  if (healthBars.update(state.champions, drawnPoses)) {
+  if (healthBars.update(state.champions, drawnPoses, fog.championMarks())) {
     for (let id = 0; id < BAR_ATTRIBUTES.length; id++) {
       if (healthBars.changed(id)) canvas.setAttribute(BAR_ATTRIBUTES[id] as string, percentText(healthBars.percent(id)));
     }
   }
-  updateChampionCircles(overlay, drawnPoses);
+  updateChampionCircles(overlay, drawnPoses, fog.championMarks());
   render();
 }
 
@@ -539,10 +561,18 @@ if (import.meta.env.DEV) {
   (window as unknown as { __runProbeFrames: (frames: number) => void }).__runProbeFrames = (frames) => {
     frameMany(frames);
   };
+  // The fog spec (e2e/fog.spec.ts) needs a bolt or an area of an enemy, which no kit of its sandbox can cast:
+  // F4's shot and Shift+F4's area, owned by any champion, aimed at a point in centimetres. Returns the entity id.
+  (
+    window as unknown as { __fireDebugFrom: (ownerId: number, area: boolean, xcm: number, ycm: number) => number | null }
+  ).__fireDebugFrom = (ownerId, area, xcm, ycm) =>
+    area ? fireDebugArea(state, ownerId, xcm, ycm) : fireDebugShot(state, ownerId, xcm, ycm);
 }
 // Draw once so the arena and champions are on the canvas before the hook.
 draw();
 renderer.domElement.dataset['arena'] = arena.id;
+// Whether the fog of war is on, for the e2e specs: a spec that reads an enemy's hook runs with `fog=off`.
+renderer.domElement.dataset['fog'] = fog.enabled ? 'on' : 'off';
 
 // The Escape menu pauses by stopping the animation loop: no frame runs, so the sim,
 // the bots and the views stop with it, and the canvas keeps its last picture. On

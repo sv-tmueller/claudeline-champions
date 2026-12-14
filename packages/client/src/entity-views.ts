@@ -45,6 +45,8 @@ export interface ViewEntity {
 interface Slot {
   id: number;
   active: boolean;
+  /** Whether the mesh is drawn: an active slot is hidden while the fog hides its entity (`sync`'s marks). */
+  shown: boolean;
   seen: boolean;
   prevX: number;
   prevY: number;
@@ -94,15 +96,15 @@ export interface EntityViewOptions {
 export class EntityViews {
   readonly group = new Group();
   private readonly slots: Slot[] = [];
-  private live = 0;
+  private shownCount = 0;
 
   constructor(private readonly options: EntityViewOptions) {
     this.grow(INITIAL_SLOTS);
   }
 
-  /** Views that are visible right now. */
+  /** Views that are drawn right now: the active ones the fog does not hide. */
   get count(): number {
-    return this.live;
+    return this.shownCount;
   }
 
   /**
@@ -120,8 +122,13 @@ export class EntityViews {
     }
   }
 
-  /** Call once after the step loop. Follows the entities and releases the ones that are gone. */
-  sync(entities: readonly ViewEntity[]): void {
+  /**
+   * Call once after the step loop. Follows the entities and releases the ones that are gone. `marks` is the
+   * fog's record (`Fog.projectileMarks`, `areaMarks`): the mark of `entities[i]` is `marks[i]`, and a view is
+   * drawn when its mark is 1. Without marks the fog is off and every view is drawn. A view's visibility is
+   * written only when it changes, as the orb view's is, so a steady frame writes none (a hard cut, no fade).
+   */
+  sync(entities: readonly ViewEntity[], marks?: Uint8Array): void {
     const slots = this.slots;
     for (let i = 0; i < slots.length; i++) (slots[i] as Slot).seen = false;
     for (let i = 0; i < entities.length; i++) {
@@ -131,6 +138,7 @@ export class EntityViews {
       slot.x = entity.x;
       slot.y = entity.y;
       slot.seen = true;
+      this.show(slot, marks === undefined || marks[i] === 1);
       this.follow(slot, entity);
     }
     for (let i = 0; i < slots.length; i++) {
@@ -154,7 +162,7 @@ export class EntityViews {
     const y = this.options.y;
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i] as Slot;
-      if (!slot.active) continue;
+      if (!slot.active || !slot.shown) continue;
       const x = slot.prevX + (slot.x - slot.prevX) * alpha;
       const simY = slot.prevY + (slot.y - slot.prevY) * alpha;
       const position = slot.position;
@@ -208,14 +216,22 @@ export class EntityViews {
       free.progress.visible = false;
     }
     mesh.visible = true;
-    this.live += 1;
+    free.shown = true;
+    this.shownCount += 1;
     return free;
   }
 
   private release(slot: Slot): void {
     slot.active = false;
-    slot.mesh.visible = false;
-    this.live -= 1;
+    this.show(slot, false);
+  }
+
+  /** Draws the slot's mesh or not. Writes nothing when it is so already. */
+  private show(slot: Slot, on: boolean): void {
+    if (slot.shown === on) return;
+    slot.shown = on;
+    slot.mesh.visible = on;
+    this.shownCount += on ? 1 : -1;
   }
 
   /**
@@ -273,6 +289,7 @@ export class EntityViews {
       this.slots.push({
         id: -1,
         active: false,
+        shown: false,
         seen: false,
         prevX: 0,
         prevY: 0,

@@ -1,4 +1,5 @@
 import type { GameState } from '@claudeline/sim';
+import { delivered, type FogView } from './fog';
 
 /**
  * The six sounds, which are also the voice indices of `createWebSound`: the five of the first
@@ -165,18 +166,24 @@ export function createWebSound(makeContext: () => AudioContext): SoundOutput {
  * at least one target, a cast for the local champion only (a 3v3 would be noise
  * otherwise), a death, a round start, a round end and the orb warning. Nothing for the match
  * end, which follows the last round end, and nothing for the pickup (its cue is the feed line). Indexed loop, no allocation.
+ *
+ * `fog` is the local team's sight (fog.ts), written for the state after the step. A hit, which is a bolt that
+ * touched a champion or a melee arc that landed, plays only when the team is told of the event (design 5.1,
+ * `delivered`), so a hit between two unseen champions is silent. The death, the round start and end and the orb
+ * warning stay global, and the cast is the local champion's already. Without `fog`, or with the fog off,
+ * every sound plays.
  */
-export function routeSounds(state: GameState, sound: Pick<SoundOutput, 'play'>, localId: number): void {
+export function routeSounds(state: GameState, sound: Pick<SoundOutput, 'play'>, localId: number, fog?: FogView): void {
   const events = state.events;
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
     if (!event) continue;
     switch (event.type) {
       case 'projectileHit':
-        sound.play(SOUNDS.hit);
+        if (fog === undefined || delivered(state, fog, event)) sound.play(SOUNDS.hit);
         break;
       case 'meleeArc':
-        if (event.targetIds.length > 0) sound.play(SOUNDS.hit);
+        if (event.targetIds.length > 0 && (fog === undefined || delivered(state, fog, event))) sound.play(SOUNDS.hit);
         break;
       case 'castStarted':
         if (event.championId === localId) sound.play(SOUNDS.cast);

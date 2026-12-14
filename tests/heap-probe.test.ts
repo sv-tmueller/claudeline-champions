@@ -62,6 +62,22 @@ describe('summarise', () => {
     });
   });
 
+  it('counts the fog module, the sight record and the event gate, and not a module that only starts with its name', () => {
+    const root = node('', '(root)', 0, [
+      node(`${CLIENT}fog.ts`, 'update', 40, [node(`${CLIENT}fog.ts`, 'delivered', 24)]),
+      node(`${CLIENT}fog.ts`, 'showChampions', 8),
+      node(`${CLIENT}fog-scene.ts`, 'scene', 500),
+      node(`${SIM}vision.ts`, 'teamSight', 700),
+    ]);
+    const result = summarise(root);
+    expect(result.combat).toBe(72);
+    expect(result.combatByFunction).toEqual({
+      'fog.ts:update': 40,
+      'fog.ts:delivered': 24,
+      'fog.ts:showChampions': 8,
+    });
+  });
+
   it('logs the bots bytes as their own figure, keyed by function, and never counts them', () => {
     const root = node('', '(root)', 0, [
       node(`${BOTS}bot.ts`, 'think', 900, [node(`${BOTS}plan.ts`, 'makePlan', 120)]),

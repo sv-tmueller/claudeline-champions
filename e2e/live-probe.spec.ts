@@ -6,12 +6,11 @@ import {
   PROFILER_SANITY_BYTES,
   conclude,
   openProbe,
-  runMarkedWindow,
-  runWindow,
   startSampling,
   stopSampling,
 } from './heap-probe';
-import { orFail, WHOLE_ARENA_MATCH, watchProblems } from './support';
+import { createDriver } from './live-driver';
+import { FOG_OFF, orFail, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
 // The second heap-probe scene: the default match, entered on `WHOLE_ARENA_MATCH`
 // (`DEFAULT_MATCH` at zoom 1, which the facing reads below map pixels for; a
@@ -31,7 +30,7 @@ import { orFail, WHOLE_ARENA_MATCH, watchProblems } from './support';
 // counted code reads 16 to 81 KB per window in the first 200 ticks and 3 to 6 KB
 // up to tick 720, the heap numbers of unoptimized code, and is clean only after
 // about 2100 ticks (see testing.md). A pointer is present from the first read and
-// moves before every window (see POINTERS), so `sampleAim` and the camera module
+// moves before every window (see POINTERS in live-driver.ts, which holds the walk and the driver both this spec and fog.spec.ts use), so `sampleAim` and the camera module
 // run on every frame of every window: the aim sampling used to allocate about
 // 2.5 KB per window whenever a pointer existed (issue #87), and the live scene is
 // the one that measures it.
@@ -176,81 +175,6 @@ function changes(before: Hooks, after: Hooks): string {
   return `projectiles ${before.projectiles}>${after.projectiles} hits ${before.hits}>${after.hits}${bars} windup ${after.m1Windup} preview ${after.preview}`;
 }
 
-// The keys of the windows of a round, in turn: the first walks north and east off
-// the spawn line, the rest alternate A and D at y of about 3.9 m, west of the
-// block of the arena (x = -8). Hargrim's M1 windup is `slowed`, so the walk goes on
-// under the cast.
-const WALK = [['KeyW', 'KeyD'], ['KeyA'], ['KeyD']] as const;
-
-// The pointer, in CSS pixels of the 320x180 probe viewport. One of these two pixels
-// is set before every window, alternating, so the human's aim changes between windows
-// and `main.ts:sampleAim` samples a pointer that moved. They are derived like the
-// ground points of walk.spec.ts, 'faces the mouse cursor' (the client's own raycast,
-// fitted camera of arena01 at 320x180: project the ground point, round the pixel,
-// cast it back):
-//   (63, 39) -> ground (-14.05, 9.02) m, north-west, sin facing > 0
-//   (45, 97) -> ground (-13.98, -1.04) m, south-west, sin facing < 0
-// Both lie west of the walk (x from -11 to -8, y of about 3.9 m), 4 to 6 m to the
-// side of the human, so |sin f0| stays over 0.5 and Hargrim's M1 arc points away from
-// the enemies, which come from the east. `side` is the sign of sin f0 that a window
-// started with the point must end with.
-const POINTERS = [
-  { x: 63, y: 39, side: 1 },
-  { x: 45, y: 97, side: -1 },
-] as const;
-type PointerPoint = (typeof POINTERS)[number];
-
-/**
- * Drives the windows. A window that starts in the warmup, the round end or the
- * match end walks nowhere, since the human is locked or dead. A release and the
- * next press are dispatched in the page before the call returns, so the window
- * that follows samples them. The walk starts again with every round.
- */
-function createDriver(page: Page) {
-  let held: readonly string[] = [];
-  let round = '';
-  let roundWindows = 0;
-  let windows = 0;
-  let pointer: PointerPoint = POINTERS[0];
-  async function press(hooks: Hooks): Promise<void> {
-    // The pointer moves first, in the page, as the keys do: the dispatch runs the
-    // client's window listener before the call returns, so the window that follows
-    // samples it. The real mouse is walk.spec.ts's.
-    pointer = POINTERS[windows++ % POINTERS.length] as PointerPoint;
-    await page.evaluate(({ x, y }) => {
-      window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }));
-    }, pointer);
-    if (hooks.round !== round) {
-      round = hooks.round;
-      roundWindows = 0;
-    }
-    let keys: readonly string[] = [];
-    if (hooks.phase === 'round') {
-      const index = roundWindows++;
-      keys = index === 0 ? (WALK[0] as readonly string[]) : (WALK[1 + ((index - 1) % 2)] as readonly string[]);
-    }
-    for (const key of held) if (!keys.includes(key)) await page.keyboard.up(key);
-    for (const key of keys) if (!held.includes(key)) await page.keyboard.down(key);
-    held = keys;
-  }
-  return {
-    /** The pointer point set before the latest window. */
-    get pointer(): PointerPoint {
-      return pointer;
-    },
-    /** One window with no profiler, from a read. */
-    async run(hooks: Hooks): Promise<void> {
-      await press(hooks);
-      await runWindow(page);
-    },
-    /** One window between its two markers, inside the profiler session that the caller started, from a read. */
-    async measure(hooks: Hooks): Promise<void> {
-      await press(hooks);
-      await runMarkedWindow(page);
-    },
-  };
-}
-
 test('the live match: the writes of a changing match allocate under the limit', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
@@ -259,8 +183,10 @@ test('the live match: the writes of a changing match allocate under the limit', 
     await page.clock.install({ time: 0 });
     await page.clock.pauseAt(PAUSE_AT_MS);
     await page.setViewportSize(PROBE_VIEWPORT);
-    await page.goto(WHOLE_ARENA_MATCH);
+    // The fog is off: the spec reads every champion's hooks, and the bots keep full vision, so the match and its limits stand.
+    await page.goto(`${WHOLE_ARENA_MATCH}${FOG_OFF}`);
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    expect(await page.locator('canvas').getAttribute('data-fog'), 'the probe runs with the fog off').toBe('off');
     const cdp = await openProbe(page);
     // M1 is held to the end.
     await page.mouse.down();
