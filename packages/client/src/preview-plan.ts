@@ -1,8 +1,9 @@
-import { CHAMPION_RADIUS, EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST } from '@claudeline/sim';
+import { CHAMPION_RADIUS, EX_ENERGY_COST, SLOTS, TICK_RATE, ULTIMATE_ENERGY_COST, lineOfSight } from '@claudeline/sim';
 import type {
   AbilityEffect,
   AbilitySpec,
   ChampionState,
+  GameState,
   KitDef,
   MatchPhase,
   Point,
@@ -218,6 +219,16 @@ export function planAbility(slot: Slot, ex: boolean, spec: AbilitySpec): Preview
  * reuses, so a port that allocates nothing keeps the frame that calls it free of allocation.
  */
 export type BlockTest = (from: Point, to: Point) => boolean;
+
+/**
+ * The block test of the game: the sim's allocation-free `lineOfSight` (`vision.ts`), bound to the arena of
+ * `state`. The polarity is the trap: `lineOfSight` is true when the segment is clear and a `BlockTest` is true
+ * when it is blocked, so the answer is negated here, once, and nowhere else. The arena is read through
+ * `state` on every call, and `lineOfSight` keeps its table of the arena; build this once and reuse it.
+ */
+export function arenaBlockTest(state: GameState): BlockTest {
+  return (from, to) => !lineOfSight(state, from, to);
+}
 
 /**
  * One shape put on the floor for one frame. `x`, `y` is where it is anchored: the origin of a lane,

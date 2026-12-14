@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SLOTS, createMatch, hasLineOfSight, parseArenaDef } from '@claudeline/sim';
+import { SLOTS, createMatch, hasLineOfSight, lineOfSight, parseArenaDef } from '@claudeline/sim';
 import type { AbilitySpec, KitDef, Slot, TeamId } from '@claudeline/sim';
 import arena01Json from '../../../data/arenas/arena01.json';
+import arena02Json from '../../../data/arenas/arena02.json';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import durnhalJson from '../../../data/kits/durnhal.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
@@ -13,7 +14,7 @@ import wrennaJson from '../../../data/kits/wrenna.json';
 import ysmeerJson from '../../../data/kits/ysmeer.json';
 import { abilityStats } from './ability-stats';
 import type { AbilityStatRow } from './ability-stats';
-import { createPlacement, placePlan, planAbility, planKit } from './preview-plan';
+import { arenaBlockTest, createPlacement, placePlan, planAbility, planKit } from './preview-plan';
 import type { BlockTest, PlacedShape, PreviewPlan, PreviewShape } from './preview-plan';
 
 // The numbers below are read off the kit files by hand on purpose (speed times lifetime over the
@@ -554,4 +555,61 @@ describe('the numbers of the preview against the stat rows of ability-stats.ts',
       });
     }
   }
+});
+
+// The polarity: `BlockTest` is true when blocked and the sim's `lineOfSight` is true when clear, so the
+// binding negates it once. These cases hold the negation and the arena it reads.
+describe('arenaBlockTest', () => {
+  function onArena(arena: unknown): ReturnType<typeof createMatch> {
+    return createMatch(
+      { teamSize: 2, players: ['a', 'b', 'c', 'd'].map((id, i) => ({ championId: id, team: i < 2 ? 'A' : 'B' })) },
+      parseArenaDef(arena),
+      1,
+    );
+  }
+
+  it('is true for a segment through the pillar of arena01 and false for a clear one', () => {
+    const block = arenaBlockTest(onArena(arena01Json));
+    // The pillar at the arena centre (0, 0, r 1.5) lies between x = -1.5 and x = 1.5 on this line.
+    expect(block({ x: -2, y: 0 }, { x: 5, y: 0 })).toBe(true);
+    expect(block({ x: -2, y: 4 }, { x: 5, y: 4 })).toBe(false);
+  });
+
+  it('is the negation of the sim lineOfSight, and of hasLineOfSight, on a grid of segments', () => {
+    const state = onArena(arena01Json);
+    const block = arenaBlockTest(state);
+    let blocked = 0;
+    let clear = 0;
+    for (let fromX = -12; fromX <= 12; fromX += 4) {
+      for (let fromY = -8; fromY <= 8; fromY += 4) {
+        for (let toX = -12; toX <= 12; toX += 3) {
+          for (let toY = -8; toY <= 8; toY += 3) {
+            const from = { x: fromX, y: fromY };
+            const to = { x: toX, y: toY };
+            const where = `${fromX},${fromY} to ${toX},${toY}`;
+            expect(block(from, to), where).toBe(!lineOfSight(state, from, to));
+            expect(block(from, to), `${where} against hasLineOfSight`).toBe(!hasLineOfSight(state, from, to));
+            if (block(from, to)) blocked++;
+            else clear++;
+          }
+        }
+      }
+    }
+    // The grid has both answers, so a constant function does not pass.
+    expect(blocked).toBeGreaterThan(50);
+    expect(clear).toBeGreaterThan(50);
+  });
+
+  it('reads the arena of the state it is bound to', () => {
+    // The line along y = 0 crosses the centre pillar of arena01 and nothing of arena02 between x = -4 and x = 4.
+    expect(arenaBlockTest(onArena(arena01Json))({ x: -4, y: 0 }, { x: 4, y: 0 })).toBe(true);
+    expect(arenaBlockTest(onArena(arena02Json))({ x: -4, y: 0 }, { x: 4, y: 0 })).toBe(false);
+  });
+
+  it('marks the teleport of a placed plan blocked through a pillar and not across clear floor', () => {
+    const block = arenaBlockTest(onArena(arena01Json));
+    const plan = planAbility('SPACE', false, QUILLON.slots.SPACE);
+    expect(place(plan, { x: -2, y: 0 }, { x: 5, y: 0 }, block)[0]?.blocked).toBe(true);
+    expect(place(plan, { x: -2, y: 4 }, { x: 5, y: 4 }, block)[0]?.blocked).toBe(false);
+  });
 });
