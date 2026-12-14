@@ -306,8 +306,9 @@ orb's view is `orb-view.ts` (see Scene):
 
 The bots run in the main thread, through `bot-driver.ts`. `createBotDriver(ids,
 difficulty, seed)` makes one bot per driven id with the seed `seed * 100 + id`
-(the local seed is 1), and `think(state, inputs)` writes `inputs[id]` for each
-before `step` in every tick. The human's entry is the shared input object and
+(the local seed is 1), and `think(state, inputs, sights?)` writes `inputs[id]` for each
+before `step` in every tick, each bot reading the sight of its own team when `sights` is given (see
+[Fog of war](#fog-of-war)). The human's entry is the shared input object and
 is left alone. The glue is one indexed loop over a list built once. A bot's
 `think` allocates 0 B in the optimizing tiers in the steady state (a first-time deopt drops it to
 baseline code for some hundred ticks; see [bots](bots.md#what-the-rule-guarantees-in-a-match-290)) and returns the bot's own
@@ -563,10 +564,25 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   death still move its clip, which no one sees, so no clip is left running when a dash ends out of sight. Its
   `data-animN` hook reads `x` while its view is not drawn, as `data-barN` does. The death, round,
   orb-warning and local cast sounds are global or local, as before.
+- **The bots' sight** (F9, #413). The local bots see what their team sees. `createBotSights` makes a
+  `BotSights` record pair, `A` and `B`, in `main.ts`: the human team's is `fog.sight` as it is, and the other
+  team's is one `TeamSight` allocated once. `stepSim` fills the other one with `updateBotSights` after
+  `fog.update`, so a step costs one more `teamSight` for the enemy team, and passes the pair to
+  `bots.think(state, inputs, botSights)` (`bot-driver.ts`), which gives each bot the record of
+  `state.champions[id].team`. The sights written after a step are those of the state the next think reads,
+  so a bot never thinks on a stale record. The bots keep a memory of 5 s and search the last seen place
+  ([bots](bots.md)), so an enemy behind a pillar is not read but is not forgotten at once. With `fog=off`
+  (and so with `devLaunch.fog` false) `botSights` is `undefined`, the driver passes no record and the bots
+  read the whole state: `think(state, inputs)` is the old call. The driver's path allocates nothing
+  (an indexed loop and a property read of a record); `bot-driver.ts` is in `COMBAT_CODE`, but its sight path
+  runs only in the fog-on scene of `e2e/fog.spec.ts`, since both older probe specs run with `fog=off`.
+  Since the bots of that scene no longer see through pillars, its match is no longer the one of
+  `live-probe.spec.ts`.
 - **`fog=off`.** The dev address parameter `fog=off` (`readDevLaunch`, a dev build only) draws everything,
   as `zoom=1` frames the whole arena for the specs that map pixels. A spec that reads an enemy's hook (a bar,
   a clip, the projectiles drawn) runs with it, the two heap-probe specs among them: `FOG_OFF` in
-  `e2e/support.ts`. The local bots keep full vision under it and without it, until F9.
+  `e2e/support.ts`. `fog=off` gives the bot driver no sight record either, so the local bots keep full vision under it (see
+  The bots' sight).
 - **What the spec says and the code does differently.** An enemy's `projectileExpired` carries no owner,
   so one whose projectile the step removed is judged by its point alone, as `filterEventsFor` does: an
   ally's bolt that ends at a place no living ally has a line to makes no ring. The `damage` of an unseen

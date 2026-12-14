@@ -29,9 +29,10 @@ difficulty tiers, not hidden information.
   (`packages/bots/test/fog.test.ts`): a twin bot that thinks on the state with
   every unseen enemy champion, projectile and area replaced by random values
   gives the same input and the same intent and target as the bot that thinks on
-  the state, tick after tick, for every kit's profile in 2v2 and 3v3. No caller
-  passes a record yet: the harness of `tools/balance` (F6), the server (F7) and
-  the client's driver (F9) do not, so no match played anywhere changes with it.
+  the state, tick after tick, for every kit's profile in 2v2 and 3v3. The client's
+  driver passes one since F9 (#413: the local game with the fog on, each bot the record of its
+  champion's team, [client.md](client.md#fog-of-war)). The harness of `tools/balance` (F6) and the
+  server (F7) do not yet, so no match played there changes with it.
   The readers and what stays ungated are listed under Fog of war below.
 - The memory and the search (fog of war F5b, #409; the section Fog of war: the memory and the
   search, below). A bot with a record whose `fog` is on keeps, for each enemy it has seen, where it
