@@ -3214,9 +3214,9 @@ and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
 Lumeth 6551 and 1710, 6159 and 2325, Skerrow 4057 and 1226, 2323 and 552. Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
-dashes away in each of the 8 cells without another dash escaper (her own
-`glides`, since Lumeth's Glide counts in the others), and Brimwick casts Flare
-Step in all 8, each cast an escape because it has no band, no ally row and no EX
+dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
+#438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
+and Brimwick casts Flare Step in all 8, each cast an escape because it has no band, no ally row and no EX
 (`slots['brimwick:SPACE']`, not `tally.escapes`, which counts Quillon's Skip and
 Skerrow's Vanish Step too). Each alone, these turn the rows red: champion 0's
 dash escapes left out of `glides` (the earlier summed row stayed green on
@@ -3350,10 +3350,11 @@ Each passes the oracle, no escape is blocked, no bot stalls for more than 120 ti
 is 27 in the 12 cells), each match ends before its budget and no ordinary round passes its
 term. The end ticks and the longest ordinary round, which set the budgets: Hargrim 3291 and
 1069 (arena01), 4764 and 1193; Quillon 2732 and 696, 3301 and 899; Lumeth 3937 and 1140, 4647
-and 1217; Skerrow 2390 and 558, 2523 and 706; Ondrel 5132 and 1493, 3971 and 1706; Brimwick
+and 1217; Skerrow 2390 and 558, 2674 and 857 (2523 and 706 until Lunge away, #438); Ondrel 5132 and 1493, 3971 and 1706; Brimwick
 5103 and 1674, 3889 and 1202. Across the cells every slot but F is started, and Bulwark
-Charge, which only an escape presses, dashes away in each of the 8 cells without another
-dash escaper (his own `glides`; Lumeth's Glide and Ondrel's Reed Step count in the others, and
+Charge, which only an escape presses, dashes away in each of the 6 cells without another
+dash escaper (8 until Lunge away, #438; his own `glides`; Lumeth's Glide, Ondrel's Reed Step
+and Skerrow's Lunge away count in the others, and
 every `durnhal:SPACE` press passes the escape row of the oracle, which fails a press off the
 trigger). Three declared start edits (the precedent of Drowned Ground) run the whole play
 loop: Durnhal at 100 energy starts Last Bastion; at 20 percent health, rooted with an enemy
