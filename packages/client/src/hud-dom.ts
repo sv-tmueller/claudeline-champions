@@ -22,24 +22,39 @@ export interface HudDom extends HudHandles {
   tooltips: readonly HTMLElement[];
 }
 
+/** The elements of one tooltip that name its slot's key, which `Hud.writeKeys` rewrites on a rebind. */
+interface TooltipKeys {
+  tip: HTMLElement;
+  key: HTMLElement;
+  /** Null for a slot with no EX variant. */
+  exKey: HTMLElement | null;
+}
+
 /**
- * One tooltip: `data-tooltip` is the key label and `data-visible` starts false. The head holds the name
- * and the key, then come the description, the stat rows (a label and a value each, in one grid) and, for
- * a slot with an EX variant, the EX line: its key and cost, then what it changes.
+ * One tooltip: `data-tooltip` is the slot and `data-visible` starts false. The head holds the name
+ * and the key (`tip-key`), then come the description, the stat rows (a label and a value each, in one grid)
+ * and, for a slot with an EX variant, the EX line: its key (`tip-ex-key`, in a span of its own so that a
+ * rebind rewrites only it) and cost, then what it changes. The keys start as the slot's name.
  */
-function buildTooltip(root: HTMLElement, model: TooltipModel): HTMLElement {
+function buildTooltip(root: HTMLElement, model: TooltipModel): TooltipKeys {
   const tip = make(root, 'div', { 'data-tooltip': model.slot, 'data-visible': 'false' });
   const head = make(tip, 'div', { 'data-part': 'tip-head' });
   make(head, 'span', { 'data-part': 'tip-name' }, model.name);
-  make(head, 'span', { 'data-part': 'tip-key' }, model.key);
+  const key = make(head, 'span', { 'data-part': 'tip-key' }, model.key);
   make(tip, 'p', { 'data-part': 'tip-text' }, model.text);
   const rows = make(tip, 'div', { 'data-part': 'tip-rows' });
   for (const row of model.rows) {
     make(rows, 'span', { 'data-part': 'tip-label' }, row.label);
     make(rows, 'span', { 'data-part': 'tip-value' }, row.value);
   }
-  if (model.ex) make(tip, 'p', { 'data-part': 'tip-ex' }, `EX (${model.ex.key}, ${model.ex.cost}): ${model.ex.text}`);
-  return tip;
+  let exKey: HTMLElement | null = null;
+  if (model.ex) {
+    const ex = make(tip, 'p', { 'data-part': 'tip-ex' });
+    make(ex, 'span', {}, 'EX (');
+    exKey = make(ex, 'span', { 'data-part': 'tip-ex-key' }, model.ex.key);
+    make(ex, 'span', {}, `, ${model.ex.cost}): ${model.ex.text}`);
+  }
+  return { tip, key, exKey };
 }
 
 /**
@@ -62,14 +77,15 @@ function buildTooltip(root: HTMLElement, model: TooltipModel): HTMLElement {
  *
  * `models` are the tooltips of the local champion's kit (`tooltipModels`), one per slot in
  * `SLOTS` order, or none. Each slot's name goes under its box (`data-part="ability-name"`), and each
- * model builds a tooltip under the root, hidden (`data-tooltip` the key label, `data-visible`). The
+ * model builds a tooltip under the root, hidden (`data-tooltip` the slot, `data-visible`). The
  * result also holds the seven boxes and the tooltips for `HudTooltips`; with no models both are empty.
  *
  * `kit` is the local champion's kit file, fixed for the match, or none. Each box gets the glyph of its
  * ability (`abilityGlyph` and `buildGlyphSvg`, a direct `<svg data-glyph>` child of the box) and, on the
  * two slots of the kit's `ex`, an EX pip (`data-part="ex"`, static: an EX variant has no picture of its
  * own, ability icons design section 10). Everything here is built once and never rewritten by a frame; the
- * key label, which `Hud.writeKeys` rewrites when a key is rebound, starts as the slot's name.
+ * key label of a box and the keys of its tooltip (`tip-key`, and `tip-ex-key` in the EX line), which
+ * `Hud.writeKeys` rewrites when a key is rebound, start as the slot's name.
  */
 export function buildHud(
   root: HTMLElement,
@@ -105,7 +121,7 @@ export function buildHud(
   // with no kit has no glyphs and no EX pips.
   const icons = make(root, 'div', { 'data-hud': 'cooldown-icons' });
   const boxes: HTMLElement[] = [];
-  const slots = SLOTS.map((slot, i) => {
+  const slots: HudHandles['slots'][number][] = SLOTS.map((slot, i) => {
     const cell = make(icons, 'div', { 'data-part': 'cell' });
     const icon = make(cell, 'div', { 'data-slot': slot });
     boxes.push(icon);
@@ -154,7 +170,15 @@ export function buildHud(
 
   // Last, so that a tooltip draws over every other HUD element. Built hidden, which `HudTooltips`
   // starts from, so the first update writes nothing for it.
-  const tooltips = models.map((model) => buildTooltip(root, model));
+  const built = models.map((model) => buildTooltip(root, model));
+  const tooltips = built.map((entry) => entry.tip);
+  // The models are in `SLOTS` order, so a tooltip's keys belong to the slot of the same index.
+  built.forEach((entry, i) => {
+    const slot = slots[i];
+    if (!slot) return;
+    slot.tipKey = entry.key as HudElement;
+    if (entry.exKey) slot.exKey = entry.exKey as HudElement;
+  });
 
   return {
     healthText,

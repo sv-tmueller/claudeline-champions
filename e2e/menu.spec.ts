@@ -349,6 +349,15 @@ test('relaunches as a 3v3 from the menu select, and a restart keeps the team siz
 test('rebinds a key from the menu, refuses a duplicate, and keeps the binding across a reload', async ({ page }, testInfo) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
+  // The key in each tooltip's head, and in its EX line where it has one (Hargrim: M2 and SPACE).
+  const tipKeys = async (): Promise<string[]> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-tooltip]')].map((tip) => {
+        const key = tip.querySelector('[data-part="tip-key"]')?.textContent ?? '?';
+        const ex = tip.querySelector('[data-part="tip-ex-key"]')?.textContent;
+        return ex === undefined ? key : `${key} | ${ex}`;
+      }),
+    );
   const keyOf = (action: string) => page.locator(`[data-menu="panel"] [data-binding="${action}"] [data-part="key"]`);
   const rebind = (action: string) => page.locator(`[data-menu="panel"] [data-rebind="${action}"]`);
   const keysSection = page.locator('[data-menu="panel"] [data-section="keys"]');
@@ -445,6 +454,8 @@ test('shows a rebound key in its HUD box, keeps it across a reload and resets it
   try {
     await open(page, DEFAULT_MATCH, failed);
     expect(await boxKeys(), 'the default keys').toEqual(['M1', 'M2', 'Space', 'Q', 'E', 'R', 'F']);
+    const defaultTips = ['M1', 'M2 | Shift + M2', 'Space | Shift + Space', 'Q', 'E', 'R', 'F'];
+    expect(await tipKeys(), 'the default tooltip keys').toEqual(defaultTips);
 
     // Q to KeyZ and SPACE to Digit1: each box shows its new key while the menu is still open, the others stay.
     await keysView();
@@ -455,6 +466,8 @@ test('shows a rebound key in its HUD box, keeps it across a reload and resets it
     await rebind('SPACE').click();
     await page.keyboard.press('Digit1');
     expect(await boxKeys()).toEqual(['M1', 'M2', '1', 'Z', 'E', 'R', 'F']);
+    const reboundTips = ['M1', 'M2 | Shift + M2', '1 | Shift + 1', 'Z', 'E', 'R', 'F'];
+    expect(await tipKeys(), 'the tooltips name the rebound keys').toEqual(reboundTips);
 
     // A refused key changes nothing in the boxes: KeyE is E's.
     await rebind('Q').click();
@@ -467,11 +480,13 @@ test('shows a rebound key in its HUD box, keeps it across a reload and resets it
     await page.reload();
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     expect(await boxKeys(), 'the saved keys after a reload').toEqual(['M1', 'M2', '1', 'Z', 'E', 'R', 'F']);
+    expect(await tipKeys(), 'the saved keys in the tooltips after a reload').toEqual(reboundTips);
 
     // Reset puts the defaults back in the boxes.
     await keysView();
     await page.locator('[data-menu="panel"] [data-action="reset"]').click();
     expect(await boxKeys(), 'the defaults after a reset').toEqual(['M1', 'M2', 'Space', 'Q', 'E', 'R', 'F']);
+    expect(await tipKeys(), 'the default tooltip keys after a reset').toEqual(defaultTips);
   } finally {
     expect(problems).toEqual([]);
   }
