@@ -832,23 +832,24 @@ the follow update on a zoomed camera.
   to 75 ms, so the body takes about 17 s and the page load and the screenshot
   make it about 22 s. The timeout is more than twice that, as the rule asks.
 - `orb.spec.ts`: the energy orb in the browser (`orb.png`, at 1280x720), on
-  `?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&timescale=10`
-  with a paused clock in frames of 16 ms (about 10 ticks each) and a read after
-  every frame at 320x180. The easy bots leave the human alive, where the normal
-  ones kill it before the orb. The first test reads `data-orb` hidden through
-  the warmup, then `warning`, then `up`, then `hidden`, in that order, with no
-  orb-coloured pixel (`#2f4bff`, tolerance 24) in a 1280x720 picture before the
-  warning and more than 100 in `orb.png`, taken while the orb is up (379 in the
-  last run, the sphere and its ring); the idle human takes nothing and the bots
-  contest the orb since #225, so a bot takes it a few dozen ticks after it is up (up at tick
-  1392 and taken at tick 1468 in the last run) and the line names the taker; a round that
-  ended first would leave it hidden with no line, which the test also accepts.
-  The second walks the human right (KeyD) from the warning to a touch of the
-  orb at (0, 2.5) and waits for the pickup: a feed line `data-kind="orb"` that
-  names a champion (any taker; Hargrim in the last run) with an ally or enemy
-  `data-team`, and an orb part "Energy orb". No tick is pinned. The units behind
-  it are the client's orb tests above and the server's loopback orb spec. It is
-  not in the heap probe: the probe's windows fall before the warning.
+  `?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&fog=off` with a paused clock in frames of
+  16 ms and a read after every frame at 320x180. The easy bots leave the human alive, where the normal
+  ones kill it before the orb. The bots walk to the orb from the warning (tick 1020, #437), so a bot
+  stands on it at tick 1200 and takes it on the first step that can: the orb is up for the one state
+  that reads 1200. The first test therefore runs at `timescale=1` (a frame is a tick, so a read sees
+  that state; the second test keeps `timescale=10`). It reads `data-orb` hidden through the warmup,
+  then `warning`, then `up`, then `hidden`, in that order, with no orb-coloured pixel (`#2f4bff`,
+  tolerance 24) in a 1280x720 picture before the warning and more than 100 in `orb.png`, taken in the
+  state that reads `up` with no frame after it (212 in the last run, the sphere and its ring): the
+  viewport is set to 1280x720 30 ticks before the orb, because a resize clears the canvas until the
+  next frame. The idle human takes nothing, a bot takes the orb on the next step (up at tick 1380 and
+  hidden at 1381 in the last run) and the line names the taker; a round that ended first would leave it
+  hidden with no line, which the test also accepts. The second leaves the human at its spawn and waits
+  for the pickup: a feed line `data-kind="orb"` that names a champion (any taker; an enemy Quillon in
+  the last run) with an ally or enemy `data-team`, and an orb part "Energy orb". It used to walk the
+  human to the orb; since the pre-walk the bots meet it there and the round ended before the pickup
+  (tick 1324). No tick is pinned. The units behind it are the client's orb tests above and the
+  server's loopback orb spec. It is not in the heap probe: the probe's windows fall before the warning.
 - `lingering.spec.ts`: the first lingering area a match draws
   (`lingering.png`, at 1280x720), on `?champion=ondrel&difficulty=normal&arena=arena01&teamsize=2`
   with a paused clock and tick budgets, like `hud.spec.ts`. After the warmup,
@@ -1335,7 +1336,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   the median of the bots' bytes over each run of five: leads 0 to 9 read 57 628, 38 356,
   36 668, 33 120, 21 552, 33 120, 33 120, 24 696, 20 768 and 20 768 B (the plans of
   the chase, `splitPath` 12 to 35 KB a window, over the limit of 18 000 B; the orb is
-  not up before tick 1200, so no walk to it runs in them), lead 10 reads 8724, lead 11
+  not warned before tick 1020, so no walk to it runs in them), lead 10 reads 8724, lead 11
   6928 and lead 12 2320 B, and the
   first death of the round is read at tick 3719, so lead 12 would leave the floor of
   60 ticks and lead 11 leaves 90. The five windows are 11 to 15 of round 3, ticks 3479

@@ -10,17 +10,20 @@ import { FOG_OFF, colourNear, countPixels, orFail, watchProblems } from './suppo
 // ticks of the warning are 18 frames and a read after every frame sees each mode of the hook
 // `data-orb`. The picture is `orb.png`, taken while the orb is up. Every wait is a tick budget and
 // nothing names a tick: the bots change, so the second test takes any taker, and a change that
-// kills the walking human first fails it by name. The bots contest the orb since #225 (a bot walks
-// to it once it is collectible, when no enemy is in its reach and it is nearer than every enemy,
-// after its reaction delay: 30 ticks on easy), so a taker may be a bot: the orb is up for at least
-// one read of about 10 ticks unless a champion already stands on it at tick 1200, which no champion
-// does in this match (the orb is up from tick 1392 and taken at tick 1468, a bot's walk), and the
-// line of kind orb names whoever took it.
+// kills the walking human first fails it by name. The bots contest the orb since #225 and walk to
+// it from the warning since #437 (a bot walks from tick 1020 when no enemy is in its reach and it is
+// nearer than every enemy, after its reaction delay: 30 ticks on easy), so a bot stands on the orb
+// at tick 1200 and takes it on the first step that can: the orb is up for the one state that
+// reads tick 1200. The first test therefore runs at the time scale 1, where a frame is a tick and a
+// read after every frame sees that state, and takes its picture of the orb in it, with no frame
+// after it. The line of kind orb names whoever took it.
 //
 // The units behind it are orb-view.test.ts (the modes against the real sim's events and the first
 // collectible step), kill-feed.test.ts and hud.test.ts (the line) and the loopback orb spec of the
 // server (the events over the codec).
 const SCALE = 10;
+/** The first test's time scale: a frame is a tick, so a read sees every state (the orb is up for one). */
+const TICK_SCALE = 1;
 const FRAME_MS = 16;
 const PAUSE_AT_MS = 60_000;
 const PROBE_VIEWPORT = { width: 320, height: 180 };
@@ -84,14 +87,14 @@ async function readHooks(page: Page): Promise<Hooks> {
 }
 
 /** The paused clock, the probe viewport and the page at the match on the time scale. */
-async function open(page: Page, failed: Promise<never>): Promise<void> {
+async function open(page: Page, failed: Promise<never>, scale: number = SCALE): Promise<void> {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(PAUSE_AT_MS);
   await page.setViewportSize(PROBE_VIEWPORT);
   // The fog is off, so the bots keep full vision and play the match this spec was written on: with the fog on
   // (F9, #413) the bots think on their team's sight and a bot takes the orb within a frame of its being up
   // (tick 1382 of the match, from 1380), which step 4 below rules out. The fog does not change what it reads.
-  await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&zoom=1&timescale=${SCALE}${FOG_OFF}`);
+  await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&zoom=1&timescale=${scale}${FOG_OFF}`);
   await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
 }
 
@@ -124,7 +127,7 @@ test('shows the warning ring, then the orb, and draws it on the field', async ({
   const { problems, failed } = watchProblems(page);
 
   try {
-    await open(page, failed);
+    await open(page, failed, TICK_SCALE);
     const modes: string[] = [];
     const record = (hooks: Hooks): void => {
       if (modes.at(-1) !== hooks.orb) modes.push(hooks.orb);
@@ -144,23 +147,25 @@ test('shows the warning ring, then the orb, and draws it on the field', async ({
     expect(modes, 'hidden before the warning').toEqual(['hidden', 'warning']);
 
     // 3. The orb itself, from tick 1200 of the round, unless somebody took it or the round ended first.
-    // The bots go for the orb only after their reaction delay and a walk, so it is up for at least one
-    // read (a champion that already stood on it at tick 1200 would take it on the first step).
+    // The bots walk to it from the warning (#437), so one stands on it by then and takes it on the first
+    // step: the orb is up for the one state that reads tick 1200, and at the time scale 1 a read after
+    // every frame sees it. The picture is 1280x720, and a resize clears the canvas until the next frame,
+    // so the viewport is set 30 ticks ahead of the orb and the picture is taken in the state that is up.
+    const warnedAt = hooks.tick;
+    const AHEAD = ORB_COLLECTIBLE_TICKS - ORB_WARNING_TICKS - 30;
+    hooks = await runUntil(page, 'the last 30 ticks of the warning', AHEAD + 60, (h) => h.tick >= warnedAt + AHEAD || h.orb !== 'warning', record);
+    expect(hooks.orb, 'the orb is not up before tick 1200').toBe('warning');
+    await page.setViewportSize(SCREENSHOT_VIEWPORT);
+    await page.clock.runFor(FRAME_MS);
     hooks = await runUntil(page, 'the orb', ORB_COLLECTIBLE_TICKS - ORB_WARNING_TICKS + 60, (h) => h.orb !== 'warning', record);
     expect(hooks.orb, 'the warning became the orb').toBe('up');
     expect(modes).toEqual(['hidden', 'warning', 'up']);
 
-    // 4. The picture of the orb on the field.
-    await page.setViewportSize(SCREENSHOT_VIEWPORT);
-    await page.clock.runFor(FRAME_MS);
-    const now = await readHooks(page);
-    if (now.orb === 'up') {
-      const picture = await page.screenshot({ path: testInfo.outputPath('orb.png') });
-      const pixels = await orbPixels(page, picture);
-      expect(pixels, 'orb-coloured pixels with the orb up').toBeGreaterThan(MIN_ORB_PIXELS);
-      console.log(`orb: up at tick ${now.tick}, ${pixels} orb-coloured pixels`);
-    }
-    expect(now.orb, 'the orb stays up while nobody takes it').toBe('up');
+    // 4. The picture of the orb on the field, taken in the state that reads up, with no frame after it.
+    const picture = await page.screenshot({ path: testInfo.outputPath('orb.png') });
+    const pixels = await orbPixels(page, picture);
+    expect(pixels, 'orb-coloured pixels with the orb up').toBeGreaterThan(MIN_ORB_PIXELS);
+    console.log(`orb: up at tick ${hooks.tick}, ${pixels} orb-coloured pixels`);
     await page.setViewportSize(PROBE_VIEWPORT);
 
     // 5. It goes: taken by somebody, with a feed line of kind orb that names the taker, or hidden by
@@ -189,19 +194,15 @@ test('puts a kill-feed line of kind orb on the screen when the orb is taken', as
 
   try {
     await open(page, failed);
-    // The human stands at its spawn, (-12, 2), until the warning, and then walks right along the
-    // x axis to a touch of the orb at (0, 2.5): a distance of 1 m between the centres, so x of
-    // -0.5 m is inside. 12 m take 131 ticks, inside the 180 of the warning. The key is released
-    // by the read that sees the human at x of -0.5 m or more.
-    const STOP_X_CM = -50;
+    // The human stands at its spawn, (-12, 2), and does nothing. Since #437 the bots walk to the orb from
+    // the warning, so a human that walked to it would meet them there and the round would end before the
+    // pickup (the first run of this test did, at tick 1324); a bot takes the orb on the first step that
+    // can, and the line names it.
     const warned = await runUntil(page, 'the warning', WARNING_BUDGET_TICKS, (h) => h.orb === 'warning');
-    await page.keyboard.down('KeyD');
-    const arrived = await runUntil(page, 'the orb point', 400, (h) => h.x >= STOP_X_CM || h.orb === 'hidden');
-    await page.keyboard.up('KeyD');
-    console.log(`orb: warning at tick ${warned.tick}, the human at x ${arrived.x} cm by tick ${arrived.tick}`);
+    console.log(`orb: warning at tick ${warned.tick}`);
 
     // Whoever stands in reach takes the orb on the first step it can: the pickup hides it and adds the
-    // line. The round ending first (the human or the bots decided it) leaves no line and fails here.
+    // line. The round ending first leaves no line and fails here.
     let sawOrb = warned.orb !== 'hidden';
     const taken = await runUntil(
       page,
