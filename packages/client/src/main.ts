@@ -41,6 +41,8 @@ import { HudTooltips, tooltipModels } from './hud-tooltip';
 import { counterCap, primeStatusReads } from './hud-views';
 import { createImpactRings } from './impact-rings';
 import { createKillFeed } from './kill-feed';
+import { createAimPreview } from './preview';
+import { arenaBlockTest, planKit } from './preview-plan';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import { opensSelect, parseLaunch } from './launch';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
@@ -151,6 +153,12 @@ const feedback = new CombatFeedback(state.champions, human.team, impactRings, ki
   startRoundZoom();
 });
 scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.group, orbView.group);
+// The aim and range preview of the local champion's kit (preview.ts): its plans are built here, once, and the
+// teleport marker asks the sim's own line of sight, bound to this match's arena. A champion with no kit has
+// none. The frame path only writes the pooled meshes.
+const localKit = state.kits.find((kit) => kit.id === human.championId);
+const aimPreview = localKit === undefined ? undefined : createAimPreview(planKit(localKit), human, arenaBlockTest(state));
+if (aimPreview !== undefined) scene.add(aimPreview.group);
 
 // Built before the models load, so the HUD shows while they do.
 const hudDom = buildHud(hudRoot, roundsToWin, localCounterCap, tooltipModels(state.kits, human.championId));
@@ -325,7 +333,7 @@ function writeHooks(): void {
 }
 
 // The last value written to each combat hook, so the DOM is only touched on a change.
-const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1 };
+const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1 };
 
 function writeCombatHooks(): void {
   if (projectileViews.count !== written.projectiles) {
@@ -399,6 +407,20 @@ const rigs: ClipRig[] = [];
 function draw(): void {
   interpolatePoses(previousPoses, state.champions, clock, drawnPoses);
   followCamera(camera, cameraRig, humanPose, localChampion.alive);
+  // The aim preview, from the drawn pose and the aim the sim was last given (the self-cast key's own
+  // position included, so the preview is the direction the cast will take). Only a draw changes the count,
+  // so the hook is written here.
+  const previewInput = inputs[HUMAN_ID];
+  const previewShapes =
+    aimPreview === undefined
+      ? 0
+      : previewInput === undefined
+        ? aimPreview.update(humanPose, aimX, aimY)
+        : aimPreview.update(humanPose, previewInput.aimX, previewInput.aimY);
+  if (previewShapes !== written.preview) {
+    written.preview = previewShapes;
+    canvas.setAttribute('data-preview', intText(previewShapes));
+  }
   for (let i = 0; i < drawnPoses.length; i++) {
     const pose = drawnPoses[i];
     const view = champions.children[i];

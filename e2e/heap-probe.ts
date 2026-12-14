@@ -16,7 +16,9 @@ import type { CDPSession, Page } from '@playwright/test';
 // probe specs unlock the audio with a real gesture before the first measured window),
 // the champions' clips (champion-anim.ts, the state machine, and clip-sampler.ts, the
 // sampler that poses the bones: both run for every champion in every frame, and the
-// clip time is read from fields inside them) and every function in main.ts (stepSim,
+// clip time is read from fields inside them), the aim preview (preview.ts, which picks the cast's
+// plan, and preview-plan.ts and preview-views.ts, which place and draw it: all three run in every frame, and the
+// probes' held M1 draws a preview in the frames of its windup) and every function in main.ts (stepSim,
 // sampleAim, draw and the hook writers). The
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
@@ -38,7 +40,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|preview|preview-plan|preview-views)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
