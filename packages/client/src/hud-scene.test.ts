@@ -51,7 +51,7 @@ function scene(): Scene {
     [HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT],
   );
   const shield = { root: fake(), fill: fake() };
-  const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake() }));
+  const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake(), tipKey: null, exKey: null }));
   const elements = {
     healthText: fake(),
     healthFill: fake(),

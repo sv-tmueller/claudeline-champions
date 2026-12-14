@@ -15,7 +15,7 @@ export interface TooltipEx {
 /** What the tooltip of one HUD box shows. */
 export interface TooltipModel {
   slot: Slot;
-  /** The key label of the box (`M1`, `SPACE`). */
+  /** The key label the tooltip starts with (`M1`, `SPACE`); `Hud.writeKeys` rewrites it on a rebind. */
   key: string;
   name: string;
   text: string;

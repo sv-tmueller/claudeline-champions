@@ -551,8 +551,10 @@ timeouts stand.
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
   Rows for each refusal and close of the router (the congested close through
-  `congestionBytes: -1`, and a child in `test/room-child-rogue.ts` that
-  addresses another room's socket), and an `afterEach` that closes the clients,
+  `congestionBytes: -1`, a child in `test/room-child-rogue.ts` that
+  addresses another room's socket, and a child in `test/room-child-empty.ts`
+  that says `empty` and stays alive, so the cap `roomFull` row counts a running
+  child and not a code in the table), a start on a taken port (`EADDRINUSE`), and an `afterEach` that closes the clients,
   waits at most 30 s for every room to end, and fails any test whose room does not
   or leaves a child alive. Beside it: `room-code.test.ts`,
   `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
@@ -1054,8 +1056,9 @@ the follow update on a zoomed camera.
   rebinding of right to KeyL is refused on a second action as a duplicate,
   survives `page.reload()`, moves the champion east on KeyL and not on KeyD, and
   is reset. Another case rebinds Q to KeyZ and SPACE to Digit1 and reads the HUD boxes (`Z` and `1`,
-  the others unchanged, a refused duplicate changing none), reloads (the boxes show the saved keys) and
-  resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
+  the others unchanged, a refused duplicate changing none) and each tooltip's key and EX key (`Z`, `1`
+  and `Shift + 1`; `hud.test.ts` "writes a rebound key into the tooltip of its slot" is its unit), reloads
+  (the boxes and the tooltips show the saved keys) and resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
   menu's select reads the difficulty row (normal current, the three hrefs), its
   hard link reloads to
   `?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2` with hard current
@@ -1957,7 +1960,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   call, the `memoryUsage` pair's 256 B over 1000 calls) and 20 B below the
   mutation's (24.24 to 24.26 B a call), so one V8 object per call (a heap
   number is 12 to 16 B) would cross it. The probes' "about 100 B" is a per-window margin
-  over 1000 calls, not a per-call one. Clean `update` reads 0.14 to 0.26 B a call, which is
+  (a probe window is 30 frames), not a per-call one. Clean `update` reads 0.14 to 0.26 B a call, which is
   the empty pair (`process.memoryUsage()` allocates by itself) over 1000 calls,
   and the mutation, the template of the mutation table (`` `r${state.match?.round}` ``
   kept in `globalThis.__r`, first line of `update`), reads 24.2 B a call: 24.16
@@ -1978,7 +1981,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   | Clean, with the lost-match state (three states), 15 alone in a row | 15 of 15 pass |
   | Mutation, with the lost-match state (three states) | 3 of 3 fail, 24.256 B against 4 B, all three states |
 
-  What it does not gate: an allocation on a branch the two steady states do
+  What it does not gate: an allocation on a branch the three steady states do
   not reach (the writes run once, in the call that shows the panel, which the
   test makes before the warm-up), and anything that depends on how a browser tiers `update`
   up. `result-screen` stays in `COMBAT_CODE`, so the browser probes still

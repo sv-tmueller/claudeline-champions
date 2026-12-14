@@ -297,9 +297,11 @@ One line a layer
   joined by code ready up and play a match to `matchEnd` against bot fill, with
   inputs, and the child's pid is gone afterwards; a seeded match in the child has
   the checksum of the in-process `Room` at every snapshot; and rows for each
-  router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull`, a token
-  routed to its room, the first-message and idle closes, the 1009 size close, the
-  congested close, a child that addresses another room's socket). `afterEach`
+  router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull` at the cap,
+  and again at the cap when the one room's child has said `empty` and still runs,
+  a token routed to its room, the first-message and idle closes, the 1009 size
+  close, the congested close, a child that addresses another room's socket) and a
+  start on a taken port (`EADDRINUSE`). `afterEach`
   closes the clients, waits (30 s at most) for each room to end and its child to
   exit, and only then ends the router, so a room that never ends fails the test.
 - Client units: the snapshot buffer, the render clock, event release, input

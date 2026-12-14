@@ -54,8 +54,18 @@ export interface HudHandles {
    * counter, which renders no pips at all.
    */
   pips: { root: HudElement; slots: readonly HudElement[] };
-  /** One per slot in `SLOTS` order: the box, its seconds, and its key label (`Hud.writeKeys` writes it). */
-  slots: readonly { icon: HudElement; seconds: HudElement; key: HudElement }[];
+  /**
+   * One per slot in `SLOTS` order: the box, its seconds, and its key label (`Hud.writeKeys` writes it).
+   * `tipKey` is the key in the slot's tooltip and `exKey` the key of its EX line (`Shift + <key>`), which
+   * `writeKeys` writes with the label; each is null when the champion has no tooltip or the slot no EX line.
+   */
+  slots: readonly {
+    icon: HudElement;
+    seconds: HudElement;
+    key: HudElement;
+    tipKey: HudElement | null;
+    exKey: HudElement | null;
+  }[];
   score: HudElement;
   timer: HudElement;
   /** The ring warning: its root carries the flags, the three spans carry the values. */
@@ -217,7 +227,8 @@ export class Hud {
 
   /**
    * Writes the key label of each box that follows a binding (SPACE, Q, E, R and F; `M1` and `M2` are
-   * the mouse buttons and stay as built), and only the labels that differ from the ones last written.
+   * the mouse buttons and stay as built), and the same key into the tooltip of the slot and its EX line,
+   * and only the labels that differ from the ones last written.
    * Event code: `main.ts` calls it once after it applies the saved bindings and the menu calls it when a
    * key is rebound or reset (`MenuActions.bindingsChanged`). A frame never calls it.
    */
@@ -228,7 +239,10 @@ export class Hud {
       const text = keyLabel(bindings[slot]);
       if (text === this.slotKeys[i]) continue;
       this.slotKeys[i] = text;
-      (this.handles.slots[i] as HudHandles['slots'][number]).key.textContent = text;
+      const view = this.handles.slots[i] as HudHandles['slots'][number];
+      view.key.textContent = text;
+      if (view.tipKey) view.tipKey.textContent = text;
+      if (view.exKey) view.exKey.textContent = `Shift + ${text}`;
     }
   }
 
