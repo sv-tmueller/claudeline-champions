@@ -32,6 +32,12 @@ import { defineConfig } from 'vitest/config';
 // Maglev-only check of `teamSight` and the line-of-sight port, in its own file so that the pins of
 // the bots' file do not move (#290). CI runs it on Node 26.7.0 only.
 //
+// It also runs packages/bots/test/dodge-feedback.test.ts (#346), the first time `dodgeInto` meets a
+// case (two yes coins, a bolt that has hit a champion), in a file of its own: V8 keeps the type
+// feedback of a function per function and shares it between all bots of a process, so a scene of
+// allocation.test.ts that reaches a case warms it for every pin after it, and each pin there would
+// read green against the code before the change. Maglev alone, like the file above; Node 26.7.0 only.
+//
 // Both projects also run packages/bots/test/fog-allocation.test.ts (#397), the check of a think with
 // a sight record (`think(state, sight)`), in a file of its own for the same reason: a new case in
 // allocation.test.ts would move its pins. It has the guard and the Maglev control of that file and
@@ -61,6 +67,7 @@ export default defineConfig({
           include: [
             'packages/bots/test/allocation.test.ts',
             'packages/bots/test/fog-allocation.test.ts',
+            'packages/bots/test/dodge-feedback.test.ts',
             'packages/sim/test/vision-allocation-maglev.test.ts',
           ],
           pool: 'forks',
