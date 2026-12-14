@@ -178,7 +178,12 @@ Projectiles, areas and casts share one id space with `state.nextEntityId`. Champ
 ids are `0` to `n-1` (so `inputs[i]` is champion `i`), and the counter starts at
 `champions.length`. Ids are never reused. `state.projectiles` and `state.areas`
 hold the entities in ascending id order; removed ones are filtered out after a
-phase, never spliced during iteration.
+phase, never spliced during iteration. A phase that filters hands back a new array,
+so a holder reads `state.projectiles` and `state.areas` afresh after a `step`. The
+round end (`flow.ts` `endEntities`) is the one place that empties them, and it does so
+in place (`length = 0`): a fresh `[]` there would be an array of another elements
+kind than a `filter` result, and a load site that had met the filtered one would
+deoptimise with "wrong map" at the next round start (#429, `bots.md`).
 
 An effect is plain data and the entity holds its own copy, so kit constants are
 never aliased into the state. The `Effect` union is `damage { amount }`, `heal {
@@ -351,7 +356,7 @@ a fast projectile cannot tunnel through a champion or a thin wall.
   the `projectileExpired` event carries, on every end reason but `hit`: an
   obstacle or boundary end (`'obstacle'` or `'boundary'`, in the same sweep
   step, phase 4) and a lifetime end (in `expireProjectiles`, phase 6), never a
-  champion hit. Round end (phase 6c) replaces the projectile lists without
+  champion hit. Round end (phase 6c) empties the projectile list without
   reaching either path, so it spawns nothing. The area takes the projectile's
   `castId` and its owner, so its hits earn energy for the cast and the cast
   record outlives the projectile until the area ends. A contact-spawn pulses in
