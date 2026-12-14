@@ -48,8 +48,10 @@ CI is split by cost:
   green without having run; the gate is red there (#405), so a draft cannot
   merge. Marking the pull request ready starts a new run (`ready_for_review`)
   and the gate turns green when both jobs pass. Branch protection on main
-  requires the gate, the unit job, and the two heap jobs; "Production build"
-  and "Playwright smoke test" are not needed as required checks beside it.
+  today requires "Production build", "Playwright smoke test", the unit job,
+  the two heap jobs and `orchestrai/review`. The gate is not a required check
+  until the owner adds it to the branch protection; it then replaces
+  "Production build" and "Playwright smoke test" in that list.
 - Changes that touch only `docs/` or Markdown files run the full CI on pull
   requests, because the required checks must always report and `assets:test`
   reads `docs/architecture/assets.md`. A push to main that touches only those

@@ -60,7 +60,8 @@ CI runs typecheck, lint, unit tests and the asset checks on every pull request,
 docs-only ones included, and on pushes to main that touch code. The bots heap
 job (`vitest.heap.config.ts` on Node 26.7.0 and Node 24) runs on the same
 triggers. Build and e2e run only on ready pull requests and on main; a gate job
-("Build and Playwright gate") fails on a draft and is the required check for both.
+("Build and Playwright gate") fails on a draft. It becomes the required check in
+place of the build and Playwright jobs once the owner adds it to the branch protection.
 
 ## Package dependency rules
 
