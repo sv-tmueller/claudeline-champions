@@ -154,7 +154,13 @@ const feedback = new CombatFeedback(state.champions, human.team, impactRings, ki
 scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.group, orbView.group);
 
 // Built before the models load, so the HUD shows while they do.
-const hudDom = buildHud(hudRoot, roundsToWin, localCounterCap, tooltipModels(state.kits, human.championId));
+const hudDom = buildHud(
+  hudRoot,
+  roundsToWin,
+  localCounterCap,
+  tooltipModels(state.kits, human.championId),
+  state.kits.find((kit) => kit.id === human.championId),
+);
 const hud = new Hud(hudDom, state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
 // The hover of the ability boxes: a hit test of the pointer against the box rectangles, which resize() reads.
 const abilityTooltips = new HudTooltips(hudDom.boxes, hudDom.tooltips);

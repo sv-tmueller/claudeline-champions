@@ -1,4 +1,7 @@
 import { SLOTS } from '@claudeline/sim';
+import type { KitDef } from '@claudeline/sim';
+import { abilityGlyph } from './ability-glyphs';
+import { buildGlyphSvg } from './glyph-svg';
 import type { HudElement, HudHandles } from './hud';
 import type { TooltipModel } from './hud-tooltip';
 import { KILL_FEED_LINES } from './kill-feed';
@@ -61,12 +64,19 @@ function buildTooltip(root: HTMLElement, model: TooltipModel): HTMLElement {
  * `SLOTS` order, or none. Each slot's name goes under its box (`data-part="ability-name"`), and each
  * model builds a tooltip under the root, hidden (`data-tooltip` the key label, `data-visible`). The
  * result also holds the seven boxes and the tooltips for `HudTooltips`; with no models both are empty.
+ *
+ * `kit` is the local champion's kit file, fixed for the match, or none. Each box gets the glyph of its
+ * ability (`abilityGlyph` and `buildGlyphSvg`, a direct `<svg data-glyph>` child of the box) and, on the
+ * two slots of the kit's `ex`, an EX pip (`data-part="ex"`, static: an EX variant has no picture of its
+ * own, ability icons design section 10). Everything here is built once and never rewritten by a frame; the
+ * key label, which `Hud.writeKeys` rewrites when a key is rebound, starts as the slot's name.
  */
 export function buildHud(
   root: HTMLElement,
   roundsToWin: number,
   counterCap = 0,
   models: readonly TooltipModel[] = [],
+  kit?: KitDef,
 ): HudDom {
   const health = make(root, 'div', { 'data-hud': 'health-bar' });
   const healthTrack = make(health, 'div', { 'data-part': 'track' });
@@ -91,7 +101,8 @@ export function buildHud(
     pipSlots.push(make(pips, 'div', { 'data-pip': String(i), 'data-filled': 'false' }) as HudElement);
   }
 
-  // Each box sits in a cell with the ability's name under it. A champion with no models has no names.
+  // Each box sits in a cell with the ability's name under it. A champion with no models has no names, and one
+  // with no kit has no glyphs and no EX pips.
   const icons = make(root, 'div', { 'data-hud': 'cooldown-icons' });
   const boxes: HTMLElement[] = [];
   const slots = SLOTS.map((slot, i) => {
@@ -99,6 +110,8 @@ export function buildHud(
     const icon = make(cell, 'div', { 'data-slot': slot });
     boxes.push(icon);
     const key = make(icon, 'span', { 'data-part': 'key' }, slot);
+    if (kit) buildGlyphSvg(icon, abilityGlyph(kit.slots[slot]));
+    if (kit?.ex.includes(slot)) make(icon, 'span', { 'data-part': 'ex' }, 'EX');
     const seconds = make(icon, 'span', { 'data-part': 'seconds' });
     const model = models[i];
     if (model) make(cell, 'span', { 'data-part': 'ability-name' }, model.name);
