@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  Button,
+  MAX_ENERGY,
   ORB_COLLECTIBLE_TICKS,
   SLOTS,
   cloneState,
@@ -311,6 +313,10 @@ interface Tally {
   acted: number;
   /** Thinks with a button pressed, by the kit of the bot. */
   presses: Map<string, number>;
+  /** Thinks that pressed F, the ultimate, by the kit of the bot. */
+  fPresses: Map<string, number>;
+  /** Thinks that were shown the bot at full energy (a clone carried 100 energy for every champion). */
+  fullEnergyTicks: number;
   /** Thinks on which the bot of this kit acted. */
   actedByKit: Map<string, number>;
   /** Thinks on which the bot had an enemy it did not see while it saw another. */
@@ -329,6 +335,8 @@ function createTally(): Tally {
     hiddenAreas: 0,
     acted: 0,
     presses: new Map(),
+    fPresses: new Map(),
+    fullEnergyTicks: 0,
     actedByKit: new Map(),
     mixed: 0,
     orbTicks: 0,
@@ -348,6 +356,12 @@ type RecordMode = 'geometry' | 'random' | 'sticky';
  * which a coin on every tick never allows. The blocks of the champions are staggered by id.
  */
 const STICKY_TICKS = 60;
+
+/** The length of a block of ticks in which every champion of the clones carries full energy. */
+const FULL_ENERGY_TICKS = 60;
+
+/** The metamorphic test is live only if at least this many thinks press F in a mode that can show it. */
+const FLOOR_F_PRESSES = 500;
 
 /**
  * Plays a match of full-vision bots (the world), and each tick lets a twin pair of bots per champion
@@ -383,6 +397,15 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
       match.orb = { x: beside.x + 0.8, y: beside.y, taken: false };
       tally.orbTicks++;
     }
+    // Every champion of the clone carries full energy in every other block of 60 ticks (the orb's
+    // blocks are 30, so the two overlap in some ticks and not in others), whatever its bar is in the
+    // match: the ultimate costs 100, the bars of a match rarely get there, and with no F press the
+    // reads that only feed F (its band, the cues that gate it, the energy it holds back) are
+    // invisible to the test. The clones are not stepped, so the world is not touched.
+    if (Math.floor(t / FULL_ENERGY_TICKS) % 2 === 0) {
+      for (const c of base.champions) c.energy = MAX_ENERGY;
+      tally.fullEnergyTicks++;
+    }
     addDecoys(base, rng);
     for (const team of ['A', 'B'] as const) {
       const record = records[team];
@@ -415,6 +438,7 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
           tally.acted++;
           bump(tally.actedByKit, c.championId);
           if (a.buttons !== 0) bump(tally.presses, c.championId);
+          if ((a.buttons & Button.F) !== 0) bump(tally.fPresses, c.championId);
           const enemyUnseen = base.champions.some((e) => e.team !== team && e.alive && record.champions[e.id] !== 1);
           if (enemyUnseen) tally.mixed++;
         }
@@ -472,11 +496,13 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         total.acted += tally.acted;
         total.mixed += tally.mixed;
         total.orbTicks += tally.orbTicks;
+        total.fullEnergyTicks += tally.fullEnergyTicks;
         for (const [k, n] of tally.presses) total.presses.set(k, (total.presses.get(k) ?? 0) + n);
+        for (const [k, n] of tally.fPresses) total.fPresses.set(k, (total.fPresses.get(k) ?? 0) + n);
         for (const [k, n] of tally.actedByKit) total.actedByKit.set(k, (total.actedByKit.get(k) ?? 0) + n);
       }
       console.log(
-        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
+        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}; ${total.fullEnergyTicks} ticks at full energy, F presses ${[...total.fPresses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
       );
       // The test is live: things were hidden and replaced, in every kind, while the bots acted, and
       // every kit's profile acted and pressed.
@@ -490,6 +516,14 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         // With a coin for every mark on every tick, a target comes and goes too fast for the longest
         // windups.
         if (mode !== 'random') expect(total.presses.get(kit) ?? 0, `${kit} pressed`).toBeGreaterThan(0);
+      }
+      // F is pressed: a read that only feeds F is visible only if some bot presses it. With a coin for
+      // every mark on every tick a target never stays seen for the run an F press needs, so the random
+      // mode is left out, as it is for the presses above.
+      expect(total.fullEnergyTicks, 'ticks at full energy').toBeGreaterThan(300);
+      if (mode !== 'random') {
+        const fPresses = [...total.fPresses.values()].reduce((sum, n) => sum + n, 0);
+        expect(fPresses, 'thinks that pressed F').toBeGreaterThan(FLOOR_F_PRESSES);
       }
     });
   }
