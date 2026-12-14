@@ -1529,7 +1529,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `finisher @108` (compare), `decide @287` (call) | 6839 | 60; open, 300 (90 in the round) | 35 (bot 3, 1 window); 25.4 over 3 windows in the round (7.6 over all 300 ticks, second measurement) | 3.5; 3.8 | accept (3): every consistent S is under 8 |
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | fix: persistent |
 | C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | fix |
-| C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix |
+| C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way |
 | C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix |
 | C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix (class X) |
@@ -1540,7 +1540,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C3 | `think @691` (wrong call target, 3 of 3) | 12239 to 12269 | 90 to 180 | 0.0 | 0.0 | accept (3) |
 | C3 | `hasStatus`, `chooseCast` (`embedded weak objects cleared`) | 5279 instrumented; hook-free 1469 (2 of 3, before the warm-up end, none after; 0 of 4 in the second measurement: 3 hook-free runs and 1 traced instrumented run) | 120 | 0.5 | 0.1 | accept (class G) |
 | C3 | `hasStatus @7` and `@27` (at 11159 and 11249) | instrumented runs only | 60 to 90 | - | - | artifact (step 1, no decision, no slice): no `hasStatus` deopt after 9749 in any hook-free run (0 of 3 and 0 of 3); the tier reads disagree (Sparkplug at 11129 and 11219 in the first measurement's runs, Maglev throughout in the second's) |
-| C4 (3809, 5849) | `computeCues @267` (hook-free 2 of 2; `@308` in the instrumented run) | 4859 to 4889 | 90 (tier reads) to 300 (trace; the second measurement read 300) | 204 (168 or 204 B on all thinks) | 31 (T 90) to 102 (T 300) | fix |
+| C4 (3809, 5849) | `computeCues @267` (hook-free 2 of 2; `@308` in the instrumented run) | 4859 to 4889 | 90 (tier reads) to 300 (trace; the second measurement read 300) | 204 (168 or 204 B on all thinks) | 31 (T 90) to 102 (T 300) | fix: done, #345 (below) |
 | C4 | `orbUpInto @51`, `ownSpawnInto @125`, `findPath @79`, `kiteDirectionInto @213` | 1379 to 3089 | 2310 to 3690; `findPath` open | at most 8.8 (class U inside) | - | fix: persistent |
 | C5 (2789, 4199) | `followPathInto @101`, `aim @810` (`aim` in 3 of 3 hook-free runs of each measurement) | 1829 to 2429 | back at 2819 to 2939 (30 to 150 after the warm-up end) | 27 (bot 2, 17 thinks, 84% plans); second measurement 32 to 33 | 6.8 (E 27, T 150); 8.3 (E 33) | fix: the measurements lie on either side of 8 B, the higher decides |
 | C5 | `decide @51`, `orbUpInto @51` (3 of 3) | 3959 to 4019 | open, 180 to 240 | 0.0 (29 thinks) | 0 | accept (3) |
@@ -1552,6 +1552,45 @@ In Chromium's bytecode `computeCues @267` is `cache.hasBase[F_INDEX]`, the first
 of a block. `hasStatus` is also a function name in the sim; only the tier reads of the bots' exported
 one tell the two apart, not a trace line.
 
+**`computeCues @267`, fixed (#345).** Re-measured on 0340b75 (main after #409, which changed the
+think path; Chromium 153.0.8010.12, hook-free `npm run trace`, 3 runs each, on a shared host at a
+load average of 6.7 to 23.6 at the start of the runs, 7.2 to 12.0 in the runs after the change): the
+drop is where #318 put it. C3 `@267` at tick 3119 in 3 of 3 runs (back in Maglev at 3239 to 3539, T 120 to 420), C4 at tick 4889 in 3 of 3,
+`@267` in two runs and `@308` in the third (the same reason, no feedback for a named access; back at
+4979 to 5159, T 90 to 270). Both are after the warm-up end (2639 and 3809).
+
+The cause: `cues.reserve` was a chain of `&&` with a load behind each test (`hasBase`, the cooldown
+of F, the energy, both ends of F's band, `cues.fOk`). A load that only the thinks past the tests before
+it reach has no type feedback when Maglev compiles the function, and the first think that reaches it
+deoptimizes `computeCues`, which then runs in baseline code and boxes 168 or 204 B a think. What
+the pin below shows, in Node, is the flip that leaves the loads cold: F cooling down in the warm-up and
+then ready, with the energy and the reach for the reserve. That the traced matches do the same at
+3119 and 4889, the first think with F ready, is inferred from the tick and not checked against the
+state. Which load of the chain is the first one to run cold depends on the match (`@267` and `@308`),
+and the fix covers all of them. The fix is #302's: the five tests and the read of `cues.fOk` run on
+every think, and `cues.reserve` is the conjunction of the results. The reads are pure and `F_INDEX` is in range, so the value is the same.
+
+What a bot decides is unchanged, byte for byte: the per-step checksums of 96 seeded matches (both
+modes, the 8 pairings of kit i against kit i+1 of the nine harness kits, seeds 1 and 2, the three
+arenas, 514 488 steps, `think(state)` with no record) fold into the same SHA-256 on main and on the
+head, `40732f0ed9283b6b9d4c17ef43a06f7a8f3d91c5c4f71608edfefb1e71488b94` (the digest of #409 and #397),
+and the 96 per-match lines are identical; `packages/bots/test/determinism.test.ts` is green. After
+the change, hook-free traces of the head (e4c389e, and 23bf10c with the same `packages/`): C3 in 6
+runs and C4 in 3 have no `computeCues @267` or `@308`. C4 has no drop of `computeCues` after the
+warm-up end in 3 of 3. C3 has two kinds of event left, neither of them the `@267`: the wave of
+class X, `marked dependent prototype chain changed` at 9779, which marks `computeCues` in 6 of 6 runs
+as it did in 3 of 3 before (slice 5 of #303), and, in 1 of 6 runs, a `wrong map @0` deopt of
+`computeCues`'s TurboFan code at 8579 (back in Maglev at 8789, 210 ticks), in the run that also had a
+collection that cleared weak objects at 8249 (`hasStatus`, `chooseCast`) and while the digest and the test
+runs of this change shared the host; it did not repeat in the other 5. That one was not attributed and
+no slice covers it. One thing changed that the rows do not show: `computeCues` is back in Maglev at
+tick 809 (1139 in one run) and stays there, and gets a TurboFan compile at 8519 to 8909 in C3
+(6 of 6 runs) and at 4799 to 5009 in C4 (3 of 3), where before the change it had been in baseline
+code at 3119 and only 1 of 3 C4 runs had a TurboFan compile at all (the `@308` one, which dropped at
+once). In C3 the wave of 9779 then drops that TurboFan code too (5 of 6 runs; the sixth dropped it at
+8579). So the issue's "no drop of `computeCues` after the warm-up end" holds for C4 and, for C3, with
+the wave and that one event excepted.
+
 **Decisions per class.**
 
 - **W, the warm-up of the default match.** Rounds 1 and 2 have 52 and 54 bots-named events in two
@@ -1560,7 +1599,7 @@ one tell the two apart, not a trace line.
   before tick 3029 (most end 0 to 1500 ticks after the drop). The class is fix by step 6, because
   `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint:
   the owner's question below.
-- **P, after the warm-up.** Fix: `computeCues @267` (C3, C4), `dodgeInto @123`, `@52`, `@806` and
+- **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123`, `@52`, `@806` and
   `move @678` (C3), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
   Undetermined, in the class U investigation: C1 `chooseEscape @176`. Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
@@ -3423,7 +3462,16 @@ reaches runs for the first time in the first window. It reads 0 B with the hoist
 main's `computeCues` and 16 B with the import in the select, in 3 of 3 runs each, and a read
 back of `computeCues`' clearance on fresh scratch objects (0.6 at 100, 0.5 at 99) shows that the
 scene reaches the branch. A scene added to the list that reaches the branch first would warm it and
-make the pin unable to fail. The mutation table in the header of the test
+make the pin unable to fail. A fourth pin guards the loads of the reserve chain (#345): the same
+Quillon, silenced, at 99 energy and in F's reach, is warmed up with F cooling down and has F taken
+off its cooldown, so every load behind the cooldown test runs for the first time in the first
+window; a read back of `cues.reserve` on fresh scratch objects (true with F ready, false with F cooling
+down) shows that the scene reaches it. It reads 0 B with the fix and 96 B in both windows with main's
+`computeCues`, in 3 of 3 runs each (and 80 B, with the wide-ultimate pin at 224 B, with the fix and
+the #302 hoist reverted, 3 of 3). It is the first test of the file that thinks: every scene of the scene
+test reaches the chain, `computeCues` is shared by every bot of the process, and a pin that runs
+after them cannot fail (a scene of this shape run after the scene test read 0 B in both windows
+with main's code). The mutation table in the header of the test
 reverts each fix of a Maglev boxing site alone, on Node 26.7 in Maglev alone,
 red in 3 of 3 runs, with the clean figures beside it (all 26 scenes at 0 B, the
 plan step 2784 B and 2400 to 2416 B, the blocks and the three pins 0 B). The rows added by
