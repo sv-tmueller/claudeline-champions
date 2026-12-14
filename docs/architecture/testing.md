@@ -879,10 +879,14 @@ the follow update on a zoomed camera.
   `arena` while she is dead (bar hidden) with the session zoom kept and
   `follow` again in the next round. The death is the idle human's on the hard
   tier at `?timescale=10`, which the bots decide, so a match that ends with her
-  dead fails by that name. Three more tests on the same launch change the zoom
-  (the wheel and a key, or the slider of the menu saved during the match), wait for
-  the next round and expect its start zoom: the stored default, the address's `zoom`
-  when it has one, or the slider's saved value. The zoom keys test waits for the
+  dead fails by that name. The test of the round-start reset (the wheel and a key
+  twice, every round back on 0.4) runs on a paused clock in steps of 30 frames at
+  320x180, since the match is three rounds and a slow host on a real clock lets
+  round 3 start before the second wait reads the round it waits past (a match
+  with no round 4: #406). Two more tests on the same launch, on the real clock,
+  change the zoom (the keys with an address `zoom`, or the slider of the menu
+  saved during the match), wait for the next round and expect its start zoom:
+  the address's `zoom` when it has one, or the slider's saved value. The zoom keys test waits for the
   first round before it presses a key, since that round start resets the zoom. The
   units are `camera.test.ts` and `input.test.ts`.
 - `tooltip.spec.ts`: the ability names under the HUD boxes and the hover tooltip
