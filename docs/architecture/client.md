@@ -340,7 +340,8 @@ module; it is now five files:
   settings (loaded before the `CameraRig`), the input core, the model loader (`loadViews`: GLTF, the clone
   of each champion view and its clip rig) and the DOM builders. It builds one `Page` and calls
   `startLocal(page, { launch, arena, kits, orb, devLaunch })`. It is the only module that reads
-  `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate. Nothing in
+  `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate (the dev-only
+  hooks of `local-start.ts` sit behind the same flag). Nothing in
   it reaches the online start yet: the address that selects it (`?server=`) and the lobby that hands it a
   `matchStart` are package P4c.
 - **`page.ts`, the seam.** Types only: `Page` (the renderer, the window, the scene, the camera, the input
