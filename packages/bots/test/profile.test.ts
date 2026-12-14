@@ -170,6 +170,15 @@ describe('rulesFor', () => {
     }
   });
 
+  it('gives Skerrow Vanish Step, then Lunge away, as her escapes, frozen', () => {
+    const kits = jsonKits();
+    const rules = rulesFor('skerrow', kits.find((k) => k.id === 'skerrow') as KitDef);
+    expect(rules.escapes).toEqual(['R', 'SPACE']);
+    expect(Object.isFrozen(rules.escapes)).toBe(true);
+    // Lunge is not an escape-only slot: its dash band of the opener stays.
+    expect(rules.escapeOnly).toEqual([]);
+  });
+
   it('gives Lumeth the escape trigger of 3 m, and the other five none', () => {
     const kits = sixKits();
     const kit = (id: string) => kits.find((k) => k.id === id) as KitDef;

@@ -310,18 +310,106 @@ describe('Vanish Step, the escape of Skerrow', () => {
   });
 });
 
+// Lunge away: Skerrow's Lunge is her second escape, after Vanish Step, built the way Glide is. It
+// has no cooldown or distance condition of its own beyond the escape trigger (a retreat with the
+// target within 6 m) and the gates: it is pressed when Vanish Step is refused, aimed at the end of
+// a dash of 6 m in the first of the five directions whose end cell is free and whose straight path
+// is clear. It is always the base Lunge (an escape press is never an EX variant), so it costs no
+// energy, and with no landing it is not pressed at all (the dash hold keeps the walk from it).
+describe('Lunge away, the dash escape of Skerrow', () => {
+  const lunge = (d: number, options: Parameters<typeof sceneOf>[2] = {}) =>
+    sceneOf('skerrow', d, { ready: ['SPACE'], health: 0.2, ...options });
+
+  it('is pressed with Vanish Step cooling down, aimed 6 m straight away, with no aim error', () => {
+    expect(firstPress(lunge(4), 'hard', 1)).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+    expect(firstPress(lunge(4), 'easy', 7)).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+  });
+
+  it('is the base Lunge with energy for the EX variant: no SHIFT, so no energy spent', () => {
+    expect(firstPress(lunge(4, { energy: 50 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+  });
+
+  it('comes after Vanish Step: with both ready, R is pressed', () => {
+    expect(pressOf(lunge(4, { ready: ['R', 'SPACE'] }))).toBe('R');
+  });
+
+  it('is not pressed with its own cooldown running', () => {
+    expect(pressOf(lunge(4, { ready: [] }))).toBeNull();
+    expect(pressOf(lunge(4, { cooldown: { SPACE: 30 } }))).toBeNull();
+  });
+
+  it('is pressed on a retreat within 6 m, inclusive, and not at 6.05 m or at a healthy Skerrow', () => {
+    expect(pressOf(lunge(6))).toBe('SPACE');
+    expect(pressOf(lunge(6.05))).toBeNull();
+    // Healthy at 4 m she engages: Lunge is no escape there and its band is [5, 6].
+    expect(pressOf(lunge(4, { health: 1 }))).toBeNull();
+  });
+
+  it('takes the first free direction in the order: +45 before -45 behind a wall', () => {
+    const state = lunge(3, { arena: arenaWith(WALL), me: [0, 0] });
+    expect(firstPress(state)).toEqual({ label: 'SPACE', aimX: -424, aimY: -424 });
+  });
+
+  it('skips a direction whose path a low wall blocks, which a teleport would cross', () => {
+    // Arena 01, Skerrow at (6, 3) with the target 2 m south of her: straight away is (6, 9), across
+    // the low wall at (6, 5), and +45 and -45 degrees are blocked too; see Glide's pin above.
+    const state = lunge(2, { arena: arena01, me: [6, 3], enemy: [6, 1] });
+    const press = firstPress(state);
+    expect(press?.label).toBe('SPACE');
+    expect([press?.aimX, press?.aimY]).not.toEqual([600, 900]);
+  });
+
+  it('is not pressed when the landing is blocked: boxed in at the north-east corner', () => {
+    const corner = (options: Parameters<typeof sceneOf>[2] = {}) =>
+      lunge(0, { arena: arena01, me: [14.4, 9.4], enemy: [12.4, 7.4], ...options });
+    expect(pressOf(corner())).toBeNull();
+    // Neither as the EX variant: the hold still keeps every dash that has no landing off the walk.
+    expect(pressOf(corner({ energy: 50 }))).toBeNull();
+    // The walk goes on: the bot leaves along the path instead of standing.
+    expect(walks(corner())).toBe(true);
+  });
+
+  it('is not pressed while rooted, as every dash', () => {
+    const state = lunge(4);
+    (state.champions[0] as ChampionState).statuses.push({
+      type: 'root',
+      sourceId: 2,
+      slot: null,
+      remainingTicks: 600,
+    });
+    expect(pressOf(state)).toBeNull();
+  });
+
+  it('leaves the target: the sim starts the dash away from it and ends it 6 m off, clear', () => {
+    const state = lunge(4);
+    const me = state.champions[0] as ChampionState;
+    const target = state.champions[2] as ChampionState;
+    const bot = createBot(0, 'hard', 1);
+    let input: PlayerInput | undefined;
+    for (let i = 0; i < THINKS && input === undefined; i++) {
+      const next = bot.think(state);
+      if (next.buttons !== 0) input = copyInput(next);
+    }
+    expect(input && labelOf(input.buttons)).toBe('SPACE');
+    stepWith(state, input as PlayerInput);
+    const started = state.events.find((e) => e.type === 'dashStarted');
+    if (started?.type !== 'dashStarted') throw new Error('no dash started');
+    expect([started.dirX, started.dirY]).toEqual([-1, 0]);
+    for (let i = 0; i < 20; i++) step(state, []);
+    expect(me.x).toBeCloseTo(-12, 6);
+    expect(Math.hypot(me.x - target.x, me.y - target.y)).toBeCloseTo(10, 6);
+  });
+});
+
 // A dash on an escape think carries the champion toward the target it is leaving: a cornered
 // Skerrow with Vanish Step cooling down used to Lunge into the Hargrim she was fleeing. On an
 // escape think no slot whose ability starts with a dash is pressed, base or EX, for every kit.
 describe('the dash hold on an escape think', () => {
-  it('does not press Lunge at a target 5.5 m away while Skerrow retreats with Vanish Step cooling down', () => {
+  it('does not press Lunge toward a target 5.5 m away: the hold leaves it to the escape choice, which aims it away', () => {
+    // Skerrow's Lunge is an escape slot (Lunge away, below): the hold never meets it, and the
+    // press is the escape choice's, aimed 6 m straight away from the target and never toward it.
     const state = sceneOf('skerrow', 5.5, { ready: ['SPACE'], health: 0.2 });
-    expect(pressOf(state)).toBeNull();
-  });
-
-  it('does not press the EX Lunge at a target 4 m away with 50 energy on a retreat', () => {
-    const state = sceneOf('skerrow', 4, { ready: ['SPACE'], health: 0.2, energy: 50 });
-    expect(pressOf(state)).toBeNull();
+    expect(firstPress(state)).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
   });
 
   it('does not press Rush at a target 4.5 m away while Hargrim retreats with Iron Hide cooling down', () => {
@@ -347,12 +435,12 @@ describe('the dash hold on an escape think', () => {
 
   it('reads the base ability when it would be cast: a base dash is held with an EX arc, and the arc is not', () => {
     const kits = jsonKits();
-    const skerrow = kits.find((k) => k.id === 'skerrow') as KitDef;
-    skerrow.slots.SPACE.ex = structuredClone(skerrow.slots.E.ex) as AbilitySpec;
-    // No energy: the base Lunge would be pressed at 5.5 m, and is held.
-    expect(pressOf(sceneOf('skerrow', 5.5, { kits, ready: ['SPACE'], health: 0.2 }))).toBeNull();
+    const hargrim = kits.find((k) => k.id === 'hargrim') as KitDef;
+    hargrim.slots.SPACE.ex = structuredClone(hargrim.slots.M1) as AbilitySpec;
+    // No energy: the base Rush would be pressed at 4.5 m, and is held.
+    expect(pressOf(sceneOf('hargrim', 4.5, { kits, ready: ['SPACE'], health: 0.2 }))).toBeNull();
     // 50 energy at 1.5 m: the EX variant is an arc, no dash, and it is pressed.
-    const arc = sceneOf('skerrow', 1.5, { kits, ready: ['SPACE'], health: 0.2, energy: 50 });
+    const arc = sceneOf('hargrim', 1.5, { kits, ready: ['SPACE'], health: 0.2, energy: 50 });
     expect(pressOf(arc)).toBe('SPACE+SHIFT');
   });
 
