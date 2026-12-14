@@ -601,7 +601,7 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
         const { buildGlyphSvg } = (await import(url)) as typeof import('../packages/client/src/glyph-svg');
         const hud = document.getElementById('hud');
         if (!hud) throw new Error('no #hud');
-        const before = document.querySelectorAll('svg').length;
+        const before = document.querySelectorAll('#hud svg').length;
         const container = document.createElement('div');
         hud.appendChild(container);
         const rows: {
@@ -641,7 +641,7 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
           text: getComputedStyle(hud).color,
           built,
           before,
-          left: document.querySelectorAll('svg').length,
+          left: document.querySelectorAll('#hud svg').length,
           rows,
         };
       },
@@ -663,10 +663,11 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
         expect(element.fill, `${row.label} <${element.tag}> fill`).toBe(element.solid ? read.text : 'none');
       }
     }
-    // The container is gone: only the HUD's own seven glyphs stay.
+    // The container is gone: only the HUD's own seven glyphs stay. The count is of `#hud`, since the kit panel
+    // of the Escape menu holds glyphs of its own in the page (kit-panel.ts).
     expect(read.before).toBe(SLOT_NAMES.length);
     expect(read.left).toBe(read.before);
-    expect(await page.locator('svg').count()).toBe(read.before);
+    expect(await page.locator('#hud svg').count()).toBe(read.before);
   } finally {
     expect(problems).toEqual([]);
   }
