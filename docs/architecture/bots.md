@@ -916,8 +916,8 @@ Openers: a slot with an opener rule is pressed on a condition narrower than its 
   of its champion id) has a cooldown of at most 1, and the target is neither
   stunned nor silenced. The target's rule decides, so a Quillon counts Skip and
   Hush Ward, a Hargrim Iron Hide, a Lumeth Lantern Burst or Glide, a Skerrow
-  Vanish Step or Lunge away, and a champion with no rule (any champion without a kit, a kitless Lumeth included)
-  never has one: Skerrow goes on to M2 there. It
+  Vanish Step or Lunge away, and a champion with no rule (any champion without a
+  kit, a kitless Lumeth included) never has one: Skerrow goes on to M2 there. It
   restricts the press the way Chain Hook's motion test restricts E, and it is
   worked out once per think into a cue, only for a champion that has such an
   opener. The point is the silence: Quiet Dart is what stops Skip and Hush Ward
@@ -977,8 +977,8 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   The field is a Float64Array of the kit cache, -1 for the common trigger.
 - On an escape think the escape slots count the trigger, with no band and no shot test, and
   `chooseEscape` (escape.ts) tries the slots of the rule in order before the usual order: Hargrim
-  R; Quillon SPACE, then R; Skerrow R, then SPACE (Vanish Step, then Lunge away); Lumeth E, then SPACE; Ondrel SPACE, then R; Brimwick
-  SPACE, then R; Durnhal SPACE, then R; Wrenna SPACE, then R (Tumble, then Fade Step: the order
+  R; Quillon SPACE, then R; Skerrow R, then SPACE (Vanish Step, then Lunge away); Lumeth E, then
+  SPACE; Ondrel SPACE, then R; Brimwick SPACE, then R; Durnhal SPACE, then R; Wrenna SPACE, then R (Tumble, then Fade Step: the order
   keeps Fade Step's cut of 120 ticks a stack for a Tumble that is on cooldown, and it spends all
   her stacks); Ysmeer SPACE, then R (Drift, then Eclipse: a dash with a landing, then a push and a
   shield; Eclipse also has a 2.5 m band, so the walk presses it too). "SPACE, then R" is a priority
@@ -1036,8 +1036,8 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   toward it. It has no condition of its own, neither a cooldown nor a distance: the trigger
   (a retreat, health below 30 percent, with the target within 6 m) and the cast gates decide, as
   they do for Glide. It is pressed when Vanish Step is refused (on cooldown or with no landing),
-  and the cost is her opener: a Lunge spent on leaving is on its 360 tick cooldown, so the wait and the dash
-  opener come back 6 s later. It is always the base Lunge (an escape press is never an EX
+  and the cost is her opener: a Lunge spent on leaving is on its 360 tick cooldown, so the wait
+  and the dash opener come back 6 s later. It is always the base Lunge (an escape press is never an EX
   variant, as for every escape slot), so with 25 or more energy she still presses it with no
   SHIFT: the EX Lunge (8 m and an arc at the end) stays held on an escape think by the dash hold,
   and an EX Lunge away is not built. Boxed in (no direction passes), it is skipped and the walk
@@ -2403,7 +2403,9 @@ pins the escape order. The press oracle has the row (`skerrow:SPACE`, a dash of 
 with Vanish Step before it). The cells with Skerrow in `ondrel.test.ts` and
 `durnhal.test.ts` leave the dash-escape count (6 cells where there were 8), and the
 Durnhal against Skerrow cell on arena02 is measured again (2674 ticks, a longest
-round of 857).
+round of 857). Mutations that turn each red: Lunge before Vanish Step, the path of a dash
+read as a line of sight, the escape press an EX variant with the energy for it, the
+landing not required, Lunge no escape, and the root ignored.
 
 The rules of #106 (the trigger field, Binding Sigil and Glide):
 `escapes.test.ts` pins Lumeth's trigger (E at 3 m and not at 3.05 m on a kite
