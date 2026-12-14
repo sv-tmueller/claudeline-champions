@@ -390,18 +390,25 @@ and it does not dodge areas.
 
 ### The energy orb
 
-`packages/bots/src/orb.ts` and the contest in `bot.ts` (#225). Spec section 6 of
-roster v3: a bot contests the orb when it is up, no enemy is in its threat
+`packages/bots/src/orb.ts` and the contest in `bot.ts` (#225, the walk from the warning #437).
+Spec section 6 of roster v3: a bot contests the orb when it is up, no enemy is in its threat
 range and it is closer to it than any enemy; otherwise it ignores it. The rule
 is generic: no profile or kit field has an orb entry. It needs the match flow
 with `energyOrb`; in free play, and in a match without the orb, `state.match.orb`
 is missing and the bot plays as it always did. The readings, the lead's calls
 for #225 (batch #223 decision 12), with a dated amendment line under the spec:
 
-- **Up** means collectible: the phase is `round`, `match.orb` is there and not
-  taken, and `phaseTicks` is 1200 or more (`ORB_COLLECTIBLE_TICKS`), the tick the
-  sim's next step lets a champion take it. The warning at 1020 is no reason to
-  walk: there is no pre-positioning.
+- **Up** means warned or collectible (#437): the phase is `round`, `match.orb` is there and not
+  taken, and `phaseTicks` is 1020 or more (`ORB_WARNING_TICKS`, the tick of the sim's `orbSpawn`).
+  The sim lets a champion take the orb from 1200 (`ORB_COLLECTIBLE_TICKS`), and the bot never
+  reads that tick: it walks from the warning, so a bot that the rule sends is on the orb when the
+  sim's step at 1200 can take it, and not 180 ticks behind it. Until #437 "up" meant 1200 or more
+  and the warning was no reason to walk. The rule itself is not changed by this: the threat test, the
+  nearer test and the remembered enemy of #409 are evaluated on every think from tick 1020 exactly
+  as they were from 1200. An enemy that threatens the bot during the walk ends it as it ends the
+  walk at 1200: the contest flag is the same decision, and the bot does what it does with no orb
+  (and walks again when the enemy leaves its reach, if it is still nearer). The function is still
+  `orbUpInto`; no second "warned" test exists.
 - **Threat range** is the bot's own reach: an enemy counts when it is alive,
   within the profile's `rangeMax` (inclusive) of the bot and in a clear shot of
   0.5 m, which is `enemyInReach`, the test the finisher uses (the deadlock rule
@@ -417,7 +424,10 @@ for #225 (batch #223 decision 12), with a dated amendment line under the spec:
   would stop nearly every contest on these arenas.
 - **Closer than any enemy** is strict, by centre distance to the orb point
   (compared squared): the bot's is less than that of every alive enemy. A mirror
-  tie is not closer. Allies and the dead do not count.
+  tie is not closer. Allies and the dead do not count: there is no closer-ally test (the issue of
+  #437 spoke of one; the rule of #225 has none and the pre-walk adds none), so both allies of a team
+  may walk to the orb, as they did from 1200, and whoever stands on it when the sim's step at 1200
+  runs takes it (a draw among those that do, in the sim).
 
 Mechanics. `decide()` sets a flag `orb` in the decision on every path (the
 idle path of a match with no enemy alive included), and the flag goes through
@@ -459,6 +469,36 @@ test with it, so the contest starts and stops as the distance crosses
 `rangeMax`; this is reading A at work (an enemy in reach ends the contest) and
 not a bug, and no hysteresis is built (see Not built yet).
 
+Measured for the walk from the warning (#437), a scratch script not committed (`pkg437-measure.mjs`): the
+harness's matches with the orb on (normal bots, the harness's match and bot seeds, 3 rounds to win, the
+orb of `data/orbs.json`), the 8 pairings of kit i against kit i+1 of the nine harness kits with the first
+fill, both modes, the three arenas, seeds 1 to 6: 288 matches on main (b827398) and on this change. An orb
+round is a round that reaches tick 1200. "Took it within 60 ticks of 1200" means the step that takes it ends
+at phase tick 1260 or earlier; "on it at 1200" means a champion's circle touches the orb at phase tick 1200.
+
+| Per orb round                                       | main       | #437       |
+| --------------------------------------------------- | ---------- | ---------- |
+| Orb rounds                                          | 349        | 388        |
+| Taken by a champion                                 | 253 (72.5%)| 329 (84.8%)|
+| Taken within 60 ticks of 1200                       | 70 (20.1%) | 287 (74.0%)|
+| Taken on the first step that can (phase tick 1201)  | 27 (7.7%)  | 247 (63.7%)|
+| Take delay after 1200, median (p75, p90)            | 104 (175, 247) | 1 (1, 111) |
+| A champion on the orb at 1200                       | 29 (8.3%)  | 249 (64.2%)|
+| A team on the orb by 1200, none / one / both        | 266 / 81 / 2 | 115 / 270 / 3 |
+| First touch from the warning, per team that touches, median tick | 1290 | 1121 |
+| Taker team A / B                                    | 133 / 120  | 168 / 161  |
+| The team that touches it first from the warning took it | 243 of 253 | 325 of 329 |
+
+By arena, taken within 60 ticks: arena01 29 of 117 against 91 of 128, arena02 17 of 127 against 102 of 133,
+arena03 24 of 105 against 94 of 127. The pre-walk is what moves the taker: a bot that is nearer than every
+enemy and has none in its reach is on the orb at 1200 and takes it on the first step, where before it started
+to walk then and the orb stayed up a median 104 ticks. The count of orb rounds differs because the matches
+differ once the bots move earlier; it is not a rate of the rule. The committed balance block
+(`docs/design/balance.md`) predates this change: it was played with bots that walk at 1200, and the balance
+batch after #432 regenerates it. Orb-off matches are unchanged: the per-step checksum digest of PR #417's
+script over 96 matches with no `energyOrb` (both modes, 8 pairings, three arenas, seeds 1 and 2) is the same
+on main and here.
+
 The committed matches (`orb-match.test.ts`) are the Lumeth mirror of the six
 kits (a Lumeth and a Hargrim against a Lumeth and a Hargrim), played to matchEnd
 with the orb of `data/orbs.json`: the pairing whose rounds are long enough for
@@ -470,7 +510,10 @@ the Lumeth mirror in place.
 | Arena   | Ended | Longest ordinary round | Orb rounds | Taken | Taker team | Worst stall |
 | ------- | ----- | ---------------------- | ---------- | ----- | ---------- | ----------- |
 | arena01 | 11085 | 3658                   | 4          | 3     | A 1, B 2   | 15          |
-| arena02 | 9611  | 2609                   | 4          | 4     | A 3, B 1   | 15          |
+| arena02 | 10029 | 3596                   | 3          | 3     | A 1, B 2   | 21          |
+
+The arena02 cell was re-recorded by #437 (it read 9611, 2609, 4 rounds, 4 taken, A 3 and B 1, stall 15 before
+the walk from the warning); the arena01 cell reads what it read.
 
 The mirror of the product's match (Hargrim and Quillon a side) is not that pair: its
 rounds end before tick 1200 but for one of its 6, so it has 0 and 1 orb rounds on the two arenas. A cell
@@ -1127,7 +1170,10 @@ stays outside it:
   every decision record (the ring entries, `decided`, `acted` and `lastActed`),
   the orb point is a `Vec2` made in `createBot` that starts as doubles, and
   `orbUpInto` and `nearerThanEnemies` take objects, keep every double in a local
-  and pass none to a call.
+  and pass none to a call. Since #437 the walk starts at the warning with the same functions and no
+  new field; the 'orb contest' scene of allocation.test.ts runs at tick 1100 (warned, not yet
+  collectible) and 'orb ignored' at 1200, so both ticks of the one test are in the heap check and
+  no scene was added.
   The sight record (#397) is the same kind: `think(state, sight)` reads the caller's `TeamSight`
   and never copies or writes it. The test at each reader is `seesChampion` or `seesProjectile`
   of view.ts, which take the record and an object (or an integer index) and return a boolean, so
@@ -2193,12 +2239,12 @@ match replays exactly from its input stream.
   Skerrow (the dash of 8 m with its arc): the dash hold leaves both unpressed on an
   escape think. Glide, Reed Step, Bulwark Charge and Skerrow's base Lunge away are
   built, see Openers and escapes.
-- More of the orb than the contest of #225 (see The energy orb): no
-  pre-positioning at the warning (tick 1020; a bot walks only once the orb is
-  collectible), no per-champion or per-profile orb rule (the rule is generic), no
+- More of the orb than the contest of #225 and its walk from the warning (#437; see The energy
+  orb): no per-champion or per-profile orb rule (the rule is generic), no
   hysteresis on the threat test (a ranged bot that kites across its reach flips the
-  contest on and off, measured there), and no path length for "closer" (the centre
-  distance to the orb point decides, not the distance a bot would walk around a pillar).
+  contest on and off, measured there), no path length for "closer" (the centre
+  distance to the orb point decides, not the distance a bot would walk around a pillar), and no
+  ally test (both allies of a team may walk to the orb; the one that is on it at 1200 takes it).
 
 ## Testing
 
@@ -3709,31 +3755,37 @@ test replays the final state of the #58 run (health 3, 27, 26 and 13 of 160, 120
 that is behind are 1 m from their spawns within their reaction delay and a second, and a
 death follows within 3600 ticks.
 
-The rules of #225 (the energy orb), pinned on frozen scenes with the orb on
-(`orb.test.ts`, `sceneOf` with its `orb` option: the match flow, `energyOrb`,
+The rules of #225 (the energy orb) and their walk from the warning (#437), pinned on frozen scenes
+with the orb on (`orb.test.ts`, `sceneOf` with its `orb` option: the match flow, `energyOrb`,
 the round phase at `phaseTicks` 1200 unless given) and in one seeded match
 (`orb-match.test.ts`). A contest is observed against a twin: the same state but
 for `orb.taken = true`, thought on by a bot of the same seed; it is the first
 think on which the two streams differ. The scenes: the contest comes exactly
-`delay` thinks (30, 15 and 6 by tier) after the orb becomes collectible (settled
-at 1199, then 1200), differs in `moveX` and `moveY` alone, and a stepped clone
-with the enemy idle emits `orbTaken` for the bot; the threat at exactly `rangeMax`
-(no contest) and 0.05 m beyond it (contest), and an enemy within `rangeMax`
-behind arena 1's rect that has no clear shot (contest, and in the open none);
-closer (an enemy 0.05 m nearer and a mirror tie: no contest; 0.05 m farther: contest; a
-second enemy that is not the target and is nearer: none; a dead enemy or an
-ally nearer: contest); up (1199 none, 1200 and 1201 and 4000 contest, 1020 none,
-taken, the warmup, the round end and the match end with `phaseTicks` 5000 none,
-free play and a match with no orb as with the orb off); the act-time check (the
+`delay` thinks (30, 15 and 6 by tier) after the warning (settled at 1019, then 1020),
+differs in `moveX` and `moveY` alone, and from the warning on the moves are those of
+tick 1200 (the same rows at 1100 and at 1200, east along y 2.5 from 3 m west of the orb); a
+stepped clone with the enemy idle emits `orbTaken` for the bot, on the first step that can
+(phase tick 1201) when it starts at tick 1020 3 m away, and later when it starts at 1200; up (0, 500 and 1019
+none; 1020, 1021, 1100, 1199, 1200, 1201 and 4000 contest; taken, the warmup, the round end and
+the match end with `phaseTicks` 5000 none; free play and a match with no orb as with the orb off);
+the threat at exactly `rangeMax` (no contest) and 0.05 m beyond it (contest), and an enemy within
+`rangeMax` behind arena 1's rect that has no clear shot (contest, and in the open none); closer
+(an enemy 0.05 m nearer and a mirror tie: no contest; 0.05 m farther: contest; a second enemy that
+is not the target and is nearer: none; a dead enemy or an ally nearer: contest); the same threat,
+nearer, second-enemy, ally, phase, taken, free-play and no-orb scenes again at tick 1100; a remembered
+enemy under fog at tick 1100 (one it remembers nearer the orb: the bot searches for its place instead of walking to
+the orb; one it remembers far from it: it walks to the orb); the act-time check (the
 orb taken inside the delay is never walked to); only the move (a retreating
 Hargrim nearer the orb walks to it and still presses Iron Hide on the same thinks
-as its twin); and a bot with no kit and no profile entry contests. Each is red under
-its mutation, applied alone: the contest never set; the flag decided at act time;
-an extra generator draw on a contest; the threshold at 1020; the threshold at 1201;
-taken ignored; the phase ignored; the reach comparison made strict; the reach test
-dropped; the clear shot dropped; `<=` for `<`; only the target compared; the dead
-counted; allies counted; the act-time check dropped; the intent replaced on a
-contest; a kit required for the contest.
+as its twin); and a bot with no kit and no profile entry contests. The scenes of #437 were
+committed red first and are each red under their mutation, applied alone to a copy of the branch
+(8): the threshold back to 1200 (11 tests), one tick late at 1021 (4), the threat test dropped
+from the contest (3), the nearer test dropped (6), no memory handed to `nearerThanEnemies` (1),
+the act-time `orbUpInto` check dropped (1), the phase test dropped (2) and the taken test dropped
+(20). The mutations of #225 that the old scenes covered still hold as listed there: the contest
+never set; the flag decided at act time; an extra generator draw on a contest; the reach comparison
+made strict; the clear shot dropped; `<=` for `<`; only the target compared; the dead counted;
+allies counted; the intent replaced on a contest; a kit required for the contest.
 
 The heap check has the scenes `orb contest` and `orb ignored` (see Allocation),
 0 B per think on Node 22 and under Maglev on Node 26.7.0. A six-double object kept
@@ -3745,10 +3797,10 @@ B, red on Node 26.7.0 in Maglev alone (3 of 3 runs).
 `orb-match.test.ts` plays a Lumeth and a Hargrim against a Lumeth and a Hargrim on
 both arenas with the orb on (seeds 101 to 104, match seed 7, normal, 3 rounds to
 win, to matchEnd, `SIX_SET`): the press oracle on every press, `think` leaves the
-checksum alone, no blocked escape, no stall over 120 ticks (15 and 15), inside the
+checksum alone, no blocked escape, no stall over 120 ticks (15 and 21), inside the
 budget, and the bots take the orb in more than half of the rounds in which it is
-collectible (the tally is `Played.orb` of `press-oracle.ts`: 3 of 4 and 4 of 4
-since #222, 5 of 5 and 3 of 4 before). With the contest switched off the two
+collectible (the tally is `Played.orb` of `press-oracle.ts`: 3 of 4 on arena01 and 3 of 3 on
+arena02 since the walk from the warning of #437, 3 of 4 and 4 of 4 since #222, 5 of 5 and 3 of 4 before). With the contest switched off the two
 cells are red. The pair was the Quillon v Lumeth mirror of #225 until #187
 capped the one-hit area lead (see "The energy orb").
 

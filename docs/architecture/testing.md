@@ -837,23 +837,24 @@ the follow update on a zoomed camera.
   to 75 ms, so the body takes about 17 s and the page load and the screenshot
   make it about 22 s. The timeout is more than twice that, as the rule asks.
 - `orb.spec.ts`: the energy orb in the browser (`orb.png`, at 1280x720), on
-  `?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&timescale=10`
-  with a paused clock in frames of 16 ms (about 10 ticks each) and a read after
-  every frame at 320x180. The easy bots leave the human alive, where the normal
-  ones kill it before the orb. The first test reads `data-orb` hidden through
-  the warmup, then `warning`, then `up`, then `hidden`, in that order, with no
-  orb-coloured pixel (`#2f4bff`, tolerance 24) in a 1280x720 picture before the
-  warning and more than 100 in `orb.png`, taken while the orb is up (379 in the
-  last run, the sphere and its ring); the idle human takes nothing and the bots
-  contest the orb since #225, so a bot takes it a few dozen ticks after it is up (up at tick
-  1392 and taken at tick 1468 in the last run) and the line names the taker; a round that
-  ended first would leave it hidden with no line, which the test also accepts.
-  The second walks the human right (KeyD) from the warning to a touch of the
-  orb at (0, 2.5) and waits for the pickup: a feed line `data-kind="orb"` that
-  names a champion (any taker; Hargrim in the last run) with an ally or enemy
-  `data-team`, and an orb part "Energy orb". No tick is pinned. The units behind
-  it are the client's orb tests above and the server's loopback orb spec. It is
-  not in the heap probe: the probe's windows fall before the warning.
+  `?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&fog=off` with a paused clock in frames of
+  16 ms and a read after every frame at 320x180. The easy bots leave the human alive, where the normal
+  ones kill it before the orb. The bots walk to the orb from the warning (tick 1020, #437), so a bot
+  stands on it at tick 1200 and takes it on the first step that can: the orb is up for the one state
+  that reads 1200. The first test therefore runs at `timescale=1` (a frame is a tick, so a read sees
+  that state; the second test keeps `timescale=10`). It reads `data-orb` hidden through the warmup,
+  then `warning`, then `up`, then `hidden`, in that order, with no orb-coloured pixel (`#2f4bff`,
+  tolerance 24) in a 1280x720 picture before the warning and more than 100 in `orb.png`, taken in the
+  state that reads `up` with no frame after it (212 in the last run, the sphere and its ring): the
+  viewport is set to 1280x720 30 ticks before the orb, because a resize clears the canvas until the
+  next frame. The idle human takes nothing, a bot takes the orb on the next step (up at tick 1380 and
+  hidden at 1381 in the last run) and the line names the taker; a round that ended first would leave it
+  hidden with no line, which the test also accepts. The second leaves the human at its spawn and waits
+  for the pickup: a feed line `data-kind="orb"` that names a champion (any taker; an enemy Quillon in
+  the last run) with an ally or enemy `data-team`, and an orb part "Energy orb". It used to walk the
+  human to the orb; since the pre-walk the bots meet it there and the round ended before the pickup
+  (tick 1324). No tick is pinned. The units behind it are the client's orb tests above and the
+  server's loopback orb spec. It is not in the heap probe: the probe's windows fall before the warning.
 - `lingering.spec.ts`: the first lingering area a match draws
   (`lingering.png`, at 1280x720), on `?champion=ondrel&difficulty=normal&arena=arena01&teamsize=2`
   with a paused clock and tick budgets, like `hud.spec.ts`. After the warmup,
@@ -1271,11 +1272,11 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with real changes. The clock is paused before the page loads and never runs a
   frame, so the first read is tick 0 and every tick is the hook's. The warm-up
   is plain windows with no profiler from tick 0 to the first round that begins
-  after tick 2100 (round 3, begun by tick 3149 on the bots of #225 on every run
-  so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
+  after tick 2100 (round 3, begun by tick 3869 on the bots of #437, which walk to the orb from its
+  warning, and by tick 3149 on those of #225, on every run so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
   8969, on the bots of #213, and round 3, begun by tick 4289, on the bots of #137),
-  then 11 plain windows of the round (the lead, 330 ticks), then the next 5 windows
-  are measured, ticks 3479 to 3629. The figures
+  then 12 plain windows of the round (the lead, 360 ticks; 11 on the bots of #225), then the next 5 windows
+  are measured, ticks 4229 to 4379 (3479 to 3629 on the bots of #225). The figures
   that follow are those of round 3 on the bots of #137 (the warm-up and the
   lead of 2 windows, ticks 4349 to 4499), kept as the derivation of the lead; the
   #213 paragraph below says what moved them. The
@@ -1371,6 +1372,18 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with `--repeat-each=3` (2.2 min locally with other jobs running), and the
   variants above in a scratch copy of the tree; the match-end rows moved with
   the rest of the cascade (see match-end.spec.ts above).
+- The live scene on the bots of #437 (the bots walk to the energy orb from its warning at tick 1020).
+  The match moves from the first orb round on: round 3 begins by tick 3869 (3149 before) and the lead
+  11 left every measured read without a champion staggered by a hit (the assertion "a champion staggered
+  by a hit in some measured read" failed in 2 runs of 2, once under a full `npm run check` and once alone
+  with `--workers=1`). A scan of 40 plain windows of round 3 (not committed: the lead loop with a log of
+  each read) read the first projectile live by window 2, the first death at tick 4439 (window 18, bar 2
+  of the four) and a champion in `+Hit` at tick 4379 only (window 16). The lead is 12: the five windows
+  are 12 to 16 of round 3, ticks 4229 to 4379, 60 ticks before the first death (the floor). Limits and
+  warm-up (2100) do not move. `--repeat-each=3`, local, Node 24: 3 of 3 passed, counted-code medians
+  of 528 and 600 B in the two attempts read (limit 780), bots medians of 3440 and 3248 B (limit 18 000),
+  the projectile, hit, cast, preview and stagger assertions held in all three. The windows are before the
+  warning, so the figures moved with the match and not with the orb code.
 - The live scene on the bots of #225 (the bots contest the energy orb, which is on
   in this match since #224). The match now ends at tick 4619 in the page, so the
   warm-up to tick 8000 of the bots of #213 finds no round and fails the spec ("the
@@ -1383,7 +1396,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   the median of the bots' bytes over each run of five: leads 0 to 9 read 57 628, 38 356,
   36 668, 33 120, 21 552, 33 120, 33 120, 24 696, 20 768 and 20 768 B (the plans of
   the chase, `splitPath` 12 to 35 KB a window, over the limit of 18 000 B; the orb is
-  not up before tick 1200, so no walk to it runs in them), lead 10 reads 8724, lead 11
+  not warned before tick 1020, so no walk to it runs in them), lead 10 reads 8724, lead 11
   6928 and lead 12 2320 B, and the
   first death of the round is read at tick 3719, so lead 12 would leave the floor of
   60 ticks and lead 11 leaves 90. The five windows are 11 to 15 of round 3, ticks 3479
