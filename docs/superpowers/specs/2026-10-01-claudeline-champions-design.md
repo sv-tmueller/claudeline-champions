@@ -278,6 +278,22 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
 - HUD: an HTML and CSS overlay. Health and energy bars, cooldown icons per
   slot, round score, round timer, ring warning, kill feed. A debug overlay
   draws collision circles, obstacles, projectiles and line of sight.
+  Amended 2026-12-14 by [#410](https://github.com/sv-tmueller/claudeline-champions/issues/410)
+  (fog of war F3, [the fog of war design](2026-12-07-fog-of-war-design.md), sections 5, 8 and
+  10; batch [#407](https://github.com/sv-tmueller/claudeline-champions/issues/407)): in a local
+  match the client draws only what the human's team sees. In the `round` phase, an enemy
+  champion that no living champion of the local team has a line of sight to is not drawn, with
+  its world bar, its counter pips and its hit flash; an enemy projectile or area is not drawn
+  while its centre is unseen (an area is also drawn when a living teammate is in reach of it);
+  an impact ring or a hit flash at an unseen place does not start; and a hit that the team is
+  not told of makes no sound. The team's sight is the sim's `teamSight`, computed each tick in
+  `stepSim` into one record, so it is independent of the camera, and while the local champion
+  is dead it is her living allies'. A view is cut at once, with no fade. The kill feed, the
+  scoreboard, the ring, the orb and every death, round and orb sound are public and unchanged.
+  The debug overlay's champion circles follow the drawn champions, so the F3 key shows nothing
+  the fog hides. The address parameter `fog=off`, in a dev build only, draws everything. The
+  bots of the local game keep full vision until F9; the unseen-floor darkening and the
+  last-seen marker are F4.
 - Platform interface (Steam readiness): `Platform { identity(), loadSettings(),
   saveSettings(), unlockAchievement(id), openUrl(url) }`. `BrowserPlatform` is
   the only implementation until milestone 8. Game code only talks to the
@@ -313,6 +329,13 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   Bots run inside the same process as the sim (browser locally, server online).
   They read the full state; fairness comes from difficulty tiers, not hidden
   information.
+  Amended 2026-12-14 by [#409](https://github.com/sv-tmueller/claudeline-champions/issues/409)
+  (fog of war F5a and F5b, [the fog-of-war design](2026-12-07-fog-of-war-design.md), section 7,
+  option 4C): `think(state, sight?)` takes an optional sight record, the `TeamSight` of the
+  sim for the bot's own team. With no record, or one whose `fog` is off, a bot reads the full state
+  as above. With a record it reads an enemy champion, projectile or area only when the record
+  marks it, plus a private memory of 5 s of each enemy's last seen position and velocity,
+  from which it searches for an enemy it no longer sees (bots.md, Fog of war).
 - Navigation: A-star over a coarse grid (0.5 m cells) baked from the arena
   definition, plus local steering to avoid champions and projectiles.
 - Decisions: utility scoring over candidate intents: engage, kite, dodge a

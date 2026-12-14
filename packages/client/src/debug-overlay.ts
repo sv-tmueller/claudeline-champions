@@ -83,13 +83,21 @@ export function buildDebugOverlay(arena: ArenaDef, championCount: number): Debug
  * Moves each champion circle to its (interpolated) pose. Allocates nothing: the
  * group comes from the build, not from a lookup by name, and the fields of each
  * position are written, since `position.set(x, 0, z)` passes raw doubles (issue #89).
+ *
+ * `marks` is the fog's record of the champions (`Fog.championMarks`). The F3 key ships in production
+ * builds, so a circle is shown only while its champion's view is drawn, an ally or a seen enemy, and
+ * its visibility is written only when that changes (fog of war design, section 10). The outlines of the
+ * arena and its obstacles are public and stay. Without marks, the fog is off and every circle shows.
  */
-export function updateChampionCircles(overlay: DebugOverlay, poses: readonly Pose[]): void {
+export function updateChampionCircles(overlay: DebugOverlay, poses: readonly Pose[], marks?: Uint8Array): void {
   const circles = overlay.circles.children;
   for (let i = 0; i < poses.length; i++) {
     const pose = poses[i];
     const circle = circles[i];
     if (!pose || !circle) continue;
+    const drawn = marks === undefined || marks[i] === 1;
+    if (circle.visible !== drawn) circle.visible = drawn;
+    if (!drawn) continue;
     // Same mapping as simToThree, written in place.
     const position = circle.position;
     position.x = pose.x;

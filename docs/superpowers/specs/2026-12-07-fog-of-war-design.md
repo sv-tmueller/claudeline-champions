@@ -59,7 +59,7 @@ Non-goals:
 | 6 | The arenas | Ship the three as they are | Melee kits feel it only on the approach (section 9) |
 | 7 | Match rules | Fog only in the `round` phase; the ring is public and reveals nothing; a dead player sees through the living allies | A dead champion adds no sight |
 
-The package map for these choices is section 12: nine packages, each S or M.
+The package map for these choices is section 12: ten packages, each S or M (F5 is split into F5a and F5b).
 
 ## 3. What the code does today
 
@@ -174,7 +174,9 @@ because its target is an ally, with its point zeroed:
 the arc's direction, radius and half-angle stay, so the team learns that the
 enemy swung from within the kit's reach of its ally, which the `damage` already
 says, and not where the enemy stood. `state.nextEntityId` counts the projectiles and
-casts of both teams (enemy activity as a number). A seen enemy's whole record,
+casts of both teams (enemy activity as a number). `state.rng` is sent as it is; it is
+drawn only at a tied orb pickup (`orb.ts`), so a client can predict the next
+tie-break between champions that touch the orb at once. A seen enemy's whole record,
 cooldowns and energy included, is sent (decision 3 weighs stripping it). An
 ally's bolt that hits an unseen enemy delivers a `projectileHit` (its owner is an
 ally), and the `projectileExpired` with the reason `hit` repeats the point: the
@@ -369,9 +371,19 @@ enemy bots would play a different game from the human's, and the team of the
 human would carry bot allies that walk to an enemy nobody has seen. If the owner
 wants the fog on screen first, 4A is the interim: the sim function, the client
 and the server land without touching the bots or the report, and 4C follows as
-its own packages (F5, F6 and F9 of section 12, with the bot rows of F7), so the
+its own packages (F5a, F5b, F6 and F9 of section 12, with the bot rows of F7), so the
 choice is also a choice of order. Until F9 lands the bots of the local game keep
-full vision, whichever of F5 and F6 are in.
+full vision, whichever of F5a, F5b and F6 are in.
+
+Built as 4C by F5a (#397: `think(state, sight?)` and the sight-gated reads) and F5b (#409: the
+memory and the search), `docs/architecture/bots.md`, Fog of war. Three readings the table leaves
+open, written here so that no reader has to infer them: the memory starts a round, and a bot's first think
+under fog, with each enemy at its spawn point (the arena's, public; measured on the first pairing of the harness, on arena02 and arena03 no enemy
+is in sight at the start of a round in either mode, and a bot that remembered nothing would stand
+there until an enemy came into sight); the search goes to the last seen place moved along the last seen velocity for
+at most 30 ticks, kept inside the arena, and the last seen place itself when that one is inside an obstacle (the velocity is stored for it); and a bot at the place stands
+until the memory has run out, 300 ticks after the sighting: it does not drop a place it can see is
+empty.
 
 ## 8. Decision 5: how it is drawn, and its cost with a following camera
 
@@ -602,7 +614,7 @@ Other documents the build packages amend, so none goes stale:
 
 Sizes follow the planning scale (S, M, L). Each package is one pull request and
 every row is S or M. The rows are for the recommended options: 1A with the centre
-test, the events of decision 2, 3B with a whole seen enemy, 4C (F5, F6, F9 and the bot
+test, the events of decision 2, 3B with a whole seen enemy, 4C (F5a, F5b, F6, F9 and the bot
 rows of F7), 5B, the arenas as
 they are, and the rules of decision 7. The packages are filed after the owner has
 merged this design, as the non-goals say.
@@ -613,17 +625,18 @@ merged this design, as the non-goals say.
 | F2 | `sim`: `redactFor` for the state and the three classes of events, including the zeroed point of a `meleeArc` whose owner is an unseen enemy, `hidden`, tests including a fuzz that no hidden champion's position, health or energy survives and a test that no `meleeArc` of an unseen owner carries its point, and the check that `step` and every committed checksum are unchanged | M | F1 |
 | F3 | `client`, local path: the per-tick sight in `stepSim`, hidden enemy views, bars, projectiles, areas, impact rings and flashes, the sound gating, the debug overlay rule of decision 7, the `fog=off` address parameter and the hooks the e2e needs, the probe's `COMBAT_CODE` entry, `e2e/fog.spec.ts` with `fog.png` and its fog-on probe scene (section 8), `client.md`, `rules.md` sections 7 and 8, spec section 5 amendment, the screenshot list of `CLAUDE.md` | M | F1, F2 (#336 for the dead view is on main) |
 | F4 | `client`: the ghost marker of decision 2, and the unseen-floor overlay (the 60 by 40 texture, 20 Hz), their coverage in the fog-on probe scene and a screenshot per arena | M | F3 |
-| F5 | `bots`: `think(state, sight?)`, the memory of 5 s and the search, the metamorphic test, the heap check, `bots.md`, spec section 6 amendment | M | F1 |
-| F6 | `balance`: the harness plays the bots with their team's sight, `--vision full`, the regenerated block, the reading of it against the block of `b6978fa`, `balance.md` sections 1, 3, 4 and 7, CLAUDE.md's `npm run balance` entry | M | F5 (and about 125 minutes of local play, or the manual workflow's two jobs, 98 minutes on the runner) |
-| F7 | `protocol` and `server`: `hidden` in `SnapshotState`, `PROTOCOL_VERSION` raised by one (2, or 3 after P7), a snapshot per team, filtered batches, the bots given their sight, the redacted-checksum test, sizes and tick cost measured again, the amendment lines of section 11 | M | F2, F5 for the bots, P2 (built) |
+| F5a | `bots`: `think(state, sight?)` and the sight-gated reads, the metamorphic test, the heap check, `bots.md` (done, #397) | M | F1 |
+| F5b | `bots`: the memory of 5 s and the search, the orb contest counting a remembered enemy, the metamorphic test pressing F, the heap check of a memory, `bots.md`, the amendment of section 6 of the design spec (#409) | M | F5a |
+| F6 | `balance`: the harness plays the bots with their team's sight, `--vision full`, the regenerated block, the reading of it against the block of `b6978fa`, `balance.md` sections 1, 3, 4 and 7, CLAUDE.md's `npm run balance` entry | M | F5b (and about 125 minutes of local play, or the manual workflow's two jobs, 98 minutes on the runner) |
+| F7 | `protocol` and `server`: `hidden` in `SnapshotState`, `PROTOCOL_VERSION` raised by one (2, or 3 after P7), a snapshot per team, filtered batches, the bots given their sight, the redacted-checksum test, sizes and tick cost measured again, the amendment lines of section 11 | M | F2, F5b for the bots, P2 (built) |
 | F8 | `client`, online path: the buffer and interpolation read `hidden` and the ghost memory, the online draw shares F3's code | M | F7, F3 and P4b of the online design (not built) |
-| F9 | `client`, the local game's bots: `stepSim` fills a `teamSight` record for each team that has a bot, `bot-driver.ts` passes each bot the record of its champion's team (`think(state, inputs, sights)`, the old call keeps full vision), `fog=off` gives the driver no sight record, so the local bots keep full vision under it and the live probe's match and limits stand (section 8), a unit test that a bot of the driver ignores an unseen enemy, the heap probe still at its limits (`bot-driver.ts` is in `COMBAT_CODE`; the driver's sight path runs only in F3's fog-on scene, since the two probe specs run with `fog=off`), `client.md` | S | F3 (the record in `stepSim`) and F5 (`think(state, sight?)`) |
+| F9 | `client`, the local game's bots: `stepSim` fills a `teamSight` record for each team that has a bot, `bot-driver.ts` passes each bot the record of its champion's team (`think(state, inputs, sights)`, the old call keeps full vision), `fog=off` gives the driver no sight record, so the local bots keep full vision under it and the live probe's match and limits stand (section 8), a unit test that a bot of the driver ignores an unseen enemy, the heap probe still at its limits (`bot-driver.ts` is in `COMBAT_CODE`; the driver's sight path runs only in F3's fog-on scene, since the two probe specs run with `fog=off`), `client.md` | S | F3 (the record in `stepSim`) and F5b (`think(state, sight?)`, with the memory) |
 
-Order: F1, then F2, then F3, F4, F5 and F7 in parallel, then F6 after F5, F8
-after F7 and P4b, and F9 after F3 and F5. Until F9 lands, the bots of a local game
-keep full vision. With 4A in place of 4C, F5, F6 and F9 go and F7 has no bot rows,
+Order: F1, then F2, then F3, F4, F5a and F7 in parallel, then F5b after F5a, F6 after F5b, F8
+after F7 and P4b, and F9 after F3 and F5b. Until F9 lands, the bots of a local game
+keep full vision. With 4A in place of 4C, F5a, F5b, F6 and F9 go and F7 has no bot rows,
 which makes six packages and removes the 125-minute run. With 3A in place of
-3B, F2, F7 and F8 go and F3 gains the sound and event filter, which makes six
+3B, F2, F7 and F8 go and F3 gains the sound and event filter, which makes seven
 packages (F9 stays) and leaves the wallhack open.
 
 ## 13. What merging this approves

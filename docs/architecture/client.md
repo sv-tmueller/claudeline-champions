@@ -152,16 +152,20 @@ are dev-only keys.
 `main.ts` imports `debug-shot.ts` behind `import.meta.env.DEV`, so a
 production build contains neither the key nor the module. No CI step checks
 that; it is a review step: run `npm run build`, then
-`grep -rE 'debugShots|debugAreas|spawnProjectile|spawnArea|runProbeFrames|performance\.now|timescale' packages/client/dist`,
+`grep -rE 'debugShots|debugAreas|spawnProjectile|spawnArea|runProbeFrames|fireDebugFrom|performance\.now|timescale' packages/client/dist`,
 which must print nothing. The pattern has no `"F4"` and no `fireDebugShot`: a
 build minifies function names, and the key code `F4` also ships in the reserved
 list of `bindings.ts`, so neither tells the debug shot from the rest. The terms
 that survive minification in any quote style are the property names `debugShots`,
 `debugAreas`, `spawnProjectile` and `spawnArea`. The same guard hides the dev-only probe hook,
 `window.__runProbeFrames`, which `combat.spec.ts` and `live-probe.spec.ts` use
-to run their heap-probe windows (see [testing](testing.md)), and the time scale
-of `dev-launch.ts` (`timescale` is the string that survives minification: the
-function names do not).
+to run their heap-probe windows (see [testing](testing.md)), the dev-only
+`window.__fireDebugFrom(ownerId, area, xcm, ycm)`, which `fog.spec.ts` uses to
+spawn an enemy's bolt or area (F4's shot and Shift+F4's area, owned by any champion
+and aimed at a point), and the time scale and the `fog=off` parameter of
+`dev-launch.ts` (`timescale` is the string that survives minification: the
+function names do not; `fog=off` is read only in a dev build, so a production
+page always has the fog).
 
 ## Launch and match
 
@@ -424,6 +428,7 @@ sim steps first and the views read its state afterwards.
   `entity-views-lingering.test.ts` plays each path of Ondrel on the real sim and
   kits and reads the radius, the placement and the release;
   `e2e/lingering.spec.ts` reads `data-areas` in the browser.
+- `fog.ts`: the fog of war on the local path (fog of war F3, below).
 - `health-bars.ts`: a world-space bar above each champion, green for allies
   and red for enemies. A champion whose kit declares an on-hit counter (rules.md
   section 2.6) also gets one pooled pip row, built once in the constructor from the
@@ -489,7 +494,8 @@ sim steps first and the views read its state afterwards.
   view that nothing shows.
 - `feedback.ts` and `champion-look.ts`: `routeEvents` turns the step's events
   into the hit flash, the rings, the hit and death counters, the kill feed and
-  the orb view's mode;
+  the orb view's mode (an event the fog does not tell the team of starts no flash and no
+  ring and counts no hit, see Fog of war);
   `champion-look` swaps a champion's materials between its own, the white flash
   and the faded dead grey.
 - `debug-shot.ts`: the dev-only F4 shot and Shift+F4 fused area above.
@@ -500,9 +506,10 @@ sim steps first and the views read its state afterwards.
   after `routeEvents`, and the unlock on the first gesture; see Audio.
 - Canvas data hooks: `data-tick`, `data-p0x` and `data-p0y` (the human's position
   in centimetres), `data-f0` (its facing in radians, three decimals),
-  `data-projectiles`, `data-areas`, `data-hits`, `data-deaths`, `data-flashing`,
-  `data-rings`, `data-orb` (hidden, warning or up), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
-  champion's fill percent, "x" for a hidden bar), `data-anim0` to `data-anim3`,
+  `data-projectiles`, `data-areas` (the views drawn, so an unseen enemy's are not counted), `data-hits`, `data-deaths`, `data-flashing`,
+  `data-rings`, `data-orb` (hidden, warning or up), `data-fog` (`on`, or `off` under `fog=off`),
+  `data-seen` (the ids of the champion views that are drawn, as `flashTexts` writes a mask: `0,1,3`), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
+  champion's fill percent, "x" for a bar that is not drawn: a dead champion's or an unseen enemy's), `data-anim0` to `data-anim3`,
   or to `data-anim5` in a 3v3 (what a champion's clips play, see Animation),
   `data-overlay`,
   `data-debugShots`, `data-phase` (the sim's phase string: warmup, round,
@@ -515,6 +522,59 @@ sim steps first and the views read its state afterwards.
   write builds no string. A table falls back to the formatter past its range. A
   position is two hooks and a bar is one hook per champion because a combined
   "x,y" or "a,b,c,d" text cannot come from a table.
+
+### Fog of war
+
+The client hides what the human's team does not see, in the `round` phase of the local match
+([fog of war design](../superpowers/specs/2026-12-07-fog-of-war-design.md), sections 5, 8 and 10;
+fog of war F3, #410; `rules.md` section 1.4 is the rule and sections 7 and 8 are the client's).
+The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `filterEventsFor`
+(`redact.ts`, F2) are the sim's, and the client reads them.
+
+- **The sight.** `stepSim` calls `fog.update(state)` after every `step`, which is `teamSight` of the
+  human's team written into one `TeamSight` record that `Fog` (`fog.ts`) allocates once: the marks of
+  the champions by id, of the projectiles and of the areas by their index in the state's arrays. So a
+  tick with two steps computes two sights, and the events of a step are read against the sight of the
+  state after that step. The sight is the sim's `round`-phase rule and is not read from the camera, so a
+  moving camera costs the fog nothing. A dead local champion gives no sight and her living allies do
+  (`teamSight` tests the living champions of the team), so the dead player, whose view is the whole arena
+  (#336), sees what the team sees. With the fog off (`fog=off`) `update` does nothing, the record keeps
+  `fog = false` and every `Fog.*Marks()` is `undefined`, which each view reads as "draw everything"; the
+  same happens outside the `round` phase, where `teamSight` writes `fog = false`.
+- **The views.** A mark of 1 is drawn. `main.ts` `draw` passes `fog.championMarks()` to
+  `showChampions` (the champion views, `fog.ts`: it returns the mask of the drawn ones, which
+  `data-seen` writes when it changes), to `HealthBars.update` (the bar and its pip row: a bar that is not
+  drawn reads -1, `x` in `data-barN`, like a dead one's) and to `updateChampionCircles` (the debug overlay:
+  the F3 key ships in production, so a circle is shown only while its champion is drawn; the arena's and the
+  obstacles' outlines are public and stay). `stepSim` passes `fog.projectileMarks()` and `fog.areaMarks()`
+  to the `sync` of the two `EntityViews`, whose `count` is the views drawn. Every one of them writes a
+  visibility only when it changes, as `orb-view.ts` does, so a steady frame writes nothing: a hard cut,
+  no fade. A hidden champion's clips, flash look and pose are still maintained, so a view that comes into
+  sight is where it is and doing what it does.
+- **The events.** `delivered(state, fog, event)` (`fog.ts`) is the answer of `filterEventsFor` for one event,
+  without allocating: the three classes of design section 5.1 (public, by champion, by place), judged by
+  the sight record of the state after the step and, for a place, by the sim's `lineOfSight` from each living
+  ally. `fog.test.ts` runs it against `filterEventsFor` on every one of the 26 event types in every
+  combination of ally, seen enemy, unseen enemy, unknown champion, seen point and unseen point, and on the
+  expiries of entities the step removed. `routeEvents(state, handlers, fog)` asks it for `damage` (the
+  flash), `projectileHit` (the ring and the hit counter) and `projectileExpired` (the ring), and
+  `routeSounds(state, sound, localId, fog)` for `projectileHit` and `meleeArc` (the hit sound). The clips
+  are not gated, except that the Hit clip follows the gated `damage` event: an unseen champion's cast, dash and
+  death still move its clip, which no one sees, so no clip is left running when a dash ends out of sight. Its
+  `data-animN` hook reads `x` while its view is not drawn, as `data-barN` does. The death, round,
+  orb-warning and local cast sounds are global or local, as before.
+- **`fog=off`.** The dev address parameter `fog=off` (`readDevLaunch`, a dev build only) draws everything,
+  as `zoom=1` frames the whole arena for the specs that map pixels. A spec that reads an enemy's hook (a bar,
+  a clip, the projectiles drawn) runs with it, the two heap-probe specs among them: `FOG_OFF` in
+  `e2e/support.ts`. The local bots keep full vision under it and without it, until F9.
+- **What the spec says and the code does differently.** An enemy's `projectileExpired` carries no owner,
+  so one whose projectile the step removed is judged by its point alone, as `filterEventsFor` does: an
+  ally's bolt that ends at a place no living ally has a line to makes no ring. The `damage` of an unseen
+  enemy starts no flash, which the design's table (hit flash hidden with the champion) reads as the same
+  thing. Design 5 keeps an enemy's hit flash and bar with the champion; both go with its view here.
+  The ghost marker and the dark unseen floor are F4, and the debug overlay's rule is decision 7's.
+- **The probe.** `fog.ts` is in `COMBAT_CODE`. `e2e/fog.spec.ts` plays the fog on: a visibility test on the
+  sandbox and a heap-probe scene on the live match (see [testing](testing.md)).
 
 The frame path allocates nothing in steady state: views are pooled, text comes
 from tables and is written only on a change, and the numbers a frame carries
@@ -698,7 +758,8 @@ The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 `Idle`, `Run`, `Idle+Attack`, `Run+Attack`, `Idle+Cast`, `Run+Cast`,
 `Idle+Hit`, `Run+Hit` and `Death`. They say what each champion is heading for
 (Run is shown while the walk or a dash lasts, not while Run is still playing out
-a stop) and are written only on a change.
+a stop) and are written only on a change. With the fog on, the hook of a champion whose view is not drawn
+reads `x` instead (a tenth text), as its `data-barN` does.
 
 ## HUD
 
@@ -1259,10 +1320,14 @@ menu's slider, 0 to 1, 1 by default) and a voice peaks at 0.6. `setVolume` sets 
 first gesture is the gain the master is built with). A value outside 0 to 1, NaN included, is
 ignored. The mute stays a separate switch checked inside `play`, so a muted sound is silent at any volume.
 
-- **The second event pass.** `routeSounds(state, sound, localId)` is an indexed
+- **The second event pass.** `routeSounds(state, sound, localId, fog)` is an indexed
   loop over `state.events` with a switch, called by `stepSim` right after
   `routeEvents`, in the step loop, so it sees the same events in the same step.
   `feedback.ts` is not touched. Unlocking and muting are checked inside `play`.
+  With the fog on, a hit (a `projectileHit`, or a `meleeArc` with a target) plays only when
+  `delivered` says the team is told of the event (see Fog of war), so a hit between two
+  unseen champions is silent; the death, the round start and end and the orb warning stay
+  global and the cast is the local champion's, as in the table.
 - **No allocation per play.** `unlock()` builds one persistent voice per sound,
   an oscillator into an envelope gain into a master gain into the destination,
   and starts each oscillator once. A `play` is then `cancelScheduledValues(0)`,

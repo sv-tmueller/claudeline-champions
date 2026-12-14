@@ -17,6 +17,13 @@ export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01
  */
 export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
 
+/**
+ * An address with the fog of war off (`&fog=off`, dev only): everything is drawn, as before the fog. A spec that
+ * reads an enemy's hook (its bar, its clip, the projectiles and areas drawn), and the two heap-probe specs, enter
+ * here or add it to their address (fog of war design, section 8).
+ */
+export const FOG_OFF = '&fog=off';
+
 export interface Problems {
   /** Every page error and console error seen so far, for the final assertion. */
   problems: string[];

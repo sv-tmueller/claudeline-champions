@@ -10,6 +10,7 @@ import {
   triggerSnap,
   type ChampionAnim,
 } from './champion-anim';
+import { delivered, type FogView } from './fog';
 import { RING_TINT_ALLY, RING_TINT_ENEMY, RING_TINT_YELLOW, type ImpactRings, type RingTint } from './impact-rings';
 import type { KillFeed } from './kill-feed';
 import { ORB_HIDDEN, ORB_WARNING, type OrbView } from './orb-view';
@@ -55,8 +56,15 @@ export interface FeedbackHandlers {
 /**
  * Call after every `step`: the sim clears `state.events` at the start of the
  * next one. Indexed loop and no allocation, since it runs in the frame loop.
+ *
+ * `fog` is the local team's sight (fog.ts), written for the state after the step: what the team is not told
+ * of (design 5.1, `delivered`) makes no flash and no ring, and does not count as a hit. That is the damage
+ * of an unseen enemy, a bolt that hits or ends where nobody of the team sees. The clips are not gated: an
+ * unseen champion's cast, dash and death still move its clip, whose view is hidden, so a view that comes into
+ * sight shows what it is doing and no clip is left running when a dash ends out of sight. Without `fog`, or
+ * with the fog off, every event is routed.
  */
-export function routeEvents(state: GameState, handlers: FeedbackHandlers): void {
+export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: FogView): void {
   const events = state.events;
   const tick = state.tick;
   for (let i = 0; i < events.length; i++) {
@@ -64,7 +72,7 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers): void 
     if (!event) continue;
     switch (event.type) {
       case 'damage':
-        handlers.damage(tick, event.targetId, event.sourceId);
+        if (fog === undefined || delivered(state, fog, event)) handlers.damage(tick, event.targetId, event.sourceId);
         break;
       case 'castStarted':
         handlers.cast(tick, event);
@@ -85,12 +93,14 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers): void 
         handlers.roundEnded(tick);
         break;
       case 'projectileHit':
-        handlers.hit(tick, event);
+        if (fog === undefined || delivered(state, fog, event)) handlers.hit(tick, event);
         break;
       case 'projectileExpired':
         // The 'hit' expiry repeats the position of the projectileHit before it. A 'roundEnd'
         // expiry is a shot cut off by the round's end or start, where nothing was hit.
-        if (event.reason !== 'hit' && event.reason !== 'roundEnd') handlers.expire(tick, event);
+        if (event.reason !== 'hit' && event.reason !== 'roundEnd' && (fog === undefined || delivered(state, fog, event))) {
+          handlers.expire(tick, event);
+        }
         break;
       case 'death':
         handlers.death(tick, event.targetId, event.sourceId);

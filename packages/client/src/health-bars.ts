@@ -94,9 +94,12 @@ export class HealthBars {
    * Moves and scales the bars to the champions' health and drawn poses, and fills the
    * pip rows from the counters (rules.md section 2.6). Returns true when a reported
    * percent changed, and `changed(i)` says which ones did in this update; the counts
-   * follow the same way through `counterChanged(i)`. Allocates nothing.
+   * follow the same way through `counterChanged(i)`. `marks` is the fog's record
+   * (`Fog.championMarks`): the bar of a champion whose mark is not 1 is not drawn and reads
+   * like a dead one's; without marks the fog is off. A visibility is written only when it
+   * changes. Allocates nothing.
    */
-  update(champions: readonly ChampionState[], poses: readonly Pose[]): boolean {
+  update(champions: readonly ChampionState[], poses: readonly Pose[], marks?: Uint8Array): boolean {
     let changed = false;
     for (let i = 0; i < champions.length; i++) {
       this.changes[i] = 0;
@@ -106,16 +109,20 @@ export class HealthBars {
       const back = this.backs[i];
       const fill = this.fills[i];
       if (!champion || !pose || !back || !fill) continue;
-      back.visible = champion.alive;
-      fill.visible = champion.alive;
-      const percent = champion.alive ? Math.round((100 * champion.health) / champion.maxHealth) : -1;
+      // Drawn: alive, and seen when the fog is on. A dead champion's bar goes with it, fog or not.
+      const drawn = champion.alive && (marks === undefined || marks[i] === 1);
+      if (back.visible !== drawn) {
+        back.visible = drawn;
+        fill.visible = drawn;
+      }
+      const percent = drawn ? Math.round((100 * champion.health) / champion.maxHealth) : -1;
       if (percent !== this.percents[i]) {
         this.percents[i] = percent;
         this.changes[i] = 1;
         changed = true;
       }
-      if (this.updatePips(i, champion, pose)) changed = true;
-      if (!champion.alive) continue;
+      if (this.updatePips(i, champion, pose, drawn)) changed = true;
+      if (!drawn) continue;
       back.position.set(pose.x, BAR_Y, -pose.y);
       fill.position.set(pose.x - BAR_WIDTH / 2, BAR_Y, -pose.y);
       fill.scale.x = (BAR_WIDTH * champion.health) / champion.maxHealth;
@@ -124,14 +131,14 @@ export class HealthBars {
   }
 
   /**
-   * The pip row of `i`: shown iff the champion is alive and the kit declares a counter,
+   * The pip row of `i`: shown iff the champion is drawn (alive, and seen under the fog) and the kit declares a counter,
    * filled from the left up to the count. A champion without a counter or a dead one
    * hides its row and reads -1, like the bar. The row follows the drawn pose every
    * frame like the bar does; only the shown count is cached, so `counterChanged(i)`
    * reports the frame a pip moved. Returns true when the shown count changed this
    * update; a position write allocates nothing. Allocates nothing.
    */
-  private updatePips(i: number, champion: ChampionState, pose: Pose): boolean {
+  private updatePips(i: number, champion: ChampionState, pose: Pose, drawn: boolean): boolean {
     const row = this.pips[i];
     if (row === undefined || row.length === 0) {
       // No row at all for a champion without a counter: it reads -1, like a hidden bar,
@@ -140,11 +147,14 @@ export class HealthBars {
       return false;
     }
     const back = this.backs[i] as Sprite;
-    const count = champion.alive ? Math.min(champion.counter?.count ?? 0, row.length) : -1;
+    const count = drawn ? Math.min(champion.counter?.count ?? 0, row.length) : -1;
     const changed = count !== this.counts[i];
     this.counts[i] = count;
-    if (!champion.alive) {
-      for (let slot = 0; slot < row.length; slot++) (row[slot] as Sprite).visible = false;
+    if (!drawn) {
+      for (let slot = 0; slot < row.length; slot++) {
+        const pip = row[slot] as Sprite;
+        if (pip.visible) pip.visible = false;
+      }
       if (changed) this.counterChanges[i] = 1;
       return changed;
     }
@@ -155,7 +165,7 @@ export class HealthBars {
     const fill = this.fills[i] as Sprite;
     for (let slot = 0; slot < row.length; slot++) {
       const pip = row[slot] as Sprite;
-      pip.visible = true;
+      if (!pip.visible) pip.visible = true;
       pip.position.set(first + slot * step, PIP_Y, -pose.y);
       // Swapping the material costs nothing: both were made in the constructor.
       pip.material = slot < count ? fill.material : back.material;
