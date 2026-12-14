@@ -1265,11 +1265,15 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   windows are measured, south, north, south, north, south, with the keys pressed and released between windows. Each
   window's read is asserted: hidden after a south window (`data-seen` without 2, `data-bar2` and `data-anim2` `x`,
   `data-ghosts` with 2, the floor under her dark) and seen after a north one. The median of the five is held to
-  `FOG_HIDE_ALLOCATION_LIMIT_BYTES`, 580 B (see its comment in `heap-probe.ts`), read by the limit rule on the head
-  that merged F9: 15 local attempts in 5 batches of 3 (the limit at 1 B, `expect.soft`) read medians of 336, 384
-  (7 times), 408 (4 times), 432, 456 and 480 B, and 3 runner attempts 312, 360 and 432 B (one on the head before F9
-  read 412 B). Everything counted but `frameMany` (192 to 552 B a window) reads 0 B; one-window spikes in
-  `champion-look.ts:set` (976 and 3744 B) and `clip-sampler.ts:slerpFlat` (3532 B) do not move a median. The
+  `FOG_HIDE_ALLOCATION_LIMIT_BYTES`, 580 B (see its comment in `heap-probe.ts`), read by the limit rule on two
+  heads, F9 merged and then the aim preview (V3) merged, 15 local attempts in 5 batches of 3 on each (the limit at
+  1 B, `expect.soft`). F9 head: medians of 336, 384 (7 times), 408 (4 times), 432, 456 and 480 B; V3 head: 336 (3
+  times), 360 (5), 384 (3) and 408 B (4); runner attempts, F9 head 312, 360 and 432 B and V3 head 360, 384 and 432 B
+  (one on the head before F9 read 412 B). Everything counted but `frameMany` (192 to 552 B a window) reads 0 B bar
+  one-window spikes (`champion-look.ts:set` 976 and 3744 B, `clip-sampler.ts:slerpFlat` 3532 B,
+  `main.ts:writeCombatHooks` 3752 B, `camera.ts:followCamera` 864 B, and on the runner `kill-feed.ts:expire` 680 B)
+  that do not move a median; the 2332 B window the first review read on a runner (head 85d9a8e) was not recorded
+  by function and its log is gone. The
   limit is 100 B above the largest clean median (480 B). What it gates: an array of 64 numbers made on each
   visibility change (280 B a window) read medians of 640, 688 and 712 B and fails it 3 of 3. What it does not: an
   array of 24 numbers (120 to 136 B a window) read medians of 456, 576 and 576 B (520 and 520 B before F9), under

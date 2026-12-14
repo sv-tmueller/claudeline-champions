@@ -522,8 +522,7 @@ const HIDE_WINDOW_KEYS = ['KeyS', 'KeyW', 'KeyS', 'KeyW', 'KeyS'] as const;
 const HIDE_WINDOW_TICKS_MIN = 29;
 const HIDE_WINDOW_TICKS_MAX = 31;
 
-for (let runnerAttempt = 0; runnerAttempt < 3; runnerAttempt++) // MEASUREMENT COMMIT: three attempts a run
-test(`the fog-on hide and show windows: a view, a bar, a clip hook and a marker that change allocate under the limit (${runnerAttempt})`, async ({ page }) => {
+test('the fog-on hide and show windows: a view, a bar, a clip hook and a marker that change allocate under the limit', async ({ page }) => {
   test.setTimeout(PROBE_TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
