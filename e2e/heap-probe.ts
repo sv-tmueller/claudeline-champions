@@ -346,6 +346,26 @@ export async function runWindow(page: Page): Promise<void> {
 }
 
 /**
+ * Runs single frames through the client's dev-only hook until the aim preview draws a shape (`data-preview`
+ * above 0) and returns how many frames it took, or -1 when `limit` frames drew none. The probes hold M1, whose
+ * windup draws a preview, so this is the proof that the counted preview code runs in the scene; it runs outside
+ * every measured window, since a read between frames is no part of one.
+ */
+export async function framesUntilPreview(page: Page, limit: number): Promise<number> {
+  return page.evaluate((max) => {
+    const hook = (window as unknown as { __runProbeFrames?: (frames: number) => void }).__runProbeFrames;
+    if (!hook) throw new Error('the dev-only frame hook is missing');
+    const canvas = document.querySelector('canvas');
+    if (!canvas) throw new Error('no canvas');
+    for (let frames = 0; frames <= max; frames++) {
+      if (Number(canvas.dataset['preview']) > 0) return frames;
+      hook(1);
+    }
+    return -1;
+  }, limit);
+}
+
+/**
  * Runs one window like `runWindow`, between two marker allocations in the same call, so that
  * `splitWindows` can tell the window's samples from every other sample of the session.
  */

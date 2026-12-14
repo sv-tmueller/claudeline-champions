@@ -438,7 +438,7 @@ sim steps first and the views read its state afterwards.
 - `preview-views.ts`: the meshes of the aim and range preview
   ([design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md),
   section 7 option A, package V2). It draws the `Placement` that `preview-plan.ts` (V1)
-  writes, and is not wired into `main.ts` yet (V3). Four pools of four flat meshes
+  writes, for `preview.ts` (V3, below). Four pools of four flat meshes
   (disc, ring, lane, wedge: 16 meshes in one group) and six `MeshBasicMaterial`s (a
   fill and an outline for each of ready, not ready and blocked) are made once from
   the `PreviewPlans` of the local kit; the geometries are a unit disc, a unit ring, a
@@ -467,8 +467,41 @@ sim steps first and the views read its state afterwards.
   draws every slot and EX variant of the nine kits from `planKit` and `placePlan` against
   an oracle written from the design's table, counts the material and geometry
   assignments, and keeps the same objects through a run of frames (the "no new object
-  after startup" check; the byte count of a frame is the heap probe's, once V3 adds the
-  module to `COMBAT_CODE`).
+  after startup" check; the byte count of a frame is the heap probe's, which counts the
+  module since V3).
+- `preview.ts` (package V3, option 1 of the design's decision 2): the wiring of the
+  preview, `createAimPreview(plans, caster, block)` and `AimPreview.update(pose, aimX,
+  aimY)`. `main.ts` builds it once at startup, for the local champion's kit only
+  (`planKit` over the kit of `HUMAN_ID`; a champion with no kit has none), adds its
+  `group` to the scene, and calls `update` in `draw`, after `followCamera`, with the
+  drawn pose (`humanPose`) and the aim the sim was last given, `inputs[HUMAN_ID]`: that
+  is the aim the cast will read, so while the self-cast key is held it is her own
+  position and the preview takes the direction the sim takes (the rounding residue), and
+  it is at most one tick behind the pointer. It shows the preview of the cast in her
+  windup (`champion.cast`, the plan of its slot or its EX variant) in the ready look,
+  since a cast that has started will fire whatever the slot's state is now, and hides it
+  when no cast is in its windup or she is dead; a hidden frame writes nothing. Holding a
+  cast key starts the cast at once, so the preview shows for the windup ticks of an
+  ability that has one (60 of the 81 abilities); an instant ability (windup 0) draws
+  nothing, and the preview of a slot before it is cast is the preview key's, which is
+  not built (V4), and so is `isReady`, which V3 does not call. `update` returns the
+  number of shapes drawn, and `main.ts` writes it to `data-preview` only on a change
+  (`0` when none). The block test of the teleport marker is `arenaBlockTest(state)`, the
+  sim's allocation-free `lineOfSight` (`vision.ts`) bound to the match's state: a
+  `BlockTest` is true when blocked and `lineOfSight` is true when clear, so it is
+  negated there, once, and `preview-plan.test.ts` holds the negation against
+  `lineOfSight` and `hasLineOfSight` over a grid of segments and the arena it reads.
+  Only Skerrow's F is a teleport with a windup (18 ticks), so it is the one marker this
+  option shows; the three that fire at once show only under the preview key. The shapes
+  do not dim after a blocked teleport: the marker turns red and the shapes after it keep
+  the look of the slot (V2). Dimming would say that the slot is not ready, which is
+  another fact, and a grey wedge at the landing would still be in the wrong place, since
+  a blocked teleport leaves her where she stood and the sim fires the later effects from
+  there; drawing them from her own position when the marker is red is a change to
+  `placePlan`, left to a later package. `preview.test.ts` plays the real sim (the wedge
+  of Hargrim's M1 on every tick of its windup, the EX plan, a dead champion, and Skerrow's
+  F across the arena01 pillar and clear of it, against the `teleport` event's `blocked`);
+  `e2e/preview.spec.ts` holds M1 and E in the sandbox and takes `preview.png`.
 - `orb-view.ts`: the energy orb. Two meshes of one material (`ORB_COLOUR`,
   `#2f4bff`), built once from `state.match.orb` and never added to or removed:
   a flat ring on the floor at the point, as wide as the reach of a champion
@@ -501,7 +534,7 @@ sim steps first and the views read its state afterwards.
 - Canvas data hooks: `data-tick`, `data-p0x` and `data-p0y` (the human's position
   in centimetres), `data-f0` (its facing in radians, three decimals),
   `data-projectiles`, `data-areas`, `data-hits`, `data-deaths`, `data-flashing`,
-  `data-rings`, `data-orb` (hidden, warning or up), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
+  `data-rings`, `data-orb` (hidden, warning or up), `data-preview` (the shapes the aim preview draws), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
   champion's fill percent, "x" for a hidden bar), `data-anim0` to `data-anim3`,
   or to `data-anim5` in a 3v3 (what a champion's clips play, see Animation),
   `data-overlay`,

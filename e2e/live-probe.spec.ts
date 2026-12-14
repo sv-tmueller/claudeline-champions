@@ -48,6 +48,10 @@ interface Hooks {
   bars: string[];
   /** `data-ready` of the M1 icon. */
   m1Ready: string | null;
+  /** `data-windup` of the M1 icon: the human's cast is in its windup. */
+  m1Windup: string | null;
+  /** `data-preview`: the shapes the aim preview draws, which the held M1 draws in its windup. */
+  preview: number;
   /** `data-anim0` to `data-anim3`: what each champion's clips play, one of the nine texts. */
   anims: string[];
 }
@@ -159,6 +163,8 @@ async function readHooks(page: Page): Promise<Hooks> {
       f0: d['f0'] ?? '',
       bars: [0, 1, 2, 3].map((id) => d[`bar${id}`] ?? ''),
       m1Ready: document.querySelector('[data-slot="M1"]')?.getAttribute('data-ready') ?? null,
+      m1Windup: document.querySelector('[data-slot="M1"]')?.getAttribute('data-windup') ?? null,
+      preview: Number(d['preview']),
       anims: [0, 1, 2, 3].map((id) => d[`anim${id}`] ?? ''),
     };
   });
@@ -167,7 +173,7 @@ async function readHooks(page: Page): Promise<Hooks> {
 /** What changed between two reads, for the log. */
 function changes(before: Hooks, after: Hooks): string {
   const bars = after.bars.map((bar, id) => (bar === before.bars[id] ? '' : ` bar${id} ${before.bars[id]}>${bar}`)).join('');
-  return `projectiles ${before.projectiles}>${after.projectiles} hits ${before.hits}>${after.hits}${bars}`;
+  return `projectiles ${before.projectiles}>${after.projectiles} hits ${before.hits}>${after.hits}${bars} windup ${after.m1Windup} preview ${after.preview}`;
 }
 
 // The keys of the windows of a round, in turn: the first walks north and east off
@@ -332,6 +338,14 @@ test('the live match: the writes of a changing match allocate under the limit', 
     });
     // M1 cast: its icon is on cooldown in at least one read.
     expect(reads.some((read) => read.m1Ready === 'false'), 'M1 never went on cooldown, so no cast ran').toBe(true);
+    // The aim preview is drawn exactly while the human's cast is in its windup, at every read (the HUD
+    // and the preview read the same state: the human casts only M1 here).
+    for (const read of reads) {
+      expect(read.preview > 0, `the preview at tick ${read.tick}, M1 windup ${read.m1Windup}`).toBe(read.m1Windup === 'true');
+    }
+    // And a preview is drawn at one of the reads of the measured windows (2 of the 5 on the bots of #225, ticks
+    // 3479 and 3509), so the counted preview code ran in them; the human's M1 cadence decides it, not the bots.
+    expect(reads.some((read) => read.preview > 0), 'a preview drawn at some measured read').toBe(true);
     // The clips follow the match: the human walks in every window, so its clips start with Run at
     // every read (Run or Run+Attack, since M1 is held), a bot is casting in some read and some
     // champion is staggered by a hit in some read. The bots are deterministic and the windows are

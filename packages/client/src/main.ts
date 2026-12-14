@@ -158,7 +158,10 @@ scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.
 // none. The frame path only writes the pooled meshes.
 const localKit = state.kits.find((kit) => kit.id === human.championId);
 const aimPreview = localKit === undefined ? undefined : createAimPreview(planKit(localKit), human, arenaBlockTest(state));
-if (aimPreview !== undefined) scene.add(aimPreview.group);
+if (aimPreview !== undefined) {
+  scene.add(aimPreview.group);
+  aimPreview.prime();
+}
 
 // Built before the models load, so the HUD shows while they do.
 const hudDom = buildHud(hudRoot, roundsToWin, localCounterCap, tooltipModels(state.kits, human.championId));

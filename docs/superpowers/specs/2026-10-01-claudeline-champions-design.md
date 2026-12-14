@@ -272,6 +272,19 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   match starts at 0.4 (an address parameter sets it), the wheel steps it, and
   while the local champion is dead the view is the whole arena. The pointer
   aim is the ray of that frame's camera.
+- Aim and range preview: the local champion's casts are previewed on the floor.
+  Amended 2026-12-14 by [batch #407](https://github.com/sv-tmueller/claudeline-champions/issues/407)
+  ([#411](https://github.com/sv-tmueller/claudeline-champions/issues/411), package V3 of
+  [the design](2026-12-07-aim-preview-and-icons-design.md)), on the owner's design approval
+  of 2026-12-07 (the merge of the design pull request, #365): a pool of flat, translucent
+  shapes made at startup from the local kit's data draws what a cast will make, in the
+  footprints of the kit data: a lane for a projectile, a circle for an area, a wedge for a
+  melee arc, a lane and a ring for a dash, a ring for a teleport, and nothing for the
+  effects that land on the caster. It shows during the windup of a cast in progress. It is
+  drawn from the pose and the aim of the frame, never steps the sim, sends nothing and
+  changes no rule; the frame path allocates nothing. The marker of a teleport turns red
+  when the sim's own line of sight (`lineOfSight`, `packages/sim/src/vision.ts`) says the
+  teleport would be blocked.
 - Scene: arena model and champion models loaded from glTF under
   `assets/models/`. Projectiles and areas are simple meshes. Effects start as
   meshes and billboards. Animations come from glTF clips once rigs exist.

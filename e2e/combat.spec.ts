@@ -3,6 +3,7 @@ import {
   COMBAT_ALLOCATION_LIMIT_BYTES,
   PROBE_VIEWPORT,
   PROFILER_SANITY_BYTES,
+  framesUntilPreview,
   measureWindows,
   openProbe,
   pickSteadyLow,
@@ -115,6 +116,9 @@ const WINDOWS_PER_FLIGHT = 6;
 // change the bad mode of the heap probe (decision 9 of batch #32: 4 and 8
 // volleys read alike), so the warm-up is the short one, 12 s less on the runner.
 const WARM_UP_VOLLEYS = 4;
+// Hargrim's M1 recasts every 36 ticks, its cooldown (data/kits/hargrim.json), so a held M1 draws a preview
+// within this many frames.
+const M1_PERIOD_TICKS = 40;
 // Wheel steps of 0.1 from zoom 1 to the start zoom 0.4 (packages/client/src/camera.ts, START_ZOOM).
 const PROBE_ZOOM_STEPS = 6;
 // Five windows measured right after the volley, with no settle window: 150 ticks, all
@@ -288,6 +292,11 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
       await fireVolley(page);
       for (let window = 0; window < WINDOWS_PER_FLIGHT; window++) await runWindow(page);
     }
+    // The held M1 draws a preview in the frames of each windup (preview.ts, the aim preview): the volleys' shots
+    // have ended by now (the loop above runs 180 ticks after each), so single frames run until one is drawn.
+    // That is the proof that the counted preview code runs in this scene. The measured windows hold M1 for 150
+    // ticks of its 36-tick cadence, so at least four windups of 9 frames are drawn in them.
+    expect(await framesUntilPreview(page, M1_PERIOD_TICKS), 'the held M1 draws a preview').toBeGreaterThanOrEqual(0);
     await fireVolley(page);
     // The second-lowest of windows 1 to 4 is the asserted figure, and the line of the attempt
     // and the functions of every window with counted bytes are in the log.

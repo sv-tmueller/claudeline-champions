@@ -1,7 +1,7 @@
 import type { ChampionState } from '@claudeline/sim';
 import type { Group } from 'three';
-import type { Pose } from './interpolate';
-import { createPlacement, placePlan } from './preview-plan';
+import { createPoses, type Pose } from './interpolate';
+import { createPlacement, placePlanFrom } from './preview-plan';
 import type { BlockTest, Placement, PreviewPlan, PreviewPlans } from './preview-plan';
 import { createPreviewViews, type PreviewViews } from './preview-views';
 
@@ -10,6 +10,18 @@ import { createPreviewViews, type PreviewViews } from './preview-views';
 // (`preview-plan.ts`, V1) says what a cast makes, the views (`preview-views.ts`, V2) draw it, and this joins
 // them for the local champion. It reads the champion's cast and nothing else of the sim, steps nothing and
 // sends nothing, and a frame allocates nothing: the placement and the views are made once.
+
+/** Rounds of `prime` over every plan: enough calls for V8 to leave its lower tiers (client.md, the frame path). */
+const PRIME_ROUNDS = 400;
+
+/** The aims `prime` places every plan at, in whole centimetres: four directions and her own spot (the self ring). */
+const PRIME_AIMS: readonly (readonly [number, number])[] = [
+  [900, 150],
+  [-700, 600],
+  [150, -800],
+  [150, 150],
+  [-1200, -400],
+];
 
 /** The preview of the local champion's cast in its windup. */
 export class AimPreview {
@@ -43,19 +55,45 @@ export class AimPreview {
     const cast = caster.cast;
     const plan: PreviewPlan | undefined =
       cast === null || !caster.alive ? undefined : cast.ex ? this.plans.ex[cast.slot] : this.plans.base[cast.slot];
-    const placement = this.placement;
     if (plan === undefined) {
-      if (this.shown) {
-        this.shown = false;
-        placement.count = 0;
-        this.views.draw(placement, true);
-      }
+      this.hide();
       return 0;
     }
-    placePlan(plan, placement, pose.x, pose.y, caster.team, aimX, aimY, this.block);
+    return this.show(plan, pose, aimX, aimY);
+  }
+
+  /**
+   * Places and draws every plan of the kit many times over, at a few aims, then hides the preview: the code
+   * of a frame runs only in the windups of a cast, so it would stay in V8's interpreter, where every double
+   * allocates, for the first minutes of a match. Called once at startup, never in a frame; it touches no sim
+   * state, and the match does not start until the models have loaded.
+   */
+  prime(): void {
+    // Made as main.ts makes its poses, so the code sees the same object shape.
+    const pose = createPoses(1)[0] as Pose;
+    pose.x = 1.5;
+    pose.y = 1.5;
+    for (let round = 0; round < PRIME_ROUNDS; round++) {
+      const aim = PRIME_AIMS[round % PRIME_AIMS.length] as readonly [number, number];
+      for (const plan of this.plans.all) this.show(plan, pose, aim[0], aim[1]);
+    }
+    this.hide();
+  }
+
+  private show(plan: PreviewPlan, pose: Pose, aimX: number, aimY: number): number {
+    const placement = this.placement;
+    placePlanFrom(plan, placement, pose, this.caster.team, aimX, aimY, this.block);
     this.views.draw(placement, true);
     this.shown = true;
     return placement.count;
+  }
+
+  /** Hides every mesh, once: a frame with no cast in its windup writes nothing after the first. */
+  private hide(): void {
+    if (!this.shown) return;
+    this.shown = false;
+    this.placement.count = 0;
+    this.views.draw(this.placement, true);
   }
 }
 
