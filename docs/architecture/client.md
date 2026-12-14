@@ -1355,7 +1355,7 @@ built in #434). The `Menu` class is the same in both: the difference is what the
 `buildMenu(..., online)` titles the panel "Menu" (not "Paused"), builds the Restart button as a Leave
 button (`data-action="leave"`, still the `restart` handle of `MenuButtons`, so `Menu.restart` is what it
 clicks) and hides the select button, since a select link starts a local match. The online start's
-`setPaused` only hides a tooltip (the loop and the input sender keep running under the menu, and the
+`setPaused` only hides a tooltip, and the frame leaves it hidden while the menu is open (the loop and the input sender keep running under the menu, and the
 held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
 transport is closed and the start's `onLeave` runs (the lobby, in P4c). The online result panel
 (`buildResult(..., online)`) has no select links and no button; what follows the match is P4c's.
@@ -1707,7 +1707,8 @@ is P4c, and so is the address that selects the path; until then only `online-sta
   the champions held still without a snapshot, the inputs counted from 0 with the keys held, the score with
   the local team first, a scripted `death` released when the render tick reaches its batch and not on
   arrival, a snapshot that arrives while the models load, the menu open with no pause, its inputs with no
-  buttons and no step, Leave and the loop it stops, and the two state records refilled in place.
+  buttons and no step, the ability tooltip kept hidden over the frames while the menu is open and shown again once it
+  closes (`online-start.test.ts:349`), Leave and the loop it stops, and the two state records refilled in place.
   `online-dom.test.ts` reads `buildMenu` and `buildResult` online and local over a fake document.
 
 ## Steam readiness rules
