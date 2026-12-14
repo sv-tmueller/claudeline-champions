@@ -73,7 +73,7 @@ export interface InputCore {
   /**
    * 1 when the last `toPlayerInput` gave the aim as her own position (the self-cast key held and `self` given), else
    * 0, and 0 before the first call. An integer, so a caller passes it on without a double: the aim preview reads it
-   * to tell that aim from a pointer that happens to lie on her (aim.preview, client.md).
+   * to tell that aim from a pointer that happens to lie on her (client.md, Scene).
    */
   readonly selfCast: number;
 }
