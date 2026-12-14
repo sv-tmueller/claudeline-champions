@@ -349,15 +349,6 @@ test('relaunches as a 3v3 from the menu select, and a restart keeps the team siz
 test('rebinds a key from the menu, refuses a duplicate, and keeps the binding across a reload', async ({ page }, testInfo) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
-  // The key in each tooltip's head, and in its EX line where it has one (Hargrim: M2 and SPACE).
-  const tipKeys = async (): Promise<string[]> =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('[data-tooltip]')].map((tip) => {
-        const key = tip.querySelector('[data-part="tip-key"]')?.textContent ?? '?';
-        const ex = tip.querySelector('[data-part="tip-ex-key"]')?.textContent;
-        return ex === undefined ? key : `${key} | ${ex}`;
-      }),
-    );
   const keyOf = (action: string) => page.locator(`[data-menu="panel"] [data-binding="${action}"] [data-part="key"]`);
   const rebind = (action: string) => page.locator(`[data-menu="panel"] [data-rebind="${action}"]`);
   const keysSection = page.locator('[data-menu="panel"] [data-section="keys"]');
@@ -444,9 +435,18 @@ test('shows a rebound key in its HUD box, keeps it across a reload and resets it
     page.evaluate(() =>
       [...document.querySelectorAll('[data-slot]')].map((box) => box.querySelector('[data-part="key"]')?.textContent ?? '?'),
     );
+  // The key in each tooltip's head, and in its EX line where it has one (Hargrim: M2 and SPACE).
+  const tipKeys = async (): Promise<string[]> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-tooltip]')].map((tip) => {
+        const key = tip.querySelector('[data-part="tip-key"]')?.textContent ?? '?';
+        const ex = tip.querySelector('[data-part="tip-ex-key"]')?.textContent;
+        return ex === undefined ? key : `${key} | ${ex}`;
+      }),
+    );
   const keyOf = (action: string) => page.locator(`[data-menu="panel"] [data-binding="${action}"] [data-part="key"]`);
   const rebind = (action: string) => page.locator(`[data-menu="panel"] [data-rebind="${action}"]`);
-  const keysView = async (): Promise<void> => {
+  const keysView =async (): Promise<void> => {
     await openMenu(page);
     await page.locator('[data-menu="panel"] [data-action="keys"]').click();
     await expectMenu(page, true, 'keys');
