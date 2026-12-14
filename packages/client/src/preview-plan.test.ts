@@ -337,10 +337,48 @@ describe('placePlan, a dash and a teleport', () => {
     const plan = planAbility('F', false, SKERROW.slots.F);
     const placed = place(plan, { x: 0, y: 0 }, { x: 0, y: 20 }, block);
     expect(placed[0]?.blocked).toBe(true);
-    // Only the teleport asks: the arc after it is no segment.
-    expect(seen).toEqual([[0, 0, 0, 8]]);
+    // The teleport asks, and so does the arc after it, about the same segment: the arc starts where the sim's
+    // teleport leaves her, which depends on the answer. The arc is no segment itself, so it is never flagged.
+    expect(seen).toEqual([
+      [0, 0, 0, 8],
+      [0, 0, 0, 8],
+    ]);
     expect(placed[1]?.blocked).toBe(false);
     expect(place(plan, { x: 0, y: 0 }, { x: 0, y: 20 })[0]?.blocked).toBe(false);
+  });
+
+  it("draws the arc after a blocked Skerrow's F teleport from where she stands, as the sim fires it", () => {
+    const plan = planAbility('F', false, SKERROW.slots.F);
+    const blocked = place(plan, { x: 1, y: 2 }, { x: 1, y: 22 }, () => true);
+    // The marker stays at the landing it would have, red; the arc does not go with it.
+    expect(blocked[0]).toMatchObject({ endX: 1, endY: 10, blocked: true });
+    expect(blocked[1]).toMatchObject({ x: 1, y: 2, dirX: 0, dirY: 1, blocked: false });
+    // The aim is 8 m out: no direction from the landing, but 8 m from where she stays.
+    expect(place(plan, { x: 1, y: 2 }, { x: 1, y: 10 }, () => true)[1]).toMatchObject({ x: 1, y: 2, dirX: 0, dirY: 1 });
+    expect(place(plan, { x: 1, y: 2 }, { x: 1, y: 10 })[1]).toMatchObject({ x: 1, y: 10, dirX: 1, dirY: 0 });
+  });
+
+  it('measures the self aim from where she stands when the teleport before the effect is blocked', () => {
+    const spec: AbilitySpec = {
+      windupTicks: 0,
+      movement: 'free',
+      effects: [
+        { type: 'teleport', range: 4, fixed: true },
+        {
+          type: 'projectile',
+          speed: 10,
+          radius: 0.2,
+          lifetimeTicks: 30,
+          pierce: false,
+          effects: [{ type: 'damage', amount: 1 }],
+          allyEffects: [{ type: 'heal', amount: 1 }],
+        },
+      ],
+    };
+    const plan = planAbility('M1', false, spec);
+    // Aim 4.3 m out: 0.3 m from the landing, so the self ring there, but 4.3 m from her when the landing is refused.
+    expect(place(plan, { x: 0, y: 0 }, { x: 4.3, y: 0 }, () => true).map((p) => p.shape.kind)).toEqual(['teleport', 'lane']);
+    expect(place(plan, { x: 0, y: 0 }, { x: 4.3, y: 0 }, () => false).map((p) => p.shape.kind)).toEqual(['teleport', 'self']);
   });
 
   it('can bind the sim hasLineOfSight as the block test', () => {

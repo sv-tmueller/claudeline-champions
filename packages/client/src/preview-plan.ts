@@ -379,7 +379,8 @@ const SELF_SQUARED = CHAMPION_RADIUS * CHAMPION_RADIUS;
  * landing, a dash's end), and its direction is taken from there to the aim; an `aim` reach is clamped as
  * `placeArea` and the teleport clamp do; a shape that gives way to the self ring when she aims at herself
  * is left out, and the ring is left out when she does not. Only a teleport asks `blocked`, with the segment
- * from its origin to its landing.
+ * from its origin to its landing, and so does each shape after one, since a teleport the block test refuses
+ * leaves the cursor where it stood, as the sim leaves her.
  */
 export function placePlanFrom(
   plan: PreviewPlan,
@@ -409,6 +410,15 @@ export function placePlanFrom(
         cursor.reach = step.range;
       } else {
         cursor.reach = Math.min(step.range, cursor.aimDistance);
+      }
+      if (step.type === 'teleport') {
+        // The sim's teleport leaves her where she stands when the block test refuses the segment, and
+        // the effects after it fire from there.
+        out.from.x = cursor.x;
+        out.from.y = cursor.y;
+        out.to.x = cursor.x + cursor.dirX * cursor.reach;
+        out.to.y = cursor.y + cursor.dirY * cursor.reach;
+        if (blocked(out.from, out.to)) continue;
       }
       cursor.x += cursor.dirX * cursor.reach;
       cursor.y += cursor.dirY * cursor.reach;

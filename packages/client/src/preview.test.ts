@@ -277,6 +277,18 @@ describe('the teleport marker of a cast in its windup', () => {
     expect(colours.filter((colour) => colour === ENEMY_BAR_COLOUR)).toHaveLength(2);
   });
 
+  it('draws the arc after a blocked teleport from where she stands, and after a clear one from the landing', () => {
+    for (const [y, fromX] of [
+      [0, -4],
+      [4, 4],
+    ] as const) {
+      const { state, preview } = windingUpF(-4, y, 400, y * 100);
+      preview.update(caster(state), 400, y * 100, 0);
+      const wedge = visible(preview).find((mesh) => mesh.name === 'preview-wedge');
+      expect(wedge?.position.x, `y ${y}`).toBeCloseTo(fromX, 6);
+    }
+  });
+
   it('is the clear marker when the sim would not block it: the same line at y = 4 clears the pillar', () => {
     const { state, preview } = windingUpF(-4, 4, 400, 400);
     expect(preview.update(caster(state), 400, 400, 0)).toBeGreaterThanOrEqual(2);
