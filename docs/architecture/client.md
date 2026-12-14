@@ -498,7 +498,17 @@ sim steps first and the views read its state afterwards.
   another fact, and a grey wedge at the landing would still be in the wrong place, since
   a blocked teleport leaves her where she stood and the sim fires the later effects from
   there; drawing them from her own position when the marker is red is a change to
-  `placePlan`, left to a later package. `preview.test.ts` plays the real sim (the wedge
+  `placePlan`, left to a later package. The frame path of the preview allocates nothing
+  once hot, and it is hot only after `AimPreview.prime()`: the code runs only in the
+  windups of a cast (a quarter of the frames of a held M1), so it stayed in V8's
+  interpreter, where every double allocates, and read 4.4 to 6.0 KB a window in the
+  sandbox probe (limit 580 B); `prime()` places and draws every plan of the kit 400
+  times over at five aims at startup (`main.ts`, once, after the scene add) and the
+  windows read 0 B for `preview.ts`, `preview-plan.ts` and `preview-views.ts`.
+  `placePlanFrom` takes the position as a record (a `Pose` or a champion) and keeps the
+  aim and the reach in the fields of the cursor, whose numbers are doubles from
+  creation, as the rule of the frame path asks; `placePlan` is the two-number form for
+  tests. `preview.test.ts` plays the real sim (the wedge
   of Hargrim's M1 on every tick of its windup, the EX plan, a dead champion, and Skerrow's
   F across the arena01 pillar and clear of it, against the `teleport` event's `blocked`);
   `e2e/preview.spec.ts` holds M1 and E in the sandbox and takes `preview.png`.

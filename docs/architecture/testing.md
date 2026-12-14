@@ -829,9 +829,11 @@ the follow update on a zoomed camera.
   windup 9) reads 1, one wedge, and goes back to 0 with the windup; E held (the bolt,
   windup 18) reads 1, one lane, for longer. The units behind it are `preview.test.ts`,
   `preview-plan.test.ts` and `preview-views.test.ts`. Both probe specs hold M1, whose
-  windup draws a preview, and check it before their measured windows by running single
-  frames through the hook until `data-preview` is above 0 (`framesUntilPreview` in
-  `heap-probe.ts`).
+  windup draws a preview: the sandbox runs single frames through the hook until
+  `data-preview` is above 0 before its measured windows (`framesUntilPreview` in
+  `heap-probe.ts`), and the live spec reads `data-preview` with the M1 box's
+  `data-windup` at every read (the two agree) and requires a preview at one of the
+  measured reads.
 - `fuse.spec.ts`: the armed look of a fused area (`fuse.png`, at 1280x720), on
   the dev-only sandbox with a paused clock and tick budgets, like
   `lingering.spec.ts`. Only Ysmeer's kit has fuses (#271; she is in the select
