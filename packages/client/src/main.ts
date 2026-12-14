@@ -227,6 +227,8 @@ window.addEventListener('keydown', (event) => {
 
 const input = createInputCore();
 input.setBindings(settings.bindings);
+// The HUD boxes show the keys that are bound; the menu calls the same writer when a key is rebound or reset.
+hud.writeKeys(input.bindings);
 platform.sound.setMuted(settings.muted);
 platform.sound.setVolume(settings.volume);
 bindSoundUnlock(window, platform.sound);
@@ -570,6 +572,7 @@ const menu = new Menu(menuDom.handles, input, platform, {
     input.releaseAll();
     scoreboard.hide();
   },
+  bindingsChanged: (bindings) => hud.writeKeys(bindings),
 }, settings.muted, settings.volume, settings.zoom);
 bindMenu(window, menu, menuDom.buttons);
 // The wheel and the zoom keys zoom, while the menu is closed. The session zoom is on the canvas for the e2e

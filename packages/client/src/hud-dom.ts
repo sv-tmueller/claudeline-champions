@@ -98,11 +98,11 @@ export function buildHud(
     const cell = make(icons, 'div', { 'data-part': 'cell' });
     const icon = make(cell, 'div', { 'data-slot': slot });
     boxes.push(icon);
-    make(icon, 'span', { 'data-part': 'key' }, slot);
+    const key = make(icon, 'span', { 'data-part': 'key' }, slot);
     const seconds = make(icon, 'span', { 'data-part': 'seconds' });
     const model = models[i];
     if (model) make(cell, 'span', { 'data-part': 'ability-name' }, model.name);
-    return { icon: icon as HudElement, seconds: seconds as HudElement };
+    return { icon: icon as HudElement, seconds: seconds as HudElement, key: key as HudElement };
   });
 
   const score = make(root, 'div', { 'data-hud': 'round-score' });
