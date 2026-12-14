@@ -19,10 +19,11 @@ import { spawnBolt } from './scenes';
  * tick, so V8 compiles it in Maglev before a projectile has ever reached most of it, and an operation
  * that has not run has no type feedback: the first think that reaches it deoptimizes the function,
  * and it runs in baseline code, which boxes the doubles of the threat scan, for hundreds of thinks.
- * Three such cases were measured in a browser match (docs/architecture/bots.md, "The drops of #303,
- * measured (#318)"): a projectile that has hit a champion already (the load behind `hitIds[k]`), the
- * first coin that is a yes (`best < 0` in the pick) and the first time two threats have a yes (`sweep
- * < bestSweep`). Two are pinned here. The first yes coin is not: the sidestep behind its compare has
+ * Three such cases were found: a projectile that has hit a champion already (the load behind
+ * `hitIds[k]`), the first coin that is a yes (`best < 0` in the pick) and the first time two threats
+ * have a yes (`sweep < bestSweep`). The browser match (docs/architecture/bots.md, "The drops of #303,
+ * measured (#318)") dropped on the `hitIds` load and on `best < 0`; the two-yes compare is pinned in
+ * Node only. Two are pinned here. The first yes coin is not: the sidestep behind its compare has
  * operations of its own that no think has run, in Node's Maglev, so a pin of it reads a deopt with the
  * compare fixed too; the Chromium trace of the match is what shows it (bots.md).
  *

@@ -169,7 +169,7 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  * red in 3 of 3 runs. The clean tree reads, in every run: 0 B a think in all 26 scenes (the last three,
  * Ysmeer's, read 0 B on Node 26.7.0 in 3 of 3 runs, #307), the plan
  * step 2784 B clear and 2400 to 2416 B fallback, the draw block and the dodge block 0 B, both -0
- * pins and the computeCues pin 0 B.
+ * pins and both computeCues pins 0 B.
  *
  *   mutation                                       red in, and what it reads
  *   Number.isFinite for `t - t === 0` in aim       all 23 scenes 16 B; draw block 240 B, dodge
@@ -201,10 +201,12 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  *                                                  stay under 128)
  *   a double stored in a module variable in the    the wrenna spend scene, 32 B (two boxes a
  *     `spendBase` branch of exFor (#281)           think)
- *   main's computeCues, the wide-ultimate reads    the computeCues pin, 224 B in both windows
- *     behind `cues.reserve` and a full bar (#290)
- *   SIGHT_CLEARANCE, the import, as the else of    the computeCues pin, 16 B in both windows
+ *   main's computeCues, the wide-ultimate reads    the wide-ultimate pin, 224 B in both windows,
+ *     behind `cues.reserve` and a full bar (#290)  and the F-ready pin, 80 B
+ *   SIGHT_CLEARANCE, the import, as the else of    the wide-ultimate pin, 16 B in both windows
  *     the select that stores the stand clearance
+ *   main's computeCues, the loads of the reserve   the F-ready pin, 96 B in both windows
+ *     behind the cooldown test (#345)
  *   a six-double object kept in a module           the brimwick windup and ysmeer star windup
  *     variable in the capped branch of aim's       scenes, 88 B each (the default tiers read 88
  *     area loop (#307)                             too, under their limit of 128)
@@ -896,6 +898,52 @@ describe('think allocation', () => {
     expect(perCall, 'median bytes per hypot2 call in the control loop, floor 16').toBeGreaterThanOrEqual(CONTROL_FLOOR_BYTES_PER_CALL);
   });
 
+  // The first think with F ready (#345): `cues.reserve` is a chain of tests, each behind the one
+  // before it (`&&`, from `cache.hasBase[F]`), and a load that only the thinks past the tests before it
+  // reach was compiled without type feedback. The first think that reached it deoptimized
+  // `computeCues` and left it in baseline code, 168 or 204 B a think, for 90 to 420 ticks of a match
+  // in Chromium (C3 at tick 3119, C4 at 4889; bots.md, "The drops of #303, measured"). Quillon stands
+  // 8 m from Hargrim, inside the reach of F, silenced as in the wide-ultimate pin below, with the
+  // energy for the reserve (99 and not 100, so that the wide-ultimate store behind the chain stays
+  // cold for that pin). F is cooling down in the warm-up, so no load behind the cooldown test has
+  // run, and ready in the windows.
+  // This pin has to be the first test of the file that thinks: `computeCues` is shared by every bot of
+  // the process, so any scene that reaches the chain first (the scenes of the test below do) warms it,
+  // and the pin could no longer fail.
+  it.runIf(MAGLEV)('keeps computeCues optimised when F first comes off its cooldown in reach', () => {
+    const F = SLOTS.indexOf('F');
+    const s = scene('F ready in reach', 1, 'engage', false, false, (state) => {
+      put(state, 1, -4, -3);
+      put(state, 2, 4, -3);
+      const me = ch(state, 1);
+      me.energy = ULTIMATE_ENERGY_COST - 1;
+      me.cooldowns.fill(100);
+      me.statuses.push({ type: 'silence', sourceId: 2, slot: null, remainingTicks: 600 });
+    });
+    const { figures, hits: presses } = windowsAfter(
+      s,
+      (state) => {
+        ch(state, 1).cooldowns[F] = 0;
+      },
+      (input) => input.buttons !== 0,
+    );
+    console.log(
+      `think allocation after F comes off its cooldown, ${s.name}: ${figures.map((f) => Math.round(f)).join(', ')} B per think, ${presses} presses`,
+    );
+    // The scene reaches the case it is for: the bot acts on the engage intent (so it runs
+    // `computeCues`), silenced, nothing is pressed, and the reserve holds with F ready and not with F
+    // cooling down.
+    expect(s.bot.inspect().intent, `${s.name}: the intent the bot acts on`).toBe(s.intent);
+    expect(presses, `${s.name}: thinks that pressed a button`).toBe(0);
+    expect(reserveOf(s.state), `${s.name}: reserve with F ready`).toBe(true);
+    ch(s.state, 1).cooldowns[F] = 100;
+    expect(reserveOf(s.state), `${s.name}: reserve with F cooling down`).toBe(false);
+    expect(
+      Math.min(...figures),
+      `${s.name}: lowest of the two windows after the change, median bytes per think: ${figures.map(Math.round).join(', ')}`,
+    ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+
   // Runner (ubuntu-latest, Node 22): 2.9 and 3.9 s green, 5.9, 5.9 and 5.7 s red on 5820f16
   // (runs 39001711657, 39008413462, 39009180211 x3), then 6.9, 5.0 and 4.8 s on the settled check
   // (the three attempts of run 40339535608 of PR #184, one settle window of 10 to 58 ms a scene
@@ -1243,7 +1291,7 @@ describe('think allocation', () => {
 
   // The `standClearance` that `computeCues` sets for Quillon and her acted target, read on scratch
   // objects made here, so that reading it adds no feedback to the code the pin measures.
-  function standClearanceOf(state: GameState): number {
+  function cuesOf(state: GameState): { reserve: boolean; standClearance: number } {
     const cache = createKitCache();
     refreshKitCache(
       cache,
@@ -1251,8 +1299,9 @@ describe('think allocation', () => {
       'quillon',
     );
     const sight = createSightScratch();
+    const cues = createCastCues(createKiteScratch());
     computeCues(
-      createCastCues(createKiteScratch()),
+      cues,
       cache,
       cache.profile,
       'engage',
@@ -1263,8 +1312,10 @@ describe('think allocation', () => {
       createMeasure(),
       buildNavGrid(state.arena),
     );
-    return sight.standClearance;
+    return { reserve: cues.reserve, standClearance: sight.standClearance };
   }
+  const standClearanceOf = (state: GameState): number => cuesOf(state).standClearance;
+  const reserveOf = (state: GameState): boolean => cuesOf(state).reserve;
 
   // The first think at full energy with F ready (#290): a stand needs the width of F's shot when the
   // bot could press F now (`cues.reserve` and `me.energy >= ULTIMATE_ENERGY_COST` in `computeCues`),
