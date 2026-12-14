@@ -36,6 +36,8 @@ import { arena01, arena02, nineKits } from './helpers';
 // thinks on the state with every unseen enemy champion, projectile and area replaced by random
 // values gives the same output as the bot that thinks on the state, tick after tick, so the bot's
 // private state (its target, delay ring, cast runs, follower, dodge memo and rng) is covered too.
+// Since F5b (#409) that covers the memory of 5 s as well, and the clones carry full energy in alternate
+// blocks, so that the bots press F and a read that only feeds F is visible.
 
 const arena03: ArenaDef = parseArenaDef(arena03Json);
 const ARENAS: readonly ArenaDef[] = [arena01, arena02, arena03];
