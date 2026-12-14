@@ -48,11 +48,12 @@ const SLOT_COUNT = 7;
 // beside other work (#426). The case waits on no wall clock: it plays time on the paused page clock, so
 // the wall time it takes is the cost of its frames (software WebGL) and its page round trips, which
 // grows with the load of the host. Beside two other `npm run e2e` loops on a six-core Linux host (load
-// average 50 to 75) 6 of 10 runs passed 60 s (the passes read 49.0 to 57.2 s, the others were cut at
-// 60 s); at load average 40 to 65, 5 runs read 48.7 to 57.4 s. The timeout is 180 s, three times the old
-// one, since a cut run has no reading: more than twice the slowest run that finished (57.4 s), and a
-// run past half of it applies the rule of testing.md again.
-const TEST_TIMEOUT_MS = 180_000;
+// average 50 to 75), 6 of 10 runs were cut at 60 s and the 4 that finished read 49.0 to 57.2 s; at load
+// average 40 to 65, 5 runs read 48.7 to 57.4 s. Beside the loops while three `npm run check` runs of this
+// code went (load average 15 to 62 and on) the slowest readings were 1.8, 1.7 and 1.5 min. The timeout is
+// 240 s: more than twice the slowest reading, 1.8 min (108 s, 216 s twice), and a run past half of it (120 s)
+// applies the rule of testing.md again.
+const TEST_TIMEOUT_MS = 240_000;
 
 interface Hooks {
   tick: number;

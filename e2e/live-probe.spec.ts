@@ -148,12 +148,18 @@ const RUN_ON_BUDGET_TICKS = 1200;
 // the fake clock is paused and never runs, and the dev-only hook runs every frame in the page, so the
 // wall time is the CPU the 3800 frames take, which no clock can move. On a six-core Linux host alone
 // (load average 15 to 40) 3 runs read 57.2, 57.5 and 45.2 s; beside two other `npm run e2e` loops (load
-// average 45 to 67) 2 runs read 6.1 and 6.1 min, 2 of 2 runs timed out at 360 s in the first full-suite
-// loop (6.0 and 6.1 min), and three full suites with a long timeout read 5.3, 5.2, 9.0, 5.7 and 4.4 min
-// for this case (the 9.0 min at a load average of 62 to 66). The timeout is 1200 s: more than twice the
-// slowest run (9.0 min is 540 s; twice it is 1080 s). A run past half of it applies the rule of
+// average 45 to 67) 2 runs read 6.1 and 6.1 min, and 2 of 2 runs timed out at 360 s in the first full-suite
+// loop (6.0 and 6.1 min). With a long timeout the loops read 5.3, 5.2, 7.8, 6.5, 5.8, 5.1, 8.0, 6.1, 5.7
+// and 5.5 min for this case, and the three `npm run check` runs beside them 9.0, 5.7 and 4.4 min (the 9.0
+// min at a load average of 62 to 66). On a development host the timeout is 1200 s: more than twice the
+// slowest reading (9.0 min is 540 s; twice it is 1080 s), and a run past half of it applies the rule of
 // testing.md again.
-const TEST_TIMEOUT_MS = 1_200_000;
+// On CI the timeout is 360 s. The 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
+// there a hang would end as a cancelled job with no test name, and the slowdown it bounds would be the
+// job's. The runner read 1.0 to 2.5 min in 8 runs on main (2.5 min in runs 49339114472 and 49291781145,
+// 2.0 in 49298199703, 1.0 to 1.5 in the other five), and 360 s is 2.4 times the slowest, 150 s. `CI` is
+// read the way playwright.config.ts reads it.
+const TEST_TIMEOUT_MS = process.env['CI'] ? 360_000 : 1_200_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {
