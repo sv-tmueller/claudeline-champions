@@ -1087,7 +1087,9 @@ the follow update on a zoomed camera.
   `CI=1` it always starts its own, and fails with "already used" when something
   holds the port. `npm run check` does not set it (its last step is
   `npm run e2e`, which is plain `playwright test`), so run `CI=1 npm run check`.
-  CI sets it itself.
+  CI sets it itself. `CI=1` on a development host does not make the live probe and the fog-on probe take
+  their runner timeouts: those are chosen by `GITHUB_ACTIONS` (see Timeouts under host load), so a host run
+  with `CI=1` keeps their 1200 s.
 - The port is `CLAUDELINE_PORT`, default 5173. It sets Vite's port, `baseURL`
   and `webServer.url` together, read and validated by `e2e/port.ts`: a plain
   decimal from 1024 to 65535, and any other value, an empty one included, stops
@@ -1133,7 +1135,9 @@ the follow update on a zoomed camera.
     4.2 to 7.2 min in the loops and 8.5, 4.8 and 4.7 min in the checks; twice 8.5 min is 1020 s.
   - the fog-on hide and show case of `fog.spec.ts` keeps 360 s: 36.8 s to 2.1 min in the same runs.
 
-  On CI the two probes get shorter timeouts, read from `CI` as `playwright.config.ts` does:
+  On the Actions runner the two probes get shorter timeouts, selected by `GITHUB_ACTIONS`, which only
+  Actions sets (not by `CI`, which a development host sets by hand: `CI=1 npm run check`, above, keeps the
+  1200 s values there):
   `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s is the whole `timeout-minutes: 20` of the
   e2e job, so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
   timeout bounds would be the job's. The sizes come from the runner's own readings in 8 runs on main (runs
@@ -1295,7 +1299,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
   champion view hidden (13 of 117, none in the measured windows, which all end with the four champions in
   sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout fired before the run ended (a live attempt is
-  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout of the fog-on probe is 1200 s on a development host and 240 s on CI since #426 (see Timeouts
+  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout of the fog-on probe is 1200 s on a development host (`CI=1` or not) and 240 s on the Actions runner (`GITHUB_ACTIONS`) since #426 (see Timeouts
   under host load above; the hide and show case keeps 360 s); the figures above were read on
   a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
   `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B

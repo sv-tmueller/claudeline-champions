@@ -154,12 +154,13 @@ const RUN_ON_BUDGET_TICKS = 1200;
 // min at a load average of 62 to 66). On a development host the timeout is 1200 s: more than twice the
 // slowest reading (9.0 min is 540 s; twice it is 1080 s), and a run past half of it applies the rule of
 // testing.md again.
-// On CI the timeout is 360 s. The 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
+// On the Actions runner the timeout is 360 s. The 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
 // there a hang would end as a cancelled job with no test name, and the slowdown it bounds would be the
 // job's. The runner read 1.0 to 2.5 min in 8 runs on main (2.5 min in runs 49339114472 and 49291781145,
-// 2.0 in 49298199703, 1.0 to 1.5 in the other five), and 360 s is 2.4 times the slowest, 150 s. `CI` is
-// read the way playwright.config.ts reads it.
-const TEST_TIMEOUT_MS = process.env['CI'] ? 360_000 : 1_200_000;
+// 2.0 in 49298199703, 1.0 to 1.5 in the other five), and 360 s is 2.4 times the slowest, 150 s. The
+// runner is told apart by `GITHUB_ACTIONS`, which only Actions sets: `CI=1` is set by hand on a development host
+// too (testing.md tells local sessions to run `CI=1 npm run check`), and there the 1200 s stays.
+const TEST_TIMEOUT_MS = process.env['GITHUB_ACTIONS'] ? 360_000 : 1_200_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {
