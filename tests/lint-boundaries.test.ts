@@ -73,7 +73,8 @@ const protocolBannedImports: [string, string][] = [
   ['a type from @claudeline/bots', "import type { Difficulty } from '@claudeline/bots'; export type D = Difficulty;"],
   ['@claudeline/client', "import '@claudeline/client';"],
   ['@claudeline/server', "import '@claudeline/server';"],
-  ['ws', "import 'ws';"],
+  ['a deep path of ws', "import 'ws/lib/websocket';"],
+  ['a package that looks like ws', "import 'wss';"],
   ['a node: builtin', "import 'node:fs';"],
   ['a node builtin without the prefix', "import 'fs';"],
   ['bots by relative path', "import '../../bots/src/index';"],
@@ -85,13 +86,14 @@ const protocolBannedImports: [string, string][] = [
   ['another package through packages by relative path', "import '../../../packages/sim/src/index';"],
 ];
 
-// The server source imports relative paths, node: builtins and the three entry points (P2: no ws).
+// The server source imports relative paths, node: builtins, ws and the three entry points (ws joined with P3).
 const serverBannedImports: [string, string][] = [
   ['@claudeline/client', "import '@claudeline/client';"],
   ['a deep path of @claudeline/sim', "import '@claudeline/sim/src/kit';"],
   ['a deep path of @claudeline/protocol', "import '@claudeline/protocol/src/codec';"],
   ['a deep path of @claudeline/bots', "import '@claudeline/bots/src/bot';"],
-  ['ws', "import 'ws';"],
+  ['a deep path of ws', "import 'ws/lib/websocket';"],
+  ['a package that looks like ws', "import 'wss';"],
   ['three', "import 'three';"],
   ['a node builtin without the prefix', "import 'fs';"],
   ['client by relative path', "import '../../client/src/main';"],
@@ -587,6 +589,8 @@ const cases: Case[] = [
   { name: 'server imports sim', file: serverFile, code: "import '@claudeline/sim';", rule: null },
   { name: 'server imports bots', file: serverFile, code: "import '@claudeline/bots';", rule: null },
   { name: 'server imports protocol', file: serverFile, code: "import '@claudeline/protocol';", rule: null },
+  { name: 'server imports ws', file: serverFile, code: "import 'ws';", rule: null },
+  { name: 'server imports a type from ws', file: serverFile, code: "import type { WebSocket } from 'ws'; export type T = WebSocket;", rule: null },
   { name: 'server imports node:crypto', file: serverFile, code: "import 'node:crypto';", rule: null },
   { name: 'server imports a sibling file', file: serverFile, code: "import './room';", rule: null },
   {
@@ -608,7 +612,8 @@ const cases: Case[] = [
   { name: 'server test imports server source', file: serverTestFile, code: "import '../src/room';", rule: null },
   { name: 'server test imports protocol', file: serverTestFile, code: "import '@claudeline/protocol';", rule: null },
   { name: 'server test imports client', file: serverTestFile, code: "import '@claudeline/client';", rule: IMPORTS },
-  { name: 'server test imports ws', file: serverTestFile, code: "import 'ws';", rule: IMPORTS },
+  { name: 'server test imports ws', file: serverTestFile, code: "import 'ws';", rule: null },
+  { name: 'server test imports a deep path of ws', file: serverTestFile, code: "import 'ws/lib/websocket';", rule: IMPORTS },
   {
     name: 'server test imports sim source by relative path',
     file: serverTestFile,
