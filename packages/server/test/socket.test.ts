@@ -14,6 +14,7 @@ import { SocketClient } from './socket-client';
 
 const FAST_CHILD = new URL('./room-child-fast.ts', import.meta.url);
 const ROGUE_CHILD = new URL('./room-child-rogue.ts', import.meta.url);
+const EMPTY_CHILD = new URL('./room-child-empty.ts', import.meta.url);
 const CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{5}$`);
 const TOKEN_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{5}\\.[A-Za-z0-9_-]{22}$`);
 
@@ -282,6 +283,19 @@ describe('the router, over real sockets', () => {
     second.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Bo' });
     expect(await second.next('error')).toEqual({ t: 'error', code: 'roomFull', fatal: true });
     expect(r.rooms.size).toBe(1);
+  }, 30_000);
+
+  it('counts a room whose code is dropped but whose child still runs toward the room cap', async () => {
+    // The child says `empty` and stays alive: the code leaves the table, the child has not exited.
+    const r = await start({ maxRooms: 1, child: { entry: EMPTY_CHILD } });
+    const first = await connect();
+    first.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
+    // The pong comes after the child's `empty`, on the same channel, so the router has read it.
+    await first.next('pong');
+    expect(r.rooms.size).toBe(0);
+    const second = await connect();
+    second.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Bo' });
+    expect(await second.next('error')).toEqual({ t: 'error', code: 'roomFull', fatal: true });
   }, 30_000);
 
   it('closes a socket that sends no first message in time', async () => {

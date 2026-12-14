@@ -919,7 +919,10 @@ eighth, under the same root.
   and M2 are the mouse buttons and are never written), only where it differs from the label last written.
   It is event code, not the frame path: `main.ts` calls it once after it applies the saved bindings, and
   the menu calls it through `MenuActions.bindingsChanged` (see Menu and keybinding), so the heap probe
-  sees no write. The key of a tooltip (`tip-key`) and of the kit panel are still the slot's name.
+  sees no write. The same call writes the key into the tooltip of the slot (`tip-key`) and into its EX line
+  (`tip-ex-key`, `Shift + <key>`, in a span of its own so that the rest of the line is not rewritten); a
+  slot with no tooltip or no EX line has no such handle (`HudHandles.slots[i].tipKey` and `exKey`), and M1
+  and M2 keep their own names there too. The kit panel is still the slot's name.
   `hud-views.ts` turns a champion into seven `SlotView`s: whole seconds
   of cooldown left, a windup flag, a blocked flag and a silenced flag. Its
   source is the sim's own fields, `Pick<ChampionState, 'energy' | 'cooldowns' |
@@ -944,7 +947,8 @@ eighth, under the same root.
   the sim's `EX_ENERGY_COST` and the EX text). `buildHud` turns each model into a
   hidden `data-tooltip="<key label>"` under `#hud` (not a `data-hud` element) with
   `tip-head` (`tip-name`, `tip-key`), `tip-text`, `tip-rows` (a `tip-label` and a
-  `tip-value` per row) and `tip-ex`. All seven sit in one place, right of the row
+  `tip-value` per row) and `tip-ex` (`EX (`, the `tip-ex-key` span, then the cost and the text). The two
+  key spans start as the slot's name and follow a rebind (`Hud.writeKeys`, see Cooldown icons). All seven sit in one place, right of the row
   of boxes (25.5 units from the centre, 23.5 wide) and on its bottom line, growing upward, so none covers the champion in
   the middle of the screen. A champion with no kit or no text has no names and no
   tooltips.
@@ -1394,7 +1398,9 @@ has a box and is drawn in the text colour, and removes the container, which leav
 case reads no `pointer-events`: `#hud *` sets none on every descendant, so the computed value of the svg
 reads none with or without the glyph rule and could not fail. The case of the default match hit-tests the
 middle of a line or a solid piece of every glyph in the boxes with `document.elementFromPoint`, and the
-hit must be the canvas; an svg with `pointer-events: auto` makes it the svg and fails it.
+hit must be the canvas. The mutation that the check catches is `pointer-events: auto` on
+`#hud svg[data-glyph]` in `hud.css`: the `hits` loop's assertion on each piece (`expect(entry.hit, ...)
+.toBe('CANVAS')`) then fails with `svg` received, and with `none` it passes.
 
 ## Platform interface
 

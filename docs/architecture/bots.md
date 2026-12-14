@@ -1531,7 +1531,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | fix: persistent |
 | C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | fix |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
-| C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 1, no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
+| C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
 | C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix: done, #429 (the sim's `endEntities`, "`dodgeInto @52` in C3 after #429" below); the drop at the first projectile (359) is not at a round start and stays |
 | C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix (class X) |
@@ -1662,7 +1662,7 @@ as it did in 3 of 3 before (slice 5 of #303), and, in 1 of 6 runs, a `wrong map 
 `computeCues`'s TurboFan code at 8579 (back in Maglev at 8789, 210 ticks), in the run that also had a
 collection that cleared weak objects at 8249 (`hasStatus`, `chooseCast`) and while the digest and the test
 runs of this change shared the host; it did not repeat in the other 5 or in the review's rerun (1 of 7).
-That one is not attributed; it has its own C3 row above and #349 owns it: in the review's rerun the wave
+That one is not attributed; it has its own C3 row above and it points at #349: in the review's rerun the wave
 dropped the same TurboFan code at 9779 with the same deopt (eager `wrong map` at bytecode offset 0), so
 it may be the wave's mechanism arriving early. One thing changed that the rows do not show: `computeCues` is back in Maglev at
 tick 809 (1139 in one run) and stays there, and gets a TurboFan compile at 8519 to 8909 in C3
@@ -1672,7 +1672,7 @@ once). In C3 the wave of 9779 then drops that TurboFan code too (5 of 6 runs; th
 8579). So the issue's "no drop of `computeCues` after the warm-up end" holds for C4 and, for C3, with
 the wave and that one event excepted.
 
-**Which client each trace ran.** Every trace above (the 3 before and the 9 after, and the 2 of the review)
+**Which client each trace ran.** Every trace above (the 6 before, 3 each of C3 and C4, and the 9 after, and the 2 of the review)
 ran on the client from before F9 (#423), where the dev page's bots think with no sight record. Since F9 the
 page gives each bot its team's sight record unless the URL has `fog=off`, and `npm run trace` does not set
 it, so C3 and C4 on main are fog-on matches, other matches than the ones above. They were re-traced on the
@@ -1687,13 +1687,15 @@ to 27 on 6 cores; the trace runner unchanged):
 | head ab5cbb1, fog on | C3 | none, 0 of 3 | 2489, 3599 |
 | head ab5cbb1, fog on | C4 | none of `@267` or `@308`, 0 of 3 | 2219, 5819 |
 
-On the fog-on matches the drop on main does not happen after the warm-up end: it is at 1859 in C3 and at 629
-in C4, both before it (2489 and 2219), so `@267` does not drop on main's fog-on C3 and C4 after the
-warm-up end, and the issue's trace criterion, as worded, holds on main before the change (nothing after the
-warm-up end: C3 has no drop of `computeCues` after 2489 in 6 of 6 runs of main and the head, and C4 none in 6 of 6).
+On the fog-on matches the drop on main is at 1859 in C3 and at 629 in C4, both before the warm-up end
+(2489 and 2219), so the issue's trace criterion, as worded, holds on main before the change (nothing after
+the warm-up end: C3 has no drop of `computeCues` after 2489 in 6 of 6 runs of main and the head, and C4 none in 6 of 6).
 The change removes the early `@267` drop in 6 of 6 runs (main has it in 6 of 6). In C4 the head has a
 different drop in its place in 3 of 3 runs, `computeCues @131` (`generic named access`, at 659, back at 749, 90 ticks), also
-before the warm-up end; it is not attributed here (the paragraph's cause was shown for `@267` and `@308` only). The `@109` drop (a compare, at 749 in C3
+before the warm-up end; it is not attributed here (the paragraph's cause was shown for `@267` and `@308` only).
+Two facts point `@131` away from the change, as an inference and not a measurement: its offset, 131, is
+before 267, the first load of the chain the change rewrote; and main's own `@267` stint covers 659, where
+`think @1021` and `move @419` drop in 6 of 6 runs, so a drop at 659 is not the change's alone. The `@109` drop (a compare, at 749 in C3
 and 779 in C4, 150 and 240 ticks) is the same on main and the head. C3 on a fog-on match ends at 3599, not 12 539: it has no wave
 at 9779 and no TurboFan compile of `computeCues`, so the `wrong map @0` row above cannot show in it. C4 compiles `computeCues`
 in TurboFan in 3 of 3 runs of main and of the head, and none dropped it. The change is still valid on the full-vision
@@ -1710,7 +1712,8 @@ matches that the earlier traces and the pin show, where the drop is after the wa
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
   its `@52` at a round start done in #429) and `move @678` (C3), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
-  Undetermined, in the class U investigation: C1 `chooseEscape @176`. Accepted with figures:
+  Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
+  measured): C3 `computeCues @0`, which points at #349. Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2
   `hasStatus @7` and `@27`.

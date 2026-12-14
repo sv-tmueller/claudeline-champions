@@ -10,8 +10,9 @@ export interface KitPanelLine {
   /** True for the EX variant of `slot`. */
   ex: boolean;
   /**
-   * The slot's own name (`M1`, `SPACE`), or `Shift + <name>` for an EX variant. The HUD boxes show the key
-   * bound to the slot instead (`Hud.writeKeys`), so after a rebinding this is the slot and not the key.
+   * The slot's own name (`M1`, `SPACE`), or `Shift + <name>` for an EX variant. The HUD boxes and their
+   * tooltips show the key bound to the slot instead (`Hud.writeKeys`), so after a rebinding this is the slot
+   * and not the key.
    */
   key: string;
   /** The name of the ability, and `<name> EX` for its EX variant. */
