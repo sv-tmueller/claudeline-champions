@@ -143,8 +143,10 @@ export class Hud {
   private energyKey = -1;
   private exReady = -1;
   private ultimateReady = -1;
-  private scoreA = -1;
-  private scoreB = -1;
+  // The score as shown, the local team's rounds first (`localIsB` says which of the sim's two is hers).
+  private scoreLocal = -1;
+  private scoreOther = -1;
+  private readonly localIsB: boolean;
   // 0 to 90 for the seconds shown, SUDDEN_KEY for the sudden death text, -1 for not written yet.
   private timerKey = -1;
   private suddenFlag = -1;
@@ -183,6 +185,7 @@ export class Hud {
     private readonly counterCap = 0,
   ) {
     const localTeam = champions[localId]?.team;
+    this.localIsB = localTeam === 'B';
     this.tableMaxHealth = champions[localId]?.maxHealth ?? 0;
     for (let key = 0; key <= this.tableMaxHealth; key++) {
       this.healthTexts.push(`${key} / ${this.tableMaxHealth}`);
@@ -373,11 +376,14 @@ export class Hud {
   private updateRound(state: HudState): void {
     const round = this.round;
     readRoundView(state, round);
-    if (round.scoreA !== this.scoreA || round.scoreB !== this.scoreB) {
-      this.scoreA = round.scoreA;
-      this.scoreB = round.scoreB;
+    // The local team first, as the result screen reads it: online she can be on team B.
+    const scoreLocal = this.localIsB ? round.scoreB : round.scoreA;
+    const scoreOther = this.localIsB ? round.scoreA : round.scoreB;
+    if (scoreLocal !== this.scoreLocal || scoreOther !== this.scoreOther) {
+      this.scoreLocal = scoreLocal;
+      this.scoreOther = scoreOther;
       this.handles.score.textContent =
-        this.scoreTable[scoreIndex(this.roundsToWin, round.scoreA, round.scoreB)] ?? `${round.scoreA} : ${round.scoreB}`;
+        this.scoreTable[scoreIndex(this.roundsToWin, scoreLocal, scoreOther)] ?? `${scoreLocal} : ${scoreOther}`;
     }
     // Outside the round phases the timer keeps what it shows.
     if (!round.live) return;

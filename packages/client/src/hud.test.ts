@@ -645,6 +645,22 @@ describe('HUD round', () => {
     expect(elements.score.log).toEqual(['text=1 : 0', 'text=4 : 2']);
   });
 
+  it('writes the score with the local team first, whichever team she is on', () => {
+    // Champion 2 is on team B (online the local player can be on either team): A 2, B 1 reads 1 : 2 for her.
+    const { elements, state, feed } = rig();
+    const hud = new Hud(elements, state.champions, 2, feed, 3);
+    hud.update(state);
+    match(state).phase = 'roundEnd';
+    match(state).score = { A: 2, B: 1 };
+    hud.update(state);
+    hud.update(state);
+    expect(elements.score.log).toEqual(['text=0 : 0', 'text=1 : 2']);
+    // A score past the table still falls back to the template, local team first.
+    match(state).score = { A: 5, B: 4 };
+    hud.update(state);
+    expect(elements.score.log.at(-1)).toBe('text=4 : 5');
+  });
+
   it('reads a state without match flow as 0 : 0 and 1:30', () => {
     const { hud, state, elements } = rig();
     delete state.match;

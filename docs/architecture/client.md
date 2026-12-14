@@ -37,7 +37,7 @@ champion placing, the overlay circles, the rings' `spawn` and position, the
 animation state machine and the clip sampler the rule is that no raw double
 crosses a call: objects go in and fields are read out, since a double passed to
 a call that V8 does not inline is boxed.
-`main.ts:draw` places each champion view through `placeChampion` in
+`match-scene.ts:draw` places each champion view through `placeChampion` in
 `interpolate.ts` (the fields of the position, and the facing through
 `rotation.fromArray` over a preallocated tuple of doubles), the overlay hands
 its circles group back once from the build and `updateChampionCircles` writes
@@ -93,7 +93,7 @@ given, the aim is `self` as `Math.round(x * 100) + 0` and the same for y, the
 quantization of `groundAimFromPointer` inlined so that no raw double crosses
 the call; otherwise it is the cursor aim. `InputCore.selfCast` reads 1 after a call
 that did so and 0 after one that did not (and before the first): the integer flag the aim
-preview takes, so that it tells the key from a pointer that lies on her. `main.ts:stepSim` samples the cursor
+preview takes, so that it tells the key from a pointer that lies on her. `local-start.ts:stepSim` samples the cursor
 once per frame but maps the human's input before every step, with
 `state.champions[0]`, not once per frame: a cast reads the stored aim before
 the caster moves in that step (`step.ts` runs `advanceWindup` and `startCast`
@@ -171,7 +171,8 @@ page always has the fog).
 
 ## Launch and match
 
-`main.ts` starts one page, one match. Three functions read the address, and all
+`main.ts` builds the page and starts one match, the local one (the online start is
+the other path, see Starts). Three functions read the address, and all
 of them take the string, so a later platform layer can pass its own arguments
 instead:
 
@@ -298,7 +299,8 @@ orb's view is `orb-view.ts` (see Scene):
   kit, so a test that left it out would play a Lumeth with no abilities.
 - Every champion has a kit. The bots are champions 1 to 2n-1 for n a side:
   three in a 2v2 and five in a 3v3. The local team is always A, so the score
-  reads local against enemy.
+  reads local against enemy. (The HUD reads the local team first whichever team she is on, since an
+  online player can be on B: see HUD.)
 - The sandbox is the old roster (Hargrim and Quillon against Lumeth and Skerrow)
   with match flow and exactly the Hargrim and Quillon kits, named in the code, so
   a later kit file never changes it. Champions 0 to 2 stand and champion 3 is a
@@ -326,6 +328,67 @@ SkeletonUtils' `clone`: a plain `Object3D.clone` of a rigged model shares the
 source skeleton, so every view would draw at the arena origin. It then binds the
 six clips of the model to the view's bones (`createClipRig`, see Animation); a
 model without one of the clips is a page error at load.
+
+## Starts
+
+Since #434 (P4b of the [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering))
+the page has two starts that share one scene. `main.ts` used to be both the page and the match, in one
+module; it is now five files:
+
+- **`main.ts`, the page.** The address, the select gate, the `import.meta.glob` of the arenas and kits, the
+  DOM roots, the `WebGLRenderer`, the three `Scene` with its lights, the camera, the platform and the
+  settings (loaded before the `CameraRig`), the input core, the model loader (`loadViews`: GLTF, the clone
+  of each champion view and its clip rig) and the DOM builders. It builds one `Page` and calls
+  `startLocal(page, { launch, arena, kits, orb, devLaunch })`. It is the only module that reads
+  `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate (the dev-only
+  hooks of `local-start.ts` sit behind the same flag). Nothing in
+  it reaches the online start yet: the address that selects it (`?server=`) and the lobby that hands it a
+  `matchStart` are package P4c.
+- **`page.ts`, the seam.** Types only: `Page` (the renderer, the window, the scene, the camera, the input
+  core, the platform and settings, the `CameraRig`, the address zoom, `now()`, `loadViews` and the `MatchDom`
+  builders for the HUD, the scoreboard, the result panel and the menu), and the three small ports the page
+  needs of the browser (`PageRenderer`, `PageCanvas`, `PageWindow`; `WebGLRenderer`, the canvas and `window`
+  are each one). The starts and the match scene take a `Page`, so the online start runs in a unit test in
+  node over `test-page.ts` (a fake page: the real three scene, camera and input core, a counting canvas, a
+  renderer that only keeps its loop, a manual clock and fake DOM handles), as the net core runs over a fake
+  transport.
+- **`match-scene.ts`, what the paths share.** `createMatchScene(page, init)` builds the views, the health
+  bars, the HUD, the scoreboard, the result screen, the orb view, the fog's floor and ghost markers, the F3
+  overlay, the camera resize, the input binding and the hooks, and returns the draw. It is the body of the old
+  `main.ts`, moved with its comments and its order. It owns no loop, no sim and no network. A start feeds it
+  one record, `scene.frame` (`DrawFrame`): `state` (the tick shown: the HUD, the hooks, the flashes, the bars
+  and the camera read it), `previous` (the poses one tick or one snapshot before), `alpha` (the fraction
+  between them: the poses and the projectile and area views read it), `tick` and `tickAlpha` (what the rings,
+  the ghost markers and the flashes age by) and `drawn` (online only, the render tick for the clips). Then it
+  calls `draw()`, and `writeHooks()`, `writeCombatHooks()` and `updateUi()` after it changes the state.
+  `routeEvents(state)` is the event pass of one tick (feedback, sounds, the orb view) and `bindControls(...)`
+  builds the Escape menu from the controls the paths share (the release of the input and of the scoreboard,
+  the HUD key labels, the wheel, the zoom keys and Tab); each path gives it only what differs.
+- **`local-start.ts`, the local path.** `HUMAN_ID = 0`, `createLocalMatch`, the bots, the fixed-step clock,
+  the fog's update and the bot sights, `stepSim`, `frame`, `frameMany` and the dev-only hooks
+  (`__runProbeFrames`, `__fireDebugFrom`, `__floorBytes`, F4), the pause and the reload of the menu. This is
+  `main.ts` as it was, moved: the frame path and the figures of the heap probes are the ones of #424 and
+  before. The start-up order changed in three places, none of which a frame can see: the settings load
+  before the match and the HUD are built (the scene reads them), `data-zoom` is first written when the scene
+  is built, and `startRoundZoom` falls back to `settings.zoom` while the menu does not exist yet.
+- **`online-start.ts`, the online path.** See Online.
+
+What each path does with the features that main gained after the design was written:
+
+| Feature | Local | Online |
+|---------|-------|--------|
+| Fog of war (F3, F4, F9) | on (the dev address may turn it off): `Fog`, the floor, the ghosts and the bot sights are updated in `stepSim` | off: a `Fog` with `enabled` false is passed, so every mark reads "draw everything"; the floor and the ghosts stay hidden. Fog online is F7 and F8 |
+| Aim preview (V3) | built for the local kit, drawn in `draw` | left off: the preview reads the champion's `cast` of the state it was built for, and the online state is replaced by every snapshot; it would show each windup a round trip and the render delay late. `data-preview` reads 0. V4's key preview is the one that could work online (it needs no snapshot), and is #436's to say |
+| HUD ability box (I3) | tooltips and glyphs from `state.kits`, keys from the bindings | the same, from `matchStart.kits` (the kit of `you`), and the slot state from the state shown |
+| F3 overlay | the circles on the drawn poses | the same, from the poses drawn |
+
+The heap probe counts `match-scene.ts` and `local-start.ts` next to `main.ts` (`COMBAT_CODE` in
+`e2e/heap-probe.ts`): V8 inlines the frame into `frameMany`, which is in `local-start.ts` now, and the
+draw and the hook writers are in `match-scene.ts`, so the function names of the older figures in
+[testing](testing.md) (`main.ts:frameMany`, `main.ts:draw`, `main.ts:writeCombatHooks`) read
+`local-start.ts:frameMany`, `match-scene.ts:draw` and `match-scene.ts:writeCombatHooks` from #434 on. Where
+this document says `main.ts` for the per-match wiring (the views, the hooks, the draw, the HUD and the
+menu), read `match-scene.ts`, and for the sim loop `local-start.ts`.
 
 ## Camera
 
@@ -608,7 +671,7 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   (#336), sees what the team sees. With the fog off (`fog=off`) `update` does nothing, the record keeps
   `fog = false` and every `Fog.*Marks()` is `undefined`, which each view reads as "draw everything"; the
   same happens outside the `round` phase, where `teamSight` writes `fog = false`.
-- **The views.** A mark of 1 is drawn. `main.ts` `draw` passes `fog.championMarks()` to
+- **The views.** A mark of 1 is drawn. `match-scene.ts` `draw` passes `fog.championMarks()` to
   `showChampions` (the champion views, `fog.ts`: it returns the mask of the drawn ones, which
   `data-seen` writes when it changes), to `HealthBars.update` (the bar and its pip row: a bar that is not
   drawn reads -1, `x` in `data-barN`, like a dead one's) and to `updateChampionCircles` (the debug overlay:
@@ -962,8 +1025,11 @@ eighth, under the same root.
   no frame would hide a tooltip: `setPaused(true)` calls `hide()`, and the first
   frame after Resume shows it again if the pointer still rests over a box.
   `e2e/tooltip.spec.ts` covers it, with `tooltip.png`.
-- Round score and timer: a `RoundView` read from `state.match`. The score is
-  `score.A : score.B` with "first to N" from `match.roundsToWin` at startup. In
+- Round score and timer: a `RoundView` read from `state.match`. The score is the local team's rounds
+  first, `score.A : score.B` for a local champion on team A and `score.B : score.A` for one on team B
+  (the `Hud` reads the team of its `localId` at construction, as `ResultScreen` does with its `localTeam`),
+  with "first to N" from `match.roundsToWin` at startup. The local match is always team A, so only an
+  online match reads the second way (#434). In
   the warmup the timer shows 1:30, since the round clock has not started. In a
   round it shows `ceil((ROUND_TICKS - phaseTicks) / TICK_RATE)` and holds at
   0:00; once `match.ring` exists it shows "Sudden death" and the timer's
@@ -1062,8 +1128,8 @@ the one reader, and the page looks like a parameter launch: the Restart of the
 menu and a reload play the same setup, and the result and menu links reload with
 full addresses, which skip the screen. The cost of Start not reloading is that
 Back from the match leaves the site, as `/` always did. A reload Start would
-need a top-level await that never settles in `main.ts`, and moving the match out
-of `main.ts` would move the heap probe's `^main\.ts:` key.
+need a top-level await that never settles in `main.ts`. The match itself has left `main.ts` since #434
+(see Starts), and the heap probe counts `match-scene.ts` and `local-start.ts` with it.
 
 The rows are a grid of three columns in `select.css`: the champion row (its label and the row) spans
 all three, below it the arena, team size and difficulty rows are one column each (a label over its row),
@@ -1277,7 +1343,7 @@ the key of a capture) and a plain DOM click on each button.
   `Hud.writeKeys` once after it applies the saved bindings.
 - **Pointer.** The menu reads no pointer position and calls no
   `getBoundingClientRect`. The window `mousemove` listener of the input core
-  keeps setting `input.pointer`, so after a menu click `main.ts:sampleAim`
+  keeps setting `input.pointer`, so after a menu click `match-scene.ts:sampleAim`
   samples it exactly as it does for any mouse, and allocates nothing (issue
   #87).
 
@@ -1285,7 +1351,14 @@ The menu pauses in local matches only. Online play never pauses: Escape opens
 the menu over the running match, and the menu offers Leave in place of Restart
 ([batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441), designed in the
 [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering);
-not built yet).
+built in #434). The `Menu` class is the same in both: the difference is what the page gives it.
+`buildMenu(..., online)` titles the panel "Menu" (not "Paused"), builds the Restart button as a Leave
+button (`data-action="leave"`, still the `restart` handle of `MenuButtons`, so `Menu.restart` is what it
+clicks) and hides the select button, since a select link starts a local match. The online start's
+`setPaused` only hides a tooltip, and the frame leaves it hidden while the menu is open (the loop and the input sender keep running under the menu, and the
+held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
+transport is closed and the start's `onLeave` runs (the lobby, in P4c). The online result panel
+(`buildResult(..., online)`) has no select links and no button; what follows the match is P4c's.
 
 ## Ability text
 
@@ -1526,8 +1599,8 @@ DOM: it takes time as a `nowMs` parameter, and
 file outside `net/`: `AlphaClock` and `DrawnTime` are met by shape. No file of
 `net/` shares a basename with another client file or with an entry of the heap
 probe's `COMBAT_CODE` (the probe keys files by basename), and none is named
-`server`. Nothing in `main.ts` uses the net core yet: the local path is
-unchanged and the production bundle is byte-identical (P4b wires it in).
+`server`. The online start (`online-start.ts`, #434, P4b, see below) is the first user of the net
+core; `main.ts` does not reach it until P4c, so the production page still plays the local match.
 
 - **`transport.ts`.** The seam to a socket, in strings only: `send(text)`,
   `close()` and `setHandlers({ open, message, closed })`. No WebSocket adapter
@@ -1574,14 +1647,69 @@ unchanged and the production bundle is byte-identical (P4b wires it in).
   tick. Driven by the render clock over the scripted stream it moves at most two
   frames a frame, and from the tick of B plus the buffer's alpha it would jump
   more than that (the unit tests pin both). The local path keeps `updateAnims`
-  until P4b, which also primes `updateAnimsAt` in `scriptAnims` if it goes on
-  the frame path. The online receive path is outside the heap probe in this cut.
+  until P4b. `scriptAnims` primes it: its odd ticks go through `updateAnimsAt` at the
+  time `updateAnims` gives, so both wrappers have run before the first frame. The
+  online receive path itself is outside the heap probe in this cut.
 - **The tests.** Each unit has a test next to it. They are driven by
   `test-stream.ts`, a test-only module that copies the `matchStart` and
   `snapshot` goldens of `packages/protocol/test/samples.ts` (a test folder, not
   an export, so not imported) and pins each by a round trip through the
   protocol's codec, then builds a stream with `encodeSnapshot` and a fixed
   jitter table, and sends every text through `decodeServerMessage`.
+
+### The online start (P4b)
+
+`online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave })` plays the match the
+server runs, over a `Transport` and the same `Page` the local start takes (see Starts), and returns an
+`OnlineSession` (`scene`, and `leave()`). The lobby that reads `matchStart` and hands the transport over
+is P4c, and so is the address that selects the path; until then only `online-start.test.ts` calls it.
+
+- **Start-up.** The transport's handlers are set first, so a snapshot that arrives while the models load
+  is kept by the net core. The views are built from `createMatch(matchStart.config, arena, 0, kits)`: the
+  server's match at tick 0, whose champions, arena and kits are what the scene needs (the seed does not
+  matter, since every snapshot replaces the state). The local champion is `matchStart.you`, any id on
+  either team, and the one place that read champion 0 is `local-start.ts`. The models load, the scene
+  draws once, the menu is bound and the loop starts.
+- **No sim in the loop.** `online-start.ts` imports `createMatch` for that one start-up state and never
+  `step`. Each frame it samples the input at 60 Hz with the fixed-step clock (`sampleAim` once, then one
+  `input` message a sampled tick through the P4a sender, the self-cast aim taking the champion's position
+  from the newest snapshot), updates the render clock, asks the buffer for the pair the render tick lies
+  in and draws. With no new snapshot the tick and the positions stay where the last one put them.
+- **The pair.** `scene.frame.state` is snapshot B (with the `arena` and `kits` of the match and no
+  events), `frame.previous` is A's champions, `frame.alpha` is the buffer's own record. When the pair
+  changes (at most every third tick) the projectile and area views take `capture(A)` and `sync(B)` once:
+  an entity only in B stands where B has it, and one only in A is never drawn. `frame.tick` is the floor of
+  the render tick, `frame.tickAlpha` its fraction (what the impact rings and the flashes age by), and
+  `frame.drawn` the render tick for the clips (`updateAnimsAt`).
+- **Events.** Each frame `release(renderTick)` hands out the batches the render tick reached, and each goes
+  through `scene.routeEvents` on a state record of its own, refilled with the batch's `tick` and `events`,
+  so a hit lines up with the projectile drawn. The orb view syncs after the batches. The state shown is
+  likewise one record, refilled from B when the pair changes; no frame copies a state.
+- **What B means for the rest.** The hooks, the HUD, the scoreboard, the result panel, the health bars and
+  the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
+  of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position
+  and facing of the local champion, in centimetres, whatever her id. The clips read B's champions at the
+  render tick's time.
+- **Menu and Leave.** The menu does not pause (see Menu and keybinding), so the loop keeps sending, but
+  while it is open every input has no buttons and no step, and the aim of the moment it opened: the window
+  still hears a click on a menu button or a key pressed to rebind, and the input core would take it. Leave,
+  from the menu, sends `leave`, closes the transport, stops the input and the frame loop (the last frame
+  stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
+  The result panel has no Leave: after the match the room returns to the lobby (online design section 5),
+  and what the player does then is P4c's.
+- **Not here.** The lobby, the address and the browser `WebSocket` adapter (P4c), a second `matchStart` after
+  a reconnect (P5: the sender and the buffer are per start, and a reconnect's teardown of the scene, its
+  window listeners and the loop is P5's work and is not built), fog (F7, F8),
+  the aim preview and prediction (P6). A message that does not decode is dropped.
+- **The tests.** `online-start.test.ts` runs a scripted server (the real sim from `createMatch`, with the
+  snapshots written by the protocol's own `encodeSnapshot`) through `createFakeTransport` and `test-page.ts`
+  for local champions 0, 2 and 3 (both teams): the hooks of that champion, the pair `previous` and `state`,
+  the champions held still without a snapshot, the inputs counted from 0 with the keys held, the score with
+  the local team first, a scripted `death` released when the render tick reaches its batch and not on
+  arrival, a snapshot that arrives while the models load, the menu open with no pause, its inputs with no
+  buttons and no step, the ability tooltip kept hidden over the frames while the menu is open and shown again once it
+  closes (`online-start.test.ts:349`), Leave and the loop it stops, and the two state records refilled in place.
+  `online-dom.test.ts` reads `buildMenu` and `buildResult` online and local over a fake document.
 
 ## Steam readiness rules
 

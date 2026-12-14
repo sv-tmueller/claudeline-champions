@@ -1410,7 +1410,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   (`--no-concurrent-recompilation`) does not clean the bots' figures either: it
   moves which functions box ([bots](bots.md#in-the-browser)).
 - A window is one `page.evaluate` call of the client's dev-only hook,
-  `window.__runProbeFrames(30)`, which runs `frameMany` in `main.ts`: 30 calls
+  `window.__runProbeFrames(30)`, which runs `frameMany` in `local-start.ts`: 30 calls
   of `frame` with timestamps one tick apart (one sim tick each), with no
   `requestAnimationFrame` and no three animation loop. The sandbox's steps 2 to
   7 keep the paused Playwright clock and their tick-exact reads. Once the hook
@@ -1441,8 +1441,11 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   `preview-plan.ts` and `preview-views.ts`, which place and draw it; the sim's
   `lineOfSight` behind the teleport marker is `sim/vision.ts` and is not counted,
   and no window plays a teleport: its allocation is the sim's own allocation test)
-  and everything in `main.ts`, including the hook's `frameMany` and the
-  one `opensSelect` call of its module evaluation. The pre-match select
+  and everything in `main.ts`, `match-scene.ts` and `local-start.ts` (since #434 `main.ts` is the page and
+  runs once; the hook hosting `frameMany` is in `local-start.ts`, and the draw, the sampling of the aim and the
+  hook writers are in `match-scene.ts`, so the figures of earlier batches that name `main.ts:frameMany`,
+  `main.ts:draw` or `main.ts:writeCombatHooks` are those functions) and the
+  one `opensSelect` call of the page's module evaluation. The pre-match select
   (`select-dom.ts`, with `launch.ts` and `result-dom.ts`, uncounted builders
   like `hud-dom.ts`) never runs in a frame and never runs in either probe, since
   both addresses carry a key, so `COMBAT_CODE` has no entry for it.

@@ -200,17 +200,19 @@ export function buildSelect(
 
 /**
  * Builds the result panel under `root`, once at startup, hidden. The title and
- * score are written by `ResultScreen`. The select is `buildSelect`.
+ * score are written by `ResultScreen`. The select is `buildSelect`, left out online, where its links would
+ * start a local match.
  */
 export function buildResult(
   root: HTMLElement,
   kitIds: readonly string[],
   arenas: readonly Pick<ArenaDef, 'id' | 'name' | 'spawns'>[],
   launch: Launch,
+  online = false,
 ): ResultHandles {
   const panel = make(root, 'div', { 'data-result': 'panel', 'data-visible': 'false' });
   const title = make(panel, 'div', { 'data-part': 'title' });
   const score = make(panel, 'div', { 'data-part': 'score' });
-  buildSelect(panel, kitIds, arenas, launch, 'Play again as');
+  if (!online) buildSelect(panel, kitIds, arenas, launch, 'Play again as');
   return { panel: panel as HudElement, title: title as HudElement, score: score as HudElement };
 }

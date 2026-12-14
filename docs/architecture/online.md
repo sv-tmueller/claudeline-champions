@@ -1,9 +1,10 @@
 # Online and ladder
 
-Milestone 6 design. P1, P2, P3 and P4a are built: `packages/protocol` (#151), the
-`packages/server` skeleton (#167), the server's transport and processes (#433)
-and the client's net core (#168, no DOM, in `packages/client/src/net/`). The
-rest is not: the client's online match path and lobby do not exist. The approved
+Milestone 6 design. P1, P2, P3, P4a and P4b are built: `packages/protocol` (#151), the
+`packages/server` skeleton (#167), the server's transport and processes (#433), the client's net core
+(#168, no DOM, in `packages/client/src/net/`) and the client's online match path (#434, `online-start.ts`,
+below). The rest is not: the client's lobby and address (P4c) do not exist, so no page reaches the online
+start yet. The approved
 source is the [online design](../superpowers/specs/2026-10-17-online-design.md)
 (batch #134 decision 1), recorded in
 [ADR-006](decisions/ADR-006-online-first-cut.md), and it extends section 7 of
@@ -62,6 +63,7 @@ listed in
 - **No pause online.** Escape opens the menu over the running match, and the
   menu offers Leave where a local match offers Restart
   ([section 9](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering)).
+  Built in the online start (P4b, below).
 
 `sim` knows nothing about networking.
 
@@ -243,6 +245,34 @@ it open:
   `@types/ws` as a dev dependency: `ws` ships no types and `noImplicitAny`
   fails the typecheck without them.
 
+## The client's two starts (P4b)
+
+`main.ts` of the client is the page and starts one of two paths over the same match scene (the views, the
+HUD, the hooks, the camera and the draw): the **local start** (`local-start.ts`) steps the sim and the bots at
+60 Hz in the page, and the **online start** (`online-start.ts`) runs no sim. The page is an interface
+(`page.ts`), so the online start runs in a unit test with the P4a fake transport and a fake page. The full
+description, the split of the files and what each path does with fog, the aim preview and the HUD ability box
+are in [client](client.md#starts) and [client, the online start](client.md#the-online-start-p4b).
+
+- **Input.** The online loop samples the input core at 60 Hz with the fixed-step clock and sends one `input`
+  a sampled tick through the P4a sender (counted from 0 at the start), the aim sampled once a frame.
+- **Drawing.** Each frame: the render clock gives the render tick, the buffer gives the pair of snapshots
+  A and B around it, and the frame record gets B's state, A's champions as the poses before it and the
+  buffer's alpha. The projectile and area views take A and B by entity id once a pair. The clips read the
+  render tick (`updateAnimsAt`).
+- **Events.** Each frame the event release hands out the batches the render tick reached; each is routed
+  (feedback, sounds, the orb view) on a state whose `tick` and `events` are the batch's.
+- **Local champion.** Any id and team (`matchStart.you`): the `data-p0x`, `data-p0y` and `data-f0` hooks, the
+  HUD (its score reads the local team first), the sound routing and the colours follow her. They read B, the
+  newer snapshot of the pair, so the HUD runs up to one snapshot gap ahead of the drawn poses.
+- **Off online.** Fog (F7, F8), the aim preview (it reads a champion that every snapshot replaces) and
+  prediction (P6) are not in the online start. Fog and the preview stay in the local one.
+- **Menu.** No pause, and Leave in the place of Restart: it sends `leave`, closes the transport, stops the
+  frame loop and calls the start's `onLeave`. While the menu is open the inputs sent have no buttons and no
+  step. The result panel has no select links and no Leave: what follows the match is P4c's.
+- **Check.** `online-start.test.ts`: a scripted server (the real sim, the protocol's encoder) through
+  `createFakeTransport` and the fake page, for local champions on both teams.
+
 ## Tests
 
 One line a layer
@@ -273,7 +303,7 @@ One line a layer
   closes the clients, waits (30 s at most) for each room to end and its child to
   exit, and only then ends the router, so a room that never ends fails the test.
 - Client units: the snapshot buffer, the render clock, event release, input
-  ticks.
+  ticks, and the online start through a fake transport (P4b).
 - One Playwright e2e against a local server: the lobby, ready, bots, the round
   phase and a moving champion.
 
