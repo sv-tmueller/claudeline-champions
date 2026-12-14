@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, DEFAULT_BINDINGS, type Bindings } from './bindings';
+import { ACTIONS, DEFAULT_BINDINGS, UNBOUND, type Bindings } from './bindings';
 import { START_ZOOM } from './camera';
 import { SETTINGS_KEY, createBrowserPlatform, readSettings, type Settings } from './platform';
 
 const CUSTOM: Bindings = { ...DEFAULT_BINDINGS, right: 'KeyL', Q: 'KeyT' };
-// What a version 1, 2 or 3 text stored: the ten actions before the zoom keys.
-const CUSTOM_TEN: Record<string, string> = Object.fromEntries(Object.entries(CUSTOM).filter(([action]) => action !== 'zoomIn' && action !== 'zoomOut'));
-const WITH_ZOOM_KEYS = { ...CUSTOM_TEN, zoomIn: 'Equal', zoomOut: 'Minus' } as Bindings;
+// What a version 1, 2 or 3 text stored: the ten actions before the zoom keys and the preview key.
+const FILLED = ['zoomIn', 'zoomOut', 'preview'];
+const CUSTOM_TEN: Record<string, string> = Object.fromEntries(Object.entries(CUSTOM).filter(([action]) => !FILLED.includes(action)));
+// What such a text reads as: the zoom keys and the preview key gained, nothing else changed.
+const WITH_ZOOM_KEYS = { ...CUSTOM_TEN, zoomIn: 'Equal', zoomOut: 'Minus', preview: 'KeyV' } as Bindings;
+// What a version 4 text stored before the preview key existed: the twelve actions.
+const CUSTOM_TWELVE: Record<string, string> = Object.fromEntries(Object.entries(CUSTOM).filter(([action]) => action !== 'preview'));
 const DEFAULTS: Settings = { version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
 const MUTED: Settings = { version: 4, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 };
 
@@ -69,6 +73,30 @@ describe('readSettings', () => {
     expect(readSettings(text(1, { ...CUSTOM_TEN, up: 'Equal' }))).toEqual(DEFAULTS);
     expect(readSettings(text(2, { ...CUSTOM_TEN, Q: 'Minus' }, true))).toEqual(DEFAULTS);
     expect(readSettings(text(3, { ...CUSTOM_TEN, F: 'Equal' }, true, 0.5))).toEqual(DEFAULTS);
+  });
+
+  // The hard constraint of #436, the fill rule of the owner's sign-off: one test per branch.
+  describe('a version 4 text saved before the preview key existed', () => {
+    it('keeps every binding, the mute, the volume and the zoom, and gains V for the preview key when V is free', () => {
+      expect(readSettings(text(4, CUSTOM_TWELVE, true, 0.4, 0.7))).toEqual({ ...MUTED, bindings: { ...CUSTOM, preview: 'KeyV' } });
+    });
+
+    it('keeps every binding and the rest, and starts the preview key unbound, when V is bound to another action', () => {
+      const bound = { ...CUSTOM_TWELVE, selfCast: 'KeyV' };
+      expect(readSettings(text(4, bound, true, 0.4, 0.7))).toEqual({ ...MUTED, bindings: { ...CUSTOM, selfCast: 'KeyV', preview: UNBOUND } });
+    });
+
+    it('reads the preview key it stored as it is, even where V is free or taken', () => {
+      expect(readSettings(text(4, { ...CUSTOM, preview: 'KeyB' }, true, 0.4, 0.7))).toEqual({ ...MUTED, bindings: { ...CUSTOM, preview: 'KeyB' } });
+      expect(readSettings(text(4, { ...CUSTOM, up: 'KeyV', preview: UNBOUND }, true, 0.4, 0.7))).toEqual({
+        ...MUTED,
+        bindings: { ...CUSTOM, up: 'KeyV', preview: UNBOUND },
+      });
+    });
+
+    it('reads the defaults, whole, when the stored preview key is a code another action holds', () => {
+      expect(readSettings(text(4, { ...CUSTOM, preview: 'KeyW' }, true, 0.4, 0.7))).toEqual(DEFAULTS);
+    });
   });
 
   it('reads the volume of a version 2 text as 1, even when the text carries one', () => {
@@ -147,8 +175,8 @@ describe('readSettings', () => {
     expect(readSettings(JSON.stringify({ bindings: CUSTOM, muted: true, volume: 0.5, zoom: 0.5 }))).toEqual(DEFAULTS);
   });
 
-  // The ten actions before the zoom keys are required; the two zoom keys are filled when a text lacks them.
-  it.each(ACTIONS.filter((action) => action !== 'zoomIn' && action !== 'zoomOut'))('reads the defaults, not a merge, when %s is missing', (action) => {
+  // The ten actions before the zoom keys are required; the two zoom keys and the preview key are filled when a text lacks them.
+  it.each(ACTIONS.filter((action) => !FILLED.includes(action)))('reads the defaults, not a merge, when %s is missing', (action) => {
     const rest: Record<string, string> = { ...CUSTOM };
     delete rest[action];
     expect(readSettings(text(4, rest, true, 0.5, 0.5))).toEqual(DEFAULTS);

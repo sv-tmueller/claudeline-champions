@@ -124,7 +124,7 @@ Fog of war is decided in the fog of war design (`docs/superpowers/specs/2026-12-
 - If root lands during the windup of such a cast, the cast continues, but its `dash` effect is skipped. The cast's other effects still apply `[tuned]`.
 - A `teleport` effect stays allowed under root `[tuned]`.
 - Buttons are held, not pressed once. On every tick where a button is held and its slot is ready, the cast starts `[tuned]`. Holding M1 repeats the basic attack.
-- If several slots are ready on the same tick, one cast starts. The order is F, R, E, Q, SPACE, M2, M1 `[tuned]`.
+- If several slots are ready on the same tick, one cast starts. The order is F, R, E, Q, SPACE, M2, M1 `[tuned]`. While the preview key is held (section 6) the client sends no slot button, so no cast starts, and it previews the first slot in that order among those held `[tuned]`.
 - Effects fire when the windup ends. They use the aim position from that tick `[tuned]`.
 
 ### 2.4 Windup and movement rules
@@ -341,10 +341,11 @@ Default controls `[spec]`:
 | F | Ultimate |
 | Shift (held) | EX variant of the slot that is cast |
 | C (held) | Self-cast |
+| V (held) | Preview. The slot buttons do not cast while it is held: the slot the cast order of section 2.3 would try first among those held is previewed, and Shift selects its EX variant. |
 | Tab | Scoreboard |
 | Escape | Menu |
 
-- Rebinding arrives in milestone 5 `[spec]`. The twelve keys of the movement, the slots, the self-cast and the zoom can be rebound in the menu's keys view: W, A, S, D, Space, Q, E, R, F, C, = and - `[tuned]`. The mouse buttons, Shift, Tab, Escape and the debug keys stay fixed `[tuned]`. A key that another action already uses is refused, and so is a reserved key (Escape, Tab, F3, F4, Shift, Control, Alt and Meta) `[tuned]`. Reset restores the table above `[tuned]`. The bindings are saved through the platform and read back on the next launch `[tuned]`. A set saved before the zoom keys existed keeps its bindings and gains = and - for the two zoom actions, unless it already binds one of them to another action: that set reads as the defaults, whole, as any other duplicate does `[tuned]` (amended 2026-12-12 by #344).
+- Rebinding arrives in milestone 5 `[spec]`. The thirteen keys of the movement, the slots, the self-cast, the zoom and the preview can be rebound in the menu's keys view: W, A, S, D, Space, Q, E, R, F, C, = and -, and V `[tuned]`. The mouse buttons, Shift, Tab, Escape and the debug keys stay fixed `[tuned]`. A key that another action already uses is refused, and so is a reserved key (Escape, Tab, F3, F4, Shift, Control, Alt and Meta) `[tuned]`. Reset restores the table above `[tuned]`. The bindings are saved through the platform and read back on the next launch `[tuned]`. A set saved before the zoom keys existed keeps its bindings and gains = and - for the two zoom actions, unless it already binds one of them to another action: that set reads as the defaults, whole, as any other duplicate does `[tuned]` (amended 2026-12-12 by #344). A set saved before the preview key existed keeps every binding and gains V for the preview action, unless it already binds V to another action: the preview key then starts unbound, shown as "unbound" in the keys view, and nobody loses a binding `[tuned]` (amended 2026-12-14 by #436, on the owner's sign-off of batch #431/#432).
 - Hold C to self-cast `[spec]`. Hold it and cast a slot: while C is held the aim is the champion's own position, so a projectile with ally effects lands on her at once (section 2.5). Releasing C before the cast fires returns the aim to the mouse. Shift, C and a slot self-cast the EX variant. The rule reaches every ally projectile that ships: Lumeth's Mend Bolt (M1), Soothing Surge (M2) and its EX; there is no exception. The ally effects of an area or on the caster already include her, so C changes nothing for Aegis Veil, Dawnbloom, Hargrim's haste circle or any shield or haste the champion puts on herself. Any other aimed ability cast with C lands at her feet, which is the player's choice. C sets no button bit.
 - Sound is generated in code, with no sound files and no music `[tuned]`. It
   plays a hit (a projectile that touches a champion, and a melee arc with at
@@ -377,7 +378,7 @@ Default controls `[spec]`:
   ([batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441), designed in the
   [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering)).
 - The browser context menu is suppressed on the game canvas so the right mouse button can cast M2 `[tuned]`.
-- The input mapper turns this into one `PlayerInput` per tick: `moveX` and `moveY` in -1, 0 or 1, the aim in whole centimeters, and a button bitmask for M1, M2, SPACE, Q, E, R, F and SHIFT `[spec]`. While C is held the aim is the champion's own position in whole centimeters, on every tick, and C sets no bit `[spec]`.
+- The input mapper turns this into one `PlayerInput` per tick: `moveX` and `moveY` in -1, 0 or 1, the aim in whole centimeters, and a button bitmask for M1, M2, SPACE, Q, E, R, F and SHIFT `[spec]`. While C is held the aim is the champion's own position in whole centimeters, on every tick, and C sets no bit `[spec]`. While V is held the mask has no slot bit (M1, M2, SPACE, Q, E, R or F); the movement, the aim and the SHIFT bit go as before, and V sets no bit `[tuned]`.
 - The debug overlay toggles with F3 `[tuned]`. It is a developer tool and not a gameplay control.
 
 ## 7. Camera

@@ -411,8 +411,13 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     // champion every step, so `first.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
     // walking champion) while it is held, and `input.selfCast` says so (the last mapping's flag, an integer): the
     // preview then draws the self ring for the shapes that depend on the direction. Only a draw changes the count, so
-    // the hook is written here.
-    const previewShapes = aimPreview === undefined ? 0 : aimPreview.update(humanPose, first.aimX, first.aimY, input.selfCast);
+    // the hook is written here. With the preview key held the input's last mapping names the slot to preview
+    // (`previewSlot` and `previewEx`, integers, -1 for none): its plan is drawn before it is cast, and is dimmed
+    // when a held button would not start the cast, which `isReady` reads against the match's phase.
+    const previewShapes =
+      aimPreview === undefined
+        ? 0
+        : aimPreview.update(humanPose, first.aimX, first.aimY, input.selfCast, input.previewSlot, input.previewEx, state.match?.phase);
     if (previewShapes !== written.preview) {
       written.preview = previewShapes;
       canvas.setAttribute('data-preview', intText(previewShapes));
