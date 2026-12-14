@@ -1229,7 +1229,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   warning, and by tick 3149 on those of #225, on every run so far: the bots are deterministic; it was tick 8000 and round 4, begun by tick
   8969, on the bots of #213, and round 3, begun by tick 4289, on the bots of #137),
   then 12 plain windows of the round (the lead, 360 ticks; 11 on the bots of #225), then the next 5 windows
-  are measured, ticks 4259 to 4379 (3479 to 3629 on the bots of #225). The figures
+  are measured, ticks 4229 to 4379 (3479 to 3629 on the bots of #225). The figures
   that follow are those of round 3 on the bots of #137 (the warm-up and the
   lead of 2 windows, ticks 4349 to 4499), kept as the derivation of the lead; the
   #213 paragraph below says what moved them. The
@@ -1331,7 +1331,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   with `--workers=1`). A scan of 40 plain windows of round 3 (not committed: the lead loop with a log of
   each read) read the first projectile live by window 2, the first death at tick 4439 (window 18, bar 2
   of the four) and a champion in `+Hit` at tick 4379 only (window 16). The lead is 12: the five windows
-  are 12 to 16 of round 3, ticks 4259 to 4379, 60 ticks before the first death (the floor). Limits and
+  are 12 to 16 of round 3, ticks 4229 to 4379, 60 ticks before the first death (the floor). Limits and
   warm-up (2100) do not move. `--repeat-each=3`, local, Node 24: 3 of 3 passed, counted-code medians
   of 528 and 600 B in the two attempts read (limit 780), bots medians of 3440 and 3248 B (limit 18 000),
   the projectile, hit, cast, preview and stagger assertions held in all three. The windows are before the

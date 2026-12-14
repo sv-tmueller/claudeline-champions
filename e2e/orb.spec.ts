@@ -4,19 +4,20 @@ import { FOG_OFF, colourNear, countPixels, orFail, watchProblems } from './suppo
 // The energy orb in the standard match (rules.md 3.3, client.md Scene): the warning ring from the
 // `orbSpawn` event 17 s into the round, the orb itself from 20 s, and a kill-feed line of kind orb
 // when somebody takes it. The match is Hargrim on arena01 with the bots on easy, the orb on: the
-// easy bots leave an idle or a walking human alive long enough, where the normal ones kill it
-// before the orb. The clock is paused and the test runs it in frames on the dev time scale
-// (`?timescale=10`, packages/client/src/dev-launch.ts): a 16 ms frame is about 10 ticks, so the 180
-// ticks of the warning are 18 frames and a read after every frame sees each mode of the hook
-// `data-orb`. The picture is `orb.png`, taken while the orb is up. Every wait is a tick budget and
-// nothing names a tick: the bots change, so the second test takes any taker, and a change that
-// kills the walking human first fails it by name. The bots contest the orb since #225 and walk to
-// it from the warning since #437 (a bot walks from tick 1020 when no enemy is in its reach and it is
-// nearer than every enemy, after its reaction delay: 30 ticks on easy), so a bot stands on the orb
-// at tick 1200 and takes it on the first step that can: the orb is up for the one state that
-// reads tick 1200. The first test therefore runs at the time scale 1, where a frame is a tick and a
-// read after every frame sees that state, and takes its picture of the orb in it, with no frame
-// after it. The line of kind orb names whoever took it.
+// easy bots leave an idle human alive long enough, where the normal ones kill it before the orb.
+// The human stands at its spawn in both tests: since #437 the bots walk to the orb from the warning,
+// and a human that walked to it met them there and the round ended before the pickup (tick 1324).
+// The clock is paused and every wait is a tick budget; nothing names a tick, because the bots
+// change, and the line of kind orb names whoever took it.
+//
+// The bots contest the orb since #225 and walk to it from the warning since #437 (a bot walks from
+// tick 1020 when no enemy is in its reach and it is nearer than every enemy, after its reaction delay:
+// 30 ticks on easy), so a bot stands on the orb at tick 1200 and takes it on the first step that can:
+// the orb is up for the one state that reads tick 1200. The first test therefore runs at the time scale 1
+// (`?timescale=1`, packages/client/src/dev-launch.ts), where a frame of 16 ms is a tick and a read after
+// every frame sees that state, and takes `orb.png` in it with no frame after it; the time scale 10 of
+// the second test (a frame is about 10 ticks) skips that state, which it does not need: it waits for
+// the pickup and reads the line.
 //
 // The units behind it are orb-view.test.ts (the modes against the real sim's events and the first
 // collectible step), kill-feed.test.ts and hud.test.ts (the line) and the loopback orb spec of the
@@ -38,6 +39,10 @@ const ORB_COLLECTIBLE_TICKS = 1200;
 const WARNING_BUDGET_TICKS = WARMUP_TICKS + 3 * ORB_WARNING_TICKS;
 // The orb is gone by the end of the round it warned in: 5400 ticks of round and the sudden death.
 const MATCH_BUDGET_TICKS = 10_000;
+// The first test runs about 1440 frames at the time scale 1 (the second about 140 at 10). Locally it took
+// 15 to 31 s alone and 1.0 to 1.8 min inside the full suite at a host load of 35 to 49 (the second test
+// 2.3 to 13 s); before #437 it took 5.5 s on the runner at 10. The runner's time for it is read from the
+// ready CI run: the timeout is derived again (at least twice the runner's time) if the runner passes 60 s.
 const TEST_TIMEOUT_MS = 120_000;
 // The orb colour (orb-view.ts, ORB_COLOUR #2f4bff): the box has a tolerance of 24 a channel. No
 // other colour of the client is in it (the blue of the ally projectile is #5cd6ff).
@@ -59,8 +64,6 @@ interface Hooks {
   round: number;
   /** `data-orb`: hidden, warning or up. */
   orb: string;
-  /** The champion 0's x in cm. */
-  x: number;
   lines: Line[];
 }
 
@@ -80,7 +83,6 @@ async function readHooks(page: Page): Promise<Hooks> {
       phase: d['phase'] ?? '',
       round: Number(d['round']),
       orb: d['orb'] ?? '',
-      x: Number(d['p0x']),
       lines,
     };
   });
@@ -91,9 +93,9 @@ async function open(page: Page, failed: Promise<never>, scale: number = SCALE): 
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(PAUSE_AT_MS);
   await page.setViewportSize(PROBE_VIEWPORT);
-  // The fog is off, so the bots keep full vision and play the match this spec was written on: with the fog on
-  // (F9, #413) the bots think on their team's sight and a bot takes the orb within a frame of its being up
-  // (tick 1382 of the match, from 1380), which step 4 below rules out. The fog does not change what it reads.
+  // The fog is off, so the bots keep full vision and play the match this spec was written on (with the fog on
+  // the bots think on their team's sight, F9, #413, and the match is another one). The fog does not change
+  // what the spec reads.
   await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&zoom=1&timescale=${scale}${FOG_OFF}`);
   await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
 }

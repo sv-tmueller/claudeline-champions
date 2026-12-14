@@ -10,8 +10,9 @@ import { arena01, jsonKits } from './helpers';
 import { OPEN, sceneOf } from './scenes';
 
 // The orb rule of spec section 6 and bots.md (The energy orb), on frozen scenes with the orb on. A
-// bot contests the orb when it is up (collectible: round phase, not taken, phaseTicks at least
-// 1200), no enemy is within the bot's own reach (alive, within rangeMax inclusive, clear shot of
+// bot contests the orb when it is up (warned or collectible, #437: round phase, not taken, phaseTicks
+// at least 1020, the tick of the warning; the sim lets a champion take it from 1200, which the bot
+// never reads), no enemy is within the bot's own reach (alive, within rangeMax inclusive, clear shot of
 // 0.5 m: `enemyInReach`), and it is strictly nearer the orb than every alive enemy. The contest is
 // observed with a twin: the same state but for `orb.taken = true`, thought on by a bot of the same
 // seed. The contest is the first think on which the two streams differ; the rule changes the move

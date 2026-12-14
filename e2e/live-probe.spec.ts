@@ -118,17 +118,17 @@ const WARM_UP_BUDGET_TICKS = 9_100;
 // staggered by a hit in any read ("a champion staggered by a hit in some measured read" failed in 2 runs of 2, alone
 // with --workers=1 too). A scan of 40 plain windows of round 3 (not committed: the lead loop with a log of each read)
 // read the first projectile live by window 2, the first death at tick 4439 (window 18) and a champion in `+Hit` at
-// tick 4379 only (window 16), so the lead is 12: the five windows are 12 to 16 of round 3, ticks 4259 to 4379, 60
+// tick 4379 only (window 16), so the lead is 12: the five windows are 12 to 16 of round 3, ticks 4229 to 4379, 60
 // ticks before the first death (the floor is 60). `--repeat-each=3`: 3 of 3 passed; counted-code medians of 528 and
 // 600 B in two attempts read (limit 780) and bots medians of 3440 and 3248 B (limit 18 000), every assertion held.
 const EVENT_LEAD_WINDOWS = 12;
-// The windows measured, after the lead: windows 12 to 16 of round 3, ticks 4259 to 4379 on the bots of #437 (windows 11 to 15,
+// The windows measured, after the lead: windows 12 to 16 of round 3, ticks 4229 to 4379 on the bots of #437 (windows 11 to 15,
 // ticks 3479 to 3629, on those of #225; windows 4 to 8
 // of round 4, ticks 9089 to 9239, on the bots of #213, and windows 2 to 6 of round 3, ticks 4349 to
 // 4499, on the bots of #137).
 // The median of the five is the asserted figure (see testing.md).
-// The last of them ends 90 ticks before the first death of the round on the bots of #225 (the floor is 60; 300 on
-// #213 and 360 on #137).
+// The last of them ends 60 ticks before the first death of the round on the bots of #437, the floor (90 on those of
+// #225; 300 on #213 and 360 on #137).
 const MEASURED_WINDOWS = 5;
 // The window ticks, 29 to 31: the hook's first frame only starts the loop clock.
 const WINDOW_TICKS_MIN = 29;
