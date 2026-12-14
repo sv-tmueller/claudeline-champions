@@ -105,3 +105,65 @@ test('holding a cast key draws the preview of that ability for the ticks of its 
     expect(problems).toEqual([]);
   }
 });
+
+/** `data-ready` and `data-windup` of the HUD box of a slot: whether the slot can be cast, and whether its cast is winding up. */
+async function readSlot(page: Page, slot: string): Promise<{ ready: string | null; windup: string | null }> {
+  return page.evaluate((name) => {
+    const box = document.querySelector(`[data-slot="${name}"]`);
+    return { ready: box?.getAttribute('data-ready') ?? null, windup: box?.getAttribute('data-windup') ?? null };
+  }, slot);
+}
+
+// The preview key (#436, V4): while V is held the slot keys and the mouse buttons cast nothing, and the slot the sim would
+// try first is previewed in a ready slot's own look; letting go of V with the slot held casts it.
+test('holding V previews the slot held and casts nothing, and letting go of V casts it', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await page.clock.install({ time: 0 });
+    await page.goto('/?scene=sandbox&zoom=1');
+    await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    await page.clock.pauseAt(PAUSE_AT_MS);
+    await page.setViewportSize(PROBE_VIEWPORT);
+    await page.clock.runFor(200 * FRAME_MS);
+    await runUntil(page, 'the round phase', WARMUP_BUDGET_TICKS, (h) => h.phase === 'round');
+    await page.setViewportSize(SCREENSHOT_VIEWPORT);
+    await page.mouse.move(AIM_PIXEL.x, AIM_PIXEL.y);
+    await page.clock.runFor(FRAME_MS);
+    expect((await readHooks(page)).preview, 'no preview before any key').toBe(0);
+
+    // V alone previews nothing; V with E previews the bolt, one lane, at once and for as long as both are held.
+    await page.keyboard.down('KeyV');
+    await page.clock.runFor(2 * FRAME_MS);
+    expect((await readHooks(page)).preview, 'V alone previews no slot').toBe(0);
+    await page.keyboard.down('KeyE');
+    let hooks = await runUntil(page, 'the E preview under V', SLACK_TICKS, (h) => h.preview > 0);
+    expect(hooks.preview, 'the bolt of E is one lane').toBe(1);
+    // Longer than the windup of E and its recast: had E cast, the preview would end with the windup.
+    await page.clock.runFor((E_WINDUP_TICKS + SLACK_TICKS) * FRAME_MS);
+    hooks = await readHooks(page);
+    expect(hooks.preview, 'the preview stays while the keys are held').toBe(1);
+    expect(await readSlot(page, 'E'), 'E never cast: it is ready and not winding up').toEqual({ ready: 'true', windup: 'false' });
+
+    // The mouse buttons do not cast either: M1 (the arc, a wedge) is tried after E, so E stays the previewed slot.
+    await page.mouse.down();
+    await page.clock.runFor(2 * FRAME_MS);
+    expect(await readSlot(page, 'M1'), 'M1 never cast under V').toEqual({ ready: 'true', windup: 'false' });
+    expect((await readHooks(page)).preview).toBe(1);
+    await page.mouse.up();
+
+    // E let go: V still held, no slot, no preview. E again, then V let go: E casts, and its windup is the preview.
+    await page.keyboard.up('KeyE');
+    hooks = await runUntil(page, 'no slot previewed', SLACK_TICKS, (h) => h.preview === 0);
+    expect(hooks.preview).toBe(0);
+    await page.keyboard.down('KeyE');
+    await runUntil(page, 'the E preview again', SLACK_TICKS, (h) => h.preview > 0);
+    await page.keyboard.up('KeyV');
+    await page.clock.runFor(2 * FRAME_MS);
+    expect((await readSlot(page, 'E')).ready, 'E cast once V was let go').toBe('false');
+    await page.keyboard.up('KeyE');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});

@@ -285,6 +285,18 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   changes no rule; the frame path allocates nothing. The marker of a teleport turns red
   when the sim's own line of sight (`lineOfSight`, `packages/sim/src/vision.ts`) says the
   teleport would be blocked.
+  Amended 2026-12-14 by [batch #432](https://github.com/sv-tmueller/claudeline-champions/issues/432)
+  ([#436](https://github.com/sv-tmueller/claudeline-champions/issues/436), package V4 of
+  [the design](2026-12-07-aim-preview-and-icons-design.md)), on the same approval, and on
+  the owner's sign-off of batch #431/#432 for the key (V) and the rule for saved bindings
+  (fill): it also shows while the preview key is held. The preview key is a rebindable
+  action, `V` by default; while it is held the slot buttons are not sent (the client's input
+  mapper drops the slot bits, on the local and the online path alike), and the slot the sim
+  would try first among those held is previewed, in the ready look when a held button would
+  start its cast and dimmed when it would not, with Shift for its EX variant. A saved set
+  without the action keeps every binding and gains `V` for it, or leaves it unbound when
+  `V` is bound to another action. The sim, the protocol, the server and the bots are
+  unchanged. The online client draws no preview (P6).
 - Scene: arena model and champion models loaded from glTF under
   `assets/models/`. Projectiles and areas are simple meshes. Effects start as
   meshes and billboards. Animations come from glTF clips once rigs exist.

@@ -874,7 +874,11 @@ the follow update on a zoomed camera.
   sandbox with a paused clock and tick budgets, like `fuse.spec.ts`. After the warmup
   the cursor goes east of the centre and `data-preview` reads 0; M1 held (Hargrim's arc,
   windup 9) reads 1, one wedge, and goes back to 0 with the windup; E held (the bolt,
-  windup 18) reads 1, one lane, for longer. The units behind it are `preview.test.ts`,
+  windup 18) reads 1, one lane, for longer. A second case holds the preview key (#436, V4):
+  V alone reads 0, V with E reads 1 and stays 1 for longer than E's windup and its recast
+  with the E box still ready and not winding up (nothing cast), a held M1 casts nothing under
+  V either, and letting go of V with E held casts it (the box goes to cooldown). The units
+  behind it are `preview.test.ts`,
   `preview-plan.test.ts` and `preview-views.test.ts`. Both probe specs hold M1, whose
   windup draws a preview: the sandbox runs single frames through the hook until
   `data-preview` is above 0 before its measured windows (`framesUntilPreview` in
@@ -1265,6 +1269,24 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   before the first shot ends at 162. The end assertions prove the casting ran
   (the M1 icon is on cooldown) and that nothing else happened (the round, one
   death, the bot at 100, no flash).
+- The preview key window (#436, V4; `combat.spec.ts`, its second test): the sandbox with Quillon
+  as the human (`/?scene=sandbox&champion=quillon&zoom=1&fog=off`), because the two scenes above hold M1
+  and never draw a teleport marker, and Hargrim has no teleport. Quillon's SPACE is one with no windup, so
+  its marker is drawn only because the preview key is held: V and SPACE are held from the warm-up to the end,
+  the preview (one shape, a ring and a thin line) is drawn in every frame, and nothing is cast (the SPACE box
+  stays ready), so the scene is as still as a scene can be. The warm-up is 24 windows of 30 frames, as many as
+  the first scene's four volleys: a first attempt with 4 windows read 28 KB counted, all of it in the camera, the
+  hooks and the aim sampling still in the lower tiers, and none in the preview modules (they read 0 B, warmed by
+  `AimPreview.prime()`). Then the same five windows and the same figure as the first scene, the second-lowest of
+  windows 1 to 4 against `COMBAT_ALLOCATION_LIMIT_BYTES`, 580 B, after the same profiler sanity floor
+  (`PROFILER_SANITY_BYTES`, 80 KB outside the sweep files; this scene reads 365 to 383 KB). Seven local attempts (a load of 11 to 21)
+  read 360, 312, 408, 408, 432, 360 and 456 B, the largest 124 B under the limit; the counted bytes of a window
+  are `frameMany` alone (264 to 528 B), with one-off windows of 1200 B and 2652 B in two attempts that
+  the second-lowest does not take. A positive control: an array of four numbers made in the key's branch of
+  `AimPreview.update` reads 2032 B at the same figure (2452, 1880, 2064 and 2032 in windows 1 to 4) and
+  fails it. The block test of the marker is the sim's `lineOfSight`, whose bytes the probe files under `sim/`
+  and does not count; `packages/sim/test/vision-allocation.test.ts` measures it. The window proves that the
+  counted code of a held key on a teleport slot is clean.
 - The live scene is the default match, entered on `DEFAULT_MATCH` (a bare `/`
   opens the select), at time scale 1, where the hooks and the HUD change in
   every window (the human's `data-p0x` and `data-f0` on every tick, projectiles,

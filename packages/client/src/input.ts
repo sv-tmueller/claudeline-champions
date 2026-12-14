@@ -1,5 +1,5 @@
 import { Button, type MoveAxis, type PlayerInput } from '@claudeline/sim';
-import { ACTIONS, DEFAULT_BINDINGS, type Action, type Bindings } from './bindings';
+import { ACTIONS, DEFAULT_BINDINGS, UNBOUND, type Action, type Bindings } from './bindings';
 
 // Keys match on `event.code` (the physical key), so WASD works on any layout. The
 // tables below are keyed by the default code of each action, whatever it is bound
@@ -35,6 +35,12 @@ export interface SelfPosition {
 // The default code of the held self-cast action. No button bit: while it is held and a position
 // is given, the aim is that position (rules.md section 6).
 const SELF_CAST = DEFAULT_BINDINGS.selfCast;
+// The default code of the held preview action. While it is held the slot bits are not sent and the slot the sim would
+// try first among those held is previewed instead (rules.md section 6, #436).
+const PREVIEW = DEFAULT_BINDINGS.preview;
+// The seven slot bits of `Button`, M1 to F. The bit order is the sim's order of trying a slot reversed (F first), so the
+// highest set bit is the slot a cast would start (rules.md section 2.3).
+const SLOT_BITS = Button.M1 | Button.M2 | Button.SPACE | Button.Q | Button.E | Button.R | Button.F;
 
 export interface InputCore {
   /** The key bindings in use: the defaults until `setBindings`. */
@@ -76,6 +82,15 @@ export interface InputCore {
    * to tell that aim from a pointer that happens to lie on her (client.md, Scene).
    */
   readonly selfCast: number;
+  /**
+   * The slot the last `toPlayerInput` previewed, as an index into `SLOTS` (0 for M1 to 6 for F), or -1: the preview key
+   * is held and the sim would try that slot first among the slot buttons held (F, R, E, Q, SPACE, M2, M1, rules.md 2.3).
+   * -1 when the key is not held, when it is held with no slot, and before the first call. While it is held the mapping
+   * sends no slot bit, so the slot is previewed and not cast. An integer, so a caller passes it on without a double.
+   */
+  readonly previewSlot: number;
+  /** 1 when the last `toPlayerInput` had the preview key and Shift held (the EX variant of `previewSlot`), else 0. */
+  readonly previewEx: number;
 }
 
 // The zoom keys are presses that `zoomDelta` reads, not held state, so the translation leaves them out.
@@ -86,7 +101,8 @@ function isZoomAction(action: Action): boolean {
 /** Physical code to the default code of its action, and the fixed Shift keys to themselves. */
 function translationOf(bindings: Bindings): Map<string, string> {
   const map = new Map<string, string>();
-  for (const action of ACTIONS) if (!isZoomAction(action)) map.set(bindings[action], DEFAULT_BINDINGS[action]);
+  // An unbound action has no key to translate: the empty code is what a key the browser cannot identify reads.
+  for (const action of ACTIONS) if (!isZoomAction(action) && bindings[action] !== UNBOUND) map.set(bindings[action], DEFAULT_BINDINGS[action]);
   for (const code of FIXED_CODES) map.set(code, code);
   return map;
 }
@@ -109,6 +125,8 @@ export function createInputCore(): InputCore {
   let pointer: { clientX: number; clientY: number } | null = null;
   const out: PlayerInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
   let selfCast = 0;
+  let previewSlot = -1;
+  let previewEx = 0;
 
   const axis = (positive: string, negative: string): MoveAxis =>
     ((held.has(positive) ? 1 : 0) - (held.has(negative) ? 1 : 0)) as MoveAxis;
@@ -147,6 +165,12 @@ export function createInputCore(): InputCore {
     get selfCast() {
       return selfCast;
     },
+    get previewSlot() {
+      return previewSlot;
+    },
+    get previewEx() {
+      return previewEx;
+    },
     get pointer() {
       return pointer;
     },
@@ -162,6 +186,16 @@ export function createInputCore(): InputCore {
       for (let i = 0; i < KEY_CODES.length; i++) {
         const code = KEY_CODES[i] as string;
         if (held.has(code)) buttons |= KEY_BUTTONS[code] ?? 0;
+      }
+      // The preview key: the slot bits are not sent, and the first the sim would try is previewed. The highest set bit is
+      // that slot, and its position is its index in `SLOTS`; 31 - clz32(0) is -1, for no slot held.
+      if (held.has(PREVIEW)) {
+        previewSlot = 31 - Math.clz32(buttons & SLOT_BITS);
+        previewEx = (buttons & Button.SHIFT) !== 0 ? 1 : 0;
+        buttons &= ~SLOT_BITS;
+      } else {
+        previewSlot = -1;
+        previewEx = 0;
       }
       // The subtraction of two 0/1 values is never -0.
       out.moveX = axis('KeyD', 'KeyA');

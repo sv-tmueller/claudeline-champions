@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, DEFAULT_BINDINGS, type Action, type Bindings } from './bindings';
+import { ACTIONS, DEFAULT_BINDINGS, UNBOUND, type Action, type Bindings } from './bindings';
 import { createInputCore } from './input';
 import { Menu, type MenuHandles } from './menu';
 import type { Settings } from './platform';
@@ -209,7 +209,7 @@ describe('the keys view', () => {
     expect(rows.right.key.textContent).toBe('L');
     expect(rows.up.key.textContent).toBe('W');
     expect(rows.SPACE.key.textContent).toBe('Space');
-    expect(ACTIONS.map((action) => rows[action].key.textContent)).toEqual(['W', 'A', 'S', 'L', 'Space', 'Q', 'E', 'R', 'F', 'C', '=', '-']);
+    expect(ACTIONS.map((action) => rows[action].key.textContent)).toEqual(['W', 'A', 'S', 'L', 'Space', 'Q', 'E', 'R', 'F', 'C', '=', '-', 'V']);
   });
 
   it('writes a row only when its text changes', () => {
@@ -702,5 +702,60 @@ describe('the zoom keys in the keys view', () => {
     menu.capture('KeyW');
     expect(attribute(keys, 'data-error')).toBe('duplicate');
     expect(saved).toEqual([]);
+  });
+});
+
+describe('the preview key in the keys view', () => {
+  it('shows the default preview key as V', () => {
+    const { menu, rows } = rig();
+    menu.toggle();
+    menu.showKeys();
+    expect(rows.preview.key.textContent).toBe('V');
+  });
+
+  it('rebinds the preview key and saves it', () => {
+    const { menu, saved, input } = rig();
+    menu.toggle();
+    menu.showKeys();
+    menu.startCapture('preview');
+    menu.capture('KeyB');
+    expect(input.bindings.preview).toBe('KeyB');
+    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
+  });
+
+  it('refuses the key another action holds for the preview key, and V for another action, as a duplicate', () => {
+    const { menu, saved, keys } = rig();
+    menu.toggle();
+    menu.showKeys();
+    menu.startCapture('preview');
+    menu.capture('KeyW');
+    expect(attribute(keys, 'data-error')).toBe('duplicate');
+    menu.capture('Escape');
+    menu.startCapture('up');
+    menu.capture('KeyV');
+    expect(attribute(keys, 'data-error')).toBe('duplicate');
+    expect(saved).toEqual([]);
+  });
+
+  it('shows an unbound preview key as unbound, and binds it to a key from there', () => {
+    const { menu, rows, input, saved } = rig();
+    input.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: UNBOUND });
+    menu.toggle();
+    menu.showKeys();
+    expect(rows.preview.key.textContent).toBe('unbound');
+    menu.startCapture('preview');
+    menu.capture('KeyB');
+    expect(rows.preview.key.textContent).toBe('B');
+    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
+  });
+
+  it('puts V back for the preview key on reset', () => {
+    const { menu, rows, input } = rig();
+    input.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: UNBOUND });
+    menu.toggle();
+    menu.showKeys();
+    menu.resetBindings();
+    expect(input.bindings.preview).toBe('KeyV');
+    expect(rows.preview.key.textContent).toBe('V');
   });
 });
