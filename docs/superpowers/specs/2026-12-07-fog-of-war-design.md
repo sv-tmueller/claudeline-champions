@@ -174,7 +174,9 @@ because its target is an ally, with its point zeroed:
 the arc's direction, radius and half-angle stay, so the team learns that the
 enemy swung from within the kit's reach of its ally, which the `damage` already
 says, and not where the enemy stood. `state.nextEntityId` counts the projectiles and
-casts of both teams (enemy activity as a number). A seen enemy's whole record,
+casts of both teams (enemy activity as a number). `state.rng` is sent as it is; it is
+drawn only at a tied orb pickup (`orb.ts`), so a client can predict the next
+tie-break between champions that touch the orb at once. A seen enemy's whole record,
 cooldowns and energy included, is sent (decision 3 weighs stripping it). An
 ally's bolt that hits an unseen enemy delivers a `projectileHit` (its owner is an
 ally), and the `projectileExpired` with the reason `hit` repeats the point: the

@@ -23,6 +23,7 @@ import {
   createMatch,
   createTeamSight,
   filterEventsFor,
+  lineOfSight,
   orbPointFor,
   parseArenaDef,
   redactFor,
@@ -41,6 +42,7 @@ import { validateKit } from '../src/kit';
 import { meleeArc } from '../src/melee';
 import { nextRandom } from '../src/rng';
 import { arena01, champion, input, openArena, place } from './helpers';
+import { pillar } from './redact-scene';
 
 const arena02 = parseArenaDef(arena02Json);
 const arena03 = parseArenaDef(arena03Json);
@@ -203,6 +205,14 @@ function leaks(
       }
     }
   }
+  // The lists that name the champions a cast hit hold no hidden one (an ally's bolt or cast may have
+  // hit an enemy the team does not see).
+  for (const p of redacted.projectiles) {
+    for (const id of p.hitIds) if (isHidden(id)) problems.push(`projectile ${p.id}: hitIds names ${id}`);
+  }
+  for (const c of redacted.casts) {
+    for (const id of c.credited) if (isHidden(id)) problems.push(`cast ${c.id}: credited names ${id}`);
+  }
   for (const e of delivered) {
     const where = `${e.type} at tick ${state.tick}`;
     switch (e.type) {
@@ -228,6 +238,22 @@ function leaks(
       case 'orbTaken':
         if (isHidden(e.championId) && (e.amount !== 0 || e.energy !== 0)) {
           problems.push(`${where}: the energy of ${e.championId} is sent`);
+        }
+        break;
+      case 'teleport':
+        // An enemy's blink is sent only when a living champion of the team has a clear line to both
+        // of its points; an ally's is the team's own. Each point is read off the event's fields.
+        if (state.champions[e.championId]?.team !== team) {
+          for (const [end, x, y] of [
+            ['from', e.fromX, e.fromY],
+            ['to', e.toX, e.toY],
+          ] as const) {
+            const point = { x, y };
+            const seen = state.champions.some(
+              (c) => c.team === team && c.alive && lineOfSight(state, c, point),
+            );
+            if (!seen) problems.push(`${where}: the ${end} point of ${e.championId} is unseen`);
+          }
         }
         break;
       case 'projectileHit':
@@ -326,6 +352,48 @@ describe('the fuzz: nothing hidden is sent', () => {
       }
     }
     expect(altered).toBeGreaterThan(0);
+  });
+});
+
+describe('a teleport with one seen end', () => {
+  // The fuzz's drivers seldom blink from a seen point to an unseen one or the other way, so these two
+  // are made: team B's skerrows blink with `R` (range 5, no cost). Team A stands at (-8, 0) and
+  // (-8, 0.5); the pillar at the origin hides every point at x = 3.5 whose y is below about 2.
+  it('is not sent, and the oracle reads both points of it', () => {
+    const config: MatchConfig = {
+      teamSize: 2,
+      roundsToWin: 3,
+      players: [
+        { championId: 'hargrim', team: 'A' },
+        { championId: 'hargrim', team: 'A' },
+        { championId: 'skerrow', team: 'B' },
+        { championId: 'skerrow', team: 'B' },
+      ],
+    };
+    const state = createMatch(config, pillar, 1, allKits);
+    for (let i = 0; i < WARMUP_TICKS; i++) step(state, []);
+    expect(state.match?.phase).toBe('round');
+    place(state, 0, -8, 0);
+    place(state, 1, -8, 0.5);
+    // Champion 2 starts behind the pillar and blinks to a seen point, champion 3 the other way.
+    place(state, 2, 3.5, 0.3);
+    place(state, 3, 3.5, 6);
+    state.events = [];
+    const blink: PlayerInput[] = [];
+    blink[2] = input(0, 0, 350, 530, Button.R);
+    blink[3] = input(0, 0, 350, 100, Button.R);
+    step(state, blink);
+    const raw = state.events.filter((e) => e.type === 'teleport');
+    expect(raw.map((e) => e.championId)).toEqual([2, 3]);
+    const sight = createTeamSight();
+    teamSight(state, 'A', sight);
+    const redacted = redactFor(state, 'A', sight);
+    expect(redacted.events.filter((e) => e.type === 'teleport')).toEqual([]);
+    expect(leaks(new Set(), sight.fog, 'A', state, redacted, redacted.events)).toEqual([]);
+    // Delivered whole, the same events are flagged for the unseen end of each.
+    const whole = leaks(new Set(), sight.fog, 'A', state, redacted, raw);
+    expect(whole.filter((m) => m.includes('the to point of 3 is unseen'))).toHaveLength(1);
+    expect(whole.filter((m) => m.includes('the from point of 2 is unseen'))).toHaveLength(1);
   });
 });
 

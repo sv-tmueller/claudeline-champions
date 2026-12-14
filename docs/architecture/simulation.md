@@ -488,14 +488,18 @@ builds a batch every step and the filter needs the sight of the state after it.
   when it does not). A seen enemy and every ally are whole (design 6.2).
   `hidden: number[]` holds the ids of the redacted champions in id order. An
   unseen enemy projectile or area is removed, the arrays stay in id order, and
-  `casts` loses the records of hidden casters. `events` of the copy is
+  `casts` loses the records of hidden casters, and a kept projectile's `hitIds`
+  and a kept cast's `credited` lose the ids of `hidden`, so no list of the state
+  names an unseen enemy that a cast hit. `events` of the copy is
   `filterEventsFor` of the state's own events, so a hidden champion's step does
   not reach the client through it. Every other field is copied as it is
   (`arena` and `kits` are the same objects as the input's, as they never change
   after the match starts, and a table that `vision.ts` cached for the arena
   serves the copy). A mark that is not 1, one past the end of the record
   included, is not seen. With `sight.fog` off (outside the `round` phase, and in
-  free play) nothing is removed and `hidden` is empty.
+  free play) nothing is removed and `hidden` is empty. `rng` and `nextEntityId`
+  are copied as they are, and design 5.1 accepts both: `rng` is drawn only at a
+  tied orb pickup (`orb.ts`), so a client can predict the next tie-break there.
 - `filterEventsFor(state, team, sight, events)`: the events as `team` may have
   them, in order. `state` and `sight` are the state after the step that made the
   events and the sight of it: "seen" means seen at the end of the step. An event
@@ -537,11 +541,13 @@ What the design leaves open, and what this module decides:
   - A `projectileExpired` is delivered when its spawn in the same batch names an
     allied owner, or when its own point is seen.
   - An `areaExpired` is delivered when its spawn in the same batch names an
-    allied owner or a seen point. That happens only for an area that spawns and
-    expires in one step. It never happens for an area that outlives its spawn
-    step: a fused area (it lives its fuse plus its duration), an end area
-    spawned at a projectile's lifetime end (it gets one more tick), and every
-    area of a longer duration.
+    allied owner or a seen point. That happens only for an area whose spawn is
+    in the same batch; in a one-step batch, one that spawns and expires in that
+    step. It never happens for an area whose spawn is in an earlier batch, and
+    so, in a one-step batch, for an area that outlives its spawn step: a fused
+    area (it lives its fuse plus its duration), an end area spawned at a
+    projectile's lifetime end (it gets one more tick), and every area of a
+    longer duration.
   - An `areaTick` is delivered when an ally is a target; otherwise by the area's
     mark while it lives, or by the `areaExpired` rule once the step has removed
     it.
@@ -549,11 +555,11 @@ What the design leaves open, and what this module decides:
     `projectileIsAlly`, and of `areaSeen` as `areaExpired` uses it) is taken by
     no batch of a real `step`; `redact-events.test.ts` builds such batches and
     names them so. That is the safe side: nothing hidden leaks.
-  - Nothing in the client reads what is lost today (`feedback.ts` skips the
-    `hit` expiry and has no `areaExpired` case); the visible loss is the impact
-    ring of an allied bolt at a point that no living ally sees. F7 needs a
-    source for the owner, an owner on these events or the entities of the step
-    before, if a team is to have them.
+  - The client reads one lost event today: an allied bolt's obstacle, edge or
+    lifetime expiry at a point no living ally sees, whose impact ring is then
+    not drawn (`feedback.ts:93`). It skips the `hit` expiry and has no area
+    case. F7 needs a source for the owner, an owner on these events or the
+    entities of the step before, if a team is to have them.
 - `dashStarted` carries a direction and a distance as well as its point: an
   enemy that starts a dash from a seen point into the fog shows where it is going.
   The design accepts the point; the rest is the same event.
@@ -567,13 +573,15 @@ its input by checksum, even with the fog off, because `hidden` is there with an
 empty list; without that key its content is the input's, which
 `redact.test.ts` compares.
 
-The tests: `redact.test.ts` (the copy, the champions, the entities, fog off, the
-input untouched), `redact-events.test.ts` (a case for each of the 26 types,
-delivered, dropped and altered, against the design's table written again) and
-`redact-fuzz.test.ts` (seeded matches of nine kits in both modes on the three
-arenas, where at every step and for each team no hidden champion's position,
-health or energy is in the state or in an event, by field and by a search of the
-text for the exact coordinates; and a melee arc through a wall).
+The tests: `redact.test.ts` (the copy, the champions, the entities and their id
+lists, fog off, the input untouched), `redact-events.test.ts` (a case for each of
+the 26 types, delivered, dropped and altered, against the design's table written
+again) and `redact-fuzz.test.ts` (seeded matches of nine kits in both modes on
+the three arenas, where at every step and for each team no hidden champion's
+position, health or energy is in the state or in an event, by field and by a
+search of the text for the exact coordinates, no unseen enemy is in a `hitIds`
+or `credited` list, and both points of a delivered enemy `teleport` are seen;
+and a teleport with one seen end, and a melee arc through a wall).
 
 ## Damage, healing and death
 
