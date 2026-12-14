@@ -62,17 +62,41 @@ function alive(pid: number): boolean {
   }
 }
 
+/** How long a room child may take, after its clients are gone, to end its room and exit. */
+const ROOM_END_MS = 8000;
+
+/** True when `promise` settled within `ms`, false when the time ran out first. */
+async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  try {
+    return await Promise.race([promise.then(() => true), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 afterEach(async () => {
   for (const c of clients) c.close();
   clients = [];
+  // With every client gone each room must end on its own and its child exit: wait for that, bounded,
+  // before `router.close()` (which kills what is left) so a room that never ends fails the test.
+  const opened = events.filter((e) => e.type === 'opened');
+  const ended = await Promise.all(opened.map((e) => settledWithin(roomClosed(e.code), ROOM_END_MS)));
+  const stuck = opened.filter((_, i) => !ended[i]);
   await router?.close();
   router = undefined;
-  // However a test ended, no room child may outlive it.
-  const pids = events.filter((e) => e.type === 'opened').map((e) => e.pid);
   events = [];
   closedWaiters.clear();
-  for (const pid of pids) expect(alive(pid), `room child ${pid} is still running`).toBe(false);
-});
+  expect(
+    stuck.map((e) => `${e.code} (child ${e.pid})`),
+    `rooms that did not end after their clients left, within ${ROOM_END_MS} ms`,
+  ).toEqual([]);
+  // However a test ended, no room child may outlive it.
+  for (const e of opened) expect(alive(e.pid), `room child ${e.pid} is still running`).toBe(false);
+}, ROOM_END_MS * 2);
 
 /** The state a client rebuilds from a snapshot (online design section 8). */
 function rebuild(start: { arena: GameState['arena']; kits: GameState['kits'] }, s: SnapshotMessage): GameState {
