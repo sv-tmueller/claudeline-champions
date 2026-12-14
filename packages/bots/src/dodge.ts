@@ -78,12 +78,14 @@ export function clearDodgeMemo(scratch: DodgeScratch): void {
  * Feedback before the first compile (#346, #303). V8 compiles this function in Maglev when it is hot,
  * which is before a projectile has reached most of it, and an operation that has not run has no type
  * feedback: the first think that reaches one deoptimizes the function, which then runs in baseline
- * code, boxing the doubles of the scan, for hundreds of ticks. Three cases were measured in a browser
- * match: a projectile that has hit a champion already (the keyed load of `hitIds[k]`), the first coin
- * that is a yes and the first time two threats both have a yes (the two compares of the pick). Each
- * is now an operation that runs for every projectile that gets that far, with the same answer: the
- * `hitIds` loop takes one turn when the list is empty (it loads `undefined`, which is not `me.id`),
- * and the two compares of the pick are taken before the guards and read through two locals.
+ * code, boxing the doubles of the scan, for hundreds of ticks. Three cases were found: a projectile
+ * that has hit a champion already (the keyed load of `hitIds[k]`), the first coin that is a yes and
+ * the first time two threats both have a yes (the two compares of the pick). The browser match
+ * dropped on the `hitIds` load and on `best < 0`; the compare of two yes coins is pinned in Node
+ * only. Each is now an operation that runs for every projectile that gets that far, with the same
+ * answer: the `hitIds` loop takes one turn when the list is empty (it loads `undefined`, which is
+ * not `me.id`), and the two compares of the pick are taken before the guards and read through two
+ * locals.
  * `packages/bots/test/dodge-feedback.test.ts` pins the second compare and the `hitIds` load, Maglev
  * alone; the first yes coin cannot be pinned there (see that file), and is shown by the trace of the
  * match (bots.md).
@@ -142,8 +144,8 @@ export function dodgeInto(
     // The two compares of the pick are taken here, for every projectile that gets this far, so they
     // have feedback long before the first coin that is a yes (`first`) and the first two threats that
     // both have one (`sooner`). They read what the pick reads, and nothing writes `best` or
-    // `bestSweep` between here and there, so the pick is the same; a NaN or an infinity (no root,
-    // not closing in) only compares false, and is dropped by the guards below.
+    // `bestSweep` between here and there, so the pick is the same: both values are read only at the
+    // pick, after every guard below has passed.
     const first = best < 0;
     const sooner = sweep < bestSweep;
     // Already overlapping (it hits on the next sweep whatever the bot does), or not closing in.
