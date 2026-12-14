@@ -76,7 +76,10 @@ export function createLocalMatch(
 ): LocalMatch {
   if (launch.scene === 'sandbox') {
     const sandboxKits = SANDBOX_KIT_IDS.map((id) => kitById(kits, id));
-    const state = createMatch({ teamSize: 2, players: [...SANDBOX_PLAYERS], roundsToWin }, arena, LOCAL_SEED, sandboxKits);
+    // The pick is champion 0 when the sandbox has its kit, with the other of the two beside it on team A; any other pick
+    // is the default roster. The heap probe of the preview key plays Quillon, whose SPACE is a teleport (#436).
+    const players = launch.champion === 'quillon' ? [SANDBOX_PLAYERS[1], SANDBOX_PLAYERS[0], ...SANDBOX_PLAYERS.slice(2)] : SANDBOX_PLAYERS;
+    const state = createMatch({ teamSize: 2, players: [...(players as PlayerConfig[])], roundsToWin }, arena, LOCAL_SEED, sandboxKits);
     return { state, botIds: SANDBOX_BOT_IDS };
   }
   const teamSize = playableTeamSize(launch.teamSize, arena);

@@ -65,6 +65,7 @@ export class Menu {
     selfCast: '',
     zoomIn: '',
     zoomOut: '',
+    preview: '',
   };
 
   constructor(

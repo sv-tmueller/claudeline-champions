@@ -60,9 +60,9 @@ leave it stale. The mapping itself is unchanged, and `camera.test.ts` keeps
 the two functions it replaced as an oracle, compared to the new path with
 `Object.is` over a grid of canvases and pointers.
 
-Keys match on `event.code`, and the twelve movement, slot, self-cast and zoom
-actions can be rebound: `bindings.ts` (pure) holds `Action` (up, left, down,
-right, SPACE, Q, E, R, F, selfCast, zoomIn, zoomOut), `DEFAULT_BINDINGS` (the table of rules.md section 6), `rebind`
+Keys match on `event.code`, and the thirteen movement, slot, self-cast, zoom and
+preview actions can be rebound: `bindings.ts` (pure) holds `Action` (up, left, down,
+right, SPACE, Q, E, R, F, selfCast, zoomIn, zoomOut, preview), `DEFAULT_BINDINGS` (the table of rules.md section 6), `rebind`
 (refuses a code another action holds, `duplicate`, and a reserved code,
 `reserved`: Escape, Tab, F3, F4, both Shift keys, Control, Alt, Meta and the
 empty code of a key the browser cannot identify) and `keyLabel`. The mouse
@@ -80,9 +80,35 @@ the self-cast key, and fills `zoomIn` and `zoomOut` with `Equal` and `Minus` whe
 stored set lacks them, so a version 1, 2 or 3 store keeps its bindings. The fill
 runs after every stored code is read: when a stored action already holds `Equal`
 or `Minus`, the set reads as undefined, so the settings read the defaults whole,
-as any other duplicate does (the rule that the preview design, section 6, "Fill,
-with a collision rule", recommends for its own new key). `keyLabel` shows `=` and
-`-` for the two codes.
+as any other duplicate does. `keyLabel` shows `=` and `-` for the two codes.
+
+The preview key (#436, V4 of the [aim preview and icons design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md),
+option 2 of section 6) is the action `preview`, default `KeyV`, filled by the same read
+under the owner's rule at the sign-off of batch #431/#432, which is not the zoom keys' and not the
+design's recommendation: a stored set that lacks it keeps every binding and gains `KeyV`, and when
+another stored action already holds `KeyV` the preview key reads `UNBOUND` (the empty
+string) instead of failing the set, so nobody loses a binding to a new key. A stored `UNBOUND` for
+`preview` is read as it is (what a save after that fill writes) and takes no part in the duplicate
+check; no other action may hold it. `rebind` still refuses the empty code as reserved, so it
+cannot be chosen, only read; `translationOf` in `input.ts` skips an unbound action, so a key the
+browser cannot identify (its code is also empty) never holds it; `keyLabel` shows `unbound`, and
+the keys view shows it so. Rebinding the preview key from there works as for any action, and Reset
+puts `KeyV` back. `platform.test.ts` and `bindings.test.ts` pin one case for each branch (the action
+missing with `KeyV` free, the action missing with `KeyV` taken, the action present).
+
+While the preview key is held `toPlayerInput` sends no slot bit (M1, M2, SPACE, Q, E, R, F): the
+movement, the aim and the SHIFT bit go as before, the key sets no bit, and `Button`, `PlayerInput`,
+the replay format and the protocol are unchanged. The slot the sim would try first among the slot
+buttons held (F, R, E, Q, SPACE, M2, M1, rules.md 2.3) is the highest set bit of the mask, so it is
+`31 - Math.clz32(bits)`, an integer with no table walk. `InputCore.previewSlot` is that index into
+`SLOTS` (0 for M1 to 6 for F), -1 with the key not held or no slot held, and `InputCore.previewEx` is 1
+when Shift is held with it, both read after the last `toPlayerInput` as `selfCast` is. Both starts honour the key
+because both map their input through `toPlayerInput`: `local-start.ts:stepSim` and the online start (no slot
+bit goes to the server while it is held, `online-start.test.ts`). The preview itself is drawn in
+`match-scene.ts:draw` only (see Aim preview below): the online start draws none, so online holding the
+key only stops casting.
+The HUD box does not show the preview key: the design does not ask for it, and the boxes' key labels
+(I3) follow the slot rebinds only.
 
 The held self-cast key is the action `selfCast`, default `KeyC` (rules.md
 section 6, design spec section 7.1 of roster-v3). It sets no button bit:
@@ -104,7 +130,7 @@ step the aim is exact to the centimetre rounding, at most 0.0071 m. At scale 1
 it is one call per frame, as before, and it allocates nothing. No spec pins the
 once-per-step mapping (a paused-clock frame in e2e runs one tick); it is a
 review item at that call site. The keys view has a tenth row, "Self-cast
-(hold)", built from `ACTIONS` like the others.
+(hold)", and a thirteenth, "Preview (hold)", built from `ACTIONS` like the others.
 
 Every shipped ability that has `allyEffects` is an ally projectile, and C
 changes the outcome for exactly these: Lumeth's Mend Bolt (M1), Soothing Surge
@@ -203,7 +229,8 @@ must not reach a production file (the dist grep).
 `parseLaunch` reads these keys:
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
-  kit; anything else reads as the first kit in roster order (Hargrim).
+  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
+  and keeps it only for Quillon, so the pick shown is the pick played (see Launch and match, the sandbox).
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
@@ -303,7 +330,10 @@ orb's view is `orb-view.ts` (see Scene):
   online player can be on B: see HUD.)
 - The sandbox is the old roster (Hargrim and Quillon against Lumeth and Skerrow)
   with match flow and exactly the Hargrim and Quillon kits, named in the code, so
-  a later kit file never changes it. Champions 0 to 2 stand and champion 3 is a
+  a later kit file never changes it. `?champion=quillon` swaps the two on team A, so
+  Quillon is champion 0 and the human (the probe of the preview key needs a teleport
+  slot, and Hargrim has none; #436); any other pick, or none, is Hargrim.
+  Champions 0 to 2 stand and champion 3 is a
   bot without a kit, which deals no damage. It is the heap probe's steady-state
   scene, since a match of bots is never in one (see the frame path below);
   the live match is the probe's second scene.
@@ -378,7 +408,7 @@ What each path does with the features that main gained after the design was writ
 | Feature | Local | Online |
 |---------|-------|--------|
 | Fog of war (F3, F4, F9) | on (the dev address may turn it off): `Fog`, the floor, the ghosts and the bot sights are updated in `stepSim` | off: a `Fog` with `enabled` false is passed, so every mark reads "draw everything"; the floor and the ghosts stay hidden. Fog online is F7 and F8 |
-| Aim preview (V3) | built for the local kit, drawn in `draw` | left off: the preview reads the champion's `cast` of the state it was built for, and the online state is replaced by every snapshot; it would show each windup a round trip and the render delay late. `data-preview` reads 0. V4's key preview is the one that could work online (it needs no snapshot), and is #436's to say |
+| Aim preview (V3, V4) | built for the local kit, drawn in `draw`, for the windup and for the slot of the held preview key | left off: the preview reads the champion's `cast` and cooldowns of the state it was built for, and the online state is replaced by every snapshot; it would show each windup a round trip and the render delay late. `data-preview` reads 0. The preview key (V4, #436) is honoured all the same, since it is the input mapper's: no slot bit goes to the server while it is held. A key preview online needs the ready test against the snapshot's champion and the plans on the state shown, which is P6's (prediction), so online it stops casting and draws nothing |
 | HUD ability box (I3) | tooltips and glyphs from `state.kits`, keys from the bindings | the same, from `matchStart.kits` (the kit of `you`), and the slot state from the state shown |
 | F3 overlay | the circles on the drawn poses | the same, from the poses drawn |
 
@@ -542,9 +572,17 @@ sim steps first and the views read its state afterwards.
   assignments, and keeps the same objects through a run of frames (the "no new object
   after startup" check; the byte count of a frame is the heap probe's, which counts the
   module since V3).
-- `preview.ts` (package V3, option 1 of the design's decision 2): the wiring of the
+- `preview.ts` (package V3, option 1 of the design's decision 2, and V4, option 2): the wiring of the
   preview, `createAimPreview(plans, caster, block)` and `AimPreview.update(pose, aimX,
-  aimY, selfCast)`. `main.ts` builds it once at startup, for the local champion's kit only
+  aimY, selfCast, previewSlot, previewEx, phase)`. With the preview key held and a slot previewed
+  (`InputCore.previewSlot` and `previewEx`, see Input; `match-scene.ts:draw` passes them with
+  `state.match?.phase`), `update` draws that slot's plan (its EX plan when Shift is held and the slot
+  has one, as `startCast` does) with no cast in progress, in the ready look when `isReady` says a held
+  button would start the cast in the next step and dimmed otherwise; the windup preview is not drawn
+  while a slot is previewed, and returns once none is. The four-argument form of the windup is the
+  default of the last three parameters. The three instant teleports (Brimwick's and Quillon's SPACE, Skerrow's
+  R) show their marker this way, red when the block test says the sim would block it. `prime()` places each plan
+  in both looks. (The text below is V3's, for the windup.) `main.ts` builds it once at startup, for the local champion's kit only
   (`planKit` over the kit of `HUMAN_ID`; a champion with no kit has none), adds its
   `group` to the scene, and calls `update` in `draw`, after `followCamera`, with the
   drawn pose (`humanPose`) and the aim the sim was last given, `localChampion.aimX` and
@@ -570,8 +608,8 @@ sim steps first and the views read its state afterwards.
   when no cast is in its windup or she is dead; a hidden frame writes nothing. Holding a
   cast key starts the cast at once, so the preview shows for the windup ticks of an
   ability that has one (60 of the 81 abilities); an instant ability (windup 0) draws
-  nothing, and the preview of a slot before it is cast is the preview key's, which is
-  not built (V4), and so is `isReady`, which V3 does not call. `update` returns the
+  nothing, and the preview of a slot before it is cast is the preview key's (V4, above),
+  which is also the one caller of `isReady`. `update` returns the
   number of shapes drawn, and `main.ts` writes it to `data-preview` only on a change
   (`0` when none). The block test of the teleport marker is `arenaBlockTest(state)`, the
   sim's allocation-free `lineOfSight` (`vision.ts`) bound to the match's state: a
@@ -600,8 +638,11 @@ sim steps first and the views read its state afterwards.
   tests. `preview.test.ts` plays the real sim (the wedge
   of Hargrim's M1 on every tick of its windup, the EX plan, a dead champion, the self-cast key held by
   a walking and a standing caster, which leaves the self ring and no wedge, lane or dash, and Skerrow's
-  F across the arena01 pillar and clear of it, against the `teleport` event's `blocked`);
-  `e2e/preview.spec.ts` holds M1 and E in the sandbox and takes `preview.png`.
+  F across the arena01 pillar and clear of it, against the `teleport` event's `blocked`), and for V4 the key's
+  slot on the real input core and sim (casts nothing while V is held, previews the slot the sim would try
+  first, casts again on release), the ready and dimmed looks, the EX variant, and the marker of Brimwick's SPACE
+  blocked and clear;
+  `e2e/preview.spec.ts` holds M1 and E in the sandbox and takes `preview.png`, and holds V with E for the key.
 - `orb-view.ts`: the energy orb. Two meshes of one material (`ORB_COLOUR`,
   `#2f4bff`), built once from `state.match.orb` and never added to or removed:
   a flat ring on the floor at the point, as wide as the reach of a champion
@@ -1332,10 +1373,11 @@ the key of a capture) and a plain DOM click on each button.
   that was not released. A value that is not a number from 0 to 1 is ignored,
   and both methods do nothing while the menu is closed.
 - **Keys view.** One row per action (`data-binding=<action>`, `data-part="key"`
-  and a `data-rebind` button, twelve rows with the two zoom actions, "Zoom in" and
-  "Zoom out") built at startup and written only when its text
-  changes. The rows run down two columns of six (a grid with `grid-auto-flow:
-  column`), since twelve in one column are 900 px tall and push the title and the
+  and a `data-rebind` button, thirteen rows with the two zoom actions, "Zoom in" and
+  "Zoom out", and the preview key, "Preview (hold)", whose text reads `unbound` for a saved
+  set that bound V to another action) built at startup and written only when its text
+  changes. The rows run down two columns of seven and six (a grid with `grid-auto-flow:
+  column` and seven rows), since thirteen in one column are 975 px tall and push the title and the
   Back button out of a 1280 x 720 viewport (`menu.spec.ts` checks the panel lies
   inside it). A click on a rebind button waits for the next key (`data-capturing` on
   the keys section and the row): a key that applies is saved once, Escape cancels
@@ -1523,8 +1565,9 @@ text, bad JSON, a version other than the numbers 1, 2, 3 and 4, a version 2, 3 o
 4 text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
 or 4 text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
 range and an overflowing literal such as `1e999` are refused), a version 4 text
-whose `zoom` is not one either, a missing action (the two zoom actions apart,
-which are filled), or a code that is not a string, is reserved or is shared. A
+whose `zoom` is not one either, a missing action (the two zoom actions and the preview
+action apart, which are filled), or a code that is not a string, is reserved or is shared (the
+preview action alone may be the empty code, unbound). A
 version 1 text, which has bindings only, migrates: its bindings stay, `muted` is
 false, `volume` is 1 and `zoom` the default. A version 2 text migrates with its
 bindings and its mute, and `volume` is 1 and `zoom` the default. A version 3 text
@@ -1533,7 +1576,8 @@ A `zoom` in a version 1, 2 or 3 text is ignored, as a `volume` in a version 2
 one is. A text older than 4 holds ten actions, and gains the zoom keys (`Equal`
 and `Minus`), or reads the defaults whole when it binds one of them to another
 action (`platform.test.ts` and `bindings.test.ts` pin it: a player's rebinds,
-mute and volume survive). A set saved
+mute and volume survive). A text older than the preview key (every version) lacks it, and
+gains `KeyV` for it, or leaves it unbound when another action holds `KeyV` (see Input). A set saved
 before the self-cast key (nine actions) has a missing action, so it loads as
 the defaults whole and `muted` resets to false too, with no version bump
 (`platform.test.ts` pins it); a saved rebinding is lost once. Loading never
