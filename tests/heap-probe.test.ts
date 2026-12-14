@@ -46,6 +46,23 @@ describe('summarise', () => {
     expect(result.total).toBe(300 + 8 + 5000 + 70 + 900);
   });
 
+  it('counts the match scene and the local start, which hold what main.ts held, and not the online start or a lookalike', () => {
+    const root = node('', '(root)', 0, [
+      node(`${CLIENT}local-start.ts`, 'frameMany', 300, [node(`${CLIENT}match-scene.ts`, 'draw', 20)]),
+      node(`${CLIENT}match-scene.ts`, 'writeCombatHooks', 12),
+      node(`${CLIENT}match-scene-extra.ts`, 'other', 500),
+      node(`${CLIENT}local-start.test.ts`, 'other', 600),
+      node(`${CLIENT}online-start.ts`, 'frame', 700),
+    ]);
+    const result = summarise(root);
+    expect(result.combat).toBe(332);
+    expect(result.combatByFunction).toEqual({
+      'local-start.ts:frameMany': 300,
+      'match-scene.ts:draw': 20,
+      'match-scene.ts:writeCombatHooks': 12,
+    });
+  });
+
   it('counts the camera module and the entity views draw, the two frame-path sites of the pointer aim and the drawing', () => {
     const root = node('', '(root)', 0, [
       node(`${CLIENT}main.ts`, 'sampleAim', 0, [node(`${CLIENT}camera.ts`, 'groundAimFromPointer', 96)]),

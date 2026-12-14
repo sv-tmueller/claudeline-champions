@@ -1,0 +1,397 @@
+import {
+  decodeClientMessage,
+  encodeServerMessage,
+  encodeSnapshot,
+  snapshotStateJson,
+  type EventBatch,
+  type InputMessage,
+  type MatchStartMessage,
+} from '@claudeline/protocol';
+import { Button, createMatch, parseArenaDef, step, type MatchConfig, type PlayerInput, type SimEvent } from '@claudeline/sim';
+import { describe, expect, it } from 'vitest';
+import arena01Json from '../../../data/arenas/arena01.json';
+import { createFakeTransport, type FakeTransport } from './net/fake-transport';
+import { cmText, facingKey, facingText } from './hook-text';
+import { startOnline, type OnlineSession } from './online-start';
+import { fakePage, type FakePage } from './test-page';
+import { HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
+
+// The online start driven through a fake transport and a fake page (online design section 12, the check of
+// package P4b): a scripted server runs the real sim for its snapshots, the client start gets them as texts
+// and draws from them. The client side runs no sim: `step` is imported here for the script and nowhere in
+// online-start.ts (the lint rule of the package boundary is for the net core, so a test below also holds the
+// champions still while no snapshot arrives).
+
+const arena = parseArenaDef(arena01Json);
+const CONFIG: MatchConfig = {
+  teamSize: 2,
+  players: [
+    { championId: 'hargrim', team: 'A' },
+    { championId: 'quillon', team: 'A' },
+    { championId: 'skerrow', team: 'B' },
+    { championId: 'hargrim', team: 'B' },
+  ],
+  roundsToWin: 3,
+};
+const KITS = [HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT];
+const STEP_MS = 1000 / 60;
+const LATENCY_MS = 40;
+/** The tick of the scripted death that only the batch carries: a real match would not have one this early. */
+const DEATH_TICK = 200;
+
+function matchStart(you: number): MatchStartMessage {
+  return {
+    t: 'matchStart',
+    you,
+    config: CONFIG,
+    arena,
+    kits: KITS,
+    snapshotEvery: 3,
+    renderDelay: 6,
+  };
+}
+
+interface ScriptedSnapshot {
+  tick: number;
+  text: string;
+  /** The x of every champion in the state of this snapshot. */
+  xs: number[];
+  /** The y and the facing of every champion in the state of this snapshot. */
+  ys: number[];
+  facings: number[];
+}
+
+/**
+ * The server: the real sim from `createMatch`, champion `walker` walking toward the middle once the round runs, a
+ * snapshot every third tick with the batches since the last one, and one batch of a scripted `death` at
+ * DEATH_TICK, which no champion of this script causes. The score A 2, B 1 is written into the state from
+ * tick `scoreFrom` on, since no round is won in a short script. `buttons` is what the walker holds, aimed
+ * at the other side.
+ */
+function serverStream(walker: number, ticks: number, scoreFrom = Infinity, buttons = 0): ScriptedSnapshot[] {
+  const state = createMatch(CONFIG, arena, 7, KITS);
+  // Toward the middle of the arena: right for team A, left for team B.
+  const toward = CONFIG.players[walker]?.team === 'A' ? 1 : -1;
+  const inputs: (PlayerInput | undefined)[] = [undefined, undefined, undefined, undefined];
+  const out: ScriptedSnapshot[] = [];
+  let pending: EventBatch[] = [];
+  for (let i = 0; i < ticks; i++) {
+    inputs[walker] = { moveX: toward, moveY: 0, aimX: toward * 1200, aimY: 200, buttons };
+    step(state, inputs);
+    const events: SimEvent[] = [...state.events];
+    if (state.tick === DEATH_TICK) events.push({ type: 'death', targetId: 3, sourceId: 0 });
+    if (events.length > 0) pending.push({ tick: state.tick, events });
+    if (state.tick % 3 !== 0) continue;
+    if (state.tick >= scoreFrom && state.match) state.match.score = { A: 2, B: 1 };
+    out.push({
+      tick: state.tick,
+      text: encodeSnapshot(state.tick, -1, snapshotStateJson(state), pending),
+      xs: state.champions.map((champion) => champion.x),
+      ys: state.champions.map((champion) => champion.y),
+      facings: state.champions.map((champion) => champion.facing),
+    });
+    pending = [];
+  }
+  return out;
+}
+
+interface Run {
+  fake: FakePage;
+  transport: FakeTransport;
+  session: OnlineSession;
+  left: number[];
+  /**
+   * Runs the loop at 60 Hz up to `toMs` since the start. A snapshot of the script is delivered once, at its
+   * arrival time (its tick's time plus the latency).
+   */
+  play(snapshots: readonly ScriptedSnapshot[], toMs: number): void;
+}
+
+/** Starts the online path for the champion `you` and returns once the models have loaded. */
+async function begin(you: number, prepare?: (fake: FakePage) => void): Promise<Run> {
+  const fake = fakePage();
+  prepare?.(fake);
+  const transport = createFakeTransport();
+  const left: number[] = [];
+  const session = await startOnline(fake.page, transport, matchStart(you), { onLeave: () => left.push(1) });
+  let frameNo = 0;
+  let lastDelivered = 0;
+  const run: Run = {
+    fake,
+    transport,
+    session,
+    left,
+    play(snapshots, toMs) {
+      for (; frameNo * STEP_MS <= toMs; frameNo++) {
+        const now = frameNo * STEP_MS;
+        fake.nowMs = now;
+        for (const entry of snapshots) {
+          if (entry.tick > lastDelivered && entry.tick * STEP_MS + LATENCY_MS <= now) {
+            lastDelivered = entry.tick;
+            transport.deliver(entry.text);
+          }
+        }
+        const loop = fake.loop();
+        if (loop === null) throw new Error('the start installed no frame loop');
+        loop(now);
+      }
+    },
+  };
+  return run;
+}
+
+function inputsSent(transport: FakeTransport): InputMessage[] {
+  const out: InputMessage[] = [];
+  for (const text of transport.sent) {
+    const result = decodeClientMessage(text);
+    if (result.ok && result.message.t === 'input') out.push(result.message);
+  }
+  return out;
+}
+
+/** A tooltip element that keeps the last value written to each attribute. */
+function fakeTip(): { attributes: Record<string, string>; setAttribute(name: string, value: string): void } {
+  const attributes: Record<string, string> = {};
+  return {
+    attributes,
+    setAttribute(name, value) {
+      attributes[name] = value;
+    },
+  };
+}
+
+function press(fake: FakePage, code: string, type: 'keydown' | 'keyup' = 'keydown'): void {
+  const event = Object.assign(new Event(type, { cancelable: true }), { code, repeat: false, ctrlKey: false, metaKey: false, altKey: false });
+  fake.page.window.dispatchEvent(event);
+}
+
+describe('the online start', () => {
+  it.each([
+    { you: 0, team: 'A' },
+    { you: 2, team: 'B' },
+    { you: 3, team: 'B' },
+  ])('draws the match of champion $you ($team) from snapshots, with the hooks of that champion', async ({ you }) => {
+    const run = await begin(you);
+    const stream = serverStream(you, 300);
+    run.play(stream, 5500);
+    const shown = run.session.scene.frame.state;
+    // The state drawn is a snapshot's: its tick is one the server sent, on the cadence of 3.
+    expect(shown.tick % 3).toBe(0);
+    expect(shown.tick).toBeGreaterThan(200);
+    const newest = stream.find((entry) => entry.tick === shown.tick) as ScriptedSnapshot;
+    // The hooks read the local champion `you`, and `p0x` holds her position in centimetres.
+    expect(run.fake.canvas.attributes['data-p0x']).toBe(cmText(Math.round((newest.xs[you] as number) * 100)));
+    expect(run.fake.canvas.attributes['data-p0y']).toBe(cmText(Math.round((newest.ys[you] as number) * 100)));
+    expect(run.fake.canvas.attributes['data-f0']).toBe(facingText(facingKey(newest.facings[you] as number)));
+    expect(run.fake.canvas.attributes['data-tick']).toBe(String(shown.tick));
+    expect(run.fake.canvas.attributes['data-phase']).toBe('round');
+    // She walked on the server, so she is off her spawn in what the draw gets.
+    const spawn = serverStream(you, 3)[0] as ScriptedSnapshot;
+    expect(newest.xs[you]).not.toBe(spawn.xs[you]);
+  });
+
+  it('interpolates between the snapshot before the render tick and the one after it', async () => {
+    const run = await begin(2);
+    const stream = serverStream(2, 300);
+    run.play(stream, 4000);
+    const frame = run.session.scene.frame;
+    const before = stream.find((entry) => entry.tick === frame.state.tick - 3) as ScriptedSnapshot;
+    // `previous` holds the poses of snapshot A and `state` is snapshot B, three ticks apart.
+    expect(frame.previous[2]?.x).toBe(before.xs[2]);
+    expect(frame.state.champions[2]?.x).toBeLessThan(before.xs[2] as number);
+    expect(frame.alpha.alpha).toBeGreaterThanOrEqual(0);
+    expect(frame.alpha.alpha).toBeLessThanOrEqual(1);
+  });
+
+  it('runs no sim: with no new snapshot the champions and the tick stay where the last one put them', async () => {
+    const run = await begin(2);
+    const stream = serverStream(2, 240);
+    run.play(stream, 4200);
+    const tick = run.session.scene.frame.state.tick;
+    const x = run.fake.canvas.attributes['data-p0x'];
+    run.play([], 8200);
+    expect(run.session.scene.frame.state.tick).toBe(tick);
+    expect(run.fake.canvas.attributes['data-p0x']).toBe(x);
+  });
+
+  it('sends one input per sampled tick, counted from 0, with the keys held', async () => {
+    const run = await begin(2);
+    press(run.fake, 'KeyD');
+    run.play(serverStream(2, 60), 1000);
+    const sent = inputsSent(run.transport);
+    expect(sent.length).toBeGreaterThanOrEqual(58);
+    expect(sent.map((message) => message.tick)).toEqual(sent.map((_, index) => index));
+    expect(sent.at(-1)?.input.moveX).toBe(1);
+  });
+
+  it('draws the projectiles of the snapshots through the views, and none once they are gone', async () => {
+    // Champion 1 holds M1 (Quillon's bolt, 38 ticks of life) from the start of the round: projectiles exist
+    // in some snapshots.
+    const run = await begin(1);
+    const stream = serverStream(1, 420, Infinity, Button.M1);
+    expect(stream.some((entry) => entry.text.includes('"projectiles":[{'))).toBe(true);
+    run.play(stream, 7200);
+    const counts = run.fake.canvas.log.filter((entry) => entry.startsWith('data-projectiles=')).map((entry) => entry.slice(17));
+    expect(counts).toContain('1');
+    expect(counts[0]).toBe('0');
+  });
+
+  it('writes the score with the local team first', async () => {
+    const run = await begin(2);
+    // Champion 2 is on team B, and the script gives the score A 2, B 1: the HUD reads 1 : 2.
+    const stream = serverStream(2, 300, 240);
+    run.play(stream, 5500);
+    const texts = run.fake.dom.hud.score.log.filter((entry) => entry.startsWith('text='));
+    expect(texts.at(-1)).toBe('text=1 : 2');
+  });
+
+  it('refills one state record for the frame and one for the batches, and copies no state per pair or per batch', async () => {
+    const run = await begin(2);
+    const scene = run.session.scene;
+    const routed = new Set<unknown>();
+    let routes = 0;
+    const route = scene.routeEvents;
+    scene.routeEvents = (state) => {
+      routes += 1;
+      routed.add(state);
+      route(state);
+    };
+    const stream = serverStream(2, 300);
+    run.play(stream, 3000);
+    const shown = scene.frame.state;
+    const tick = shown.tick;
+    run.play(stream, 5500);
+    // The snapshots of 2.5 s later are a dozen pairs on: the same record, refilled.
+    expect(scene.frame.state).toBe(shown);
+    expect(scene.frame.state.tick).toBeGreaterThan(tick);
+    // The batches of the whole script went through one record of their own, which is not the one shown.
+    expect(routes).toBeGreaterThan(1);
+    expect(routed.size).toBe(1);
+    expect(routed.has(shown)).toBe(false);
+    // The record shown carries no events (the batches do) and the arena and kits of the match.
+    expect(shown.events).toEqual([]);
+    expect(shown.arena.id).toBe(arena.id);
+    expect(shown.kits).toHaveLength(KITS.length);
+  });
+
+  it('releases the events of a batch when the render tick reaches it, and not before', async () => {
+    const run = await begin(2);
+    const stream = serverStream(2, 300);
+    const deaths = (): string | undefined => run.fake.canvas.attributes['data-deaths'];
+    // The snapshot of tick 201 holds the death batch of tick 200 and arrives 40 ms after its tick. The render
+    // tick trails the estimate by 6 ticks, so the death is not routed on arrival: 3 frames after it (50 ms)
+    // the render tick is under 200, and 20 frames after (330 ms) it is past.
+    const arrival = 201 * STEP_MS + LATENCY_MS;
+    run.play(stream, arrival + 3 * STEP_MS);
+    expect(deaths()).toBe('0');
+    run.play(stream, arrival + 20 * STEP_MS);
+    expect(deaths()).toBe('1');
+  });
+
+  it('keeps the snapshots that arrive while the models load', async () => {
+    const fake = fakePage();
+    const release = fake.holdModels();
+    const transport = createFakeTransport();
+    const started = startOnline(fake.page, transport, matchStart(2), { onLeave: () => undefined });
+    const stream = serverStream(2, 240);
+    fake.nowMs = 0;
+    for (const entry of stream.slice(0, 40)) transport.deliver(entry.text);
+    release();
+    const session = await started;
+    fake.nowMs = 1000;
+    fake.loop()?.(1000);
+    expect(session.scene.frame.state.tick).toBeGreaterThan(0);
+  });
+
+  it('opens the menu without pausing, with Leave in place of Restart, and Leave tells the server', async () => {
+    const run = await begin(2);
+    run.play(serverStream(2, 120), 1000);
+    const loopBefore = run.fake.loop();
+    press(run.fake, 'Escape');
+    expect(run.fake.dom.menuPanel.log).toContain('data-visible=true');
+    // The loop is the same function and still installed: no pause.
+    expect(run.fake.loop()).toBe(loopBefore);
+    expect(run.fake.dom.built).toEqual(['result:true', 'menu:true']);
+    const sentBefore = run.transport.sent.length;
+    run.play([], 1200);
+    expect(run.transport.sent.length).toBeGreaterThan(sentBefore);
+    // The Leave button is the menu's restart handle online.
+    run.fake.dom.buttons.restart.dispatchEvent(new Event('click'));
+    expect(run.transport.sent.at(-1)).toBe('{"t":"leave"}');
+    expect(run.transport.closes).toBe(1);
+    expect(run.left).toEqual([1]);
+  });
+
+  it('sends inputs with no buttons and no movement while the menu is open, whatever the window hears', async () => {
+    const run = await begin(2);
+    run.play(serverStream(2, 120), 500);
+    press(run.fake, 'Escape');
+    const openFrom = inputsSent(run.transport).length;
+    // A click on Resume, a slider or Leave reaches the window as a mousedown, and a key pressed to rebind as a
+    // keydown: neither may reach the server as M1 or a step.
+    run.fake.page.window.dispatchEvent(Object.assign(new Event('mousedown'), { button: 0 }));
+    press(run.fake, 'KeyD');
+    run.play([], 1000);
+    const whileOpen = inputsSent(run.transport).slice(openFrom);
+    expect(whileOpen.length).toBeGreaterThan(10);
+    for (const message of whileOpen) {
+      expect(message.input.buttons).toBe(0);
+      expect(message.input.moveX).toBe(0);
+      expect(message.input.moveY).toBe(0);
+    }
+    // The tick counter runs on through the menu, and Escape again puts the keys back in the player's hands.
+    press(run.fake, 'Escape');
+    press(run.fake, 'KeyD');
+    run.play([], 1200);
+    expect(inputsSent(run.transport).at(-1)?.input.moveX).toBe(1);
+  });
+
+  it('keeps the ability tooltip hidden over the frames while the menu is open, and shows it again once it closes', async () => {
+    // One box with its tooltip in the fake HUD, which has none of its own: the box is at 100..110 x 500..510.
+    const box = { getBoundingClientRect: () => ({ left: 100, top: 500, right: 110, bottom: 510 }) };
+    const tip = fakeTip();
+    const run = await begin(2, (fake) => {
+      Object.assign(fake.dom.hud, { boxes: [box], tooltips: [tip] });
+    });
+    run.fake.page.input.pointerMove(105, 505);
+    run.play(serverStream(2, 120), 500);
+    expect(tip.attributes['data-visible']).toBe('true');
+    press(run.fake, 'Escape');
+    expect(tip.attributes['data-visible']).toBe('false');
+    // The pointer still rests on the box, and the frames run on under the menu.
+    run.play([], 1000);
+    expect(tip.attributes['data-visible']).toBe('false');
+    press(run.fake, 'Escape');
+    run.play([], 1200);
+    expect(tip.attributes['data-visible']).toBe('true');
+  });
+
+  it('stops the frame loop on Leave, and a second Leave does nothing more', async () => {
+    const run = await begin(2);
+    run.play(serverStream(2, 60), 500);
+    expect(run.fake.loop()).not.toBeNull();
+    run.session.leave();
+    expect(run.fake.loop()).toBeNull();
+    run.session.leave();
+    expect(run.transport.closes).toBe(1);
+    expect(run.left).toEqual([1]);
+  });
+
+  it('sends no more inputs after Leave, and none after the match ends', async () => {
+    const run = await begin(2);
+    run.play(serverStream(2, 60), 500);
+    // A frame that was already queued when Leave ran still runs once, and sends nothing.
+    const queued = run.fake.loop() as (time: number) => void;
+    run.session.leave();
+    const count = run.transport.sent.length;
+    queued(1000);
+    expect(run.transport.sent.length).toBe(count);
+
+    const second = await begin(2);
+    second.play(serverStream(2, 60), 500);
+    second.transport.deliver(encodeServerMessage({ t: 'matchEnd', winner: 'A', scoreA: 3, scoreB: 0 }));
+    const sentAtEnd = second.transport.sent.length;
+    second.play([], 1000);
+    expect(second.transport.sent.length).toBe(sentAtEnd);
+  });
+});

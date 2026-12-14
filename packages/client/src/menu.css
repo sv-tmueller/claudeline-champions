@@ -234,6 +234,29 @@
   margin-bottom: calc(var(--menu-u) * 0.7);
 }
 
+/*
+ * The glyph of an ability (kit-panel.ts): the same drawing as the HUD box, here in the line's own text
+ * colour, at the head of the key label and name line. Its negative margin keeps it from making the line
+ * taller than the text, so the columns break where they did before.
+ */
+#menu [data-part='ability'] > svg[data-glyph] {
+  display: inline-block;
+  width: calc(var(--menu-u) * 1.8);
+  height: calc(var(--menu-u) * 1.8);
+  margin: calc(var(--menu-u) * -0.4) calc(var(--menu-u) * 0.5) calc(var(--menu-u) * -0.4) 0;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+#menu [data-part='ability'] > svg[data-glyph] [data-fill='solid'] {
+  fill: currentColor;
+}
+
 #menu [data-part='ability'] [data-part='key'] {
   min-width: 0;
   margin-right: calc(var(--menu-u) * 0.5);

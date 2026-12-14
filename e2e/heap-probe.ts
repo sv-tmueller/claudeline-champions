@@ -22,8 +22,8 @@ import type { CDPSession, Page } from '@playwright/test';
 // sampler that poses the bones: both run for every champion in every frame, and the
 // clip time is read from fields inside them), the aim preview (preview.ts, which picks the cast's
 // plan, runs in every frame; preview-plan.ts and preview-views.ts, which place and draw it, run only in the frames
-// of a windup, and the probes' held M1 has one, which is why `prime()` warms them at startup) and every function in main.ts (stepSim,
-// sampleAim, draw and the hook writers). The
+// of a windup, and the probes' held M1 has one, which is why `prime()` warms them at startup) and every function in match-scene.ts and local-start.ts, which hold what main.ts held before the
+// start split (stepSim, sampleAim, draw and the hook writers; main.ts is still counted, though it runs once). The
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
 // modules run once at startup or on an event and are not counted.
@@ -34,17 +34,17 @@ import type { CDPSession, Page } from '@playwright/test';
 // so bots bytes inlined into the glue still show in bot-driver.ts or stepSim, which are
 // counted.
 // The measured windows run through the client's dev-only hook, window.__runProbeFrames
-// (frameMany in main.ts), which calls frame directly. No frame of a measured
+// (frameMany in local-start.ts), which calls frame directly. No frame of a measured
 // window runs through three's animation callback or the fake clock's
 // requestAnimationFrame, so onAnimationFrame is not counted. It was counted
 // while the windows ran on the fake clock, and then it held the bytes of frame
 // (inlined into it by V8) next to the boxed timer ids of the fake clock, which
 // no change of the client controlled (see testing.md). The hook's own function,
-// frameMany, is counted like every function of main.ts, and the bytes of every
+// frameMany, is counted like every function of local-start.ts, and the bytes of every
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -391,7 +391,7 @@ export async function openProbe(page: Page): Promise<CDPSession> {
 
 /**
  * Runs one window of frames in one call, through the client's dev-only hook
- * (frameMany in main.ts). The hook calls the frame function directly with
+ * (frameMany in local-start.ts). The hook calls the frame function directly with
  * synthetic timestamps, so neither the fake clock nor three's animation loop
  * runs a frame, and the clock stays paused.
  */

@@ -651,13 +651,16 @@ const SCRIPT: readonly (readonly number[])[] = [
 
 /**
  * Runs the priming script through a record of its own, calling `visit` after every update: the
- * caller poses a rig from it, which primes the sampler. Allocates, since it runs once at load.
+ * caller poses a rig from it, which primes the sampler. Allocates, since it runs once at load. The odd
+ * ticks go through `updateAnimsAt` (the online path) at the same time `updateAnims` gives, so both
+ * wrappers have run and the clips are the same either way.
  */
 export function scriptAnims(visit: (anim: ChampionAnim) => void): void {
   const anim = createAnim();
   const champion: AnimChampion = { x: 0, y: 0, vx: 0, vy: 0, aimX: 1000, aimY: 0 };
   const state = { tick: 0, champions: [champion] };
   const clock = { alpha: 0 };
+  const drawn = { ticks: 0 };
   const anims = [anim];
   for (const row of SCRIPT) {
     const [ticks, vx, vy, facing, dx, event] = row as [number, number, number, number, number, number];
@@ -671,7 +674,12 @@ export function scriptAnims(visit: (anim: ChampionAnim) => void): void {
       champion.x += dx;
       state.tick += 1;
       clock.alpha = (tick % 4) / 4;
-      updateAnims(anims, state, clock);
+      if (tick % 2 === 0) {
+        updateAnims(anims, state, clock);
+      } else {
+        drawn.ticks = state.tick + clock.alpha;
+        updateAnimsAt(anims, state.champions, drawn);
+      }
       visit(anim);
     }
   }
