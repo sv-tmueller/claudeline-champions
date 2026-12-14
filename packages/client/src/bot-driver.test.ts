@@ -229,28 +229,21 @@ describe('bot driver', () => {
     }
 
     it('searches the place it last saw an enemy: the memory outlives the sight, and the enemy it left is not read', () => {
-      const a = inRound();
-      const b = inRound();
-      const driverA = createBotDriver(a.botIds, 'normal', LOCAL_SEED);
-      const driverB = createBotDriver(b.botIds, 'normal', LOCAL_SEED);
-      const forgetful = createBotDriver(a.botIds, 'normal', LOCAL_SEED);
-      const inputsA = blankInputs(a.state);
-      const inputsB = blankInputs(b.state);
-      const inputsF = blankInputs(a.state);
-      // 10 ticks of seeing everything, not stepped: both bots remember the enemies where they stand.
-      for (let i = 0; i < 10; i++) {
-        driverA.think(a.state, inputsA, sightsOf(a.state, 1));
-        driverB.think(b.state, inputsB, sightsOf(b.state, 1));
-      }
-      // Then the enemy leaves in b and is not seen in either: the bots go to the last seen place all the same.
+      const matches = [inRound(), inRound(), inRound()];
+      const [a, b, c] = matches as [ReturnType<typeof inRound>, ReturnType<typeof inRound>, ReturnType<typeof inRound>];
+      // c saw the enemies at another place, so that its memory differs from the other two.
+      moveTeam(c.state, 'B');
+      const drivers = matches.map((m) => createBotDriver(m.botIds, 'normal', LOCAL_SEED));
+      const think = (others: 0 | 1): void => {
+        matches.forEach((m, k) => (drivers[k] as ReturnType<typeof createBotDriver>).think(m.state, m.inputs, sightsOf(m.state, others)));
+      };
+      // 10 thinks seeing everything, not stepped: each bot remembers the enemies where they stood.
+      for (let i = 0; i < 10; i++) think(1);
+      // Then the enemy leaves in b and is not seen in any: the bots go to the last seen place all the same.
       moveTeam(b.state, 'B');
-      for (let i = 0; i < THINKS; i++) {
-        driverA.think(a.state, inputsA, sightsOf(a.state, 0));
-        driverB.think(b.state, inputsB, sightsOf(b.state, 0));
-        forgetful.think(a.state, inputsF, sightsOf(a.state, 0));
-      }
-      expect(inputsB[1], 'a bot of team A, which remembers the last seen place').toEqual(inputsA[1]);
-      expect(inputsA[1], 'control: a bot that never saw them does not do the same').not.toEqual(inputsF[1]);
+      for (let i = 0; i < THINKS; i++) think(0);
+      expect(b.inputs[1], 'a bot of team A that remembers the last seen place, whatever the enemy did since').toEqual(a.inputs[1]);
+      expect(c.inputs[1], 'control: a bot that remembers another place does something else').not.toEqual(a.inputs[1]);
     });
 
     it('keeps full vision with a record whose fog is off, as with none', () => {
