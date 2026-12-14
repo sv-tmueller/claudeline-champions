@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PROBE_VIEWPORT } from './heap-probe';
-import { orFail, watchProblems } from './support';
+import { FOG_OFF, orFail, watchProblems } from './support';
 
 // The armed look of a fused area (rules 2.7), in a browser. Of the kits only ysmeer.json ships fuses (45
 // ticks on M2 and its EX, 90 on F), and the sandbox scene names the Hargrim and Quillon kits itself
@@ -98,7 +98,7 @@ test('draws a fused area armed for its whole fuse, then detonates it on champion
     // 1. A paused clock and the dev-only sandbox, as in combat.spec.ts: champion 2 has no kit and no
     // bot, so nothing hurts anyone. The warmup runs at the small viewport.
     await page.clock.install({ time: 0 });
-    await page.goto('/?scene=sandbox&zoom=1');
+    await page.goto(`/?scene=sandbox&zoom=1${FOG_OFF}`);
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     await page.clock.pauseAt(PAUSE_AT_MS);
     await page.setViewportSize(PROBE_VIEWPORT);

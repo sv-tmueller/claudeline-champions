@@ -14,6 +14,8 @@ import type { CDPSession, Page } from '@playwright/test';
 // bot-driving glue (bot-driver.ts),
 // the sound (audio.ts: routeSounds and play run on every step's events, and both
 // probe specs unlock the audio with a real gesture before the first measured window),
+// the fog of war (fog.ts: the sight record's writer, the event gate that routeEvents and routeSounds call, and the
+// champion views' visibility; it runs in every tick and frame of a fog-on scene, which e2e/fog.spec.ts measures),
 // the champions' clips (champion-anim.ts, the state machine, and clip-sampler.ts, the
 // sampler that poses the bones: both run for every champion in every frame, and the
 // clip time is read from fields inside them) and every function in main.ts (stepSim,
@@ -38,7 +40,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -128,6 +130,25 @@ export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
 // 704 B and 752 B passed under 780 B in the earlier 12), and since #378 the sandbox does
 // not gate it either (see COMBAT_ALLOCATION_LIMIT_BYTES; #391). See testing.md.
 export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
+// The fog-on live scene's limit (e2e/fog.spec.ts): 780 B, its own literal, on the median of five measured windows.
+// The scene is the live match with the fog of war on (the same match, keys, pointer and windows as the live scene,
+// since the fog changes no tick of it: the local bots keep full vision until F9), so every step computes the team's
+// sight, every event routed asks the gate, and every frame reads the marks of the views, the bars and the clip hooks (a write only when one changes).
+// On a90c903 four local attempts read medians of 480, 536, 480 and 528 B (the windows: 480 336 432 504 552, 712
+// 504 584 536 360, 552 480 488 432 480 and 528 504 528 504 600 B; `frameMany` at 288 to 480 B and
+// `entity-views.ts:acquire` at 48 to 216 B account for the figures, `fog.ts` and the sight code read 0 B in every
+// window), against 560 B for the live scene with the fog off in the same run (windows 624 456 560 384 624). The
+// fog's frame path therefore adds nothing measurable, and the limit is the live scene's, 780 B (96 B above the
+// largest clean local median of that scene, 684 B): the same match shows the same noise, so a figure 100 B above
+// the four fog-on medians (536 B) would be inside it. It is 244 B above the largest clean median here and 436 B
+// under the smallest mutation it gates: a two-element array made in every `Fog.update` call read 1216, 1296 and
+// 1344 B (3 of 3 attempts failed; 640 to 768 B of it in `main.ts:stepSim`, where V8 inlines `update`). In the
+// measured windows (ticks 3389 to 3509) all four champion views are drawn, so the hide and show path (a view's
+// visibility, a bar and a clip hook that change) is not measured there (13 of the 117 reads of an
+// attempt found one hidden, which only warms those writes). The windows hold the steady path of the fog: the
+// sight, the marks read by the views, and no write. A runner median above
+// 780 B reopens it, as the live scene's does. See testing.md.
+export const FOG_ALLOCATION_LIMIT_BYTES = 780;
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
 // bots figure of the window that is the median by counted bytes. On bc1d6f1 the bots read

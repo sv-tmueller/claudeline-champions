@@ -159,4 +159,51 @@ describe('champion circles', () => {
     expect(set).not.toHaveBeenCalled();
     expect(circles(overlay)[0]!.position.toArray()).toEqual([1.5, 0, -2.5]);
   });
+
+  // The F3 key ships in production builds, so a circle on every champion would show the fog's hidden enemies
+  // (fog of war F3, design 10): a circle is shown only while its champion's view is drawn.
+  it('shows the circle of a champion only while its mark is 1, and the outlines of the arena stay', () => {
+    const overlay = buildDebugOverlay(arena, 3);
+    const poses = [
+      { x: 1, y: 1, facing: 0 },
+      { x: 2, y: 2, facing: 0 },
+      { x: 3, y: 3, facing: 0 },
+    ];
+    updateChampionCircles(overlay, poses, Uint8Array.of(1, 0, 1));
+    expect(circles(overlay).map((loop) => loop.visible)).toEqual([true, false, true]);
+    updateChampionCircles(overlay, poses, Uint8Array.of(1, 1, 1));
+    expect(circles(overlay).map((loop) => loop.visible)).toEqual([true, true, true]);
+    updateChampionCircles(overlay, poses);
+    expect(circles(overlay).map((loop) => loop.visible)).toEqual([true, true, true]);
+    // The boundary and the obstacle loops are public data and are not touched.
+    const outlines = overlay.group.children.filter((c): c is LineLoop => c instanceof LineLoop);
+    expect(outlines.length).toBe(arena.obstacles.length + 1);
+    expect(outlines.every((loop) => loop.visible)).toBe(true);
+  });
+
+  it('writes the visibility of a circle only when it changes', () => {
+    const overlay = buildDebugOverlay(arena, 2);
+    let writes = 0;
+    for (const loop of circles(overlay)) {
+      let value = loop.visible;
+      Object.defineProperty(loop, 'visible', {
+        get: () => value,
+        set: (next: boolean) => {
+          writes += 1;
+          value = next;
+        },
+      });
+    }
+    const poses = [
+      { x: 1, y: 1, facing: 0 },
+      { x: 2, y: 2, facing: 0 },
+    ];
+    const marks = Uint8Array.of(1, 0);
+    updateChampionCircles(overlay, poses, marks);
+    const first = writes;
+    for (let i = 0; i < 5; i++) updateChampionCircles(overlay, poses, marks);
+    expect(writes - first, 'five steady updates').toBe(0);
+    updateChampionCircles(overlay, poses, Uint8Array.of(1, 1));
+    expect(writes - first, 'one circle shown').toBe(1);
+  });
 });

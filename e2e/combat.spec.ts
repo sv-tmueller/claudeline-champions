@@ -8,7 +8,7 @@ import {
   pickSteadyLow,
   runWindow,
 } from './heap-probe';
-import { colourNear, countPixels, orFail, watchProblems } from './support';
+import { FOG_OFF, colourNear, countPixels, orFail, watchProblems } from './support';
 
 // The canvas hooks the client writes. All ticks come from data-tick, so no
 // assertion depends on how fast the machine is.
@@ -177,8 +177,10 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     // others. The warmup locks the champions for 180 ticks, which run at the small
     // viewport, since a frame there costs a sixteenth of the pixels.
     await page.clock.install({ time: 0 });
-    await page.goto('/?scene=sandbox&zoom=1');
+    // The fog is off: the spec reads every champion's hooks and its limit was set on a frame that draws them all.
+    await page.goto(`/?scene=sandbox&zoom=1${FOG_OFF}`);
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    expect(await page.locator('canvas').getAttribute('data-fog'), 'the probe runs with the fog off').toBe('off');
     await page.clock.pauseAt(PAUSE_AT_MS);
     const cdp = await openProbe(page);
     await page.setViewportSize(PROBE_VIEWPORT);
