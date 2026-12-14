@@ -10,6 +10,7 @@ import quillonJson from '../../../data/kits/quillon.json';
 import skerrowJson from '../../../data/kits/skerrow.json';
 import wrennaJson from '../../../data/kits/wrenna.json';
 import ysmeerJson from '../../../data/kits/ysmeer.json';
+import { abilityGlyph } from './ability-glyphs';
 import { abilityStats } from './ability-stats';
 import { ABILITY_TEXT } from './ability-text';
 import { kitPanelLines } from './kit-panel';
@@ -72,10 +73,23 @@ describe('kitPanelLines', () => {
     }
   });
 
-  it('gives a champion whose kit file is missing its lines with no rows', () => {
+  it('gives every line of every champion the glyph of its slot, an EX line the one of its base ability', () => {
+    for (const kit of KITS) {
+      const lines = kitPanelLines(kit.id, KITS);
+      expect(lines, kit.id).toHaveLength(9);
+      for (const line of lines) {
+        expect(line.glyph, `${kit.id} ${line.key} has a glyph`).toEqual(abilityGlyph(kit.slots[line.slot]));
+      }
+    }
+  });
+
+  it('gives a champion whose kit file is missing its lines with no rows and no glyph', () => {
     const lines = kitPanelLines('hargrim', KITS.filter((kit) => kit.id !== 'hargrim'));
     expect(lines).toHaveLength(9);
-    for (const line of lines) expect(line.rows).toEqual([]);
+    for (const line of lines) {
+      expect(line.rows).toEqual([]);
+      expect(line.glyph).toBeUndefined();
+    }
   });
 
   it('gives every champion seven base lines and two EX lines', () => {

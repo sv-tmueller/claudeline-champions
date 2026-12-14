@@ -1,6 +1,8 @@
 import { EX_ENERGY_COST } from '@claudeline/sim';
+import type { KitDef } from '@claudeline/sim';
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKitPanel, watchProblems } from './support';
+import { abilityGlyph } from '../packages/client/src/ability-glyphs';
+import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKit as readKitFile, readKitPanel, watchProblems } from './support';
 
 // The pre-match select: the page opens on it at a bare address, the picks update the rows and
 // the Start link without leaving the page, Start plays the setup, and an address that names a
@@ -270,6 +272,96 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
       heights.push(`${id} ${Math.round(box?.height ?? 0)}`);
     }
     console.log(`select panel height by kit, px: ${heights.join(', ')}`);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+test('draws one glyph on each line of the kit panel, the HUD box glyph of its slot, at both viewports', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(BARE);
+    await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
+
+    let solidCount = 0;
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await page.setViewportSize(viewport);
+      // The whole select panel lies inside the viewport, so the glyphs cannot have pushed it out of it. It is
+      // read before each pick as well as after: a panel pushed out of the viewport cannot be clicked.
+      const expectPanelInViewport = async (label: string): Promise<void> => {
+        const box = await page.evaluate((selector) => {
+          const rect = document.querySelector(selector)?.getBoundingClientRect();
+          return rect ? { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right } : null;
+        }, PANEL);
+        expect(box?.top ?? -1, `${label} panel top`).toBeGreaterThanOrEqual(0);
+        expect(box?.left ?? -1, `${label} panel left`).toBeGreaterThanOrEqual(0);
+        expect(box?.bottom ?? Infinity, `${label} panel bottom`).toBeLessThanOrEqual(viewport.height);
+        expect(box?.right ?? Infinity, `${label} panel right`).toBeLessThanOrEqual(viewport.width);
+      };
+      for (const id of ROSTER) {
+        await expectPanelInViewport(`before the pick of ${id} at ${viewport.width}`);
+        await page.click(`${PANEL} [data-champion="${id}"]`);
+        const kit = readKitFile(id);
+        const lines = await page.evaluate((selector) => {
+          const panel = document.querySelector(selector)?.getBoundingClientRect();
+          const lines = [...document.querySelectorAll(`${selector} [data-part="kit-panel"] [data-part="ability"]`)].map((line) => {
+            const glyphs = [...line.querySelectorAll('svg[data-glyph]')];
+            const box = glyphs[0]?.getBoundingClientRect();
+            const style = glyphs[0] ? getComputedStyle(glyphs[0]) : undefined;
+            const text = getComputedStyle(line).color;
+            return {
+              slot: line.getAttribute('data-kit-slot'),
+              count: glyphs.length,
+              name: glyphs[0]?.getAttribute('data-glyph') ?? null,
+              badges: [...(glyphs[0]?.querySelectorAll('[data-badge]') ?? [])].map((badge) => badge.getAttribute('data-badge')),
+              direct: glyphs[0]?.parentElement === line,
+              width: box?.width ?? 0,
+              height: box?.height ?? 0,
+              inside:
+                box !== undefined &&
+                panel !== undefined &&
+                box.left >= panel.left &&
+                box.top >= panel.top &&
+                box.right <= panel.right &&
+                box.bottom <= panel.bottom,
+              stroke: style?.stroke ?? null,
+              text,
+              pointerEvents: style?.pointerEvents ?? null,
+              // The fill of each drawn element: filled in the line's text colour with `data-fill="solid"`, an outline otherwise.
+              solid: [...(glyphs[0]?.querySelectorAll('[data-fill="solid"]') ?? [])].map((element) => getComputedStyle(element).fill),
+              outline: [...(glyphs[0]?.querySelectorAll('[data-primary] *, [data-badge] *') ?? [])]
+                .filter((element) => element.getAttribute('data-fill') !== 'solid')
+                .map((element) => getComputedStyle(element).fill),
+            };
+          });
+          return lines;
+        }, PANEL);
+        const label = `${id} at ${viewport.width}`;
+        await expectPanelInViewport(label);
+        expect(lines, `${label} has its nine lines`).toHaveLength(9);
+        for (const line of lines) {
+          const glyph = abilityGlyph(kit.slots[line.slot as keyof KitDef['slots']]);
+          expect(line.count, `${label} ${line.slot} has one glyph`).toBe(1);
+          expect(line.direct, `${label} ${line.slot} glyph is a child of the line`).toBe(true);
+          expect(line.name, `${label} ${line.slot} glyph`).toBe(glyph.primary);
+          expect(line.badges, `${label} ${line.slot} badges`).toEqual(glyph.badges);
+          expect(line.width, `${label} ${line.slot} glyph width`).toBeGreaterThan(8);
+          expect(line.height, `${label} ${line.slot} glyph height`).toBeGreaterThan(8);
+          expect(line.inside, `${label} ${line.slot} glyph is inside the panel`).toBe(true);
+          // Drawn in the line's own text colour: the glyph adds no colour of its own.
+          expect(line.stroke, `${label} ${line.slot} glyph colour`).toBe(line.text);
+          expect(line.pointerEvents, `${label} ${line.slot} glyph takes no pointer`).toBe('none');
+          // A solid piece is filled in the text colour; every other piece is an outline.
+          solidCount += line.solid.length;
+          for (const fill of line.solid) expect(fill, `${label} ${line.slot} solid piece fill`).toBe(line.text);
+          for (const fill of line.outline) expect(fill, `${label} ${line.slot} outline piece fill`).toBe('none');
+        }
+      }
+    }
+    expect(solidCount, 'some glyph of the roster has a solid piece').toBeGreaterThan(0);
   } finally {
     expect(problems).toEqual([]);
   }
