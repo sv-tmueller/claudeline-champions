@@ -224,6 +224,30 @@ describe('the online start', () => {
     expect(sent.at(-1)?.input.moveX).toBe(1);
   });
 
+  // The preview key (#436) is the input mapper's, so the online start honours it as the local one does: no slot bit goes
+  // to the server while it is held, and the other fields (movement) go as they were. No preview is drawn online.
+  it('sends no slot bit while the preview key is held, and sends them again once it is released', async () => {
+    const run = await begin(2);
+    press(run.fake, 'KeyD');
+    press(run.fake, 'KeyQ');
+    run.fake.page.window.dispatchEvent(Object.assign(new Event('mousedown'), { button: 0 }));
+    run.play(serverStream(2, 60), 600);
+    const slots = Button.M1 | Button.M2 | Button.SPACE | Button.Q | Button.E | Button.R | Button.F;
+    expect(inputsSent(run.transport).at(-1)?.input.buttons).toBe(Button.M1 | Button.Q);
+    press(run.fake, 'KeyV');
+    const heldFrom = inputsSent(run.transport).length;
+    run.play([], 1000);
+    const whileHeld = inputsSent(run.transport).slice(heldFrom);
+    expect(whileHeld.length).toBeGreaterThan(10);
+    for (const message of whileHeld) {
+      expect(message.input.buttons & slots).toBe(0);
+      expect(message.input.moveX).toBe(1);
+    }
+    press(run.fake, 'KeyV', 'keyup');
+    run.play([], 1400);
+    expect(inputsSent(run.transport).at(-1)?.input.buttons).toBe(Button.M1 | Button.Q);
+  });
+
   it('draws the projectiles of the snapshots through the views, and none once they are gone', async () => {
     // Champion 1 holds M1 (Quillon's bolt, 38 ticks of life) from the start of the round: projectiles exist
     // in some snapshots.

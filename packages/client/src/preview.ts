@@ -1,7 +1,7 @@
-import type { ChampionState } from '@claudeline/sim';
+import { SLOTS, type ChampionState, type MatchPhase } from '@claudeline/sim';
 import type { Group } from 'three';
 import { createPoses, type Pose } from './interpolate';
-import { SELF_RING, createPlacement, placePlanFrom } from './preview-plan';
+import { SELF_RING, createPlacement, isReady, placePlanFrom } from './preview-plan';
 import type { BlockTest, PlacedShape, Placement, PreviewPlan, PreviewPlans } from './preview-plan';
 import { createPreviewViews, type PreviewViews } from './preview-views';
 
@@ -52,23 +52,34 @@ export class AimPreview {
   }
 
   /**
-   * Draws the preview of the cast the caster has in its windup, from the drawn pose and the aim the sim was
-   * given (in whole centimetres), or hides it when there is none. A cast in its windup will fire, so the
-   * preview is in the ready look whatever the slot's state is now (`isReady` is for a preview of a slot that
-   * has not started, which is the preview key's, V4). `selfCast` is 1 while the self-cast key is held (`InputCore.
+   * Draws the preview, from the drawn pose and the aim the sim was given (in whole centimetres), or hides it when
+   * there is none. With the preview key held and a slot previewed (`previewSlot`, `previewEx`: what `InputCore` reports,
+   * V4) it is that slot's plan, in the ready look when a held button would start its cast in the next step and dimmed
+   * when it would not (`isReady`, against the match `phase`, which is undefined in free play); the cast in its windup, if
+   * any, is not drawn meanwhile. Otherwise it is the cast the caster has in its windup: it will fire, so it is in the
+   * ready look whatever the slot's state is now. `selfCast` is 1 while the self-cast key is held (`InputCore.
    * selfCast`), when the aim is her own position and gives no direction, else 0: a pointer that lies on her without
-   * the key is a direction, and the cast fires along it. Returns the number of shapes drawn.
+   * the key is a direction, and the cast fires along it. A dead champion draws nothing. Returns the number of shapes drawn.
    */
-  update(pose: Pose, aimX: number, aimY: number, selfCast: number): number {
+  update(pose: Pose, aimX: number, aimY: number, selfCast: number, previewSlot = -1, previewEx = 0, phase?: MatchPhase): number {
     const caster = this.caster;
+    if (!caster.alive) {
+      this.hide();
+      return 0;
+    }
+    if (previewSlot >= 0) {
+      const slot = SLOTS[previewSlot] as (typeof SLOTS)[number];
+      // The sim passes Shift to a slot with an EX variant only (`startCast`): the plain ability otherwise.
+      const plan = (previewEx !== 0 ? this.plans.ex[slot] : undefined) ?? this.plans.base[slot];
+      return this.show(plan, pose, aimX, aimY, selfCast, isReady(plan, caster, phase));
+    }
     const cast = caster.cast;
-    const plan: PreviewPlan | undefined =
-      cast === null || !caster.alive ? undefined : cast.ex ? this.plans.ex[cast.slot] : this.plans.base[cast.slot];
+    const plan: PreviewPlan | undefined = cast === null ? undefined : cast.ex ? this.plans.ex[cast.slot] : this.plans.base[cast.slot];
     if (plan === undefined) {
       this.hide();
       return 0;
     }
-    return this.show(plan, pose, aimX, aimY, selfCast);
+    return this.show(plan, pose, aimX, aimY, selfCast, true);
   }
 
   /**
@@ -84,19 +95,19 @@ export class AimPreview {
     pose.y = 1.5;
     for (let round = 0; round < PRIME_ROUNDS; round++) {
       const aim = PRIME_AIMS[round % PRIME_AIMS.length] as readonly [number, number, number];
-      for (const plan of this.plans.all) this.show(plan, pose, aim[0], aim[1], aim[2]);
+      for (const plan of this.plans.all) this.show(plan, pose, aim[0], aim[1], aim[2], round % 2 === 0);
     }
     this.hide();
   }
 
-  private show(plan: PreviewPlan, pose: Pose, aimX: number, aimY: number, selfCast: number): number {
+  private show(plan: PreviewPlan, pose: Pose, aimX: number, aimY: number, selfCast: number, ready: boolean): number {
     const placement = this.placement;
     placePlanFrom(plan, placement, pose, this.caster.team, aimX, aimY, this.block);
     // The self-cast key: the aim is her own position (rounded, and a tick behind her when she walks), so it is no
     // direction. Only the key says so: the sim's `aimsAtSelf` covers just a projectile with ally effects, and every
     // other effect fires along `aim - position`, so a pointer near her without the key keeps its shapes.
     if (selfCast !== 0) this.dropByDirection(pose);
-    this.views.draw(placement, true);
+    this.views.draw(placement, ready);
     this.shown = true;
     return placement.count;
   }

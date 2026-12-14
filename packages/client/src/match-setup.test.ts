@@ -244,9 +244,22 @@ describe('createLocalMatch', () => {
       expect(Object.hasOwn(state.match ?? {}, 'orb')).toBe(false);
     });
 
-    it('ignores the pick of the launch', () => {
-      const { state } = createLocalMatch(launch('quillon', 'sandbox'), arena, TEST_KITS);
-      expect(state.champions[0]?.championId).toBe('hargrim');
+    it('puts a pick it has a kit for first, with the other kit beside it, and keeps the kits and the rest', () => {
+      const { state, botIds } = createLocalMatch(launch('quillon', 'sandbox'), arena, TEST_KITS);
+      expect(state.champions.map((c) => [c.championId, c.team])).toEqual([
+        ['quillon', 'A'],
+        ['hargrim', 'A'],
+        ['lumeth', 'B'],
+        ['skerrow', 'B'],
+      ]);
+      expect(state.kits.map((kit) => kit.id)).toEqual(['hargrim', 'quillon']);
+      expect(botIds).toEqual([3]);
+    });
+
+    it('plays Hargrim as champion 0 for a pick it has no kit for, as for a bare address', () => {
+      const lumeth: KitDef = { ...HARGRIM_KIT, id: 'lumeth' };
+      const { state } = createLocalMatch(launch('lumeth', 'sandbox'), arena, [...TEST_KITS, lumeth]);
+      expect(state.champions.map((c) => c.championId)).toEqual(['hargrim', 'quillon', 'lumeth', 'skerrow']);
     });
 
     it('fails when a kit it needs is not loaded', () => {

@@ -419,9 +419,10 @@ test('rebinds a key from the menu, refuses a duplicate, and keeps the binding ac
     await page.locator('[data-menu="panel"] [data-action="keys"]').click();
     await expectMenu(page, true, 'keys');
     await expect(keyOf('right')).toHaveText('D');
-    // Twelve rows with the two zoom keys, and the panel still lies inside the viewport.
+    // Thirteen rows with the two zoom keys and the preview key, and the panel still lies inside the viewport.
     await expect(keyOf('zoomIn')).toHaveText('=');
     await expect(keyOf('zoomOut')).toHaveText('-');
+    await expect(keyOf('preview')).toHaveText('V');
     await expectPanelInsideViewport(page, 'the keys view');
 
     await rebind('right').click();
@@ -962,6 +963,8 @@ test('migrates a stored version 3 text: the rebind, the mute and the volume surv
     await expect(page.locator('[data-menu="panel"] [data-binding="right"] [data-part="key"]')).toHaveText('L');
     await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="key"]')).toHaveText('=');
     await expect(page.locator('[data-menu="panel"] [data-binding="zoomOut"] [data-part="key"]')).toHaveText('-');
+    // V is free in this set, so the preview key gains it.
+    await expect(page.locator('[data-menu="panel"] [data-binding="preview"] [data-part="key"]')).toHaveText('V');
     await page.locator('[data-menu="panel"] [data-action="back"]').last().click();
 
     // The first save writes version 4 with all of it.
@@ -972,7 +975,7 @@ test('migrates a stored version 3 text: the rebind, the mute and the volume surv
       muted: true,
       volume: 0.3,
       zoom: 0.55,
-      bindings: { right: 'KeyL', zoomIn: 'Equal', zoomOut: 'Minus' },
+      bindings: { right: 'KeyL', zoomIn: 'Equal', zoomOut: 'Minus', preview: 'KeyV' },
     });
   } finally {
     expect(problems).toEqual([]);
@@ -991,6 +994,45 @@ test('reads a stored set that binds = to another action as the defaults, whole',
     await page.locator('[data-menu="panel"] [data-action="keys"]').click();
     await expect(page.locator('[data-menu="panel"] [data-binding="right"] [data-part="key"]')).toHaveText('D');
     await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="key"]')).toHaveText('=');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+// The preview key (#436) and the fill rule of the owner's sign-off: a saved set that lacks the action keeps every binding and
+// gains V for it, unless it binds V to another action, and then the preview key starts unbound. Nobody loses a binding.
+test('starts the preview key unbound when a saved set binds V to another action, and rebinds it from the menu', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  const keyOf = (action: string) => page.locator(`[data-menu="panel"] [data-binding="${action}"] [data-part="key"]`);
+  const keysSection = page.locator('[data-menu="panel"] [data-section="keys"]');
+  try {
+    await seedSettings(page, { version: 3, bindings: { ...TEN_ACTIONS, up: 'KeyV' }, muted: true, volume: 0.3 });
+    await open(page, DEFAULT_MATCH, failed);
+    await openMenu(page);
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    // Every stored binding is kept, the mute and the volume too, and the preview key has no key.
+    await expect(keyOf('up')).toHaveText('V');
+    await expect(keyOf('right')).toHaveText('L');
+    await expect(keyOf('preview')).toHaveText('unbound');
+    await expectPanelInsideViewport(page, 'the keys view');
+    await expect(page.locator('[data-menu="panel"] [data-action="volume"]')).toHaveValue('0.3');
+
+    // V is another action's, so the preview key refuses it; a free key applies and is saved.
+    await page.locator('[data-menu="panel"] [data-rebind="preview"]').click();
+    expect(await keysSection.getAttribute('data-capturing')).toBe('preview');
+    await page.keyboard.press('KeyV');
+    expect(await keysSection.getAttribute('data-error')).toBe('duplicate');
+    await page.keyboard.press('KeyB');
+    await expect(keyOf('preview')).toHaveText('B');
+    expect(await readSaved(page)).toMatchObject({ version: 4, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
+
+    // The saved key is read back.
+    await page.reload();
+    await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    await openMenu(page);
+    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
+    await expect(keyOf('preview')).toHaveText('B');
   } finally {
     expect(problems).toEqual([]);
   }

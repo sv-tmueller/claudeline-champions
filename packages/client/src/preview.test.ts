@@ -6,9 +6,11 @@ import brimwickJson from '../../../data/kits/brimwick.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import skerrowJson from '../../../data/kits/skerrow.json';
 import { PROJECTILE_ALLY_COLOUR } from './entity-views';
+import { createInputCore } from './input';
 import { ENEMY_BAR_COLOUR } from './health-bars';
 import { arenaBlockTest, planKit } from './preview-plan';
 import { createAimPreview, type AimPreview } from './preview';
+import { NOT_READY_COLOUR } from './preview-views';
 
 // The wiring of the aim preview (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md, row V3,
 // option 1 of section 6): the preview of the cast that is in its windup, from the pose and the aim of the
@@ -297,5 +299,182 @@ describe('the teleport marker of a cast in its windup', () => {
       expect(event?.type === 'teleport' && event.blocked, `y ${y}`).toBe(blocked);
       expect(red, `y ${y}`).toBe(blocked);
     }
+  });
+});
+
+// The preview key (V4, option 2 of section 6): the slot the input core says is previewed is drawn before it is
+// cast, with the live aim, in the ready look when a held button would start the cast and dimmed when it would not.
+// The slot index is the one `InputCore.previewSlot` gives (the order of `SLOTS`), the EX flag its `previewEx`.
+describe('the preview of a slot with the preview key held', () => {
+  const M1 = 0;
+  const M2 = 1;
+  const SPACE = 2;
+  const E = 4;
+  const names = (preview: AimPreview): string[] => visible(preview).map((mesh) => mesh.name);
+
+  it('draws the lane of the previewed slot with no cast in progress, in the ready look', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    expect(caster(state).cast).toBeNull();
+    expect(preview.update(caster(state), 500, 0, 0, E, 0)).toBe(1);
+    expect(names(preview)).toEqual(['preview-lane']);
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(PROJECTILE_ALLY_COLOUR);
+  });
+
+  it('draws it dimmed while the slot is on cooldown, and in the ready look on the tick the cooldown is 1', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    hero.cooldowns[E] = 200;
+    expect(preview.update(hero, 500, 0, 0, E, 0)).toBe(1);
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(NOT_READY_COLOUR);
+    // `tickCooldowns` takes 1 off before `startCast` reads it, so a cooldown of 1 casts in the next step.
+    hero.cooldowns[E] = 1;
+    preview.update(hero, 500, 0, 0, E, 0);
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(PROJECTILE_ALLY_COLOUR);
+  });
+
+  it('draws it dimmed outside the round, and when the champion is silenced or short of energy for the ultimate', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    preview.update(hero, 500, 0, 0, E, 0, 'warmup');
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(NOT_READY_COLOUR);
+    preview.update(hero, 500, 0, 0, E, 0, 'round');
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(PROJECTILE_ALLY_COLOUR);
+    hero.statuses.push({ type: 'silence', ticksLeft: 60 } as never);
+    preview.update(hero, 500, 0, 0, E, 0, 'round');
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(NOT_READY_COLOUR);
+    hero.statuses.length = 0;
+    preview.update(hero, 500, 0, 0, 6, 0, 'round');
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(NOT_READY_COLOUR);
+    hero.energy = 100;
+    preview.update(hero, 500, 0, 0, 6, 0, 'round');
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(PROJECTILE_ALLY_COLOUR);
+  });
+
+  it('previews the EX variant with Shift when the slot has one, ready only with the energy for it', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    preview.update(hero, 1000, 0, 0, M2, 0);
+    const baseRadius = visible(preview).find((mesh) => mesh.name === 'preview-disc')?.scale.x;
+    preview.update(hero, 1000, 0, 0, M2, 1);
+    const exRadius = visible(preview).find((mesh) => mesh.name === 'preview-disc')?.scale.x;
+    expect(exRadius).not.toBe(baseRadius);
+    expect(exRadius).toBeCloseTo((HARGRIM.slots.M2.ex?.effects[0] as { radius: number }).radius, 6);
+    expect(colourOf(visible(preview)[0] as Mesh), 'no energy for the EX variant').toBe(NOT_READY_COLOUR);
+    hero.energy = 25;
+    preview.update(hero, 1000, 0, 0, M2, 1);
+    expect(colourOf(visible(preview)[0] as Mesh)).toBe(PROJECTILE_ALLY_COLOUR);
+  });
+
+  it('previews the plain ability when Shift is held on a slot with no EX variant', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    preview.update(caster(state), 500, 0, 0, E, 0);
+    const plain = visible(preview).map((mesh) => mesh.scale.x);
+    preview.update(caster(state), 500, 0, 0, E, 1);
+    expect(visible(preview).map((mesh) => mesh.scale.x)).toEqual(plain);
+  });
+
+  it('draws the slot of the key and not the cast in its windup, which it replaces while the key is held', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    stepHolding(state, Button.M1, 1000, 0);
+    expect(caster(state).cast?.slot).toBe('M1');
+    expect(preview.update(caster(state), 1000, 0, 0, E, 0)).toBe(1);
+    expect(names(preview)).toEqual(['preview-lane']);
+    // No slot previewed again: the windup shows.
+    expect(preview.update(caster(state), 1000, 0, 0, -1, 0)).toBe(1);
+    expect(names(preview)).toEqual(['preview-wedge']);
+  });
+
+  it('hides the preview when the key is let go, and draws nothing for a dead champion', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    expect(preview.update(hero, 500, 0, 0, E, 0)).toBe(1);
+    expect(preview.update(hero, 500, 0, 0, -1, 0)).toBe(0);
+    expect(visible(preview)).toHaveLength(0);
+    expect(preview.update(hero, 500, 0, 0, E, 0)).toBe(1);
+    hero.alive = false;
+    expect(preview.update(hero, 500, 0, 0, E, 0)).toBe(0);
+    expect(visible(preview)).toHaveLength(0);
+  });
+
+  it('follows the live aim: the lane turns with the pointer', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    preview.update(caster(state), 500, 0, 0, E, 0);
+    const east = (visible(preview)[0] as Mesh).rotation.y;
+    preview.update(caster(state), 0, 500, 0, E, 0);
+    expect((visible(preview)[0] as Mesh).rotation.y).not.toBeCloseTo(east, 3);
+  });
+
+  it('draws the self ring and no lane when the self-cast key is held with it', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    expect(preview.update(hero, Math.round(hero.x * 100), Math.round(hero.y * 100), 1, E, 0)).toBe(1);
+    expect(names(preview)).toEqual(['preview-ring']);
+  });
+
+  // A teleport with no windup (Brimwick's SPACE) shows its marker under the key only, which is why the key is
+  // the preview of a slot before it is cast. The arena's pillar at (0, 0), r 1.5, blocks the line along y = 0.
+  describe("the marker of a teleport slot, Brimwick's SPACE", () => {
+    function at(x: number, y: number): { state: GameState; preview: AimPreview } {
+      const state = matchOf(BRIMWICK);
+      caster(state).x = x;
+      caster(state).y = y;
+      return { state, preview: previewOf(state, BRIMWICK) };
+    }
+    const colours = (preview: AimPreview): string[] =>
+      visible(preview)
+        .filter((mesh) => mesh.name === 'preview-ring' || mesh.name === 'preview-lane')
+        .map(colourOf);
+
+    it('is red when the sim would block it', () => {
+      const { state, preview } = at(-4, 0);
+      // One shape, drawn as a ring and a thin line.
+      expect(preview.update(caster(state), 400, 0, 0, SPACE, 0)).toBe(1);
+      expect(colours(preview).filter((colour) => colour === ENEMY_BAR_COLOUR)).toHaveLength(2);
+    });
+
+    it('is the clear marker when the sim would not block it', () => {
+      const { state, preview } = at(-4, 4);
+      expect(preview.update(caster(state), 400, 400, 0, SPACE, 0)).toBe(1);
+      expect(colours(preview)).toHaveLength(2);
+      expect(colours(preview)).not.toContain(ENEMY_BAR_COLOUR);
+    });
+  });
+});
+
+// The acceptance criterion of #436 on the real input core and the real sim: holding the key casts nothing, and the
+// slot the sim would have tried is the one the core previews; letting go restores casting.
+describe('the preview key on the real input core and sim', () => {
+  const NO_MODS = { ctrlKey: false, metaKey: false, altKey: false };
+
+  it('casts nothing while V is held, previews the slot, and casts again once V is released', () => {
+    const state = matchOf(HARGRIM);
+    const core = createInputCore();
+    const hero = caster(state);
+    const preview = previewOf(state, HARGRIM);
+    core.keyDown('KeyV', NO_MODS);
+    core.keyDown('KeyE', NO_MODS);
+    core.mouseDown(0);
+    for (let tick = 0; tick < 5; tick++) {
+      step(state, [{ ...core.toPlayerInput(500, 0) }, undefined, undefined, undefined]);
+      expect(hero.cast, `tick ${tick}`).toBeNull();
+      expect(hero.cooldowns.every((left) => left === 0), `tick ${tick}`).toBe(true);
+      expect(state.events.some((event) => event.type === 'castStarted')).toBe(false);
+      // E is tried before M1 in the order of 2.3, so the lane is drawn, not the wedge.
+      expect(preview.update(hero, 500, 0, 0, core.previewSlot, core.previewEx)).toBe(1);
+      expect(visible(preview).map((mesh) => mesh.name)).toEqual(['preview-lane']);
+    }
+    core.keyUp('KeyV', NO_MODS);
+    step(state, [{ ...core.toPlayerInput(500, 0) }, undefined, undefined, undefined]);
+    expect(hero.cast?.slot).toBe('E');
+    expect(core.previewSlot).toBe(-1);
   });
 });

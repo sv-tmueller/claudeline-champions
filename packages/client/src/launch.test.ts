@@ -55,8 +55,12 @@ describe('parseLaunch', () => {
     expect(parseLaunch('?scene=other', KITS, ARENAS, true).scene).toBe('match');
   });
 
-  it('ignores the champion in the sandbox', () => {
-    expect(parseLaunch('?scene=sandbox&champion=quillon', KITS, ARENAS, true).champion).toBe('hargrim');
+  // The sandbox plays the pick when it has the kit (createLocalMatch), so the probe of the preview key can hold a
+  // teleport slot (Quillon's SPACE, #436); with no pick, or a pick that is no kit, it is the first kit of the roster.
+  it('reads the champion in the sandbox as it does in a match, and Hargrim when the address names none', () => {
+    expect(parseLaunch('?scene=sandbox&champion=quillon', KITS, ARENAS, true).champion).toBe('quillon');
+    expect(parseLaunch('?scene=sandbox', KITS, ARENAS, true).champion).toBe('hargrim');
+    expect(parseLaunch('?scene=sandbox&champion=nobody', KITS, ARENAS, true).champion).toBe('hargrim');
   });
 
   it('keeps the difficulty in the sandbox', () => {

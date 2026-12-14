@@ -1,6 +1,6 @@
 import { Button } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS } from './bindings';
+import { DEFAULT_BINDINGS, UNBOUND } from './bindings';
 import { bindInput, bindWheel, bindZoomKeys, createInputCore, type InputCore } from './input';
 
 const NO_MODS = { ctrlKey: false, metaKey: false, altKey: false };
@@ -192,10 +192,10 @@ describe('input core: the held self-cast key', () => {
 
   it('follows a rebinding: the new key self-aims and the old one does not', () => {
     const core = createInputCore();
-    core.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV' });
+    core.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyB' });
     press(core, 'KeyC');
     expect(core.toPlayerInput(1500, -300, SELF).aimX).toBe(1500);
-    press(core, 'KeyV');
+    press(core, 'KeyB');
     expect(core.toPlayerInput(1500, -300, SELF).aimX).toBe(-1200);
   });
 
@@ -238,16 +238,151 @@ describe('input core: the self-cast flag', () => {
 
   it('follows a rebinding and is cleared by releaseAll', () => {
     const core = createInputCore();
-    core.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV' });
+    core.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyB' });
     press(core, 'KeyC');
     core.toPlayerInput(1500, -300, SELF);
     expect(core.selfCast).toBe(0);
-    press(core, 'KeyV');
+    press(core, 'KeyB');
     core.toPlayerInput(1500, -300, SELF);
     expect(core.selfCast).toBe(1);
     core.releaseAll();
     core.toPlayerInput(1500, -300, SELF);
     expect(core.selfCast).toBe(0);
+  });
+});
+
+describe('input core: the preview key', () => {
+  // The slots are held as keys and mouse buttons; the index the preview reports is the order of `SLOTS`.
+  function hold(core: InputCore, slot: string): void {
+    if (slot === 'M1') core.mouseDown(0);
+    else if (slot === 'M2') core.mouseDown(2);
+    else press(core, slot === 'SPACE' ? 'Space' : `Key${slot}`);
+  }
+
+  const SLOTS_IN_ORDER = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'] as const;
+
+  it.each(SLOTS_IN_ORDER)('sends no bit of %s while the preview key is held, and sends it again once it is released', (slot) => {
+    const core = createInputCore();
+    hold(core, slot);
+    const bit = Button[slot];
+    expect(core.toPlayerInput(0, 0).buttons).toBe(bit);
+    press(core, 'KeyV');
+    expect(core.toPlayerInput(0, 0).buttons).toBe(0);
+    core.keyUp('KeyV', NO_MODS);
+    expect(core.toPlayerInput(0, 0).buttons).toBe(bit);
+  });
+
+  it('keeps the movement, the aim and the Shift bit while it is held, and drops the slot bits of keys pressed before it', () => {
+    const core = createInputCore();
+    press(core, 'KeyW', 'KeyD', 'ShiftLeft', 'KeyQ', 'KeyV');
+    core.mouseDown(0);
+    expect(core.toPlayerInput(300, -400)).toEqual({ moveX: 1, moveY: 1, aimX: 300, aimY: -400, buttons: Button.SHIFT });
+  });
+
+  it('previews no slot while the key is not held, whatever slot buttons are', () => {
+    const core = createInputCore();
+    expect(core.previewSlot).toBe(-1);
+    press(core, 'KeyQ', 'KeyF');
+    core.mouseDown(0);
+    core.toPlayerInput(0, 0);
+    expect(core.previewSlot).toBe(-1);
+    expect(core.previewEx).toBe(0);
+  });
+
+  it('previews no slot when it is held and no slot is', () => {
+    const core = createInputCore();
+    press(core, 'KeyV', 'KeyW');
+    core.toPlayerInput(0, 0);
+    expect(core.previewSlot).toBe(-1);
+  });
+
+  it.each(SLOTS_IN_ORDER.map((slot, index) => [slot, index] as const))('previews %s as slot %i when it is the only one held', (slot, index) => {
+    const core = createInputCore();
+    press(core, 'KeyV');
+    hold(core, slot);
+    core.toPlayerInput(0, 0);
+    expect(core.previewSlot).toBe(index);
+  });
+
+  // The order of rules.md 2.3: F, R, E, Q, SPACE, M2, M1. The sim tries the first of them that is held.
+  it('previews the slot the sim would try first among those held', () => {
+    const core = createInputCore();
+    press(core, 'KeyV');
+    const order = [...SLOTS_IN_ORDER].reverse();
+    for (let i = order.length - 1; i >= 0; i--) hold(core, order[i] as string);
+    for (let i = 0; i < order.length; i++) {
+      core.toPlayerInput(0, 0);
+      expect(core.previewSlot, `with ${order.slice(i).join(', ')} held`).toBe(SLOTS_IN_ORDER.indexOf(order[i] as (typeof SLOTS_IN_ORDER)[number]));
+      // Release the slot just previewed, as the next one down the order then is.
+      if (order[i] === 'M1') core.mouseUp(0);
+      else if (order[i] === 'M2') core.mouseUp(2);
+      else core.keyUp(order[i] === 'SPACE' ? 'Space' : `Key${order[i]}`, NO_MODS);
+    }
+    core.toPlayerInput(0, 0);
+    expect(core.previewSlot).toBe(-1);
+  });
+
+  it('reads Shift as the EX variant of the previewed slot, with either Shift key', () => {
+    const core = createInputCore();
+    press(core, 'KeyV', 'KeyE');
+    core.toPlayerInput(0, 0);
+    expect(core.previewEx).toBe(0);
+    press(core, 'ShiftRight');
+    core.toPlayerInput(0, 0);
+    expect(core.previewEx).toBe(1);
+    expect(core.previewSlot).toBe(4);
+  });
+
+  it('follows a rebinding: the new key previews, the old one does not, and no key held by the unbound action does', () => {
+    const core = createInputCore();
+    core.setBindings({ ...DEFAULT_BINDINGS, preview: 'KeyB' });
+    press(core, 'KeyV', 'KeyQ');
+    expect(core.toPlayerInput(0, 0).buttons).toBe(Button.Q);
+    expect(core.previewSlot).toBe(-1);
+    press(core, 'KeyB');
+    expect(core.toPlayerInput(0, 0).buttons).toBe(0);
+    expect(core.previewSlot).toBe(3);
+  });
+
+  it('is never held by the unbound preview key, even by a key the browser cannot identify', () => {
+    const core = createInputCore();
+    core.setBindings({ ...DEFAULT_BINDINGS, preview: UNBOUND });
+    expect(core.keyDown(UNBOUND, NO_MODS)).toBe(false);
+    press(core, 'KeyQ');
+    expect(core.toPlayerInput(0, 0).buttons).toBe(Button.Q);
+    expect(core.previewSlot).toBe(-1);
+  });
+
+  it('lets V take another action when the preview key is unbound', () => {
+    const core = createInputCore();
+    core.setBindings({ ...DEFAULT_BINDINGS, preview: UNBOUND, selfCast: 'KeyV' });
+    press(core, 'KeyV');
+    expect(core.toPlayerInput(1500, -300, { x: 1, y: 2 }).aimX).toBe(100);
+  });
+
+  it('is cleared by releaseAll', () => {
+    const core = createInputCore();
+    press(core, 'KeyV', 'KeyQ');
+    core.releaseAll();
+    press(core, 'KeyQ');
+    expect(core.toPlayerInput(0, 0).buttons).toBe(Button.Q);
+    expect(core.previewSlot).toBe(-1);
+  });
+
+  it('prevents keydown and keyup of the preview key, and takes no Ctrl+V', () => {
+    const core = createInputCore();
+    expect(core.keyDown('KeyV', { ...NO_MODS, ctrlKey: true })).toBe(false);
+    expect(core.keyDown('KeyV', NO_MODS)).toBe(true);
+    expect(core.keyUp('KeyV', NO_MODS)).toBe(true);
+  });
+
+  it('leaves the self-cast aim alone while it is held', () => {
+    const core = createInputCore();
+    press(core, 'KeyV', 'KeyC', 'KeyQ');
+    const input = core.toPlayerInput(1500, -300, { x: 1, y: 2 });
+    expect([input.aimX, input.aimY, input.buttons]).toEqual([100, 200, 0]);
+    expect(core.selfCast).toBe(1);
+    expect(core.previewSlot).toBe(3);
   });
 });
 
