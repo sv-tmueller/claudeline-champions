@@ -636,6 +636,54 @@ describe('the round end pause', () => {
       { type: 'roundStarted', round: 2 },
     ]);
   });
+
+  // The round start empties the two lists in place. A fresh `[]` is an array of another elements
+  // kind than the one `filter` hands back each step, so a load site in the bots or the client that
+  // had met the filtered one deoptimised with "wrong map" at every round start after live entities
+  // (#429); the arrays keep their identity here, so the map does not change.
+  it('empties the projectile array in place at the round start instead of replacing it', () => {
+    const state = paused();
+    debug.spawnProjectile(state, {
+      ownerId: 0,
+      x: -6,
+      y: 4,
+      dirX: 1,
+      dirY: 0,
+      speed: 25,
+      radius: 0.2,
+      lifetimeTicks: 600,
+      pierce: false,
+      effects: [{ type: 'damage', amount: 1 }],
+    });
+    stepTo(state, 359);
+    const projectiles = state.projectiles;
+    expect(projectiles).toHaveLength(1);
+    step(state, []);
+    expect(ofType(state, 'roundStarted')).toHaveLength(1);
+    expect(state.projectiles).toBe(projectiles);
+    expect(projectiles).toHaveLength(0);
+  });
+
+  it('empties the area array in place at the round start instead of replacing it', () => {
+    const state = paused();
+    debug.spawnArea(state, {
+      ownerId: 0,
+      x: 0,
+      y: 0,
+      radius: 2,
+      durationTicks: 600,
+      intervalTicks: 1,
+      targets: 'all',
+      effects: [{ type: 'damage', amount: 5 }],
+    });
+    stepTo(state, 359);
+    const areas = state.areas;
+    expect(areas).toHaveLength(1);
+    step(state, []);
+    expect(ofType(state, 'roundStarted')).toHaveLength(1);
+    expect(state.areas).toBe(areas);
+    expect(areas).toHaveLength(0);
+  });
 });
 
 describe('the round reset', () => {

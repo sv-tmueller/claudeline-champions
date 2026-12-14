@@ -59,13 +59,14 @@ const protocolPatterns = (allowed) => [
   },
 ];
 
-// The server imports the three entry points, node: builtins and relative paths (online design
-// section 3). `ws` joins the list with package P3, which adds the dependency. The segment ban keeps
-// a relative path from reaching the packages it imports by name.
+// The server imports the three entry points, `ws`, node: builtins and relative paths (online design
+// section 3). `ws` joined with package P3, which added the dependency; its deep paths stay red like
+// the other packages'. The segment ban keeps a relative path from reaching the packages it imports
+// by name.
 const serverPatterns = (allowed) => [
   {
     regex: `^(?!\\.{1,2}(/|$)|node:|(${allowed.join('|')})$)`,
-    message: 'The server imports relative paths, node: builtins and the entry points of @claudeline/sim, @claudeline/bots and @claudeline/protocol only (online design section 3).',
+    message: 'The server imports relative paths, node: builtins, ws and the entry points of @claudeline/sim, @claudeline/bots and @claudeline/protocol only (online design section 3).',
   },
   {
     regex: '^\\.{1,2}/(.*/)?(sim|bots|protocol|client)(/|$)',
@@ -338,7 +339,7 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
     rules: {
       'no-restricted-imports': boundaryRule(
-        serverPatterns(['@claudeline/sim', '@claudeline/bots', '@claudeline/protocol']),
+        serverPatterns(['@claudeline/sim', '@claudeline/bots', '@claudeline/protocol', 'ws']),
       ),
       'no-restricted-syntax': noDynamicImport,
     },
@@ -348,7 +349,7 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
     rules: {
       'no-restricted-imports': boundaryRule(
-        serverPatterns(['@claudeline/sim', '@claudeline/bots', '@claudeline/protocol', 'vitest']),
+        serverPatterns(['@claudeline/sim', '@claudeline/bots', '@claudeline/protocol', 'ws', 'vitest']),
       ),
     },
   },

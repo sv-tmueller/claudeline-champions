@@ -18,9 +18,14 @@ import type { AreaState, ChampionState, GameState, MatchState, ProjectileState }
 //
 // This module holds no arrow functions and, in the steady state of a phase, allocates nothing: it
 // uses indexed loops and writes into the records that exist. A transition may allocate (events,
-// the ring record, the emptied entity arrays).
+// the ring record); the entity arrays are emptied in place.
 
-/** Ends every projectile and area with its event, in id order, and empties both lists. */
+/**
+ * Ends every projectile and area with its event, in id order, and empties both lists in place. The
+ * lists keep their identity, and so their elements kind: `step` hands each one back as the result of
+ * a `filter`, and a fresh `[]` here is an array of another map, which every load site that had met
+ * the filtered one would deoptimise on at the next round start (#429, bots.md "The drops of #303").
+ */
 function endEntities(state: GameState): void {
   const { projectiles, areas } = state;
   if (projectiles.length > 0) {
@@ -34,13 +39,13 @@ function endEntities(state: GameState): void {
         y: p.y,
       });
     }
-    state.projectiles = [];
+    projectiles.length = 0;
   }
   if (areas.length > 0) {
     for (let i = 0; i < areas.length; i++) {
       state.events.push({ type: 'areaExpired', areaId: (areas[i] as AreaState).id });
     }
-    state.areas = [];
+    areas.length = 0;
   }
 }
 
