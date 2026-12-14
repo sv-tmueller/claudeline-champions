@@ -61,6 +61,7 @@ export default defineConfig({
           include: [
             'packages/bots/test/allocation.test.ts',
             'packages/bots/test/fog-allocation.test.ts',
+            'packages/bots/test/dodge-feedback.test.ts',
             'packages/sim/test/vision-allocation-maglev.test.ts',
           ],
           pool: 'forks',
