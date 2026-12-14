@@ -201,8 +201,9 @@ are in [client](client.md#starts) and [client, the online start](client.md#the-o
   newer snapshot of the pair, so the HUD runs up to one snapshot gap ahead of the drawn poses.
 - **Off online.** Fog (F7, F8), the aim preview (it reads a champion that every snapshot replaces) and
   prediction (P6) are not in the online start. Fog and the preview stay in the local one.
-- **Menu.** No pause, and Leave in the place of Restart (also on the result panel): it sends `leave`, closes
-  the transport and calls the start's `onLeave`.
+- **Menu.** No pause, and Leave in the place of Restart: it sends `leave`, closes the transport, stops the
+  frame loop and calls the start's `onLeave`. While the menu is open the inputs sent have no buttons and no
+  step. The result panel has no select links and no Leave: what follows the match is P4c's.
 - **Check.** `online-start.test.ts`: a scripted server (the real sim, the protocol's encoder) through
   `createFakeTransport` and the fake page, for local champions on both teams.
 

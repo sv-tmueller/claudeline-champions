@@ -81,19 +81,16 @@ describe('the online menu and result panel', () => {
     expect(find(host, 'data-action', 'select')[0]?.attributes['hidden']).toBe('');
   });
 
-  it('builds the local result panel with its select links and no Leave', () => {
+  it('builds the local result panel with its select links', () => {
     const host = root();
-    const handles = buildResult(host as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, false);
-    expect(handles.leave).toBeUndefined();
+    buildResult(host as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, false);
     expect(find(host, 'data-champion', 'hargrim')).toHaveLength(1);
   });
 
-  it('builds the online result panel with a Leave button and no select links', () => {
+  it('builds the online result panel with no select links and no button', () => {
     const host = root();
-    const handles = buildResult(host as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, true);
-    const leave = find(host, 'data-action', 'leave');
-    expect(leave).toHaveLength(1);
-    expect(handles.leave).toBe(leave[0]);
+    buildResult(host as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, true);
+    expect(find(host, 'data-action', 'leave')).toEqual([]);
     expect(find(host, 'data-champion', 'hargrim')).toEqual([]);
     expect(find(host, 'data-arena-id', 'arena01')).toEqual([]);
   });

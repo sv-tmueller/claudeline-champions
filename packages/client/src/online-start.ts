@@ -4,8 +4,9 @@ import {
   type EventBatch,
   type MatchStartMessage,
   type SnapshotMessage,
+  type SnapshotState,
 } from '@claudeline/protocol';
-import { createMatch, type GameState, type SimEvent } from '@claudeline/sim';
+import { createMatch, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import { Fog } from './fog';
 import { capturePoses } from './interpolate';
 import type { SelfPosition } from './input';
@@ -16,6 +17,7 @@ import { createInputSender } from './net/input-sender';
 import { createRenderClock } from './net/render-clock';
 import { createSnapshotBuffer, type BufferView } from './net/snapshot-buffer';
 import type { Transport } from './net/transport';
+import type { Menu } from './menu';
 import type { Page } from './page';
 
 // The online start (online design section 9, package P4b): the match as the server plays it. There is no sim
@@ -38,7 +40,7 @@ export interface OnlineStartOptions {
 export interface OnlineSession {
   /** The scene the snapshots are drawn into. */
   readonly scene: MatchScene;
-  /** Sends `leave`, closes the transport, stops the input and calls `onLeave`. Once. */
+  /** Sends `leave`, closes the transport, stops the input and the frame loop and calls `onLeave`. Once. */
   leave(): void;
 }
 
@@ -109,9 +111,26 @@ export async function startOnline(
     self = message.state.champions[start.you] ?? self;
   }
 
-  /** The state of a snapshot as the views read it: the snapshot's own, with the arena and kits of the match. */
-  function displayState(message: SnapshotMessage): GameState {
-    return { ...message.state, arena: initial.arena, kits: initial.kits, events: NO_EVENTS };
+  // The two records of the state, each made once and refilled in place, so a pair or a batch copies no state:
+  // `shownState` is what the views read (a snapshot's, with the arena and kits of the match and no events),
+  // `routedState` what the event routing reads (the same, with the tick and the events of one batch).
+  const shownState: GameState = { ...initial, events: NO_EVENTS };
+  const routedState: GameState = { ...initial, events: NO_EVENTS };
+
+  /** Refills `target` with the fields of a snapshot's state. The arena and the kits are the match's, fixed. */
+  function fillState(target: GameState, source: SnapshotState): void {
+    target.tick = source.tick;
+    target.rng = source.rng;
+    target.champions = source.champions;
+    target.nextEntityId = source.nextEntityId;
+    target.projectiles = source.projectiles;
+    target.areas = source.areas;
+    target.casts = source.casts;
+    // The two keys that are missing, never undefined, when the state has no value for them.
+    if (source.match === undefined) delete target.match;
+    else target.match = source.match;
+    if (source.hidden === undefined) delete target.hidden;
+    else target.hidden = source.hidden;
   }
 
   // The pair of snapshots drawn last, so the entity views are told once a pair, not once a frame.
@@ -127,7 +146,8 @@ export async function startOnline(
     shownA = a;
     shownB = b;
     // The state shown is B's, the newer of the pair.
-    frameRecord.state = displayState(b);
+    fillState(shownState, b.state);
+    frameRecord.state = shownState;
     frameRecord.previous = a.state.champions;
     // The views take where each entity was (A) and where it is (B), by id: one only in B stands where B has it,
     // and one only in A is never drawn.
@@ -139,17 +159,36 @@ export async function startOnline(
 
   /** Routes the events of one released batch, with the tick of the batch: `state.events` is what is routed. */
   function routeBatch(batch: EventBatch): void {
-    scene.routeEvents({ ...frameRecord.state, tick: batch.tick, events: batch.events });
+    fillState(routedState, frameRecord.state);
+    routedState.tick = batch.tick;
+    routedState.events = batch.events;
+    scene.routeEvents(routedState);
   }
 
   const stepClock = createFixedStepClock(1);
+
+  // The Escape menu, bound once the models are in. Online it does not pause, so the loop keeps sending.
+  const bound: { menu: Menu | undefined } = { menu: undefined };
+  // What goes out while the menu is open: no buttons and no step, the aim where it was when the menu opened.
+  // A click on a menu button or a key pressed to rebind still reaches the input core (the window hears
+  // both), and must not reach the server as M1 or a step.
+  const idleInput: PlayerInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
 
   function frame(nowMs: number): void {
     // The input at 60 Hz, as the local start steps: one message a sampled tick, counted from 0.
     const steps = stepClock.advance(nowMs);
     if (steps > 0 && sending) {
-      scene.sampleAim();
-      for (let i = 0; i < steps; i++) sender.send(input.toPlayerInput(scene.aim.x, scene.aim.y, self));
+      if (bound.menu?.isOpen === true) {
+        for (let i = 0; i < steps; i++) sender.send(idleInput);
+      } else {
+        scene.sampleAim();
+        for (let i = 0; i < steps; i++) {
+          const next = input.toPlayerInput(scene.aim.x, scene.aim.y, self);
+          idleInput.aimX = next.aimX;
+          idleInput.aimY = next.aimY;
+          sender.send(next);
+        }
+      }
     }
     renderClock.update(nowMs);
     if (renderClock.started) {
@@ -178,6 +217,7 @@ export async function startOnline(
     if (left) return;
     left = true;
     sending = false;
+    renderer.setAnimationLoop(null);
     transport.send(encodeClientMessage({ t: 'leave' }));
     transport.close();
     options.onLeave();
@@ -192,14 +232,13 @@ export async function startOnline(
   scene.markReady();
 
   // The menu does not pause online: the match runs under it, so its pause is only a hidden tooltip, and its
-  // Restart button is Leave (menu-dom.ts). The result panel has its own Leave button.
-  scene.bindControls({
+  // Restart button is Leave (menu-dom.ts).
+  bound.menu = scene.bindControls({
     setPaused(on) {
       if (on) scene.abilityTooltips.hide();
     },
     restart: leave,
   });
-  scene.resultLeave?.addEventListener('click', leave);
   renderer.setAnimationLoop(frame);
   return { scene, leave };
 }

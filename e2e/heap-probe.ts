@@ -34,13 +34,13 @@ import type { CDPSession, Page } from '@playwright/test';
 // so bots bytes inlined into the glue still show in bot-driver.ts or stepSim, which are
 // counted.
 // The measured windows run through the client's dev-only hook, window.__runProbeFrames
-// (frameMany in main.ts), which calls frame directly. No frame of a measured
+// (frameMany in local-start.ts), which calls frame directly. No frame of a measured
 // window runs through three's animation callback or the fake clock's
 // requestAnimationFrame, so onAnimationFrame is not counted. It was counted
 // while the windows ran on the fake clock, and then it held the bytes of frame
 // (inlined into it by V8) next to the boxed timer ids of the fake clock, which
 // no change of the client controlled (see testing.md). The hook's own function,
-// frameMany, is counted like every function of main.ts, and the bytes of every
+// frameMany, is counted like every function of local-start.ts, and the bytes of every
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
@@ -391,7 +391,7 @@ export async function openProbe(page: Page): Promise<CDPSession> {
 
 /**
  * Runs one window of frames in one call, through the client's dev-only hook
- * (frameMany in main.ts). The hook calls the frame function directly with
+ * (frameMany in local-start.ts). The hook calls the frame function directly with
  * synthetic timestamps, so neither the fake clock nor three's animation loop
  * runs a frame, and the clock stays paused.
  */

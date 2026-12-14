@@ -66,10 +66,10 @@ export interface MatchDom {
   hud(roundsToWin: number, counterCap: number, models: readonly TooltipModel[], kit: KitDef | undefined): HudDom;
   scoreboard(champions: readonly ChampionState[], localTeam: ChampionState['team']): ScoreboardHandles;
   /**
-   * The result panel. Local it holds the select links of the launch. Online it holds a Leave button instead
-   * (`leave`), since a link would start a local match.
+   * The result panel. Local it holds the select links of the launch. Online it has none, since a link would
+   * start a local match.
    */
-  result(setup: MatchDomSetup, online: boolean): ResultHandles & { leave?: EventTarget };
+  result(setup: MatchDomSetup, online: boolean): ResultHandles;
   /** The Escape menu. Online its Restart button is a Leave button and its select view is not offered. */
   menu(setup: MatchDomSetup, online: boolean): { handles: MenuHandles; buttons: MenuButtons };
 }

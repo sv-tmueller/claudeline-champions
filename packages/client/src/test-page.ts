@@ -43,7 +43,7 @@ function fakeCanvas(): FakeCanvas {
 export interface FakeMatchDom {
   hud: HudDom & { score: Fake };
   rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
-  result: { panel: Fake; title: Fake; score: Fake; leave: EventTarget };
+  result: { panel: Fake; title: Fake; score: Fake };
   menuPanel: Fake;
   buttons: MenuButtons;
   /** What each builder was asked: `online` of the result and the menu. */
@@ -120,7 +120,7 @@ export function fakePage(): FakePage {
   const dom: FakeMatchDom = {
     hud: fakeHudDom(),
     rows: [],
-    result: { panel: fake(), title: fake(), score: fake(), leave: new EventTarget() },
+    result: { panel: fake(), title: fake(), score: fake() },
     menuPanel: fake(),
     buttons: fakeButtons(),
     built: [],

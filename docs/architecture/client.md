@@ -367,8 +367,10 @@ module; it is now five files:
 - **`local-start.ts`, the local path.** `HUMAN_ID = 0`, `createLocalMatch`, the bots, the fixed-step clock,
   the fog's update and the bot sights, `stepSim`, `frame`, `frameMany` and the dev-only hooks
   (`__runProbeFrames`, `__fireDebugFrom`, `__floorBytes`, F4), the pause and the reload of the menu. This is
-  `main.ts` as it was, moved: the order of the work, the frame path and the figures of the heap probes are
-  the ones of #424 and before.
+  `main.ts` as it was, moved: the frame path and the figures of the heap probes are the ones of #424 and
+  before. The start-up order changed in three places, none of which a frame can see: the settings load
+  before the match and the HUD are built (the scene reads them), `data-zoom` is first written when the scene
+  is built, and `startRoundZoom` falls back to `settings.zoom` while the menu does not exist yet.
 - **`online-start.ts`, the online path.** See Online.
 
 What each path does with the features that main gained after the design was written:
@@ -1645,8 +1647,9 @@ core; `main.ts` does not reach it until P4c, so the production page still plays 
   tick. Driven by the render clock over the scripted stream it moves at most two
   frames a frame, and from the tick of B plus the buffer's alpha it would jump
   more than that (the unit tests pin both). The local path keeps `updateAnims`
-  until P4b, which also primes `updateAnimsAt` in `scriptAnims` if it goes on
-  the frame path. The online receive path is outside the heap probe in this cut.
+  until P4b. `scriptAnims` primes it: its odd ticks go through `updateAnimsAt` at the
+  time `updateAnims` gives, so both wrappers have run before the first frame. The
+  online receive path itself is outside the heap probe in this cut.
 - **The tests.** Each unit has a test next to it. They are driven by
   `test-stream.ts`, a test-only module that copies the `matchStart` and
   `snapshot` goldens of `packages/protocol/test/samples.ts` (a test folder, not
@@ -1679,25 +1682,32 @@ is P4c, and so is the address that selects the path; until then only `online-sta
   the render tick, `frame.tickAlpha` its fraction (what the impact rings and the flashes age by), and
   `frame.drawn` the render tick for the clips (`updateAnimsAt`).
 - **Events.** Each frame `release(renderTick)` hands out the batches the render tick reached, and each goes
-  through `scene.routeEvents` on a copy of the state with the batch's `tick` and `events`, so a hit lines up
-  with the projectile drawn. The orb view syncs after the batches.
+  through `scene.routeEvents` on a state record of its own, refilled with the batch's `tick` and `events`,
+  so a hit lines up with the projectile drawn. The orb view syncs after the batches. The state shown is
+  likewise one record, refilled from B when the pair changes; no frame copies a state.
 - **What B means for the rest.** The hooks, the HUD, the scoreboard, the result panel, the health bars and
   the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
   of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position
   and facing of the local champion, in centimetres, whatever her id. The clips read B's champions at the
   render tick's time.
-- **Menu and Leave.** The menu does not pause (see Menu and keybinding), and Leave, from the menu or the
-  result panel, sends `leave`, closes the transport, stops the input and calls `onLeave`. A `matchEnd`
-  message or a closed transport also stops the input.
+- **Menu and Leave.** The menu does not pause (see Menu and keybinding), so the loop keeps sending, but
+  while it is open every input has no buttons and no step, and the aim of the moment it opened: the window
+  still hears a click on a menu button or a key pressed to rebind, and the input core would take it. Leave,
+  from the menu, sends `leave`, closes the transport, stops the input and the frame loop (the last frame
+  stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
+  The result panel has no Leave: after the match the room returns to the lobby (online design section 5),
+  and what the player does then is P4c's.
 - **Not here.** The lobby, the address and the browser `WebSocket` adapter (P4c), a second `matchStart` after
-  a reconnect (P5: the sender and the buffer are per start, so a reconnect starts a new one), fog (F7, F8),
+  a reconnect (P5: the sender and the buffer are per start, and a reconnect's teardown of the scene, its
+  window listeners and the loop is P5's work and is not built), fog (F7, F8),
   the aim preview and prediction (P6). A message that does not decode is dropped.
 - **The tests.** `online-start.test.ts` runs a scripted server (the real sim from `createMatch`, with the
   snapshots written by the protocol's own `encodeSnapshot`) through `createFakeTransport` and `test-page.ts`
   for local champions 0, 2 and 3 (both teams): the hooks of that champion, the pair `previous` and `state`,
   the champions held still without a snapshot, the inputs counted from 0 with the keys held, the score with
   the local team first, a scripted `death` released when the render tick reaches its batch and not on
-  arrival, a snapshot that arrives while the models load, the menu open with no pause and Leave.
+  arrival, a snapshot that arrives while the models load, the menu open with no pause, its inputs with no
+  buttons and no step, Leave and the loop it stops, and the two state records refilled in place.
   `online-dom.test.ts` reads `buildMenu` and `buildResult` online and local over a fake document.
 
 ## Steam readiness rules

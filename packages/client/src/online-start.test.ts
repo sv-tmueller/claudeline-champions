@@ -11,7 +11,7 @@ import { Button, createMatch, parseArenaDef, step, type MatchConfig, type Player
 import { describe, expect, it } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
-import { cmText } from './hook-text';
+import { cmText, facingKey, facingText } from './hook-text';
 import { startOnline, type OnlineSession } from './online-start';
 import { fakePage, type FakePage } from './test-page';
 import { HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
@@ -56,6 +56,9 @@ interface ScriptedSnapshot {
   text: string;
   /** The x of every champion in the state of this snapshot. */
   xs: number[];
+  /** The y and the facing of every champion in the state of this snapshot. */
+  ys: number[];
+  facings: number[];
 }
 
 /**
@@ -84,6 +87,8 @@ function serverStream(walker: number, ticks: number, scoreFrom = Infinity, butto
       tick: state.tick,
       text: encodeSnapshot(state.tick, -1, snapshotStateJson(state), pending),
       xs: state.champions.map((champion) => champion.x),
+      ys: state.champions.map((champion) => champion.y),
+      facings: state.champions.map((champion) => champion.facing),
     });
     pending = [];
   }
@@ -164,6 +169,8 @@ describe('the online start', () => {
     const newest = stream.find((entry) => entry.tick === shown.tick) as ScriptedSnapshot;
     // The hooks read the local champion `you`, and `p0x` holds her position in centimetres.
     expect(run.fake.canvas.attributes['data-p0x']).toBe(cmText(Math.round((newest.xs[you] as number) * 100)));
+    expect(run.fake.canvas.attributes['data-p0y']).toBe(cmText(Math.round((newest.ys[you] as number) * 100)));
+    expect(run.fake.canvas.attributes['data-f0']).toBe(facingText(facingKey(newest.facings[you] as number)));
     expect(run.fake.canvas.attributes['data-tick']).toBe(String(shown.tick));
     expect(run.fake.canvas.attributes['data-phase']).toBe('round');
     // She walked on the server, so she is off her spawn in what the draw gets.
@@ -226,6 +233,35 @@ describe('the online start', () => {
     expect(texts.at(-1)).toBe('text=1 : 2');
   });
 
+  it('refills one state record for the frame and one for the batches, and copies no state per pair or per batch', async () => {
+    const run = await begin(2);
+    const scene = run.session.scene;
+    const routed = new Set<unknown>();
+    let routes = 0;
+    const route = scene.routeEvents;
+    scene.routeEvents = (state) => {
+      routes += 1;
+      routed.add(state);
+      route(state);
+    };
+    const stream = serverStream(2, 300);
+    run.play(stream, 3000);
+    const shown = scene.frame.state;
+    const tick = shown.tick;
+    run.play(stream, 5500);
+    // The snapshots of 2.5 s later are a dozen pairs on: the same record, refilled.
+    expect(scene.frame.state).toBe(shown);
+    expect(scene.frame.state.tick).toBeGreaterThan(tick);
+    // The batches of the whole script went through one record of their own, which is not the one shown.
+    expect(routes).toBeGreaterThan(1);
+    expect(routed.size).toBe(1);
+    expect(routed.has(shown)).toBe(false);
+    // The record shown carries no events (the batches do) and the arena and kits of the match.
+    expect(shown.events).toEqual([]);
+    expect(shown.arena.id).toBe(arena.id);
+    expect(shown.kits).toHaveLength(KITS.length);
+  });
+
   it('releases the events of a batch when the render tick reaches it, and not before', async () => {
     const run = await begin(2);
     const stream = serverStream(2, 300);
@@ -274,12 +310,49 @@ describe('the online start', () => {
     expect(run.left).toEqual([1]);
   });
 
+  it('sends inputs with no buttons and no movement while the menu is open, whatever the window hears', async () => {
+    const run = await begin(2);
+    run.play(serverStream(2, 120), 500);
+    press(run.fake, 'Escape');
+    const openFrom = inputsSent(run.transport).length;
+    // A click on Resume, a slider or Leave reaches the window as a mousedown, and a key pressed to rebind as a
+    // keydown: neither may reach the server as M1 or a step.
+    run.fake.page.window.dispatchEvent(Object.assign(new Event('mousedown'), { button: 0 }));
+    press(run.fake, 'KeyD');
+    run.play([], 1000);
+    const whileOpen = inputsSent(run.transport).slice(openFrom);
+    expect(whileOpen.length).toBeGreaterThan(10);
+    for (const message of whileOpen) {
+      expect(message.input.buttons).toBe(0);
+      expect(message.input.moveX).toBe(0);
+      expect(message.input.moveY).toBe(0);
+    }
+    // The tick counter runs on through the menu, and Escape again puts the keys back in the player's hands.
+    press(run.fake, 'Escape');
+    press(run.fake, 'KeyD');
+    run.play([], 1200);
+    expect(inputsSent(run.transport).at(-1)?.input.moveX).toBe(1);
+  });
+
+  it('stops the frame loop on Leave, and a second Leave does nothing more', async () => {
+    const run = await begin(2);
+    run.play(serverStream(2, 60), 500);
+    expect(run.fake.loop()).not.toBeNull();
+    run.session.leave();
+    expect(run.fake.loop()).toBeNull();
+    run.session.leave();
+    expect(run.transport.closes).toBe(1);
+    expect(run.left).toEqual([1]);
+  });
+
   it('sends no more inputs after Leave, and none after the match ends', async () => {
     const run = await begin(2);
     run.play(serverStream(2, 60), 500);
+    // A frame that was already queued when Leave ran still runs once, and sends nothing.
+    const queued = run.fake.loop() as (time: number) => void;
     run.session.leave();
     const count = run.transport.sent.length;
-    run.play([], 1000);
+    queued(1000);
     expect(run.transport.sent.length).toBe(count);
 
     const second = await begin(2);
@@ -288,12 +361,5 @@ describe('the online start', () => {
     const sentAtEnd = second.transport.sent.length;
     second.play([], 1000);
     expect(second.transport.sent.length).toBe(sentAtEnd);
-  });
-
-  it('leaves the result panel a Leave button', async () => {
-    const run = await begin(2);
-    run.fake.dom.result.leave.dispatchEvent(new Event('click'));
-    expect(run.transport.sent.at(-1)).toBe('{"t":"leave"}');
-    expect(run.left).toEqual([1]);
   });
 });

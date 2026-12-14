@@ -82,7 +82,7 @@ export interface SceneInit {
   roundsToWin: number;
   /** The fog of the local team: enabled locally (a dev address may turn it off), never online. */
   fog: Fog;
-  /** Online matches have a Leave and no select links, and show no aim preview. */
+  /** Online matches have no select links on the result panel, and show no aim preview. */
   online: boolean;
   /** The first alpha clock of the frame: local the loop's clock, online a record the start updates. */
   alpha: AlphaClock;
@@ -105,8 +105,6 @@ export interface MatchScene {
   readonly hud: Hud;
   readonly scoreboard: Scoreboard;
   readonly result: ResultScreen;
-  /** The click target of the result panel's Leave button, built online only. */
-  readonly resultLeave: EventTarget | undefined;
   /** Loads the models and adds the views. A rejected load is a page error. */
   loadModels(): Promise<void>;
   /** Reads the pointer into `aim`. No pointer or no ground hit keeps the last aim. */
@@ -410,7 +408,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     const local = state.champions[localId] ?? first;
     followCamera(camera, cameraRig, humanPose, local.alive);
     // The aim preview, from the drawn pose and the aim the sim was last given: `step` writes the input's aim to the
-    // champion every step, so `localChampion.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
+    // champion every step, so `first.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
     // walking champion) while it is held, and `input.selfCast` says so (the last mapping's flag, an integer): the
     // preview then draws the self ring for the shapes that depend on the direction. Only a draw changes the count, so
     // the hook is written here.
@@ -523,7 +521,6 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     hud,
     scoreboard,
     result,
-    resultLeave: resultDom.leave,
     loadModels,
     sampleAim,
     writeHooks,
