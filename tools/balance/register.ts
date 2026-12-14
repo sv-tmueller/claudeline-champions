@@ -11,10 +11,16 @@ import * as nodeModule from 'node:module';
 const MIN_NODE = '22.15';
 
 /**
- * The source trees whose extensionless relative imports the hook completes. The server tree is the
- * whole package, so the room child the socket test starts from `packages/server/test` is covered.
+ * The source trees whose extensionless relative imports the hook completes. The server's `test`
+ * tree is in it because the room child the socket test starts lives there.
  */
-const SOURCE_TREES = ['/packages/sim/src/', '/packages/bots/src/', '/packages/protocol/src/', '/packages/server/'];
+const SOURCE_TREES = [
+  '/packages/sim/src/',
+  '/packages/bots/src/',
+  '/packages/protocol/src/',
+  '/packages/server/src/',
+  '/packages/server/test/',
+];
 
 /** True for `./x` and `../x` with no extension on the last segment. */
 function isExtensionless(specifier: string): boolean {
