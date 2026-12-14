@@ -2397,7 +2397,8 @@ down (aimed 6 m straight away with no aim error on the easy tier, and the base L
 with 50 energy, no SHIFT), after Vanish Step (R when both are ready), not with its own
 cooldown running, on the trigger (6 m inclusive, not 6.05 m, not at a healthy
 Skerrow), the first free direction (+45 before -45 behind a wall, a low wall that
-only a teleport crosses), not boxed in at the corner nor rooted, and the sim's dash
+only a teleport crosses, along the wall when cornered at the west edge), not boxed in
+at the corner nor rooted, and the sim's dash
 (it starts away from the target and ends 6 m off, 10 m from it); `profile.test.ts`
 pins the escape order. The press oracle has the row (`skerrow:SPACE`, a dash of 6
 with Vanish Step before it). The cells with Skerrow in `ondrel.test.ts` and

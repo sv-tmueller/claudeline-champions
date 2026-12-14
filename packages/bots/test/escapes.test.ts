@@ -358,6 +358,14 @@ describe('Lunge away, the dash escape of Skerrow', () => {
     expect(firstPress(state)).toEqual({ label: 'SPACE', aimX: 0, aimY: 300 });
   });
 
+  it('Lunges along the wall when cornered against the west edge: straight away and both diagonals are outside', () => {
+    // Skerrow at (-14.4, 0) on arena 01 with the target 3 m east of her: straight away is 6 m past
+    // the edge, and so are +45 and -45 degrees. The first end that is free is the +90 degree one,
+    // 6 m along the wall.
+    const state = lunge(3, { arena: arena01, me: [-14.4, 0], enemy: [-11.4, 0] });
+    expect(firstPress(state)).toEqual({ label: 'SPACE', aimX: -1440, aimY: -600 });
+  });
+
   it('is not pressed when the landing is blocked: boxed in at the north-east corner', () => {
     const corner = (options: Parameters<typeof sceneOf>[2] = {}) =>
       lunge(0, { arena: arena01, me: [14.4, 9.4], enemy: [12.4, 7.4], ...options });
