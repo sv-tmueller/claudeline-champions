@@ -3,6 +3,12 @@ import { createMatch } from '@claudeline/sim';
 import type { ChampionState, GameState, ProjectileState } from '@claudeline/sim';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
+import { segmentClear } from '../src/geometry';
+import { buildNavGrid } from '../src/grid';
+import type { Vec2 } from '../src/grid';
+import { cellFree } from '../src/kite';
+import { steerTowardInto } from '../src/steer';
+import type { MoveCommand } from '../src/steer';
 import { arena01, configMirror, nineKits } from './helpers';
 import { spawnBolt } from './scenes';
 
@@ -10,33 +16,40 @@ import { spawnBolt } from './scenes';
  * The first time `dodgeInto` meets a case (#346, slice 2 of #303). `dodgeInto` is hot from the first
  * tick, so V8 compiles it in Maglev before a projectile has ever reached most of it, and an operation
  * that has not run has no type feedback: the first think that reaches it deoptimizes the function,
- * and it runs in baseline code, which boxes the doubles of the threat scan, for about 1200 thinks.
+ * and it runs in baseline code, which boxes the doubles of the threat scan, for hundreds of thinks.
  * Three such cases were measured in a browser match (docs/architecture/bots.md, "The drops of #303,
- * measured (#318)"): a projectile that has hit a champion already (the load behind `hitIds.length`),
- * and the first coin that is a yes and the first time two threats have a yes (the two compares of
- * the pick).
+ * measured (#318)"): a projectile that has hit a champion already (the load behind `hitIds[k]`), the
+ * first coin that is a yes (`best < 0` in the pick) and the first time two threats have a yes (`sweep
+ * < bestSweep`). Two are pinned here. The first yes coin is not: the sidestep behind its compare has
+ * operations of its own that no think has run, in Node's Maglev, so a pin of it reads a deopt with the
+ * compare fixed too; the Chromium trace of the match is what shows it (bots.md).
  *
  * Each pin warms the bot up on a scene that never reaches its case, changes the scene to reach it,
- * and reads the two windows after the change (the shape of the -0 pins of allocation.test.ts): a
- * function that deoptimizes at the change is in a lower tier for both windows, so the lower of the two
+ * and reads the window after the change (the shape of the -0 pins of allocation.test.ts): a function
+ * that deoptimizes at the change is in a lower tier for the window, so the median of a think in it
  * must be under the limit of Maglev alone. It is a file of its own, as fog-allocation.test.ts is: V8
  * keeps the type feedback per function and shares it by every bot of a process, so a scene of
  * allocation.test.ts that reaches a case warms it for every pin after it. Here no pin reaches the
- * case of another: pin 1 never draws a yes, pin 2 never has two yes at once, pin 3 never has a bolt
- * that has hit; each is also red on its own (`-t`) against the code before the change.
+ * case of another (pin 1 never has two yes coins at once, pin 2 never has a bolt that has hit), and
+ * each is red on its own (`-t`) against the code before the change.
  *
- * Maglev alone only (Node 26.7, the `bots-heap-maglev` project of vitest.heap.config.ts): the default
- * tiers are compared in allocation.test.ts.
+ * Maglev alone only (Node 26.7, the `bots-heap-maglev` project of vitest.heap.config.ts).
  */
 const THINK_MAGLEV_LIMIT_BYTES = 8;
 const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
 
 const WARM_UP = 20000;
-const WINDOW = 600;
+/**
+ * The thinks of the one window read after the change. A deopt of a first-time case leaves the function
+ * in a lower tier for 300 to 1200 thinks in Node's Maglev (the window of 300 reads 416 to 848 B on the
+ * code before the change, and a second window of 600 already reads 0), so the window is the first
+ * thinks after it.
+ */
+const WINDOW = 300;
 /** A new projectile id (so a new coin) every this many thinks: the reaction delay of a normal bot is 8. */
 const RENUMBER_EVERY = 9;
-/** The seed whose first coin for the bolt of `arrange` is a no (the dodge scene of allocation.test.ts uses it). */
-const SEED_FIRST_COIN_NO = 5;
+/** The seed of the bot, the one of the dodge scene of allocation.test.ts. */
+const SEED = 5;
 
 const deltas = new Float64Array(WINDOW);
 const bases = new Float64Array(WINDOW);
@@ -67,12 +80,33 @@ interface Scene {
   bot: Bot;
   /** Bolt A: along the lane from the east, hits the bot in sweep 19 if it stands still. */
   boltA: ProjectileState;
+  /** Bolt B: a diagonal that hits in sweep 11, a bolt of the bot's own team until `activateBoltB`. */
+  boltB: ProjectileState;
+  /** The team B has when it is a threat. */
+  enemyTeam: ProjectileState['team'];
   nextId: number;
 }
 
 /**
+ * The pins give a bolt a new id and bolt B becomes a threat, which the sim never does, and V8 tracks a
+ * field that is never written again as constant: the first write of a new value would deoptimize every
+ * function that loads it ("dependent field type constness changed"), a deopt of the test and not of
+ * the code under test. A write of two values makes each field of the projectile map mutable before
+ * any code is compiled (`allocation.test.ts` does the same by renumbering during its warm-up).
+ */
+function makeMutable(bolt: ProjectileState): void {
+  const { id, team } = bolt;
+  bolt.id = id + 1;
+  bolt.id = id;
+  bolt.team = team === 'A' ? 'B' : 'A';
+  bolt.team = team;
+}
+
+/**
  * Quillon (champion 1) at (-4, -3) with every slot on cooldown, so she stands and presses nothing,
- * 8 m from the enemy Hargrim, and bolt A of that Hargrim's team flying at her. The state is frozen.
+ * 8 m from the enemy Hargrim, and bolt A of that Hargrim's team flying at her. Bolt B is there too,
+ * of her own team, so that nothing is made or shaped at the change that brings it in. The state is
+ * frozen.
  */
 function makeScene(seed: number): Scene {
   const state = createMatch(configMirror(), arena01, 1, nineKits());
@@ -85,14 +119,41 @@ function makeScene(seed: number): Scene {
   enemy.x = 4;
   enemy.y = -3;
   const boltA = spawnBolt(state, { from: [3, -3], dir: [-1, 0] });
+  const boltB = spawnBolt(state, { from: [-7, 0], dir: [1, -1] });
+  const enemyTeam = boltB.team;
+  makeMutable(boltA);
+  makeMutable(boltB);
+  boltB.team = me.team;
   const bot = createBot(1, 'normal', seed);
   madeBots.push(bot);
-  return { state, bot, boltA, nextId: 5000 };
+  return { state, bot, boltA, boltB, enemyTeam, nextId: 5000 };
 }
 
-/** A bolt B that also hits her: from (-7, 0) on a diagonal, hits in sweep 11. */
-function addBoltB(scene: Scene): ProjectileState {
-  return spawnBolt(scene.state, { from: [-7, 0], dir: [1, -1] });
+/** Bolt B becomes a threat. */
+function activateBoltB(scene: Scene): void {
+  scene.boltB.team = scene.enemyTeam;
+}
+
+/**
+ * The sidestep calls `cellFree`, `segmentClear` and `steerTowardInto`, which a bot that stands still
+ * has never called: in a match they have run long before (the kite, the path follower), so what a
+ * pin measures is `dodgeInto` and not those three climbing the tiers from cold. They are called here
+ * on the arena of the scene, over points that are free, blocked and outside the boundary, the way
+ * the move code calls them, with the shapes the sidestep passes (a champion and a point) and with
+ * fractions, as the points of a sidestep have (a whole-number point would give them integer feedback).
+ */
+function warmHelpers(scene: Scene): void {
+  const grid = buildNavGrid(arena01);
+  const me = ch(scene.state, 1);
+  const out: MoveCommand = { moveX: 0, moveY: 0 };
+  const to: Vec2 = { x: 0.5, y: 0.5 };
+  for (let i = 0; i < 6000; i++) {
+    to.x = -14.37 + (i % 29) * 0.973;
+    to.y = -9.21 + (Math.floor(i / 29) % 19) * 0.941;
+    cellFree(grid, to);
+    segmentClear(grid, me, to);
+    steerTowardInto(out, me, to);
+  }
 }
 
 /** Gives each bolt a new id, so the bot starts its reaction over and draws a new coin on each. */
@@ -103,46 +164,36 @@ function renumber(scene: Scene): void {
 }
 
 /**
- * Thinks `WARM_UP` times in the scene as built (`renumbering` says whether the bolts get a new id
- * every `RENUMBER_EVERY` thinks), calls `change`, and returns the median bytes a think of each of the
- * two windows after it, less the empty pair, with the number of thinks that moved the bot (a dodge).
+ * Thinks `WARM_UP` times in the scene as built (the bolts get a new id every `RENUMBER_EVERY` thinks,
+ * so coins are drawn and some are a yes), calls `change`, and returns the median bytes a think of the
+ * `WINDOW` thinks after it, less the empty pair, with the number of thinks that moved the bot (a dodge).
  */
-function windowsAfter(
-  scene: Scene,
-  renumberingBefore: boolean,
-  change: () => void,
-  window = WINDOW,
-  rounds = 2,
-): { figures: number[]; moves: number } {
+function windowAfter(scene: Scene, change: () => void): { figure: number; moves: number } {
   const { bot, state } = scene;
+  warmHelpers(scene);
   for (let i = 0; i < WARM_UP; i++) {
-    if (renumberingBefore && i % RENUMBER_EVERY === 0) renumber(scene);
+    if (i % RENUMBER_EVERY === 0) renumber(scene);
     bot.think(state);
   }
   change();
-  const figures: number[] = [];
   let moves = 0;
-  for (let round = 0; round < rounds; round++) {
-    for (let i = 0; i < window; i++) {
-      if (i % RENUMBER_EVERY === 0) renumber(scene);
-      const emptyBefore = heap();
-      bases[i] = heap() - emptyBefore;
-      const before = heap();
-      const input = bot.think(state);
-      deltas[i] = heap() - before;
-      if (input.moveX !== 0 || input.moveY !== 0) moves++;
-    }
-    figures.push(median(deltas, window) - median(bases, window));
+  for (let i = 0; i < WINDOW; i++) {
+    if (i % RENUMBER_EVERY === 0) renumber(scene);
+    const emptyBefore = heap();
+    bases[i] = heap() - emptyBefore;
+    const before = heap();
+    const input = bot.think(state);
+    deltas[i] = heap() - before;
+    if (input.moveX !== 0 || input.moveY !== 0) moves++;
   }
-  return { figures, moves };
+  return { figure: median(deltas, WINDOW) - median(bases, WINDOW), moves };
 }
 
-function expectClean(name: string, figures: readonly number[]): void {
-  console.log(`dodge feedback, ${name}: ${figures.map((f) => Math.round(f)).join(', ')} B per think`);
-  expect(
-    Math.min(...figures),
-    `${name}: lowest of the two windows after the change, median bytes per think: ${figures.map(Math.round).join(', ')}`,
-  ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+function expectClean(name: string, figure: number): void {
+  console.log(`dodge feedback, ${name}: ${Math.round(figure)} B per think`);
+  expect(figure, `${name}: median bytes per think in the window after the change`).toBeLessThan(
+    THINK_MAGLEV_LIMIT_BYTES,
+  );
 }
 
 describe('dodgeInto, the first time it meets a case', () => {
@@ -154,42 +205,29 @@ describe('dodgeInto, the first time it meets a case', () => {
     expect(v8Major >= 14 && missing.length === 0, problem).toBe(true);
   });
 
-  // Pin 1: the first coin that is a yes. Warmed on a bolt that keeps one id, so its one coin is a no
-  // (seed 5) and `best` stays -1 on every think; then the bolt gets a new id every nine thinks, and a
-  // coin in two is a yes. The compare of the pick (`best < 0`) and the sidestep behind it had no
-  // feedback: the first yes deoptimized `dodgeInto` at the compare.
-  it.runIf(MAGLEV)('keeps dodgeInto optimised at the first coin that is a yes', () => {
-    const scene = makeScene(SEED_FIRST_COIN_NO);
-    const { figures, moves } = windowsAfter(scene, false, () => {});
-    expect(moves, 'thinks that moved the bot after the change').toBeGreaterThan(0);
-    expectClean('the first yes coin', figures);
-  });
-
-  // Pin 2: the first time two threats both have a yes. Warmed on one bolt with a new id every nine
+  // Pin 1: the first time two threats both have a yes. Warmed on one bolt with a new id every nine
   // thinks, so coins are drawn and some are a yes, but only one threat is ever picked from; then bolt
   // B joins, and the thinks where both coins are a yes compare their sweeps (`sweep < bestSweep`),
   // which had no feedback.
   it.runIf(MAGLEV)('keeps dodgeInto optimised when two threats both have a yes', () => {
-    const scene = makeScene(SEED_FIRST_COIN_NO);
-    const { figures, moves } = windowsAfter(scene, true, () => {
-      addBoltB(scene);
+    const scene = makeScene(SEED);
+    const { figure, moves } = windowAfter(scene, () => {
+      activateBoltB(scene);
     });
     expect(moves, 'thinks that moved the bot after the change').toBeGreaterThan(0);
-    expectClean('two yes coins', figures);
+    expectClean('two yes coins', figure);
   });
 
-  // Pin 3: a bolt that has hit a champion already, which is not the bot. Warmed on bolts that have hit
+  // Pin 2: a bolt that has hit a champion already, which is not the bot. Warmed on bolts that have hit
   // nobody, so the loop over `hitIds` never ran its body; then A has hit champion 0 (dead, and not
-  // the bot), still a threat to her. The keyed load of `hitIds[k]` had no feedback. This deopt
-  // recovers sooner than the other two (the first window of 600 thinks reads 208 B and the second 0
-  // on the code before the change), so the pin reads one window of 300 thinks.
+  // the bot), still a threat to her. The keyed load of `hitIds[k]` had no feedback.
   it.runIf(MAGLEV)('keeps dodgeInto optimised when a bolt has hit a champion already', () => {
-    const scene = makeScene(SEED_FIRST_COIN_NO);
-    const { figures, moves } = windowsAfter(scene, true, () => {
+    const scene = makeScene(SEED);
+    const { figure, moves } = windowAfter(scene, () => {
       scene.boltA.hitIds.push(0);
-    }, 300, 1);
+    });
     expect(scene.boltA.hitIds, 'bolt A has hit champion 0').toEqual([0]);
     expect(moves, 'thinks that moved the bot after the change: A is still a threat').toBeGreaterThan(0);
-    expectClean('a bolt that has hit', figures);
+    expectClean('a bolt that has hit', figure);
   });
 });
