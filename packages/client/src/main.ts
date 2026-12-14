@@ -270,13 +270,17 @@ function sampleAim(): void {
 // probe, and a String(), a template or a toFixed() leaves garbage on every
 // change. The position is two hooks, p0x and p0y, since one "x,y" text cannot
 // come from a table, and so is every bar (data-bar0 to data-barN) and every
-// champion's clip state (data-anim0 to data-animN, one of the nine ANIM_TEXTS).
+// champion's clip state (data-anim0 to data-animN, one of the nine ANIM_TEXTS, or `x` while the champion's view is not drawn).
 const canvas = renderer.domElement;
 const BAR_ATTRIBUTES = state.champions.map((_, id) => `data-bar${id}`);
 const FLASH_TEXTS = flashTexts(state.champions.length);
 // The champions whose views are drawn, as the mask of their ids (`data-seen`): the same table of texts as the flashes.
 const SEEN_TEXTS = FLASH_TEXTS;
 const ANIM_ATTRIBUTES = state.champions.map((_, id) => `data-anim${id}`);
+// What the clip hook reads, by code: the nine clip texts, then `x` at HIDDEN_ANIM_CODE while the champion's view is
+// not drawn (the fog hides its clip as it hides its bar, which reads `x`).
+const HIDDEN_ANIM_CODE = ANIM_TEXTS.length;
+const ANIM_HOOK_TEXTS = [...ANIM_TEXTS, 'x'];
 // The last anim code written to each champion's hook, -1 before the first write.
 const wroteAnim = new Int8Array(state.champions.length).fill(-1);
 
@@ -409,7 +413,8 @@ function draw(): void {
   interpolatePoses(previousPoses, state.champions, clock, drawnPoses);
   followCamera(camera, cameraRig, humanPose, localChampion.alive);
   // The views of what the team does not see are not drawn (a hard cut), and `data-seen` reads the ones that are.
-  const seen = showChampions(champions.children, fog.championMarks());
+  const marks = fog.championMarks();
+  const seen = showChampions(champions.children, marks);
   if (seen !== wrote.seen) {
     wrote.seen = seen;
     canvas.setAttribute('data-seen', SEEN_TEXTS[seen] as string);
@@ -430,9 +435,11 @@ function draw(): void {
     const anim = anims[i];
     if (!rig || !anim) continue;
     poseChampion(rig, anim);
-    if (anim.code !== wroteAnim[i]) {
-      wroteAnim[i] = anim.code;
-      canvas.setAttribute(ANIM_ATTRIBUTES[i] as string, ANIM_TEXTS[anim.code] as string);
+    // A champion the team does not see reads `x`, not its clip; the clip itself is still maintained.
+    const code = marks !== undefined && marks[i] !== 1 ? HIDDEN_ANIM_CODE : anim.code;
+    if (code !== wroteAnim[i]) {
+      wroteAnim[i] = code;
+      canvas.setAttribute(ANIM_ATTRIBUTES[i] as string, ANIM_HOOK_TEXTS[code] as string);
     }
   }
   projectileViews.draw(clock);

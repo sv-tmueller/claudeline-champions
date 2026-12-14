@@ -559,9 +559,10 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   expiries of entities the step removed. `routeEvents(state, handlers, fog)` asks it for `damage` (the
   flash), `projectileHit` (the ring and the hit counter) and `projectileExpired` (the ring), and
   `routeSounds(state, sound, localId, fog)` for `projectileHit` and `meleeArc` (the hit sound). The clips
-  are not gated: an unseen champion's cast, dash and death still move its clip, which no one sees, so no clip
-  is left running when a dash ends out of sight. The death, round, orb-warning and local cast sounds are
-  global or local, as before.
+  are not gated, except that the Hit clip follows the gated `damage` event: an unseen champion's cast, dash and
+  death still move its clip, which no one sees, so no clip is left running when a dash ends out of sight. Its
+  `data-animN` hook reads `x` while its view is not drawn, as `data-barN` does. The death, round,
+  orb-warning and local cast sounds are global or local, as before.
 - **`fog=off`.** The dev address parameter `fog=off` (`readDevLaunch`, a dev build only) draws everything,
   as `zoom=1` frames the whole arena for the specs that map pixels. A spec that reads an enemy's hook (a bar,
   a clip, the projectiles drawn) runs with it, the two heap-probe specs among them: `FOG_OFF` in
@@ -757,7 +758,8 @@ The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 `Idle`, `Run`, `Idle+Attack`, `Run+Attack`, `Idle+Cast`, `Run+Cast`,
 `Idle+Hit`, `Run+Hit` and `Death`. They say what each champion is heading for
 (Run is shown while the walk or a dash lasts, not while Run is still playing out
-a stop) and are written only on a change.
+a stop) and are written only on a change. With the fog on, the hook of a champion whose view is not drawn
+reads `x` instead (a tenth text), as its `data-barN` does.
 
 ## HUD
 

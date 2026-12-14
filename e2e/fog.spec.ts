@@ -28,9 +28,10 @@ import { WHOLE_ARENA_MATCH, orFail, watchProblems } from './support';
 //    `__fireDebugFrom` spawns them with Lumeth as the owner.
 // 2. The fog-on heap-probe scene: the live scene of live-probe.spec.ts (the same match, the same keys and
 //    pointer, the same windows) with the fog on, so every tick computes the team's sight and every frame
-//    writes the visibility of the views. The live scene was chosen over the sandbox because a fight moves
-//    the enemies in and out of sight, so the writes of a changing sight are in its windows, and because its
-//    limits were set on this match. The median of the five windows is held to FOG_ALLOCATION_LIMIT_BYTES
+//    reads the marks of the views. The live scene was chosen because its limits were set on this match. The
+//    measured windows end with all four champions drawn, so the hide and show path (a view's visibility, a
+//    bar and a clip hook that change) is not measured there: the windows hold the steady path of the fog, the
+//    sight and the marks, with no write. The median of the five windows is held to FOG_ALLOCATION_LIMIT_BYTES
 //    and the bots' median to LIVE_BOTS_LIMIT_BYTES. It asserts nothing about an enemy's hook: the fog
 //    decides what those read.
 
@@ -43,6 +44,8 @@ interface Hooks {
   /** `data-seen`: the ids of the champion views that are drawn. */
   seen: number[];
   bars: string[];
+  /** `data-anim0` to `data-anim3`: the clip of each champion, `x` while its view is not drawn. */
+  anims: string[];
   projectiles: number;
   areas: number;
   deaths: number;
@@ -88,6 +91,7 @@ async function readHooks(page: Page): Promise<Hooks> {
       fog: d['fog'] ?? '',
       seen: list(d['seen']),
       bars: [0, 1, 2, 3].map((id) => d[`bar${id}`] ?? ''),
+      anims: [0, 1, 2, 3].map((id) => d[`anim${id}`] ?? ''),
       projectiles: Number(d['projectiles']),
       areas: Number(d['areas']),
       deaths: Number(d['deaths']),
@@ -151,6 +155,7 @@ test('hides an enemy behind a blocker and shows it again when it is seen', async
     hooks = await runTicks(page, 2);
     expect(hooks.seen, 'the views drawn at the start of the round').toEqual(expect.arrayContaining([0, 1, LUMETH]));
     expect(hooks.bars[LUMETH], 'her bar is drawn').toBe('100');
+    expect(hooks.anims[LUMETH], 'her clip is read while she is seen').toBe('Idle');
 
     // 2. The human walks south: the block at x = -8 is on the segment, and Lumeth is hidden whole, her bar with her.
     await page.keyboard.down('KeyS');
@@ -161,6 +166,8 @@ test('hides an enemy behind a blocker and shows it again when it is seen', async
     expect(hooks.seen, 'her view is not drawn, the allies are').toEqual(expect.arrayContaining([0, 1]));
     expect(hooks.seen).not.toContain(LUMETH);
     expect(hooks.bars[LUMETH], 'her bar is not drawn').toBe('x');
+    expect(hooks.anims[LUMETH], 'her clip is not read, as her bar is not').toBe('x');
+    expect(hooks.anims[0], 'the human is drawn, so her clip is read').not.toBe('x');
     expect(hooks.bars[0], 'the human is alive').toBe('100');
     await page.screenshot({ path: testInfo.outputPath('fog.png') });
 
@@ -185,6 +192,7 @@ test('hides an enemy behind a blocker and shows it again when it is seen', async
     await page.keyboard.up('KeyW');
     expect(hooks.tick - fired, 'the area is still armed (it lives 90 ticks)').toBeLessThan(90 - 2);
     expect(hooks.bars[LUMETH], 'her bar is drawn again').toBe('100');
+    expect(hooks.anims[LUMETH], 'her clip is read again').toBe('Idle');
     expect(hooks.areas, 'her armed area is drawn').toBe(1);
     expect(hooks.projectiles, 'her bolt is drawn, in flight on the row y = 2').toBeGreaterThanOrEqual(1);
   } finally {
