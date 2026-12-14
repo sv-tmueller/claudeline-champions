@@ -7,7 +7,7 @@ import {
   type InputMessage,
   type MatchStartMessage,
 } from '@claudeline/protocol';
-import { createMatch, parseArenaDef, step, type MatchConfig, type PlayerInput, type SimEvent } from '@claudeline/sim';
+import { Button, createMatch, parseArenaDef, step, type MatchConfig, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
@@ -61,10 +61,11 @@ interface ScriptedSnapshot {
 /**
  * The server: the real sim from `createMatch`, champion `walker` walking toward the middle once the round runs, a
  * snapshot every third tick with the batches since the last one, and one batch of a scripted `death` at
- * DEATH_TICK, which no champion of this script causes. `scoreB` is written into the state from tick
- * `scoreFrom` on, since no round is won in a short script.
+ * DEATH_TICK, which no champion of this script causes. The score A 2, B 1 is written into the state from
+ * tick `scoreFrom` on, since no round is won in a short script. `buttons` is what the walker holds, aimed
+ * at the other side.
  */
-function serverStream(walker: number, ticks: number, scoreFrom = Infinity): ScriptedSnapshot[] {
+function serverStream(walker: number, ticks: number, scoreFrom = Infinity, buttons = 0): ScriptedSnapshot[] {
   const state = createMatch(CONFIG, arena, 7, KITS);
   // Toward the middle of the arena: right for team A, left for team B.
   const toward = CONFIG.players[walker]?.team === 'A' ? 1 : -1;
@@ -72,7 +73,7 @@ function serverStream(walker: number, ticks: number, scoreFrom = Infinity): Scri
   const out: ScriptedSnapshot[] = [];
   let pending: EventBatch[] = [];
   for (let i = 0; i < ticks; i++) {
-    inputs[walker] = { moveX: toward, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
+    inputs[walker] = { moveX: toward, moveY: 0, aimX: toward * 1200, aimY: 200, buttons };
     step(state, inputs);
     const events: SimEvent[] = [...state.events];
     if (state.tick === DEATH_TICK) events.push({ type: 'death', targetId: 3, sourceId: 0 });
@@ -202,6 +203,18 @@ describe('the online start', () => {
     expect(sent.length).toBeGreaterThanOrEqual(58);
     expect(sent.map((message) => message.tick)).toEqual(sent.map((_, index) => index));
     expect(sent.at(-1)?.input.moveX).toBe(1);
+  });
+
+  it('draws the projectiles of the snapshots through the views, and none once they are gone', async () => {
+    // Champion 1 holds M1 (Quillon's bolt, 38 ticks of life) from the start of the round: projectiles exist
+    // in some snapshots.
+    const run = await begin(1);
+    const stream = serverStream(1, 420, Infinity, Button.M1);
+    expect(stream.some((entry) => entry.text.includes('"projectiles":[{'))).toBe(true);
+    run.play(stream, 7200);
+    const counts = run.fake.canvas.log.filter((entry) => entry.startsWith('data-projectiles=')).map((entry) => entry.slice(17));
+    expect(counts).toContain('1');
+    expect(counts[0]).toBe('0');
   });
 
   it('writes the score with the local team first', async () => {

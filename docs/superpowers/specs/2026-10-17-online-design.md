@@ -722,6 +722,14 @@ the headless test of section 12 holds the same check.
     online path that share the scene, HUD and draw code.
   - The menu's Restart and its pause. P4b: online, Escape opens the menu
     over the running match and Leave replaces Restart.
+- **Amendment, package P4b (#434, 2026-12-14).** The start-up is split into `main.ts` (the page),
+  `match-scene.ts` (what both paths share), `local-start.ts` and `online-start.ts` (client.md, Starts), with
+  the page behind an interface so the online start runs in a unit test. Choices where this section left room:
+  the state shown is snapshot B of the pair (the poses before it are A's), which the HUD, the hooks and the
+  result read, and the events of a batch are routed on a copy of that state with the batch's tick and events.
+  The aim preview of V3 and the fog (F7, F8) are not online; the HUD ability box is, from `matchStart.kits`.
+  The online menu has Leave in place of Restart and hides the select button; the result panel has a Leave
+  button in place of its select links. The lobby hands `startOnline` the transport and `matchStart`: P4c.
 - **Heap probe.** The online receive path (`JSON.parse` per message) is outside
   the heap probe in this cut. The draw path that online shares with the local
   scenes stays counted there.

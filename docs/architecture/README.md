@@ -167,7 +167,7 @@ first.
   total decoders (first message, session message, server message), the
   encoders in the spec's key order and the snapshot splice, with the lint
   blocks that keep it to `@claudeline/sim` and relative paths (see
-  [Online](online.md)). The client's net core imports it (#168); `main.ts` does
+  [Online](online.md)). The client's net core imports it (#168), and so does the online start (#434); `main.ts` does
   not yet. The `server` imports it.
 - `server`: the P2 skeleton (#167): `Room` with the lobby and ready flow, bot
   fill, a 60 Hz accumulator loop on an injected clock, the input queue, the
