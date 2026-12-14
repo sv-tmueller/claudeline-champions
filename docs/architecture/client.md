@@ -1403,8 +1403,13 @@ heap code). The names under the HUD boxes and the hover tooltip read the same ta
 no digit (above) and every number is in a row. `kit-panel.test.ts` compares the rows of each line of the
 nine champions with `abilityStats` for the same kit and the glyph of each with `abilityGlyph`, and the e2e
 specs (`expectKitRows` in `support.ts`) do the same for the rows of the panel in the page. `select.spec.ts`
-also checks one glyph on each of the nine lines of every champion at 1280 x 720 and 1920 x 1080, equal to the
-walk over the kit file, inside the panel, in the line's text colour and taking no pointer. The CSS of the
+also checks, at 1280 x 720 and 1920 x 1080 and for every champion, that the panel box is inside the viewport
+and that each of the nine lines has one glyph, equal to the walk over the kit file, inside the panel, in the
+line's text colour and taking no pointer; every solid piece (`data-fill="solid"`) is filled in that colour
+and every other piece is an outline (fill `none`), and some glyph of the roster has a solid piece.
+`menu.spec.ts` checks the Escape menu's panel on a Quillon match at 1280 x 720 the same way for the walk, the
+size, the position and the pointer, and that the panel holds exactly nine `svg` elements, one glyph a line,
+and nothing else drawn as an svg. The CSS of the
 glyph is in `select.css` and `menu.css` (`stroke: currentColor`, a size in the panel's own unit, a negative
 vertical margin so the glyph does not make the key and name line taller): the `#hud` rules do not reach it.
 
