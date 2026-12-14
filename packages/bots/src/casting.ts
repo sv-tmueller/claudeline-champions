@@ -654,13 +654,19 @@ export function computeCues(
     !cache.holdF ||
     target.health <= cache.lowHealth ||
     !kiteStepInto(cues.corner, cues.kite, grid, target, me, dist);
-  cues.reserve =
-    cache.hasBase[F_INDEX] === 1 &&
-    (me.cooldowns[F_INDEX] as number) <= 1 &&
-    me.energy >= EX_RESERVE_ENERGY &&
-    (cache.baseMin[F_INDEX] as number) <= d &&
-    d <= (cache.baseMax[F_INDEX] as number) - RANGE_MARGIN &&
-    cues.fOk;
+  // The reserve is a conjunction, and each of its tests is read on every think and the results are
+  // combined after the reads. A load behind the tests before it (`&&`) that only some thinks reach is
+  // compiled without type feedback, and the first think that reaches it deoptimizes `computeCues`
+  // (#345, as #302 did for the stand clearance below): bytecode offset 267, the start of this
+  // statement, in the traces of C3 (tick 3119) and C4 (4889), 168 or 204 B a think from baseline code
+  // for 90 to 420 ticks. The reads are pure and F_INDEX is in range, so the value is the same.
+  const hasBase = cache.hasBase[F_INDEX] === 1;
+  const fReady = (me.cooldowns[F_INDEX] as number) <= 1;
+  const funded = me.energy >= EX_RESERVE_ENERGY;
+  const beyondMin = (cache.baseMin[F_INDEX] as number) <= d;
+  const withinMax = d <= (cache.baseMax[F_INDEX] as number) - RANGE_MARGIN;
+  const fOk = cues.fOk;
+  cues.reserve = hasBase && fReady && funded && beyondMin && withinMax && fOk;
   // The three reads run on every think, and the store is one. A statement that only some thinks
   // reach is compiled without type feedback, and the first think that reaches it deoptimizes the
   // function: this load and compare sat behind `cues.reserve` and a full bar, and a deopt there left
