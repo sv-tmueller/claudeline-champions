@@ -83,15 +83,13 @@ describe('kitPanelLines', () => {
     }
   });
 
-  it('gives a champion whose kit file is missing its lines with no glyph, as with no rows', () => {
-    const lines = kitPanelLines('hargrim', KITS.filter((kit) => kit.id !== 'hargrim'));
-    for (const line of lines) expect(line.glyph).toBeUndefined();
-  });
-
-  it('gives a champion whose kit file is missing its lines with no rows', () => {
+  it('gives a champion whose kit file is missing its lines with no rows and no glyph', () => {
     const lines = kitPanelLines('hargrim', KITS.filter((kit) => kit.id !== 'hargrim'));
     expect(lines).toHaveLength(9);
-    for (const line of lines) expect(line.rows).toEqual([]);
+    for (const line of lines) {
+      expect(line.rows).toEqual([]);
+      expect(line.glyph).toBeUndefined();
+    }
   });
 
   it('gives every champion seven base lines and two EX lines', () => {

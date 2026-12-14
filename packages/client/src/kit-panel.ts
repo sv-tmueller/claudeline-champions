@@ -37,7 +37,7 @@ export interface KitPanelLine {
  * The lines of a champion's kit panel, in the order of the HUD boxes, each EX variant right under its
  * base ability. The text is `ability-text.ts`, the rows are `abilityStats` and the glyph is `abilityGlyph`
  * over the champion's kit file in `kits`, so the panel holds no number and no picture of its own. An id the table does not know has no lines;
- * a champion with no kit file in `kits` has its lines with no rows.
+ * a champion with no kit file in `kits` has its lines with no rows and no glyph.
  */
 export function kitPanelLines(championId: string, kits: readonly KitDef[]): KitPanelLine[] {
   const entry = abilityText(championId);

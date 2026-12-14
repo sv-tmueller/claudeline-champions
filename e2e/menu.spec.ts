@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKitPanel, watchProblems } from './support';
+import type { KitDef } from '@claudeline/sim';
+import { abilityGlyph } from '../packages/client/src/ability-glyphs';
+import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKit, readKitPanel, watchProblems } from './support';
 
 // The Escape menu: the pause, restart, the champion, arena, team and difficulty select (the
 // team row, the 3v3 relaunch and a Restart that keeps it, the hard-tier relaunch likewise),
@@ -280,6 +282,49 @@ test('shows the kit of the local champion in the menu, and Escape goes back to t
     expectKitRows(read, 'quillon');
     expect(read.lines.filter((line) => line.ex === 'false')).toHaveLength(7);
     expect(read.lines.filter((line) => line.ex === 'true')).toHaveLength(2);
+
+    // One glyph on each of the nine lines, the one of its slot (an EX line has its base ability's), drawn at a
+    // size and inside the panel; and no other svg in the panel.
+    const kit = readKit('quillon');
+    const glyphs = await page.evaluate((selector) => {
+      const root = document.querySelector(selector);
+      const rect = root?.getBoundingClientRect();
+      return {
+        svgs: root?.querySelectorAll('svg').length ?? 0,
+        lines: [...(root?.querySelectorAll('[data-part="kit-panel"] [data-part="ability"]') ?? [])].map((line) => {
+          const found = [...line.querySelectorAll('svg[data-glyph]')];
+          const box = found[0]?.getBoundingClientRect();
+          return {
+            slot: line.getAttribute('data-kit-slot'),
+            count: found.length,
+            name: found[0]?.getAttribute('data-glyph') ?? null,
+            badges: [...(found[0]?.querySelectorAll('[data-badge]') ?? [])].map((badge) => badge.getAttribute('data-badge')),
+            direct: found[0]?.parentElement === line,
+            size: Math.min(box?.width ?? 0, box?.height ?? 0),
+            inside:
+              box !== undefined &&
+              rect !== undefined &&
+              box.left >= rect.left &&
+              box.top >= rect.top &&
+              box.right <= rect.right &&
+              box.bottom <= rect.bottom,
+            pointerEvents: found[0] ? getComputedStyle(found[0]).pointerEvents : null,
+          };
+        }),
+      };
+    }, menuPanel);
+    expect(glyphs.lines, 'the menu panel has its nine lines').toHaveLength(9);
+    expect(glyphs.svgs, 'the menu panel has one svg for each line').toBe(9);
+    for (const line of glyphs.lines) {
+      const glyph = abilityGlyph(kit.slots[line.slot as keyof KitDef['slots']]);
+      expect(line.count, `${line.slot} has one glyph`).toBe(1);
+      expect(line.direct, `${line.slot} glyph is a child of the line`).toBe(true);
+      expect(line.name, `${line.slot} glyph`).toBe(glyph.primary);
+      expect(line.badges, `${line.slot} badges`).toEqual(glyph.badges);
+      expect(line.size, `${line.slot} glyph size`).toBeGreaterThan(8);
+      expect(line.inside, `${line.slot} glyph is inside the panel`).toBe(true);
+      expect(line.pointerEvents, `${line.slot} glyph takes no pointer`).toBe('none');
+    }
     const box = await panel(page).boundingBox();
     expect(box?.y ?? -1, 'the menu panel top').toBeGreaterThanOrEqual(0);
     expect((box?.y ?? -1) + (box?.height ?? 0), 'the menu panel bottom').toBeLessThanOrEqual(720);

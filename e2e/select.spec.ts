@@ -283,17 +283,31 @@ test('draws one glyph on each line of the kit panel, the HUD box glyph of its sl
     await page.goto(BARE);
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
 
+    let solidCount = 0;
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 1920, height: 1080 },
     ]) {
       await page.setViewportSize(viewport);
+      // The whole select panel lies inside the viewport, so the glyphs cannot have pushed it out of it. It is
+      // read before each pick as well as after: a panel pushed out of the viewport cannot be clicked.
+      const expectPanelInViewport = async (label: string): Promise<void> => {
+        const box = await page.evaluate((selector) => {
+          const rect = document.querySelector(selector)?.getBoundingClientRect();
+          return rect ? { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right } : null;
+        }, PANEL);
+        expect(box?.top ?? -1, `${label} panel top`).toBeGreaterThanOrEqual(0);
+        expect(box?.left ?? -1, `${label} panel left`).toBeGreaterThanOrEqual(0);
+        expect(box?.bottom ?? Infinity, `${label} panel bottom`).toBeLessThanOrEqual(viewport.height);
+        expect(box?.right ?? Infinity, `${label} panel right`).toBeLessThanOrEqual(viewport.width);
+      };
       for (const id of ROSTER) {
+        await expectPanelInViewport(`before the pick of ${id} at ${viewport.width}`);
         await page.click(`${PANEL} [data-champion="${id}"]`);
         const kit = readKitFile(id);
         const lines = await page.evaluate((selector) => {
           const panel = document.querySelector(selector)?.getBoundingClientRect();
-          return [...document.querySelectorAll(`${selector} [data-part="kit-panel"] [data-part="ability"]`)].map((line) => {
+          const lines = [...document.querySelectorAll(`${selector} [data-part="kit-panel"] [data-part="ability"]`)].map((line) => {
             const glyphs = [...line.querySelectorAll('svg[data-glyph]')];
             const box = glyphs[0]?.getBoundingClientRect();
             const style = glyphs[0] ? getComputedStyle(glyphs[0]) : undefined;
@@ -306,14 +320,27 @@ test('draws one glyph on each line of the kit panel, the HUD box glyph of its sl
               direct: glyphs[0]?.parentElement === line,
               width: box?.width ?? 0,
               height: box?.height ?? 0,
-              inside: box !== undefined && panel !== undefined && box.right <= panel.right && box.bottom <= panel.bottom,
+              inside:
+                box !== undefined &&
+                panel !== undefined &&
+                box.left >= panel.left &&
+                box.top >= panel.top &&
+                box.right <= panel.right &&
+                box.bottom <= panel.bottom,
               stroke: style?.stroke ?? null,
               text,
               pointerEvents: style?.pointerEvents ?? null,
+              // The fill of each drawn element: filled in the line's text colour with `data-fill="solid"`, an outline otherwise.
+              solid: [...(glyphs[0]?.querySelectorAll('[data-fill="solid"]') ?? [])].map((element) => getComputedStyle(element).fill),
+              outline: [...(glyphs[0]?.querySelectorAll('[data-primary] *, [data-badge] *') ?? [])]
+                .filter((element) => element.getAttribute('data-fill') !== 'solid')
+                .map((element) => getComputedStyle(element).fill),
             };
           });
+          return lines;
         }, PANEL);
         const label = `${id} at ${viewport.width}`;
+        await expectPanelInViewport(label);
         expect(lines, `${label} has its nine lines`).toHaveLength(9);
         for (const line of lines) {
           const glyph = abilityGlyph(kit.slots[line.slot as keyof KitDef['slots']]);
@@ -327,9 +354,14 @@ test('draws one glyph on each line of the kit panel, the HUD box glyph of its sl
           // Drawn in the line's own text colour: the glyph adds no colour of its own.
           expect(line.stroke, `${label} ${line.slot} glyph colour`).toBe(line.text);
           expect(line.pointerEvents, `${label} ${line.slot} glyph takes no pointer`).toBe('none');
+          // A solid piece is filled in the text colour; every other piece is an outline.
+          solidCount += line.solid.length;
+          for (const fill of line.solid) expect(fill, `${label} ${line.slot} solid piece fill`).toBe(line.text);
+          for (const fill of line.outline) expect(fill, `${label} ${line.slot} outline piece fill`).toBe('none');
         }
       }
     }
+    expect(solidCount, 'some glyph of the roster has a solid piece').toBeGreaterThan(0);
   } finally {
     expect(problems).toEqual([]);
   }
