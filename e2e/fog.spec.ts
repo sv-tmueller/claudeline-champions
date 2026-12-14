@@ -397,9 +397,10 @@ for (const id of ARENAS) {
 }
 
 // The windows of the fog-on live probe: the warm-up, the lead and the measured windows of live-probe.spec.ts, on
-// the same match, so the figures are those of the live scene with the fog on. See that spec for how they were
-// derived; they hold here because the fog changes no tick of the match (it reads the state and the local bots
-// keep full vision until F9).
+// the same address and driving, with the fog on. See that spec for how they were derived. Since F9 (#413) the
+// local bots of this scene think on their team's sight, so it is not the live scene's match: round 3 began at
+// tick 2639 with 5 deaths in the run of F9 (2100 is the warm-up floor, and the windows follow the round). The
+// sight path of the bot driver runs only here, since both older probe specs run with `fog=off`.
 const WARM_UP_TICKS = 2100;
 const WARM_UP_BUDGET_TICKS = 9_100;
 const EVENT_LEAD_WINDOWS = 11;

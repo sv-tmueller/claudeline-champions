@@ -1218,27 +1218,32 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
 - The fog-on scene (`fog.spec.ts`, fog of war F3 and F4). It is the live scene with the fog on: the same
   address without `fog=off`, the same driving (`live-driver.ts`, which `live-probe.spec.ts` imports
   too: the walk, the two pointer pixels and the driver), the same warm-up to round 3, lead of 11
-  windows and five measured windows, so the match is the same to the tick (the fog reads the state and
-  the local bots keep full vision until F9). Each step computes `teamSight` into one record, refreshes the
-  unseen floor on every third tick (F4: 2400 cells, `floor-overlay.ts`), updates the ghost markers
-  and asks `delivered` for each routed event, and each frame writes the views' visibility, the bars', the
-  debug circles' and the markers' only when it changes and draws the live markers. The counted code is the live
-  scene's `COMBAT_CODE` plus `fog.ts`, `floor-overlay.ts` and `ghost-markers.ts`. The median of
+  windows and five measured windows. Since F9 (#413) its bots think on their team's sight, so it is no
+  longer the live scene's match (round 3 began at tick 2639 with 5 deaths, the windows ended at tick 3119),
+  and it is the only scene where the bot driver's sight path runs. Each step computes `teamSight` into one
+  record for the human's team and one for the other team (`updateBotSights`), refreshes the unseen floor on
+  every third tick (F4: 2400 cells, `floor-overlay.ts`), updates the ghost markers, each routed
+  event asks `delivered`, and each frame writes the views' visibility, the bars' and the debug circles' and the
+  markers' only when it changes and draws the live markers. The counted code is the live scene's `COMBAT_CODE`
+  plus `fog.ts`, `floor-overlay.ts` and `ghost-markers.ts`. The median of
   the five windows is held to `FOG_ALLOCATION_LIMIT_BYTES`, 780 B, and the bots' median to
   `LIVE_BOTS_LIMIT_BYTES`; it asserts nothing about an enemy's hook (the fog decides what those read),
   only that the match went on as the live scene's does (the round, the deaths, the human's walk and facing
   following the pointer, M1 cast) and that `data-fog` is `on` and `data-floor` is `on`. The four local attempts of F3
   read counted bytes per window of 480 336 432 504 552, 712 504 584 536 360, 552 480 488 432 480 and 528 504 528 504
   600 (medians 480, 536, 480 and 528 B), and the live scene with the fog off in the same run 624 456 560
-  384 624 (median 560 B). With the refresh and the markers counted (F4, a local attempt on the same match) the
+  384 624 (median 560 B): `fog.ts` and the sight read 0 B and the figures are `frameMany` and the
+  view acquire. With the refresh and the markers counted (F4, a local attempt on the pre-F9 match) the
   windows read 384 540 624 456 576 B, median 540 B: `floor-overlay.ts` and the sight read 0 B, and the figures are
   `frameMany` (288 to 456 B), the view acquire (48 to 240 B) and, once, a `ghost-markers.ts:show` of 132 B in window 1, a
   ring that began and ended between two reads. A two-element array per `Fog.update` call failed it 3 of 3 (medians 1216 to
   1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
-  champion view hidden (13 of 117, and the five reads after the measured windows show all four drawn: the reads
-  are after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout can fire before the
-  run ends (a live attempt is about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures
-  above were read on a scratch copy with the timeout raised.
+  champion view hidden (13 of 117, none in the measured windows, where all four champions are in
+  sight). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
+  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
+  a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
+  `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B
+  against 18 000), with 4 of 104 reads finding a champion view hidden and none in the windows.
 - The fog-on hide and show scene (`fog.spec.ts`, fog of war F4). The live scene's windows end with every champion
   drawn, so they do not gate a view, a bar, a clip hook or a ghost marker that changes. This scene does: the
   sandbox (`/?scene=sandbox&zoom=1`, the fog on, at the probe viewport) with the human walking south for a window

@@ -13,7 +13,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import orbTable from '../../../data/orbs.json';
 import { arenaById } from './arenas';
 import { bindSoundUnlock, routeSounds } from './audio';
-import { createBotDriver } from './bot-driver';
+import { createBotDriver, createBotSights, updateBotSights } from './bot-driver';
 import {
   CAMERA_VERTICAL_FOV_DEG,
   createCameraRig,
@@ -252,6 +252,9 @@ const clock = createFixedStepClock(devLaunch?.timeScale ?? 1);
 // The fog of war (fog.ts): the local team's sight, written once a tick in stepSim, and what the views, the
 // bars, the rings and the sounds read of it. A production page always has it; a dev page may say `fog=off`.
 const fog = new Fog(human.team, devLaunch?.fog ?? true);
+// What each team's bots see (F9): the human team's record is the fog's own and the other team's is one more,
+// written after every step. With `fog=off` there is none, so the bots keep full vision, as the probe specs play.
+const botSights = fog.enabled ? createBotSights(human.team, fog.sight) : undefined;
 
 // The pose before the latest tick, the one being drawn, and the inputs array
 // the sim reads. Champion 0 is the human, the bots write their own entries
@@ -404,7 +407,8 @@ function stepSim(steps: number): void {
     capturePoses(state.champions, previousPoses);
     projectileViews.capture(state.projectiles);
     areaViews.capture(state.areas);
-    bots.think(state, inputs);
+    // The bots read the sights written after the last step, which are the sights of this state.
+    bots.think(state, inputs, botSights);
     step(state, inputs);
     // Every step: what the local team sees of the state after it (a dead local champion adds none, her living
     // allies do), then the events, which are routed by it: an unseen enemy makes no ring, flash or sound.
@@ -412,6 +416,8 @@ function stepSim(steps: number): void {
     // The unseen floor, from the same sight (a refresh every third tick), and the ghost marker of an enemy that left it.
     floorOverlay.update(state, fog);
     ghosts.update(state, fog.championMarks());
+    // And what the other team sees, for its bots at the next think.
+    if (botSights) updateBotSights(state, botSights, localChampion.team);
     // Every step: the sim clears its events at the start of the next one.
     routeEvents(state, feedback, fog);
     routeSounds(state, platform.sound, HUMAN_ID, fog);

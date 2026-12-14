@@ -1,8 +1,18 @@
 import { createBot } from '@claudeline/bots';
-import { parseArenaDef, step, type PlayerInput } from '@claudeline/sim';
+import {
+  cloneState,
+  createTeamSight,
+  parseArenaDef,
+  step,
+  teamSight,
+  type GameState,
+  type PlayerInput,
+  type TeamId,
+  type TeamSight,
+} from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
-import { createBotDriver } from './bot-driver';
+import { createBotDriver, createBotSights, updateBotSights, type BotSights } from './bot-driver';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
 import { TEST_KITS } from './test-kits';
 
@@ -120,5 +130,159 @@ describe('bot driver', () => {
       step(b.state, b.inputs);
     }
     expect(differed).toBe(true);
+  });
+
+  describe('with the sight of the team (fog of war F9)', () => {
+    /** A record of `team` in the fog that marks its own things, and every thing of the other team as `others`. */
+    function record(state: GameState, team: TeamId, others: 0 | 1): TeamSight {
+      const marks = (list: readonly { team: TeamId }[]): Uint8Array => Uint8Array.from(list, (e) => (e.team === team ? 1 : others));
+      return { fog: true, champions: marks(state.champions), projectiles: marks(state.projectiles), areas: marks(state.areas) };
+    }
+
+    /** Both teams in the fog, each seeing the other as `others`. */
+    function sightsOf(state: GameState, others: 0 | 1): BotSights {
+      return { A: record(state, 'A', others), B: record(state, 'B', others) };
+    }
+
+    // Thinks on one state, not stepped: more than the reaction delay of the normal bots (15), so what a bot reads shows.
+    const THINKS = 20;
+
+    function blankInputs(state: GameState): (PlayerInput | undefined)[] {
+      return state.champions.map(() => undefined);
+    }
+
+    /** A 2v2 match thought to its round phase by bots with full vision. */
+    function inRound() {
+      const m = setup();
+      const driver = createBotDriver(m.botIds, 'normal', LOCAL_SEED);
+      while (m.state.match?.phase !== 'round') {
+        driver.think(m.state, m.inputs);
+        step(m.state, m.inputs);
+      }
+      return m;
+    }
+
+    /** Moves every champion of `team`, so that a read of one shows. */
+    function moveTeam(state: GameState, team: TeamId): void {
+      for (const c of state.champions) {
+        if (c.team !== team) continue;
+        c.x = -c.x * 0.5;
+        c.y += 5;
+      }
+    }
+
+    it("gives each bot the record of its champion's team, over 300 ticks", () => {
+      const driven = inRound();
+      const reference = inRound();
+      const driver = createBotDriver(driven.botIds, 'hard', LOCAL_SEED);
+      const swapped = createBotDriver(driven.botIds, 'hard', LOCAL_SEED);
+      const swappedInputs = blankInputs(driven.state);
+      const bots = reference.botIds.map((id) => ({ id, bot: createBot(id, 'hard', LOCAL_SEED * 100 + id) }));
+      // Team A sees all, team B sees nothing of A: a bot that read the other team's record would differ.
+      const sights: BotSights = { A: record(driven.state, 'A', 1), B: record(driven.state, 'B', 0) };
+      let swappedDiffered = false;
+      for (let tick = 0; tick < 300; tick++) {
+        driver.think(driven.state, driven.inputs, sights);
+        for (const { id, bot } of bots) {
+          const team = reference.state.champions[id]?.team;
+          reference.inputs[id] = bot.think(reference.state, team === 'A' ? sights.A : sights.B);
+        }
+        expect(driven.inputs, `tick ${tick}`).toEqual(reference.inputs);
+        swapped.think(driven.state, swappedInputs, { A: sights.B, B: sights.A });
+        swappedDiffered ||= JSON.stringify(swappedInputs) !== JSON.stringify(driven.inputs);
+        step(driven.state, driven.inputs);
+        step(reference.state, reference.inputs);
+      }
+      expect(swappedDiffered, 'control: the records of the two teams are not interchangeable').toBe(true);
+    });
+
+    for (const team of ['A', 'B'] as const) {
+      const other: TeamId = team === 'A' ? 'B' : 'A';
+      it(`ignores an unseen enemy: a bot of team ${team} thinks the same wherever team ${other} stands`, () => {
+        const a = inRound();
+        const b = inRound();
+        moveTeam(b.state, other);
+        const own = a.botIds.filter((id) => a.state.champions[id]?.team === team);
+        expect(own.length, 'the team has a bot').toBeGreaterThan(0);
+
+        // Control: with full vision the same move changes what the bots do, so the check below can fail.
+        const seeingA = createBotDriver(a.botIds, 'normal', LOCAL_SEED);
+        const seeingB = createBotDriver(b.botIds, 'normal', LOCAL_SEED);
+        const seenA = blankInputs(a.state);
+        const seenB = blankInputs(b.state);
+        for (let i = 0; i < THINKS; i++) {
+          seeingA.think(a.state, seenA);
+          seeingB.think(b.state, seenB);
+        }
+        expect(own.some((id) => JSON.stringify(seenA[id]) !== JSON.stringify(seenB[id])), 'control').toBe(true);
+
+        const blindA = createBotDriver(a.botIds, 'normal', LOCAL_SEED);
+        const blindB = createBotDriver(b.botIds, 'normal', LOCAL_SEED);
+        const inputsA = blankInputs(a.state);
+        const inputsB = blankInputs(b.state);
+        for (let i = 0; i < THINKS; i++) {
+          blindA.think(a.state, inputsA, sightsOf(a.state, 0));
+          blindB.think(b.state, inputsB, sightsOf(b.state, 0));
+        }
+        for (const id of own) expect(inputsB[id], `bot ${id}`).toEqual(inputsA[id]);
+      });
+    }
+
+    it('searches the place it last saw an enemy: the memory outlives the sight, and the enemy it left is not read', () => {
+      const matches = [inRound(), inRound(), inRound()];
+      const [a, b, c] = matches as [ReturnType<typeof inRound>, ReturnType<typeof inRound>, ReturnType<typeof inRound>];
+      // c saw the enemies at another place, so that its memory differs from the other two.
+      moveTeam(c.state, 'B');
+      const drivers = matches.map((m) => createBotDriver(m.botIds, 'normal', LOCAL_SEED));
+      const think = (others: 0 | 1): void => {
+        matches.forEach((m, k) => (drivers[k] as ReturnType<typeof createBotDriver>).think(m.state, m.inputs, sightsOf(m.state, others)));
+      };
+      // 10 thinks seeing everything, not stepped: each bot remembers the enemies where they stood.
+      for (let i = 0; i < 10; i++) think(1);
+      // Then the enemy leaves in b and is not seen in any: the bots go to the last seen place all the same.
+      moveTeam(b.state, 'B');
+      for (let i = 0; i < THINKS; i++) think(0);
+      expect(b.inputs[1], 'a bot of team A that remembers the last seen place, whatever the enemy did since').toEqual(a.inputs[1]);
+      expect(c.inputs[1], 'control: a bot that remembers another place does something else').not.toEqual(a.inputs[1]);
+    });
+
+    it('keeps full vision with a record whose fog is off, as with none', () => {
+      const a = setup();
+      const b = setup();
+      const driverA = createBotDriver(a.botIds, 'normal', LOCAL_SEED);
+      const driverB = createBotDriver(b.botIds, 'normal', LOCAL_SEED);
+      const sights: BotSights = { A: createTeamSight(), B: createTeamSight() };
+      for (let tick = 0; tick < 300; tick++) {
+        driverA.think(a.state, a.inputs);
+        driverB.think(b.state, b.inputs, sights);
+        expect(b.inputs, `tick ${tick}`).toEqual(a.inputs);
+        step(a.state, a.inputs);
+        step(b.state, b.inputs);
+      }
+    });
+
+    it('fills the record of the team that is not the human, and keeps the human record as it is', () => {
+      const { state } = setup();
+      const humanSight = createTeamSight();
+      const sights = createBotSights('A', humanSight);
+      expect(sights.A, 'the human record is the one given').toBe(humanSight);
+      expect(sights.B).not.toBe(humanSight);
+      // Step to the round, where the fog applies, and fill after each step like stepSim does.
+      const inputs = blankInputs(state);
+      const driver = createBotDriver([1, 2, 3], 'normal', LOCAL_SEED);
+      for (let tick = 0; tick < 240; tick++) {
+        driver.think(state, inputs);
+        step(state, inputs);
+        updateBotSights(state, sights, 'A');
+      }
+      expect(state.match?.phase).toBe('round');
+      expect(humanSight.fog, 'the human record is the fog the client writes, not this one').toBe(false);
+      const expected = createTeamSight();
+      teamSight(cloneState(state), 'B', expected);
+      expect(sights.B.fog).toBe(true);
+      expect(Array.from(sights.B.champions.subarray(0, 4))).toEqual(Array.from(expected.champions.subarray(0, 4)));
+      // Its own team is always seen.
+      expect(Array.from(sights.B.champions.subarray(2, 4))).toEqual([1, 1]);
+    });
   });
 });
