@@ -301,6 +301,8 @@ test('the ghost marker stays 120 ticks where the enemy was last seen, and ends w
 // The floor, once for each arena: the default match at the start of its round, at the screenshot viewport and the
 // whole-arena view, and the same tick (to a frame) with the fog off beside it.
 const ARENAS = ['arena01', 'arena02', 'arena03'] as const;
+/** The human's spawn on each arena (`spawns.teamA[0]` of data/arenas/*.json), in metres. */
+const HUMAN_SPAWN = { arena01: { x: -12, y: 2 }, arena02: { x: -11, y: 2 }, arena03: { x: -11, y: 2 } } as const;
 /** The least share of the viewport's pixels that the dark floor must take from the picture of the fog off. */
 const DARKER_SHARE_MIN = 0.03;
 /**
@@ -371,8 +373,12 @@ for (const id of ARENAS) {
       const dark = bytes.filter((byte) => byte === 255).length;
       expect(dark, `dark cells of ${id}: the blockers hide a part of the floor`).toBeGreaterThan(FLOOR_COLS * FLOOR_ROWS * 0.03);
       expect(dark, `dark cells of ${id}: and the allies see most of it`).toBeLessThan(FLOOR_COLS * FLOOR_ROWS * 0.7);
-      // The human stands on her spawn (-11, 2) at the start of the round: the cell under her is lit.
-      expect(cellAt(bytes, -10.75, 2.25), 'the floor under the human is lit').toBe(0);
+      // The human stands on her spawn at the start of the round (teamA[0] of data/arenas: (-12, 2) on arena01, (-11, 2)
+      // on the other two): the hooks say where she is, and the cell that holds that point is lit.
+      const spawn = HUMAN_SPAWN[id];
+      expect(Number(hooks.p0x) / 100, `the human's x on ${id}`).toBeCloseTo(spawn.x, 2);
+      expect(hooks.p0y / 100, `the human's y on ${id}`).toBeCloseTo(spawn.y, 2);
+      expect(cellAt(bytes, spawn.x, spawn.y), 'the floor under the human is lit').toBe(0);
 
       // The same tick with the fog off: no floor, and the dark cells are darker pixels of the picture.
       const reference = await roundPicture(other, second.failed, `${address}${FOG_OFF}`);

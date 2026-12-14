@@ -566,7 +566,10 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   calls `floorOverlay.update(state, fog)` after `fog.update`, which refreshes on the first tick of the fog and
   then on the ticks divisible by 3 (20 Hz): 2400 cells, each tested against the living allies and stopping at the
   first that sees it, with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), written in
-  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of 2400 B. The
+  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of 2400 B. "Allocation-free"
+  covers the client's write and not three's upload: each 20 Hz upload calls `getTextureCacheKey` in three's `initTexture`
+  (three 0.186.1), which builds a 14-item array and a joined string, and three is not in the heap probe's `COMBAT_CODE`,
+  so the probe never counts it. The
   plane is hidden outside the fog (`fog.sight.fog` false: free play, the warmup, the round end, `fog=off`) and
   nothing is computed then. The texture only paints: the exact test decides what is drawn, so the edge can
   disagree with it by up to a cell, and a champion can be hidden a hair inside a lit area. Three ticks at

@@ -30,8 +30,10 @@ export const FLOOR_Y = 0.02;
  * outside the fog (`fog.sight.fog` false: free play, the warmup, the round end, `fog=off`) the plane is hidden
  * and nothing is computed; in the fog it refreshes on the first tick and then every third. A refresh tests the
  * centre of each of the 2400 cells against the living allies, stopping at the first that has a clear segment,
- * with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), and writes the byte in place; it
- * allocates nothing, and flags the texture for one upload of 2400 B.
+ * with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), and writes the byte in place; the
+ * client's write allocates nothing, and flags the texture for one upload of 2400 B. That upload is three's, at
+ * 20 Hz, and is not covered by "allocates nothing": `getTextureCacheKey` in three's `initTexture` builds an
+ * array and a string each time, and three is not in the heap probe's `COMBAT_CODE`, so the probe never counts it.
  */
 export class FloorOverlay {
   readonly mesh: Mesh;

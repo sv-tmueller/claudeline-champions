@@ -1,5 +1,5 @@
 import { createTeamSight, type GameState, type TeamSight } from '@claudeline/sim';
-import { RedFormat, LinearFilter, UnsignedByteType, type Mesh, type MeshBasicMaterial, type PlaneGeometry } from 'three';
+import { RedFormat, LinearFilter, ShaderLib, UnsignedByteType, type Mesh, type MeshBasicMaterial, type PlaneGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   FLOOR_DARK,
@@ -121,6 +121,9 @@ describe('FloorOverlay plane', () => {
   it('reads the byte as the alpha of a black plane: the shader samples the red channel of the map', () => {
     const mesh = createFloorOverlay(arena).mesh as Mesh<PlaneGeometry, MeshBasicMaterial>;
     expect(mesh.material.color.getHex()).toBe(0);
+    // The patch replaces a chunk of three's own basic shader, so the shader still has to hold that chunk: a three
+    // that dropped it would turn the patch into a silent no-op.
+    expect(ShaderLib.basic.fragmentShader).toContain('#include <map_fragment>');
     const shader = { fragmentShader: 'before\n#include <map_fragment>\nafter' };
     mesh.material.onBeforeCompile(shader as never, undefined as never);
     expect(shader.fragmentShader).not.toContain('#include <map_fragment>');

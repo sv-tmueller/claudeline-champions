@@ -154,7 +154,7 @@ const feedback = new CombatFeedback(state.champions, human.team, impactRings, ki
   startRoundZoom();
 });
 // The unseen floor and the ghost markers of the fog (floor-overlay.ts, ghost-markers.ts): both hidden until the fog
-// shows what they draw, and neither is ever built by a match without it.
+// shows what they draw. Both are built in every match, `fog=off` included, and neither is ever shown by a match without it.
 const floorOverlay = createFloorOverlay(arena);
 const ghosts = createGhostMarkers(state.champions, human.team);
 scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, orbView.group);
