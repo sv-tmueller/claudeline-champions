@@ -1118,13 +1118,15 @@ the follow update on a zoomed camera.
   and the timeouts sized from runner times went red although each case passed alone:
   `hud.spec.ts` 60 s to 180 s (5 s locally alone; 49 to 57 s at that load when it finished, 6 of 10
   runs passed 60 s), `lingering.spec.ts` 45 s to 120 s (10 to 15 s alone; 26 to 45 s when it
-  finished, 4 of 10 runs passed 45 s) and `live-probe.spec.ts` 360 s to 900 s (45 to 57 s alone; 6.1 min
-  in two runs at that load, and two runs of the full suite timed out at 360 s there). `fog.spec.ts`'s
-  probe plays the same frames and has the same 900 s (5.2 and 5.3 min). The rule is the one above for unit
+  finished, 4 of 10 runs passed 45 s) and `live-probe.spec.ts` 360 s to 1200 s (45 to 57 s alone; 4.4 to 9.0 min
+  at that load, and two runs of the full suite timed out at 360 s there). `fog.spec.ts`'s
+  probe plays the same frames and has the same 1200 s (5.2 and 5.3 min). The rule is the one above for unit
   tests: more than twice the slowest run that finished (a cut run has no reading, so the hud timeout is
   three times the old one), and a run past half of the timeout applies it again. It does not make the
-  whole suite load-proof: with the three raised, a full suite at that load passed 74 of 74 twice, and
-  `combat.spec.ts` (2.8 and 2.9 min of its 240 s) is the next to go.
+  whole suite load-proof (a non-goal of #426): at that load three `npm run check` runs passed the five
+  cases every time, but one failed on `scene.spec.ts` (its 30 s default) and one on `combat.spec.ts`
+  (4.1 min against its 240 s), and the loops also saw `fuse.spec.ts`, `preview.spec.ts`, `walk.spec.ts`,
+  `self-cast.spec.ts` and `camera.spec.ts:103` time out.
 - Global retries are 0 in `playwright.config.ts`. A flaky spec is a bug.
 - No spec has retries. `combat.spec.ts` had two, because 1 runner attempt in 6
   on 791b232 (job 111860976393) failed the probe with a first-window spike of
@@ -1275,7 +1277,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
   champion view hidden (13 of 117, none in the measured windows, which all end with the four champions in
   sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout fired before the run ended (a live attempt is
-  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout is 900 s since #426, as the
+  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout is 1200 s since #426, as the
   live scene's (see Timeouts under host load above); the figures above were read on
   a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
   `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B

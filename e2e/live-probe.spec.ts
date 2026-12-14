@@ -149,10 +149,11 @@ const RUN_ON_BUDGET_TICKS = 1200;
 // wall time is the CPU the 3800 frames take, which no clock can move. On a six-core Linux host alone
 // (load average 15 to 40) 3 runs read 57.2, 57.5 and 45.2 s; beside two other `npm run e2e` loops (load
 // average 45 to 67) 2 runs read 6.1 and 6.1 min, 2 of 2 runs timed out at 360 s in the first full-suite
-// loop (6.0 and 6.1 min), and a full suite with the new timeout read 5.3 and 5.2 min for this case. The
-// timeout is 900 s: more than twice the slowest run (6.1 min is 366 s; twice it is 732 s). A run past
-// half of it applies the rule of testing.md again.
-const TEST_TIMEOUT_MS = 900_000;
+// loop (6.0 and 6.1 min), and three full suites with a long timeout read 5.3, 5.2, 9.0, 5.7 and 4.4 min
+// for this case (the 9.0 min at a load average of 62 to 66). The timeout is 1200 s: more than twice the
+// slowest run (9.0 min is 540 s; twice it is 1080 s). A run past half of it applies the rule of
+// testing.md again.
+const TEST_TIMEOUT_MS = 1_200_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {
