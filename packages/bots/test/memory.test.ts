@@ -590,7 +590,7 @@ describe('a bot that has dropped a place it saw empty', () => {
   // The bot at (0.25, 0.25) has seen champion 2 at (6.25, 0.25), in the open, and champion 3 at (0.25, -8.25),
   // behind the wall to the south; then it lost both. Champion 2's place is the nearer (6 m, against 8.5 m).
   function twoPlaces(): { state: GameState; bot: Bot } {
-    const state = duel({ ...OPEN, obstacles: [wall(0.25, -2, 4, 0.5)] });
+    const state = duel({ ...OPEN, obstacles: [wall(0.75, -2, 4, 0.5)] });
     ch(state, 1).alive = false;
     put(state, 0, 0.25, 0.25);
     put(state, 2, 6.25, 0.25);
@@ -610,13 +610,14 @@ describe('a bot that has dropped a place it saw empty', () => {
     const { state, bot } = twoPlaces();
     const me = ch(state, 0);
     const inputs = walk(bot, state, recordOf(state, []), 30, 0.1);
-    // Not east to (6.25, 0.25), which it sees from where it stands: south, round the wall, to the place it
-    // does not see.
+    // Not east to (6.25, 0.25), which it sees from where it stands: round the wall's west end, which is
+    // nearer, to the place it does not see.
     for (const [i, input] of inputs.entries()) {
-      expect(input.moveY, `think ${i}`).toBe(-1);
+      expect(input.moveX, `think ${i}`).toBeLessThanOrEqual(0);
       expect(input.buttons, `think ${i}`).toBe(0);
     }
-    expect(me.y).toBeLessThan(0.25 - 2);
+    expect(me.x).toBeLessThan(0.25 - 0.5);
+    expect(me.y).toBeLessThan(0.25 - 0.5);
     expect(bot.inspect()).toEqual({ intent: 'idle', targetId: -1 });
   });
 

@@ -2,6 +2,8 @@ import { CHAMPION_RADIUS, TICK_RATE } from '@claudeline/sim';
 import type { ChampionState, GameState, TeamSight } from '@claudeline/sim';
 import { segmentClear } from './geometry';
 import type { NavGrid, Vec2 } from './grid';
+import { lineOfSight } from './sight';
+import type { SightScratch } from './sight';
 import { seesChampion } from './view';
 
 // The memory of a bot under fog of war (F5b, bots.md, Fog of war: the memory and the search). For each
@@ -128,6 +130,21 @@ export function isRemembered(memory: Memory, state: GameState, id: number): bool
 }
 
 /**
+ * Whether a living champion of `team` has a clear line to `place`, the sight of the team's record: the
+ * test of `teamSight` (vision.ts), a centre to centre segment through the obstacles that block
+ * projectiles, with no range limit, from any living champion of the team. A champion standing on the
+ * place sees it. The champions are read for their team, their life and their position, which are the
+ * bot's own side's and never hidden.
+ */
+function seenByTeam(state: GameState, team: ChampionState['team'], place: Vec2, sight: SightScratch): boolean {
+  for (let i = 0; i < state.champions.length; i++) {
+    const ally = state.champions[i] as ChampionState;
+    if (ally.team === team && ally.alive && lineOfSight(state, ally, place, sight)) return true;
+  }
+  return false;
+}
+
+/**
  * The place a bot with no enemy in sight walks to, written into `out`: of the remembered enemies of
  * the other team, the one whose place is nearest to the bot (a tie goes to the lower id), where the
  * place is the last seen position moved along the last seen velocity for the ticks since, at most
@@ -136,6 +153,16 @@ export function isRemembered(memory: Memory, state: GameState, id: number): bool
  * the sim's collision and it can run into an obstacle, the place is the last seen position, which the
  * sim has resolved clear of obstacles. False, with `out` untouched, when no enemy is remembered.
  * `grid` is the bot's own navigation grid of the arena.
+ *
+ * A place that the team sees empty is dropped from the memory (#439, search v2) and is not a
+ * candidate: the bot sees no enemy on this think (it is a search), and from where a living champion
+ * of its team has a clear line to the place, an enemy standing there would be marked. A bot that
+ * stands on the place sees it, so that is the case of arriving. The place tested is the one the bot
+ * would walk to, as above. Every remembered place is tested, not the nearest alone, so the next
+ * place is the nearest of those not seen empty. `sight` is the bot's own scratch of the line-of-sight
+ * test. The entry is written on every candidate, with its own value when it is kept, so that the
+ * store has type feedback from the first think and the first drop is not the first run of it (see
+ * `dodgeInto`, #346).
  */
 export function searchPointInto(
   out: Vec2,
@@ -143,6 +170,7 @@ export function searchPointInto(
   state: GameState,
   me: ChampionState,
   grid: NavGrid,
+  sight: SightScratch,
 ): boolean {
   const halfWidth = state.arena.size.width / 2 - CHAMPION_RADIUS;
   const halfHeight = state.arena.size.height / 2 - CHAMPION_RADIUS;
@@ -166,7 +194,12 @@ export function searchPointInto(
     if (!segmentClear(grid, probe, probe)) {
       x = memory.x[c.id] as number;
       y = memory.y[c.id] as number;
+      probe.x = x;
+      probe.y = y;
     }
+    const empty = seenByTeam(state, me.team, probe, sight);
+    memory.seenTick[c.id] = empty ? -1 : (memory.seenTick[c.id] as number);
+    if (empty) continue;
     const dx = x - me.x;
     const dy = y - me.y;
     const distance = dx * dx + dy * dy;

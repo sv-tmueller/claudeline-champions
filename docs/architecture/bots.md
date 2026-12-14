@@ -38,8 +38,9 @@ difficulty tiers, not hidden information.
   search, below). A bot with a record whose `fog` is on keeps, for each enemy it has seen, where it
   saw it last, how it was moving and when, for 300 ticks (5 s). With no enemy seen and one
   remembered it walks to the place it was last seen (or to where it would be a few tenths of a second
-  on); the orb contest counts a remembered enemy as near; the dodge reads only projectiles the
-  record marks. When the memory has run out a bot that sees no enemy stands idle, as it does when no
+  on), and drops a place a living champion of its team sees with no enemy at it (#439), going on to
+  the next remembered place; the orb contest counts a remembered enemy as near; the dodge reads only
+  projectiles the record marks, and a searching bot dodges. When the memory has run out a bot that sees no enemy stands idle, as it does when no
   enemy is alive (Decisions, Idle), keeps its aim and still walks to an orb that is up. With no
   record, or with `fog` off, none of it exists and a bot decides what it decided before.
 - `think` returns the bot's own `PlayerInput` record and the bot's next `think`
@@ -125,7 +126,8 @@ contest of the energy orb (see The energy orb). Idle means no enemy is alive:
 the bot stands and keeps its aim. With a sight record (see API, and Fog of war below), an enemy
 that the record does not mark does not count as alive for this: idle means no enemy is seen. A bot
 that is idle for that reason and remembers an enemy searches for it instead of standing (see
-Fog of war: the memory and the search); once the memory has run out it stands.
+Fog of war: the memory and the search); a searching bot drops a place its team sees empty and dodges
+the projectiles the record marks; once the memory has run out it stands.
 
 Target: the bot keeps its current target while it is alive, unless another
 alive enemy is more than 1 m nearer. Otherwise the target is the nearest alive

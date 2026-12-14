@@ -77,6 +77,8 @@ interface Scene {
   intent: Intent;
   presses: boolean;
   moves: boolean;
+  /** The move every think of the scene makes (the state is frozen, so it does not change), when it is pinned. */
+  move?: readonly [number, number];
 }
 
 /** Every scene made, kept alive for the whole file, for the reason of `madeScenes` in allocation.test.ts. */
@@ -108,6 +110,7 @@ function scene(
   moves: boolean,
   arrange: (state: GameState, bot: Bot, record: TeamSight) => void,
   marks: Marks = { seen: [2] },
+  move?: readonly [number, number],
   config: MatchConfig = { ...configMirror(), roundsToWin: 3 },
 ): Scene {
   const state = createMatch(config, arena01, 1, nineKits());
@@ -132,7 +135,7 @@ function scene(
   };
   arrange(state, bot, record);
   write();
-  const made = { name, state, bot, record, intent, presses, moves };
+  const made: Scene = { name, state, bot, record, intent, presses, moves, ...(move !== undefined ? { move } : {}) };
   madeScenes.push(made);
   return made;
 }
@@ -142,6 +145,16 @@ function settle(bot: Bot, state: GameState, record: TeamSight, team: 'A' | 'B'):
   for (let i = 0; i < 20; i++) {
     teamSight(state, team, record);
     record.champions[2] = 1;
+    bot.think(state, record);
+  }
+}
+
+/** `settle`, with champion 3 (alive in the scene) marked as well. */
+function settleBoth(bot: Bot, state: GameState, record: TeamSight): void {
+  for (let i = 0; i < 20; i++) {
+    teamSight(state, 'A', record);
+    record.champions[2] = 1;
+    record.champions[3] = 1;
     bot.think(state, record);
   }
 }
@@ -260,8 +273,10 @@ function buildScenes(): Scene[] {
       },
       { hidden: [2], hiddenProjectiles: [0] },
     ),
-    // The bot saw the enemy, lost it (it is out of sight, 8 m off) and remembers where it was: it
-    // searches, a path follow toward the last seen place, with the memory read for the search point.
+    // The bot saw the enemy, lost it (it is out of sight, 8 m off, behind the pillar at the centre) and
+    // remembers where it was: it searches, a path follow toward the last seen place, with the memory read
+    // for the search point. The place is out of the bot's sight, so the bot does not drop it (#439): with
+    // a place in view the scene would be the one below.
     scene(
       'search, enemy remembered',
       1,
@@ -269,12 +284,73 @@ function buildScenes(): Scene[] {
       false,
       true,
       (state, bot, record) => {
-        put(state, 1, -4, -3);
-        put(state, 2, 4, -3);
+        put(state, 1, -4, 0);
+        put(state, 2, 4, 0);
         settle(bot, state, record, 'A');
         put(state, 2, 12, 6);
       },
       { hidden: [2] },
+    ),
+    // Search v2 (#439), the drop. Two places are remembered: champion 2's, 6 m north of the bot, in plain view
+    // with nobody there, and champion 3's, behind the pillar. The first think drops the first, and the bot
+    // goes on to the second: the drop is in the warm-up, and the thinks that are read scan one place and test
+    // that nobody sees it (the line-of-sight test on a place that is hidden).
+    scene(
+      'search, a place seen empty is dropped, the next is searched',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        ch(state, 3).alive = true;
+        put(state, 1, -4, 0);
+        put(state, 2, -4, 6);
+        put(state, 3, 4, 0);
+        settleBoth(bot, state, record);
+        put(state, 2, 12, 6);
+        put(state, 3, 12, -6);
+      },
+      { hidden: [2, 3] },
+      // North east, toward champion 3's place behind the pillar, and not north (0, 1), toward the nearer
+      // place of champion 2, which the bot has dropped.
+      [1, 1],
+    ),
+    // Search v2 (#439), the dodge: the bot searches the place behind the pillar, and three bolts of the
+    // enemy, stacked a metre apart, fly at it from the north, all marked by the record. The dodge reads
+    // them on every think; of the three coins one is a yes for the seed of the scene, so the bot steps
+    // aside, east ((1, 0)), where the search would walk it north east ((1, 1)).
+    scene(
+      'search, dodge bolts marked',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -4, 0);
+        put(state, 2, 4, 0);
+        settle(bot, state, record, 'A');
+        put(state, 2, 12, 6);
+        for (const y of [6, 7, 8]) spawnBolt(state, { from: [-4, y], dir: [0, -1] });
+      },
+      { hidden: [2] },
+      [1, 0],
+    ),
+    // The same bolts, that the record does not mark: they are not read, and the bot walks on as it searches.
+    scene(
+      'search, bolts not marked',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -4, 0);
+        put(state, 2, 4, 0);
+        settle(bot, state, record, 'A');
+        put(state, 2, 12, 6);
+        for (const y of [6, 7, 8]) spawnBolt(state, { from: [-4, y], dir: [0, -1] });
+      },
+      { hidden: [2], hiddenProjectiles: [0, 1, 2] },
+      [1, 1],
     ),
     // The orb contest with the memory read for the enemies it counts as near: the enemy it remembers
     // (and one that spawns in the memory) is farther from the orb than the bot, so the bot walks to it.
@@ -363,6 +439,9 @@ describe('think allocation with a sight record', () => {
       let best = Infinity;
       let presses = 0;
       let moves = 0;
+      let onPinnedMove = 0;
+      const pinnedX = s.move === undefined ? 0 : s.move[0];
+      const pinnedY = s.move === undefined ? 0 : s.move[1];
       const figures: number[] = [];
       // The settle of the default tiers (the measured loop twice, word for word, as in
       // allocation.test.ts): windows read like a round until one is under the limit.
@@ -377,6 +456,7 @@ describe('think allocation with a sight record', () => {
           deltas[i] = after - before;
           if (input.buttons !== 0) presses++;
           if (input.moveX !== 0 || input.moveY !== 0) moves++;
+          if (input.moveX === pinnedX && input.moveY === pinnedY) onPinnedMove++;
         }
         const figure = median(deltas, WINDOW) - median(bases, WINDOW);
         settleFigures.push(figure);
@@ -392,6 +472,7 @@ describe('think allocation with a sight record', () => {
           deltas[i] = after - before;
           if (input.buttons !== 0) presses++;
           if (input.moveX !== 0 || input.moveY !== 0) moves++;
+          if (input.moveX === pinnedX && input.moveY === pinnedY) onPinnedMove++;
         }
         const figure = median(deltas, WINDOW) - median(bases, WINDOW);
         figures.push(figure);
@@ -408,6 +489,8 @@ describe('think allocation with a sight record', () => {
       else expect(presses, `${s.name} presses`).toBe(0);
       if (s.moves) expect(moves, `${s.name} moves`).toBe(read);
       else expect(moves, `${s.name} moves`).toBe(0);
+      // A pinned move is the move of every think read: the scene is frozen, so it is the same on each.
+      if (s.move !== undefined) expect(onPinnedMove, `${s.name} makes the move ${s.move.join(',')}`).toBe(read);
     }
 
     expect(failures, `scenes whose lowest round is at or over ${thinkLimit} B per think; ${lines.join('; ')}`).toEqual([]);

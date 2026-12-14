@@ -383,7 +383,9 @@ is in sight at the start of a round in either mode, and a bot that remembered no
 there until an enemy came into sight); the search goes to the last seen place moved along the last seen velocity for
 at most 30 ticks, kept inside the arena, and the last seen place itself when that one is inside an obstacle (the velocity is stored for it); and a bot at the place stands
 until the memory has run out, 300 ticks after the sighting: it does not drop a place it can see is
-empty.
+empty. (Search v2, #439, changed the last reading: a searching bot drops a place that a living
+champion of its team sees with no enemy at it, and goes to the next remembered place; it dodges the
+projectiles the record marks. Still one place at a time, and the 300 and 30 ticks unchanged.)
 
 ## 8. Decision 5: how it is drawn, and its cost with a following camera
 
