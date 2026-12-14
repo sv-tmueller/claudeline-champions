@@ -218,12 +218,20 @@ test('the fog-on live match: the sight and the visibility writes allocate under 
     await page.mouse.down();
     const driver = createDriver(page);
 
+    // How many reads, over the whole attempt, found a champion view hidden: logged at the end, not asserted. The
+    // measured windows may fall where every champion is in sight, and then the hidden branch ran only before them.
+    const sight = { reads: 0, hidden: 0 };
+    const note = (read: Hooks): void => {
+      sight.reads += 1;
+      if (read.seen.length < read.bars.length) sight.hidden += 1;
+    };
     let hooks = await readHooks(page);
     expect(hooks.tick, 'the page has run no tick of its own').toBe(0);
     for (;;) {
       const before = hooks;
       await driver.run(before);
       hooks = await readHooks(page);
+      note(hooks);
       if (hooks.tick >= WARM_UP_TICKS && hooks.phase === 'round' && (before.phase !== 'round' || before.round !== hooks.round)) break;
       expect(hooks.phase, `the match ended at tick ${hooks.tick} before a round began after the warm-up`).not.toBe('matchEnd');
       expect(hooks.tick, 'a round began after the warm-up').toBeLessThanOrEqual(WARM_UP_BUDGET_TICKS);
@@ -234,6 +242,7 @@ test('the fog-on live match: the sight and the visibility writes allocate under 
     for (let window = 0; window < EVENT_LEAD_WINDOWS; window++) {
       await driver.run(hooks);
       hooks = await readHooks(page);
+      note(hooks);
     }
 
     const reads: Hooks[] = [hooks];
@@ -246,8 +255,10 @@ test('the fog-on live match: the sight and the visibility writes allocate under 
       // Logged, not asserted: which champion views were drawn is the fog's, and the figures do not depend on it.
       console.log(`heap probe fog window ${window}: tick ${hooks.tick}, drawn views ${hooks.seen.join(',')}, deaths ${hooks.deaths}`);
       reads.push(hooks);
+      note(hooks);
     }
     const windows = await stopSampling(cdp, MEASURED_WINDOWS);
+    console.log(`heap probe fog sight: ${sight.hidden} of ${sight.reads} reads found a champion view hidden`);
     const measured = conclude('fog', test.info().repeatEachIndex, windows);
     console.log(`heap probe fog counted bytes of the five windows: ${windows.map((w) => w.combat).join(' ')}; limit ${FOG_ALLOCATION_LIMIT_BYTES}`);
 

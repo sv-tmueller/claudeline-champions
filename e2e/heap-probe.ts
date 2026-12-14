@@ -130,9 +130,23 @@ export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
 // 704 B and 752 B passed under 780 B in the earlier 12), and since #378 the sandbox does
 // not gate it either (see COMBAT_ALLOCATION_LIMIT_BYTES; #391). See testing.md.
 export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
-// The fog-on live scene's limit (e2e/fog.spec.ts): the live match with the fog of war on, so every tick computes
-// the team's sight and every frame writes the visibility of the views. PROVISIONAL: its own literal, on the median
-// of the five measured windows, to be set by the limit rule once measured (see the comment above it when final).
+// The fog-on live scene's limit (e2e/fog.spec.ts): 780 B, its own literal, on the median of five measured windows.
+// The scene is the live match with the fog of war on (the same match, keys, pointer and windows as the live scene,
+// since the fog changes no tick of it: the local bots keep full vision until F9), so every step computes the team's
+// sight, every event routed asks the gate, and every frame writes the visibility of the views and the bars.
+// On a90c903 four local attempts read medians of 480, 536, 480 and 528 B (the windows: 480 336 432 504 552, 712
+// 504 584 536 360, 552 480 488 432 480 and 528 504 528 504 600 B; `frameMany` at 288 to 480 B and
+// `entity-views.ts:acquire` at 48 to 216 B account for the figures, `fog.ts` and the sight code read 0 B in every
+// window), against 560 B for the live scene with the fog off in the same run (windows 624 456 560 384 624). The
+// fog's frame path therefore adds nothing measurable, and the limit is the live scene's, 780 B (96 B above the
+// largest clean local median of that scene, 684 B): the same match shows the same noise, so a figure 100 B above
+// the four fog-on medians (536 B) would be inside it. It is 244 B above the largest clean median here and 436 B
+// under the smallest mutation it gates: a two-element array made in every `Fog.update` call read 1216, 1296 and
+// 1344 B (3 of 3 attempts failed; 640 to 768 B of it in `main.ts:stepSim`, where V8 inlines `update`). In the
+// measured windows (ticks 3389 to 3509) all four champion views are drawn, and 13 of the 117 reads of an attempt
+// (the warm-up, the lead and the windows) found one hidden, so the hide and show writes are warm and the windows
+// hold the steady path of the fog: the sight, the marks read by the views, and no write. A runner median above
+// 780 B reopens it, as the live scene's does. See testing.md.
 export const FOG_ALLOCATION_LIMIT_BYTES = 780;
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
