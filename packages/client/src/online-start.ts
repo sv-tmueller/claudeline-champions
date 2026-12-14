@@ -126,11 +126,11 @@ export async function startOnline(
     target.projectiles = source.projectiles;
     target.areas = source.areas;
     target.casts = source.casts;
-    // The two keys that are missing, never undefined, when the state has no value for them.
-    if (source.match === undefined) delete target.match;
-    else target.match = source.match;
-    if (source.hidden === undefined) delete target.hidden;
-    else target.hidden = source.hidden;
+    // `match` and `hidden` are assigned even when undefined, so the record keeps its shape (a `delete` would
+    // make it a dictionary object). No client reader tells a missing key from an undefined one; the match flow
+    // the start needs is checked above, on the state `matchStart` builds.
+    target.match = source.match;
+    target.hidden = source.hidden;
   }
 
   // The pair of snapshots drawn last, so the entity views are told once a pair, not once a frame.
@@ -209,7 +209,9 @@ export async function startOnline(
       scene.updateUi();
     }
     scene.draw();
-    scene.abilityTooltips.update(input.pointer);
+    // Not while the menu is open: its `setPaused` hid the tooltip, and a pointer resting on an ability box
+    // would show it again on the next frame.
+    if (bound.menu?.isOpen !== true) scene.abilityTooltips.update(input.pointer);
   }
 
   let left = false;

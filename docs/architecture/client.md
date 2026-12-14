@@ -1358,7 +1358,7 @@ clicks) and hides the select button, since a select link starts a local match. T
 `setPaused` only hides a tooltip (the loop and the input sender keep running under the menu, and the
 held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
 transport is closed and the start's `onLeave` runs (the lobby, in P4c). The online result panel
-(`buildResult(..., online)`) has no select links and a Leave button of its own in their place.
+(`buildResult(..., online)`) has no select links and no button; what follows the match is P4c's.
 
 ## Ability text
 

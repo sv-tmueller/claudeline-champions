@@ -1395,7 +1395,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   (`--no-concurrent-recompilation`) does not clean the bots' figures either: it
   moves which functions box ([bots](bots.md#in-the-browser)).
 - A window is one `page.evaluate` call of the client's dev-only hook,
-  `window.__runProbeFrames(30)`, which runs `frameMany` in `main.ts`: 30 calls
+  `window.__runProbeFrames(30)`, which runs `frameMany` in `local-start.ts`: 30 calls
   of `frame` with timestamps one tick apart (one sim tick each), with no
   `requestAnimationFrame` and no three animation loop. The sandbox's steps 2 to
   7 keep the paused Playwright clock and their tick-exact reads. Once the hook

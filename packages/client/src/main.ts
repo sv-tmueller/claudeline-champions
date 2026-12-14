@@ -139,8 +139,8 @@ const page: Page = {
   dom: {
     hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
     scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),
-    // Local: the address's own launch. Online (P4c): the match's champion and arena, in place of the address's.
-    result: (setup, online) => buildResult(resultRoot, kitIds, arenas, online ? { ...launch, ...setup } : launch, online),
+    // The result panel builds no select online, so it needs only the address's launch, local or online.
+    result: (_setup, online) => buildResult(resultRoot, kitIds, arenas, launch, online),
     menu: (setup, online) => buildMenu(menuRoot, kitIds, arenas, online ? { ...launch, ...setup } : launch, kits, online),
   },
 };

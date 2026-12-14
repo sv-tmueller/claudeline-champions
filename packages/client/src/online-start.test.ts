@@ -108,8 +108,9 @@ interface Run {
 }
 
 /** Starts the online path for the champion `you` and returns once the models have loaded. */
-async function begin(you: number): Promise<Run> {
+async function begin(you: number, prepare?: (fake: FakePage) => void): Promise<Run> {
   const fake = fakePage();
+  prepare?.(fake);
   const transport = createFakeTransport();
   const left: number[] = [];
   const session = await startOnline(fake.page, transport, matchStart(you), { onLeave: () => left.push(1) });
@@ -146,6 +147,17 @@ function inputsSent(transport: FakeTransport): InputMessage[] {
     if (result.ok && result.message.t === 'input') out.push(result.message);
   }
   return out;
+}
+
+/** A tooltip element that keeps the last value written to each attribute. */
+function fakeTip(): { attributes: Record<string, string>; setAttribute(name: string, value: string): void } {
+  const attributes: Record<string, string> = {};
+  return {
+    attributes,
+    setAttribute(name, value) {
+      attributes[name] = value;
+    },
+  };
 }
 
 function press(fake: FakePage, code: string, type: 'keydown' | 'keyup' = 'keydown'): void {
@@ -332,6 +344,26 @@ describe('the online start', () => {
     press(run.fake, 'KeyD');
     run.play([], 1200);
     expect(inputsSent(run.transport).at(-1)?.input.moveX).toBe(1);
+  });
+
+  it('keeps the ability tooltip hidden over the frames while the menu is open, and shows it again once it closes', async () => {
+    // One box with its tooltip in the fake HUD, which has none of its own: the box is at 100..110 x 500..510.
+    const box = { getBoundingClientRect: () => ({ left: 100, top: 500, right: 110, bottom: 510 }) };
+    const tip = fakeTip();
+    const run = await begin(2, (fake) => {
+      Object.assign(fake.dom.hud, { boxes: [box], tooltips: [tip] });
+    });
+    run.fake.page.input.pointerMove(105, 505);
+    run.play(serverStream(2, 120), 500);
+    expect(tip.attributes['data-visible']).toBe('true');
+    press(run.fake, 'Escape');
+    expect(tip.attributes['data-visible']).toBe('false');
+    // The pointer still rests on the box, and the frames run on under the menu.
+    run.play([], 1000);
+    expect(tip.attributes['data-visible']).toBe('false');
+    press(run.fake, 'Escape');
+    run.play([], 1200);
+    expect(tip.attributes['data-visible']).toBe('true');
   });
 
   it('stops the frame loop on Leave, and a second Leave does nothing more', async () => {
