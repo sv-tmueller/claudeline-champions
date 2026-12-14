@@ -1532,7 +1532,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | fix |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
-| C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix; not fixed by #346 (see below) |
+| C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix; not `dodgeInto`'s own feedback, so not fixed by #346: owned by #429 (see below) |
 | C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix (class X) |
 | C3 | the same wave, 10349 to 11069 | | 720 | 1.1 | 1.1 | accept (the functions still down are not called) |
 | C3 | `dodgeInto @806` (compare, 3 of 3) | 11189 | 150 to 180 | 101 (bot 1: 168 or 264 B; second measurement 78.4 on a strict tier-read stint and 107.7 over 11129 to 11339) | 30 | fix; fixed by #346 (see below) |
@@ -1574,13 +1574,20 @@ feedback of a function between all bots of a process, so a scene of allocation.t
 case warms it for every pin after): two yes coins (848 B a think before, 0 after) and a bolt that has
 hit (416 B before, 0 after), each red on its own, 3 of 3 runs. The first yes coin has no pin: with its
 compare fixed, Node's Maglev deopts on the sidestep behind it (operations no think has run), so a pin
-reads red with the fix too; its evidence is the Chromium trace. `@52` is not fixed: the loop condition
+reads red with the fix too; its evidence is the Chromium trace. `@52` is not `dodgeInto`'s own
+feedback, #346 does not fix it, and #429 (the sim follow-up) owns it: the loop condition
 `projectiles.length` deopts for a wrong map at the start of a round that follows live projectiles (3959
 in the fog-off match, 1349 in the fog-on one), together with `stepProjectiles @12`, `expireProjectiles
-@12` and the client's `needsUpdate @33`, though a probe of the maps of `state.projectiles`, `state` and
-the bot's champion over the whole match saw two array maps, both before 359, and one of each other.
-The cause is outside `dodgeInto`, and a feedback hoist cannot add a map it has not seen: slice 2's
-`@52` stays open.
+@12` and the client's `needsUpdate @33`. A probe of the maps of `state.projectiles`, `state` and the
+bot's champion over the whole match saw two array maps, both before 359, and one of each other. The
+likely cause is how the two arrays are made, not a map the function has not seen: `endEntities`
+(`packages/sim/src/flow.ts:37`) assigns `state.projectiles` a fresh `[]` after a round that ended with
+live projectiles, while `filter` (`projectile.ts:395`, `:400`) keeps PACKED_ELEMENTS; an inline cache
+that saw PACKED_SMI and then PACKED, by a transition, holds only PACKED, and the fresh literal is a
+wrong map. In a headless Node run (Node 26.7.0, `--trace-deopt`, a C3-like match) `dodgeInto @52`
+deopts with wrong map at the round start after such a round end (tick 1007), and a scratch
+`state.projectiles.length = 0` at `flow.ts:37` removes that deopt with the match ending on the same
+ticks. Not tried in Chromium, and the sim is not changed here: the fix is #429's.
 
 In Chromium's bytecode `computeCues @267` is `cache.hasBase[F_INDEX]`, the first load of the
 `cues.reserve` chain, although the reason text says named access: a reported offset can be the start
