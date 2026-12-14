@@ -95,7 +95,19 @@ const NORTH_BUDGET_TICKS = 70;
 // The tick budgets of a read-until loop that finds nothing.
 const SLACK_TICKS = 5;
 const TEST_TIMEOUT_MS = 240_000;
+// The hide and show case: 36.8 s to 2.1 min beside two other `npm run e2e` loops and three `npm run check`
+// runs (#426), 360 s as before, since twice the slowest, 2.1 min, is 252 s.
 const PROBE_TEST_TIMEOUT_MS = 360_000;
+// The fog-on live match plays the same frames as live-probe.spec.ts (see its timeout) and the 360 s was not
+// enough beside other work (#426): 5.0 min at load average 27 (#411); beside the loops 5.3, 5.2, 5.6, 4.8,
+// 4.2, 7.2, 5.2, 4.8, 4.3 and 7.2 min, and in the three `npm run check` runs 8.5, 4.8 and 4.7 min. On a
+// development host the timeout is 1200 s: more than twice the slowest reading (8.5 min is 510 s; twice it is
+// 1020 s). On the Actions runner it is 240 s: the 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
+// a hang there would end as a cancelled job with no test name. The runner read 49.7 s to 1.6 min in 8 runs
+// on main (1.6 min in runs 49339114472 and 49291781145), and 240 s is 2.5 times the slowest, 96 s. The
+// runner is told apart by `GITHUB_ACTIONS`, which only Actions sets: `CI=1` is set by hand on a development host
+// too (testing.md tells local sessions to run `CI=1 npm run check`), and there the 1200 s stays.
+const FOG_ON_PROBE_TEST_TIMEOUT_MS = process.env['GITHUB_ACTIONS'] ? 240_000 : 1_200_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {
@@ -409,7 +421,7 @@ const WINDOW_TICKS_MIN = 29;
 const WINDOW_TICKS_MAX = 31;
 
 test('the fog-on live match: the sight, the floor refresh and the marks allocate under the limit', async ({ page }) => {
-  test.setTimeout(PROBE_TEST_TIMEOUT_MS);
+  test.setTimeout(FOG_ON_PROBE_TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
     await page.clock.install({ time: 0 });

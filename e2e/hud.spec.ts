@@ -44,9 +44,16 @@ const SLOT_COUNT = 7;
 // 5.1 s. On the runner a frame is 17 to 24 ms at the probe viewport (about 560 of them: the warmup,
 // the 130 ticks of a shot's flight, the 240 of the shield and about 11 read one by one) and 105 to
 // 210 ms at 1280x720 (about 6), and a read costs 32 to 75 ms, so the body takes about 17 s and the
-// page load and the screenshot make it about 22 s. The 60 s timeout is more than twice that (the
-// rule of testing.md); a run past half of it applies the rule again.
-const TEST_TIMEOUT_MS = 60_000;
+// page load and the screenshot make it about 22 s. A 60 s timeout was more than twice that, but not
+// beside other work (#426). The case waits on no wall clock: it plays time on the paused page clock, so
+// the wall time it takes is the cost of its frames (software WebGL) and its page round trips, which
+// grows with the load of the host. Beside two other `npm run e2e` loops on a six-core Linux host (load
+// average 50 to 75), 6 of 10 runs were cut at 60 s and the 4 that finished read 49.0 to 57.2 s; at load
+// average 40 to 65, 5 runs read 48.7 to 57.4 s. Beside the loops while three `npm run check` runs of this
+// code went (load average 15 to 62 and on) the slowest readings were 1.8, 1.7 and 1.5 min. The timeout is
+// 240 s: more than twice the slowest reading, 1.8 min (108 s, 216 s twice), and a run past half of it (120 s)
+// applies the rule of testing.md again.
+const TEST_TIMEOUT_MS = 240_000;
 
 interface Hooks {
   tick: number;

@@ -486,7 +486,8 @@ timeouts stand.
   36-match row on the four v1 kits (with the orb, timeout 180 s; the CLI's 3v3 row at six
   kits is 360 matches, so
   it was replaced, not given a longer timeout). The CLI's error rows pin the
-  message of each rule, so a parser that rejects `--mode 3v3` fails them. Two
+  message of each rule, so a parser that rejects `--mode 3v3` fails them; the case spawns the CLI ten
+  times in a row and has a 20 s timeout (3.3 to 3.5 s alone, 4.5 to 8.7 s on a host at load 38 to 72, #426). Two
   smoke rows play Brimwick v Ondrel at seed 1, one match a mode, to a decision.
   One `playMatch` row plays the match of #123 (Quillon v Skerrow, 3v3, arena01,
   seed 6) and asserts that it ends in a decision, with no end tick. The same
@@ -667,7 +668,9 @@ attempt 26 and Ysmeer's attempt 7 on the current kits, and Skerrow's attempt 6 a
 searched on (the Rend damage 20 and the Binding Sigil radius 1.5 put back in
 memory, as #125 changed those numbers and regenerated only the checkpoints),
 with the checkpoints of the current kits. Each row of the test names the kit
-numbers it is pinned on, with the change that moved them. It runs on the CI
+numbers it is pinned on, with the change that moved them. Each row has a 15 s timeout since #426: a row
+reads 0.7 to 2.3 s on a host at load 25 and up to 6.1 s beside two e2e loops (load 38 to 72), over the 5 s
+default. It runs on the CI
 unit job, on Linux x86, which is the cross-platform proof of the tool. The
 record is in the header of `roster-fixtures.test.ts`.
 
@@ -1102,7 +1105,9 @@ the follow update on a zoomed camera.
   `CI=1` it always starts its own, and fails with "already used" when something
   holds the port. `npm run check` does not set it (its last step is
   `npm run e2e`, which is plain `playwright test`), so run `CI=1 npm run check`.
-  CI sets it itself.
+  CI sets it itself. `CI=1` on a development host does not make the live probe and the fog-on probe take
+  their runner timeouts: those are chosen by `GITHUB_ACTIONS` (see Timeouts under host load), so a host run
+  with `CI=1` keeps their 1200 s.
 - The port is `CLAUDELINE_PORT`, default 5173. It sets Vite's port, `baseURL`
   and `webServer.url` together, read and validated by `e2e/port.ts`: a plain
   decimal from 1024 to 65535, and any other value, an empty one included, stops
@@ -1123,6 +1128,45 @@ the follow update on a zoomed camera.
   `data-tick` and by the other hooks and HUD attributes, and never by a
   wall-clock wait, so a slow machine cannot change what it sees. The combat
   spec installs a paused Playwright clock and runs it frame by frame.
+- Timeouts under host load (#426). A case that plays time on the paused page clock (`hud.spec.ts`,
+  `lingering.spec.ts`) or through the dev-only frame hook (`live-probe.spec.ts` and the fog-on probe of
+  `fog.spec.ts`, whose fake clock never runs) waits on no wall clock, so the load of the host cannot
+  change what it sees; it changes how long the case takes, since the wall time is the cost of its frames
+  (software WebGL, or the frames of the hook) and of its page round trips. No clock can move that wait,
+  so the timeout is the fix, sized from a measurement beside two other `npm run e2e` loops on a
+  shared six-core Linux host (load average 40 to 75), where the cases took up to six times their time alone
+  and the timeouts sized from runner times went red although each case passed alone. The rule is the one
+  above for unit tests: more than twice the slowest run that finished (a cut run has no reading), and a
+  run past half of the timeout applies it again. The readings, with the loops running beside three
+  `npm run check` runs of the same code:
+  - `hud.spec.ts` 60 s to 240 s. 5 s locally alone; beside the loops 6 of 10 runs were cut at 60 s and the
+    4 that finished read 49.0 to 57.2 s, and 5 more runs read 48.7 to 57.4 s. Beside the checks the slowest
+    readings were 1.8, 1.7 and 1.5 min, so the timeout is above twice 1.8 min (216 s).
+  - `lingering.spec.ts` 45 s to 150 s. 10 to 15 s alone; 4 of 10 runs were cut at 45 s and the 6 that
+    finished read 26.2 to 44.6 s, and 5 more runs read 30.4 to 41.7 s. Beside the checks the slowest
+    readings were 1.1, 1.1 and 1.0 min, so the timeout is above twice 1.1 min (132 s, 138 s with the
+    rounding of the minute).
+  - `live-probe.spec.ts` 360 s to 1200 s on a development host. 45 to 57 s alone; 6.1 min twice beside the
+    loops, two runs of the full suite cut at 360 s (6.0 and 6.1 min), and with a long timeout 5.1 to 8.0 min
+    in the loops and 9.0, 5.7 and 4.4 min in the checks. Twice 9.0 min is 1080 s.
+  - the fog-on probe of `fog.spec.ts` (its own constant): the same frames, 1200 s on a development host.
+    4.2 to 7.2 min in the loops and 8.5, 4.8 and 4.7 min in the checks; twice 8.5 min is 1020 s.
+  - the fog-on hide and show case of `fog.spec.ts` keeps 360 s: 36.8 s to 2.1 min in the same runs.
+
+  On the Actions runner the two probes get shorter timeouts, selected by `GITHUB_ACTIONS`, which only
+  Actions sets (not by `CI`, which a development host sets by hand: `CI=1 npm run check`, above, keeps the
+  1200 s values there):
+  `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s is the whole `timeout-minutes: 20` of the
+  e2e job, so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
+  timeout bounds would be the job's. The sizes come from the runner's own readings in 8 runs on main (runs
+  49249095845 to 49362098342): the live probe read 1.0 to 2.5 min (2.5 min twice, 150 s), the fog-on probe
+  49.7 s to 1.6 min (96 s), and 360 s is 2.4 times 150 s, 240 s is 2.5 times 96 s. A hung probe fails on the
+  runner with its name, and the slowdown it tolerates there is 2.4 to 2.5 times the slowest reading of main.
+  The load figures above are the development host's. They do not make the whole suite load-proof (a
+  non-goal of #426): at that load three `npm run check` runs passed the five cases every time, but one
+  failed on `scene.spec.ts` (its 30 s default) and one on `combat.spec.ts` (4.1 min against its 240 s), and
+  the loops also saw `fuse.spec.ts`, `preview.spec.ts`, `walk.spec.ts`, `self-cast.spec.ts` and
+  `camera.spec.ts:103` time out.
 - Global retries are 0 in `playwright.config.ts`. A flaky spec is a bug.
 - No spec has retries. `combat.spec.ts` had two, because 1 runner attempt in 6
   on 791b232 (job 111860976393) failed the probe with a first-window spike of
@@ -1272,8 +1316,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   ring that began and ended between two reads. A two-element array per `Fog.update` call failed it 3 of 3 (medians 1216 to
   1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
   champion view hidden (13 of 117, none in the measured windows, which all end with the four champions in
-  sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
-  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
+  sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout fired before the run ended (a live attempt is
+  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout of the fog-on probe is 1200 s on a development host (`CI=1` or not) and 240 s on the Actions runner (`GITHUB_ACTIONS`) since #426 (see Timeouts
+  under host load above; the hide and show case keeps 360 s); the figures above were read on
   a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
   `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B
   against 18 000), with 4 of 104 reads finding a champion view hidden and none in the windows.

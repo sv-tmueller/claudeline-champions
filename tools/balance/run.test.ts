@@ -49,7 +49,13 @@ describe.skipIf(!HAS_HOOKS)('the balance CLI', () => {
   // The message is pinned, not only the exit code: a parser that rejects `--mode 3v3` fails with "--mode needs
   // one of" and never reaches the last two rows' "never writes the doc", which only a parsed mode gets (the
   // regression of #195, where `--mode 3v3` was always rejected, and which the 3v3 CLI row at 360 matches pinned).
-  it('exits 1 with the message of the rule broken, and with no output on stdout', () => {
+  // Ten spawns of the CLI in a row (a Node start, the type stripping and the hook each), which is wall time
+  // the default 5 s did not cover on a loaded host (#426). Measured on a six-core Linux host (Node 24, the
+  // case alone with the other packages running, load average 25: 3.3 to 3.5 s in three runs; beside two other
+  // `npm run e2e` loops, load average 38 to 72: 4.9, 6.6, 7.9, 7.9, 8.4 and 8.7 s in six runs, five of them
+  // red on the 5 s default; CI saw 6.8 s once). The timeout is the smallest of 10, 15 or 20 s that is at least
+  // twice the slowest time seen (testing.md, Check suite): twice 8.7 s is 17.5 s, so 20 s.
+  it('exits 1 with the message of the rule broken, and with no output on stdout', { timeout: 20_000 }, () => {
     const bad: [string[], RegExp][] = [
       [['--bogus'], /unknown argument --bogus/],
       [['--seeds', '0'], /--seeds needs a positive integer/],
