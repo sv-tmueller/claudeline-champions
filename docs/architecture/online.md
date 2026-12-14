@@ -1,9 +1,9 @@
 # Online and ladder
 
-Milestone 6 design. P1, P2 and P4a are built: `packages/protocol` (#151), the
-`packages/server` skeleton (#167) and the client's net core (#168, no DOM, in
-`packages/client/src/net/`). The rest is not: the server's transport and
-processes (P3) and the client's online match path do not exist. The approved
+Milestone 6 design. P1, P2, P3 and P4a are built: `packages/protocol` (#151), the
+`packages/server` skeleton (#167), the server's transport and processes (#433)
+and the client's net core (#168, no DOM, in `packages/client/src/net/`). The
+rest is not: the client's online match path and lobby do not exist. The approved
 source is the [online design](../superpowers/specs/2026-10-17-online-design.md)
 (batch #134 decision 1), recorded in
 [ADR-006](decisions/ADR-006-online-first-cut.md), and it extends section 7 of
@@ -80,13 +80,13 @@ listed in
   `{ ok: false, code, reason }` and never throw, two encoders that write the
   keys in the spec's order, and `snapshotStateJson` with `encodeSnapshot`, the
   splice of section 8, byte-equal to the full encoder.
-- `server` (built as the P2 skeleton, #167) imports `sim`, `bots`, `protocol`
-  and `node:` built-ins, never `client`, and may read the wall clock. `ws`
-  joins with P3, which adds the dependency, and the lint row "server imports
-  ws" is red until then. It runs from TypeScript source through Node's type
-  stripping, with no build step: its tsconfig has `erasableSyntaxOnly`, so no
-  parameter properties, `enum` or `namespace`, and its relative imports have no
-  extension (P3's resolve hook completes them). What P2 has is below.
+- `server` (the P2 skeleton, #167, and the P3 transport, #433) imports `sim`,
+  `bots`, `protocol`, `ws` and `node:` built-ins, never `client`, and may read
+  the wall clock. It runs from TypeScript source through Node's type stripping,
+  with no build step: its tsconfig has `erasableSyntaxOnly`, so no parameter
+  properties, `enum` or `namespace`, and its relative imports have no extension
+  (the resolve hook of `tools/balance/register.ts` completes them, and since P3
+  covers the protocol and server trees too). What P2 and P3 have is below.
 - `client` imports `sim`, `bots` and `protocol`, never `server`. A lint deny
   rule covers static and dynamic imports, and is built.
 - `sim` and `bots` are unchanged, except that their lint segment bans now name
@@ -100,8 +100,9 @@ of the design.
 ## The server skeleton (P2)
 
 `packages/server` holds `Room`, the lobby and ready flow, bot fill, the loop,
-the input queue, the snapshot cadence and batches, and a loopback test. It has
-no transport, no process and no timer. The pieces and the rules the package
+the input queue, the snapshot cadence and batches, and a loopback test. None of
+these has a transport, a process or a timer: P3 puts the `Room` in a child
+(below). The pieces and the rules the package
 picked where the spec leaves them open:
 
 - **`Room`.** It takes its transport, clock and entropy as options
@@ -110,14 +111,13 @@ picked where the spec leaves them open:
   per connection id and by `wake()`. It never throws on input: the decoders are
   total and every branch is total over decoded messages. The room code is
   passed in (the router draws it in P3). The token is the code, a dot and the
-  base64url of 16 injected bytes, so `welcome` carries one that decodes. An
-  optional observer (`matchStarted`, `stepped`) is the test's hook and is empty
+  base64url of 16 injected bytes, so `welcome` carries one that decodes (in the
+  child, the bytes are `node:crypto`'s). An optional observer (`matchStarted`, `stepped`) is the test's hook and is empty
   in production.
 - **The loop.** `wake()` reads `now()` into a fixed-step accumulator with the
   client's epsilon: at most 5 steps per wake, a longer stall drops the backlog,
   and none while no match runs, so `now += 1000 / 60` gives exactly one step.
-  Nothing in P2 calls a timer. The timer that calls `wake()` lands with the
-  child process in P3.
+  Nothing in `Room` calls a timer: in P3 the child process does (see below).
 - **Data.** `loadRoomData` reads `data/kits` (all of them, sorted by id, which
   is the roster order) and `data/arenas` through `parseArenaDef`, sorted by id.
   An arena's `maxTeamSize` is the smaller spawn count capped at 3, and an
@@ -158,17 +158,17 @@ picked where the spec leaves them open:
 - **Snapshots.** `snapshotStateJson` once per snapshot, then `encodeSnapshot`
   per client with that client's `ack` and its pending batches. A pending batch
   holds a copy of the events, because `step` clears `state.events` in place.
-  P2 has one pending list a client: the `congested` flag and the 120-tick close
-  come with the router in P3.
-- **What P2 does in place of P3 and P5.** `reconnect` as a first message is a
-  fatal `badToken`. A socket closed during a match leaves the seat with the
+  A client has one pending list. P3 adds the `congested` flag and the 120-tick
+  close (see below).
+- **What P2 does in place of P5.** `reconnect` as a first message is a
+  fatal `badToken` (the router routes it by its token's room code, so P3 does not
+  change this). A socket closed during a match leaves the seat with the
   sim's missing input until the match ends, and the seat is freed then (no
   grace period and no takeover). `leave` during a match gives the seat to a
   bot for good. A second `createRoom` into a room that has a host is a fatal
-  `badMessage` (the router never sends one). An empty lobby calls `empty()`; the
-  IPC message that carries it is P3, and the close of a match nobody watches
-  after 3600 ticks is P5, so until then a match whose humans are all gone plays
-  on to its end.
+  `badMessage` (the router never sends one). An empty lobby calls `empty()`, which the child turns into the IPC message
+  `empty` (P3); the close of a match nobody watches after 3600 ticks is P5, so
+  until then a match whose humans are all gone plays on to its end.
 - **The energy orb.** `Room.startMatch` adds `energyOrb` to the config of every
   match on an arena that has a point in `RoomData.orbs`, and leaves the key out
   otherwise (never `undefined`). `matchStart` carries it (the protocol reads and
@@ -176,6 +176,66 @@ picked where the spec leaves them open:
   absent; the sim checks the point, the codec only the numbers, and
   `PROTOCOL_VERSION` stays 1), so the client rebuilds the same match, and
   `orbSpawn` and `orbTaken` travel in the event batches like any event (#224).
+
+## The transport and processes (P3)
+
+`packages/server` also holds the router, the room child and the room code, run by
+`npm run server` (#433). The pieces and what they picked where the spec leaves
+it open:
+
+- **`npm run server`.** `node --experimental-strip-types --import
+  ./tools/balance/register.ts packages/server/src/main.ts`: the router on
+  `ws://127.0.0.1:8787`, `PORT` and `HOST` overriding (`PORT=0` takes a free
+  port, which it prints). SIGINT and SIGTERM close it. It needs Node 22.15 or
+  later, as the resolve hook does. The hook (`tools/balance/register.ts`) stayed
+  where it is, and its source trees now are the sim, bots and protocol `src` and
+  the whole server package, so the router and every child load the same way.
+- **The router (`router.ts`).** `startRouter(options)` listens with `ws`
+  (`maxPayload` 1024, `permessage-deflate` off) and gives each socket a
+  connection id. The first message must arrive within 5 s and is decoded with
+  `decodeFirstMessage`: a failure, or a binary frame, is a fatal error and a
+  close. `createRoom` draws a code, forks a child and attaches the socket; at 16
+  rooms it is `roomFull`. `joinRoom` and `reconnect` look the code up (a
+  token's first five characters), `roomNotFound` when it is not in the table.
+  The first message's text goes on to the child unchanged, so the `Room` decides
+  the rest (`matchRunning`, a full room, `badToken` until P5). After that each
+  text frame goes to the child as `{ t: 'text', conn, text }` and back the same
+  way, unparsed; a binary frame goes on as the empty text, which no decoder
+  accepts, so it counts as a bad message. A socket silent for 30 s is closed
+  with 1008. The router never reads the match.
+- **Room codes (`room-code.ts`).** Five characters, each from the low five bits
+  of one `node:crypto` byte; the index 31 has no character and is redrawn, so
+  no character is likelier, and a code a live room holds is drawn again. The
+  token is the `Room`'s: the code, a dot and the base64url of 16 bytes.
+- **The child (`room-child.ts`, `room-child-main.ts`).** `runRoomChild` builds
+  one `Room` on `process.send`, `performance.now()` and `node:crypto`, and
+  reacts to the router's messages (`open`, `text`, `close` and `congested` per
+  connection id, `ipc.ts`). A 4 ms `setInterval` calls `wake()` while a match
+  runs and not in the lobby, and the `Room`'s accumulator turns the wakes into
+  60 Hz steps. When the room reports `empty` the child sends `empty` and then
+  closes its IPC channel, which ends the process; the router drops the code at
+  the message and tells the test hook (`RouterOptions.onRoom`) when the process
+  has exited. A child whose router is gone ends too, and a child that dies
+  closes its sockets (code 1011).
+- **Backpressure.** The router reads each socket's `bufferedAmount` when it
+  relays and every 100 ms, and sends the child `congested` when it crosses
+  64 KB or falls back. `Room.congested(conn, on)` sets a flag: a congested
+  client gets no snapshot and its batches stay pending, and one whose last
+  snapshot is more than 120 ticks old (`CONGESTION_CLOSE_TICKS`) is closed like
+  a disconnect. The `Room` half is tested on the loopback. The router half has
+  no test that provokes it: a socket's buffer fills only after the kernel's own
+  buffers do, which takes minutes of match.
+- **Test seams.** `RouterOptions.child` names the child's entry file and extra
+  arguments, `randomBytes` the router's entropy, and `onRoom` receives
+  `opened` and `closed` with the child's pid. The production entry takes no
+  option: the socket test starts `test/room-child-fast.ts`, the same
+  `runRoomChild` with a clock that runs faster than the wall clock, a shorter
+  match and seeded entropy.
+- **Not in P3.** Reconnect and the grace period (P5), the Origin check, rate
+  limits and TLS (P9), the lobby screen and the CI server start (P4c), a
+  Docker image (P8). `ws` is exact in `packages/server/package.json`, with
+  `@types/ws` as a dev dependency: `ws` ships no types and `noImplicitAny`
+  fails the typecheck without them.
 
 ## Tests
 
@@ -196,7 +256,14 @@ One line a layer
   server's tick, the taken orb in the rebuilt state and the checksum at every
   snapshot, and that data with no row for the arena gives no key and no orb
   events (#224).
-- Socket test: a real `ws` server and Node's `WebSocket` client on a free port.
+- Socket test (the `server` Vitest project, built in P3): the router on port 0,
+  real `ws` clients and one forked room child a room. A host and a guest who
+  joined by code ready up and play a match to `matchEnd` against bot fill, with
+  inputs, and the child's pid is gone afterwards; a seeded match in the child has
+  the checksum of the in-process `Room` at every snapshot; and rows for each
+  router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull`, a token
+  routed to its room, the first-message and idle closes, the 1009 size close).
+  `afterEach` fails a test that leaves a child running.
 - Client units: the snapshot buffer, the render clock, event release, input
   ticks.
 - One Playwright e2e against a local server: the lobby, ready, bots, the round

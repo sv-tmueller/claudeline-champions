@@ -542,6 +542,19 @@ timeouts stand.
   arena (the non-vacuous row) gives no `energyOrb` key and no orb events. The
   data test has the shipped points, the empty table for a directory without
   `orbs.json` and the `Invalid orb table` throw. See [online](online.md).
+- Socket tests (the same project, #433): `socket.test.ts` starts the router on
+  port 0 and forks real room children (`test/room-child-fast.ts` where a match
+  must play in seconds: a clock ten times the wall clock, one round to win, and
+  seeded entropy for the checksum row; the production entry where it does not).
+  A host and a guest who joined by code play a 2v2 to `matchEnd` against two
+  bots with inputs, and the child's pid is gone after they leave. A seeded match
+  in the child has the checksum of the in-process `Room` at every snapshot (its
+  entropy was seen to fail the comparison when the in-process seed differs).
+  Rows for each refusal and close of the router, and an `afterEach` that fails
+  any test that leaves a child alive. Beside it: `room-code.test.ts`,
+  `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
+  loopback). The file takes about 10 s locally. The router's own congestion
+  measurement is not provoked by a test.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
   and responds to input; each spec writes its screenshots to the test output
   for human review (the live probe spec has no picture).

@@ -159,6 +159,13 @@ segment ban on relative paths names `sim`, `bots`, `protocol` and `client`.
 and the lint row "server imports ws" is red until then. The source and test
 blocks have the Node globals, and the test block adds `vitest`.
 
+Amended 2026-12-14 for package P3 (#433): `ws` joined the server's allowed
+imports in the source and the test block (the entry `ws` only, so a deep path
+such as `ws/lib/websocket` stays red), with `ws` pinned in
+`packages/server/package.json` and `@types/ws` as a dev dependency, which the
+typecheck needs. The hook stayed `tools/balance/register.ts`, shared, and its
+source trees now include `/packages/protocol/src/` and `/packages/server/`.
+
 ### client
 
 - Imports `@claudeline/sim`, `@claudeline/bots` and `@claudeline/protocol`. It
@@ -262,6 +269,11 @@ Amended 2026-10-26 for package P2 (#167): the loop is the `wake()` method of
 `Room`, which reads an injected `now()` into the accumulator and runs the
 steps owed. Nothing in P2 calls a timer. The timer that calls `wake()` lands
 with the child process in package P3.
+
+Amended 2026-12-14 for package P3 (#433): the child's timer is a 4 ms
+`setInterval` that calls `wake()` while a match runs, and is cleared in the
+lobby. The router tells the child `congested` per connection, and `Room` skips a
+congested client's snapshots and closes it past 120 ticks (`CONGESTION_CLOSE_TICKS`).
 
 The match ends when the step emits `matchEnded`. The room then sends
 `matchEnd` after that final snapshot and returns to the lobby (section 5).
