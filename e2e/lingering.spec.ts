@@ -38,9 +38,14 @@ const INSIDE_TICKS = 40;
 // costs 17 to 24 ms at 320x180 on the runner (about 360: the warmup, the 18 ticks of the windup, the
 // 120 of the fence and about 40 read one by one) and 105 to 210 ms at 1280x720 (2), so the frames take
 // 6 to 9 s; a read costs 32 to 75 ms and there are about 50, so 2 to 4 s; with the page load and the
-// screenshot the test takes about 15 s. The 45 s timeout is more than twice that (the rule of
-// testing.md); a run past half of it applies the rule again.
-const TEST_TIMEOUT_MS = 45_000;
+// screenshot the test takes about 15 s. A 45 s timeout was more than twice that, but not beside other
+// work (#426). The case waits on no wall clock: it plays time on the paused page clock, so the wall
+// time it takes is the cost of its frames (software WebGL) and its page round trips, which grows with
+// the load of the host. Beside two other `npm run e2e` loops on a six-core Linux host (load average 50
+// to 75) 4 of 10 runs passed 45 s (the passes read 26.2 to 44.6 s, the others were cut at 45 s); at load
+// average 40 to 65, 5 runs read 30.4 to 41.7 s. The timeout is 120 s: more than twice the slowest run
+// that finished (44.6 s), and a run past half of it applies the rule of testing.md again.
+const TEST_TIMEOUT_MS = 120_000;
 
 interface Hooks {
   tick: number;

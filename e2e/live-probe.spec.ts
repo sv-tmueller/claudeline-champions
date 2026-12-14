@@ -140,11 +140,19 @@ const RUN_ON_BUDGET_TICKS = 1200;
 // 1.1 min on the 4900 frames per attempt (1.1 min, 50.8 s, 40.9 s, 51.3 s, 1.1 min and 47.4 s on
 // 3def3bc, run 37456539110; the whole Playwright run of 19 tests took 2.7 to 4.2 min), about
 // 18 ms a frame, so 180 s was a margin of about 2x there and would be about 1.05x at 9600
-// frames: the timeout is 360 s, about 2x again. The earlier shape took 1.0 to 1.1 min (jobs
+// frames: the timeout was 360 s, about 2x again. The earlier shape took 1.0 to 1.1 min (jobs
 // 112201476995 and 112203346352 on 7b80afd). The warm-up budget above (9 100 frames, about
 // 160 s at that rate) is reached only when the spec is already failing, and then the timeout
 // may fire first.
-const TEST_TIMEOUT_MS = 360_000;
+// Beside other work the 360 s was not enough (#426). The case waits on no wall clock and no page clock:
+// the fake clock is paused and never runs, and the dev-only hook runs every frame in the page, so the
+// wall time is the CPU the 3800 frames take, which no clock can move. On a six-core Linux host alone
+// (load average 15 to 40) 3 runs read 57.2, 57.5 and 45.2 s; beside two other `npm run e2e` loops (load
+// average 45 to 67) 2 runs read 6.1 and 6.1 min, 2 of 2 runs timed out at 360 s in the first full-suite
+// loop (6.0 and 6.1 min), and a full suite with the new timeout read 5.3 and 5.2 min for this case. The
+// timeout is 900 s: more than twice the slowest run (6.1 min is 366 s; twice it is 732 s). A run past
+// half of it applies the rule of testing.md again.
+const TEST_TIMEOUT_MS = 900_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {

@@ -95,7 +95,10 @@ const NORTH_BUDGET_TICKS = 70;
 // The tick budgets of a read-until loop that finds nothing.
 const SLACK_TICKS = 5;
 const TEST_TIMEOUT_MS = 240_000;
-const PROBE_TEST_TIMEOUT_MS = 360_000;
+// The fog-on live match plays the same frames as live-probe.spec.ts (see its timeout): 5.2 and 5.3 m beside
+// two other `npm run e2e` loops (#426), 5.0 m at load average 27 (#411) against the 360 s it had, so it
+// has the 900 s of that spec. The hide and show case shares the constant and takes 1.1 to 1.5 m there.
+const PROBE_TEST_TIMEOUT_MS = 900_000;
 
 async function readHooks(page: Page): Promise<Hooks> {
   return page.evaluate(() => {

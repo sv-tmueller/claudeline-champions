@@ -486,7 +486,8 @@ timeouts stand.
   36-match row on the four v1 kits (with the orb, timeout 180 s; the CLI's 3v3 row at six
   kits is 360 matches, so
   it was replaced, not given a longer timeout). The CLI's error rows pin the
-  message of each rule, so a parser that rejects `--mode 3v3` fails them. Two
+  message of each rule, so a parser that rejects `--mode 3v3` fails them; the case spawns the CLI ten
+  times in a row and has a 20 s timeout (3.3 to 3.5 s alone, 4.5 to 8.7 s on a host at load 38 to 72, #426). Two
   smoke rows play Brimwick v Ondrel at seed 1, one match a mode, to a decision.
   One `playMatch` row plays the match of #123 (Quillon v Skerrow, 3v3, arena01,
   seed 6) and asserts that it ends in a decision, with no end tick. The same
@@ -650,7 +651,9 @@ attempt 26 and Ysmeer's attempt 7 on the current kits, and Skerrow's attempt 6 a
 searched on (the Rend damage 20 and the Binding Sigil radius 1.5 put back in
 memory, as #125 changed those numbers and regenerated only the checkpoints),
 with the checkpoints of the current kits. Each row of the test names the kit
-numbers it is pinned on, with the change that moved them. It runs on the CI
+numbers it is pinned on, with the change that moved them. Each row has a 15 s timeout since #426: a row
+reads 0.7 to 2.3 s on a host at load 25 and up to 6.1 s beside two e2e loops (load 38 to 72), over the 5 s
+default. It runs on the CI
 unit job, on Linux x86, which is the cross-platform proof of the tool. The
 record is in the header of `roster-fixtures.test.ts`.
 
@@ -1105,6 +1108,23 @@ the follow update on a zoomed camera.
   `data-tick` and by the other hooks and HUD attributes, and never by a
   wall-clock wait, so a slow machine cannot change what it sees. The combat
   spec installs a paused Playwright clock and runs it frame by frame.
+- Timeouts under host load (#426). A case that plays time on the paused page clock (`hud.spec.ts`,
+  `lingering.spec.ts`) or through the dev-only frame hook (`live-probe.spec.ts` and the fog-on probe of
+  `fog.spec.ts`, whose fake clock never runs) waits on no wall clock, so the load of the host cannot
+  change what it sees; it changes how long the case takes, since the wall time is the cost of its frames
+  (software WebGL, or the frames of the hook) and of its page round trips. No clock can move that wait,
+  so the timeout is the fix, sized from a measurement beside two other `npm run e2e` loops on a
+  shared six-core Linux host (load average 40 to 75), where the cases took up to six times their time alone
+  and the timeouts sized from runner times went red although each case passed alone:
+  `hud.spec.ts` 60 s to 180 s (5 s locally alone; 49 to 57 s at that load when it finished, 6 of 10
+  runs passed 60 s), `lingering.spec.ts` 45 s to 120 s (10 to 15 s alone; 26 to 45 s when it
+  finished, 4 of 10 runs passed 45 s) and `live-probe.spec.ts` 360 s to 900 s (45 to 57 s alone; 6.1 min
+  in two runs at that load, and two runs of the full suite timed out at 360 s there). `fog.spec.ts`'s
+  probe plays the same frames and has the same 900 s (5.2 and 5.3 min). The rule is the one above for unit
+  tests: more than twice the slowest run that finished (a cut run has no reading, so the hud timeout is
+  three times the old one), and a run past half of the timeout applies it again. It does not make the
+  whole suite load-proof: with the three raised, a full suite at that load passed 74 of 74 twice, and
+  `combat.spec.ts` (2.8 and 2.9 min of its 240 s) is the next to go.
 - Global retries are 0 in `playwright.config.ts`. A flaky spec is a bug.
 - No spec has retries. `combat.spec.ts` had two, because 1 runner attempt in 6
   on 791b232 (job 111860976393) failed the probe with a first-window spike of
@@ -1254,8 +1274,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   ring that began and ended between two reads. A two-element array per `Fog.update` call failed it 3 of 3 (medians 1216 to
   1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
   champion view hidden (13 of 117, none in the measured windows, which all end with the four champions in
-  sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
-  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
+  sight: the hooks are read once, after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout fired before the run ended (a live attempt is
+  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50), so the timeout is 900 s since #426, as the
+  live scene's (see Timeouts under host load above); the figures above were read on
   a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
   `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B
   against 18 000), with 4 of 104 reads finding a champion view hidden and none in the windows.
