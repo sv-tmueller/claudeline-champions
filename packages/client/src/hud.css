@@ -168,9 +168,13 @@
 }
 
 /*
- * Cooldown icons: seven in a row above the health bar, each box in a cell with the ability's name
- * under it. The cell is wider than the box so that a name has room, and the name is cut at the cell
- * (below), so no name changes the width of the row.
+ * Cooldown icons (the ability boxes): seven in a row above the health bar, each box in a cell with the
+ * ability's name under it. A box is 6.5 units wide and holds the glyph (4 units, centred), the key label
+ * in its top left corner, the EX pip in its top right corner on the two slots of the kit's `ex`, and the
+ * cooldown seconds over the glyph. The cell is as wide as the box, so the row is 49.5 units (seven of
+ * 6.5, six gaps of 0.5, a padding of 0.5 at each end) at any window size. The names are set small enough
+ * for the longest (14 characters) to fit, and are still cut at the cell (below) as a safeguard that never
+ * changes the width of the row; e2e/scene.spec.ts measures that none is cut.
  */
 #hud [data-hud='cooldown-icons'] {
   left: 50%;
@@ -186,14 +190,14 @@
   flex: none;
   flex-direction: column;
   align-items: center;
-  width: calc(var(--hud-u) * 5.5);
+  width: calc(var(--hud-u) * 6.5);
 }
 
 #hud [data-part='ability-name'] {
   display: block;
   width: 100%;
   margin-top: calc(var(--hud-u) * 0.25);
-  font-size: calc(var(--hud-u) * 0.85);
+  font-size: calc(var(--hud-u) * 0.75);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -203,12 +207,18 @@
 #hud [data-slot] {
   position: relative;
   flex: none;
-  width: calc(var(--hud-u) * 4);
-  height: calc(var(--hud-u) * 4);
+  width: calc(var(--hud-u) * 6.5);
+  height: calc(var(--hud-u) * 5.4);
+  padding-top: calc(var(--hud-u) * 1);
   background: var(--hud-track);
   border: calc(var(--hud-u) * 0.15) solid transparent;
   border-radius: calc(var(--hud-u) * 0.4);
   text-align: center;
+}
+
+/* The glyph sits in the middle of the box, under the key label and the EX pip. */
+#hud [data-slot] > svg[data-glyph] {
+  margin: 0 auto;
 }
 
 #hud [data-slot][data-ready='true'] {
@@ -237,20 +247,42 @@
   border-color: var(--hud-enemy);
 }
 
+/* The key bound to the slot (Hud.writeKeys); a long key name is cut, never drawn over the glyph. */
 #hud [data-part='key'] {
   position: absolute;
   top: calc(var(--hud-u) * 0.2);
   left: calc(var(--hud-u) * 0.3);
+  max-width: calc(var(--hud-u) * 3.2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: calc(var(--hud-u) * 0.9);
 }
 
+/* The EX pip: static, on the two boxes of a kit that have an EX variant. The HUD text colour, so no colour is new. */
+#hud [data-part='ex'] {
+  position: absolute;
+  top: calc(var(--hud-u) * 0.25);
+  right: calc(var(--hud-u) * 0.3);
+  padding: 0 calc(var(--hud-u) * 0.25);
+  border: calc(var(--hud-u) * 0.1) solid var(--hud-text);
+  border-radius: calc(var(--hud-u) * 0.3);
+  color: var(--hud-text);
+  font-size: calc(var(--hud-u) * 0.7);
+  line-height: 1.3;
+}
+
+/* The cooldown seconds sit over the glyph, centred on it; the shadow keeps them readable on its lines. */
 #hud [data-part='seconds'] {
   position: absolute;
+  top: calc(var(--hud-u) * 1);
   left: 0;
   right: 0;
-  bottom: calc(var(--hud-u) * 0.2);
+  height: calc(var(--hud-u) * 4);
+  line-height: calc(var(--hud-u) * 4);
   font-size: calc(var(--hud-u) * 1.8);
   font-weight: 700;
+  text-shadow: 0 0 calc(var(--hud-u) * 0.3) var(--hud-panel), 0 0 calc(var(--hud-u) * 0.3) var(--hud-panel);
 }
 
 /* Round score and timer: top centre. */
@@ -439,9 +471,9 @@
  */
 #hud [data-tooltip] {
   position: absolute;
-  left: calc(50% + var(--hud-u) * 22.5);
+  left: calc(50% + var(--hud-u) * 25.5);
   bottom: calc(var(--hud-u) * 6.6);
-  width: calc(var(--hud-u) * 26);
+  width: calc(var(--hud-u) * 23.5);
   max-height: calc(100% - var(--hud-u) * 8.6);
   overflow: hidden;
   padding: calc(var(--hud-u) * 0.8);
@@ -494,7 +526,7 @@
 /*
  * Ability glyphs (glyph-svg.ts builds the svg, ability-glyphs.ts names its pieces). Stroke and fill
  * come from the HUD text colour, so the glyphs add no colour, and the svg is a square of --hud-u units
- * that takes no pointer. Nothing in the HUD builds one yet. The stroke width is in the svg's own
+ * that takes no pointer. `buildHud` builds one in each ability box. The stroke width is in the svg's own
  * 24 by 24 grid, so it scales with the svg and not with the window on its own. An element with
  * data-fill="solid" is filled; every other element is an outline.
  */

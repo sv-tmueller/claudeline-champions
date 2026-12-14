@@ -17,6 +17,8 @@ interface Rig {
   zoom: Fake & { value: string };
   calls: string[];
   saved: Settings[];
+  /** Each `bindingsChanged` call: what it was given, and what the input core held when it was called. */
+  changed: { given: Bindings; held: Bindings }[];
   input: ReturnType<typeof createInputCore>;
 }
 
@@ -32,6 +34,7 @@ function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false, storedVolume = 
   const zoom = Object.assign(fake(), { value: '' });
   const calls: string[] = [];
   const saved: Settings[] = [];
+  const changed: Rig['changed'] = [];
   const input = createInputCore();
   input.setBindings(stored);
   const handles: MenuHandles = { panel, keys, rows, mute, volume, zoom };
@@ -50,12 +53,13 @@ function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false, storedVolume = 
       setPaused: (on) => calls.push(`paused:${on}`),
       restart: () => calls.push('restart'),
       releaseInput: () => calls.push('release'),
+      bindingsChanged: (bindings) => changed.push({ given: bindings, held: input.bindings }),
     },
     muted,
     storedVolume,
     storedZoom,
   );
-  return { menu, panel, keys, rows, mute, volume, zoom, calls, saved, input };
+  return { menu, panel, keys, rows, mute, volume, zoom, calls, saved, changed, input };
 }
 
 /** The last value written to an attribute, or undefined. */
@@ -300,6 +304,36 @@ describe('the keys view', () => {
     expect(input.bindings).toEqual(DEFAULT_BINDINGS);
     expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 }]);
     expect(rows.right.key.textContent).toBe('D');
+  });
+
+  it('tells the page the new bindings once, after the input core holds them', () => {
+    const { menu, changed } = rig();
+    menu.toggle();
+    menu.showKeys();
+    menu.startCapture('Q');
+    menu.capture('KeyZ');
+    const expected = { ...DEFAULT_BINDINGS, Q: 'KeyZ' };
+    expect(changed).toEqual([{ given: expected, held: expected }]);
+  });
+
+  it('does not tell the page of a refused key, an Escape or a capture that never started', () => {
+    const { menu, changed } = rig();
+    menu.toggle();
+    menu.showKeys();
+    menu.startCapture('Q');
+    menu.capture('KeyW');
+    menu.capture('Tab');
+    menu.capture('Escape');
+    menu.capture('KeyZ');
+    expect(changed).toEqual([]);
+  });
+
+  it('tells the page the defaults when the keys are reset, after the input core holds them', () => {
+    const { menu, changed } = rig({ ...DEFAULT_BINDINGS, Q: 'KeyZ' });
+    menu.toggle();
+    menu.showKeys();
+    menu.resetBindings();
+    expect(changed).toEqual([{ given: DEFAULT_BINDINGS, held: DEFAULT_BINDINGS }]);
   });
 
   it('keeps the stored mute in the settings a rebind and a reset save', () => {

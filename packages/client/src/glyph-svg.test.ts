@@ -127,6 +127,14 @@ describe('glyphSvg', () => {
     }
   });
 
+  it('throws for a third badge, as its doc comment says, and draws two without error', () => {
+    expect(() => glyphSvg({ primary: 'bolt', badges: ['pierce', 'endArea', 'allies'] })).toThrow(/at most 2 badges/);
+    expect(glyphSvg({ primary: 'bolt', badges: ['pierce', 'endArea'] }).badges.map((badge) => badge.name)).toEqual([
+      'pierce',
+      'endArea',
+    ]);
+  });
+
   it('draws every primary glyph differently from every other', () => {
     const drawn = PRIMARIES.map((primary) => JSON.stringify(glyphSvg({ primary, badges: [] }).primary.elements));
     expect(new Set(drawn).size).toBe(PRIMARIES.length);
