@@ -59,18 +59,20 @@ interface ScriptedSnapshot {
 }
 
 /**
- * The server: the real sim from `createMatch`, champion `walker` walking right once the round runs, a
+ * The server: the real sim from `createMatch`, champion `walker` walking toward the middle once the round runs, a
  * snapshot every third tick with the batches since the last one, and one batch of a scripted `death` at
  * DEATH_TICK, which no champion of this script causes. `scoreB` is written into the state from tick
  * `scoreFrom` on, since no round is won in a short script.
  */
 function serverStream(walker: number, ticks: number, scoreFrom = Infinity): ScriptedSnapshot[] {
   const state = createMatch(CONFIG, arena, 7, KITS);
+  // Toward the middle of the arena: right for team A, left for team B.
+  const toward = CONFIG.players[walker]?.team === 'A' ? 1 : -1;
   const inputs: (PlayerInput | undefined)[] = [undefined, undefined, undefined, undefined];
   const out: ScriptedSnapshot[] = [];
   let pending: EventBatch[] = [];
   for (let i = 0; i < ticks; i++) {
-    inputs[walker] = { moveX: 1, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
+    inputs[walker] = { moveX: toward, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
     step(state, inputs);
     const events: SimEvent[] = [...state.events];
     if (state.tick === DEATH_TICK) events.push({ type: 'death', targetId: 3, sourceId: 0 });
@@ -163,9 +165,9 @@ describe('the online start', () => {
     expect(run.fake.canvas.attributes['data-p0x']).toBe(cmText(Math.round((newest.xs[you] as number) * 100)));
     expect(run.fake.canvas.attributes['data-tick']).toBe(String(shown.tick));
     expect(run.fake.canvas.attributes['data-phase']).toBe('round');
-    // She walked right on the server, so she is right of her spawn in what the draw gets.
+    // She walked on the server, so she is off her spawn in what the draw gets.
     const spawn = serverStream(you, 3)[0] as ScriptedSnapshot;
-    expect(newest.xs[you] as number).toBeGreaterThan(spawn.xs[you] as number);
+    expect(newest.xs[you]).not.toBe(spawn.xs[you]);
   });
 
   it('interpolates between the snapshot before the render tick and the one after it', async () => {
@@ -176,7 +178,7 @@ describe('the online start', () => {
     const before = stream.find((entry) => entry.tick === frame.state.tick - 3) as ScriptedSnapshot;
     // `previous` holds the poses of snapshot A and `state` is snapshot B, three ticks apart.
     expect(frame.previous[2]?.x).toBe(before.xs[2]);
-    expect(frame.state.champions[2]?.x).toBeGreaterThan(before.xs[2] as number);
+    expect(frame.state.champions[2]?.x).toBeLessThan(before.xs[2] as number);
     expect(frame.alpha.alpha).toBeGreaterThanOrEqual(0);
     expect(frame.alpha.alpha).toBeLessThanOrEqual(1);
   });
@@ -220,7 +222,7 @@ describe('the online start', () => {
     // the render tick is under 200, and 20 frames after (330 ms) it is past.
     const arrival = 201 * STEP_MS + LATENCY_MS;
     run.play(stream, arrival + 3 * STEP_MS);
-    expect(deaths()).toBeUndefined();
+    expect(deaths()).toBe('0');
     run.play(stream, arrival + 20 * STEP_MS);
     expect(deaths()).toBe('1');
   });

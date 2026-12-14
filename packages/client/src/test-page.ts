@@ -176,7 +176,7 @@ export function fakePage(): FakePage {
         return { champions: championIds.map(() => new Group()), rigs: [] };
       },
       dom: {
-        hud: (_roundsToWin, _counterCap, _models, _kit) => dom.hud,
+        hud: () => dom.hud,
         scoreboard(champions: readonly ChampionState[]) {
           dom.rows = champions.map(() => ({ row: fake(), state: fake(), kills: fake(), deaths: fake() }));
           return { root: fake(), rows: dom.rows };

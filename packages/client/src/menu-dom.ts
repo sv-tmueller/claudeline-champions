@@ -51,6 +51,11 @@ export interface MenuButtons {
  * `data-binding=<action>` with a `data-rebind` button, and the select view is
  * the select of the result panel, built by `buildSelect`. Nothing here is
  * written again except through `Menu`, on events.
+ *
+ * `online` is the menu of an online match, which never pauses (online design section 9): the title reads
+ * "Menu", the Restart button is a Leave button (`data-action="leave"`, still the `restart` handle, so
+ * `Menu.restart` is what it calls) and the select button is hidden, since a select link would start a
+ * local match.
  */
 export function buildMenu(
   root: HTMLElement,
@@ -58,14 +63,22 @@ export function buildMenu(
   arenas: readonly Pick<ArenaDef, 'id' | 'name' | 'spawns'>[],
   launch: Launch,
   kits: readonly KitDef[],
+  online = false,
 ): { handles: MenuHandles; buttons: MenuButtons } {
   const panel = make(root, 'div', { 'data-menu': 'panel', 'data-visible': 'false', 'data-view': 'main' });
-  make(panel, 'div', { 'data-part': 'title' }, 'Paused');
+  make(panel, 'div', { 'data-part': 'title' }, online ? 'Menu' : 'Paused');
 
   const main = make(panel, 'div', { 'data-section': 'main' });
   const resume = make(main, 'button', { 'data-action': 'resume' }, 'Resume');
-  const restart = make(main, 'button', { 'data-action': 'restart' }, 'Restart');
-  const select = make(main, 'button', { 'data-action': 'select' }, 'Champion, arena, teams and difficulty');
+  const restart = online
+    ? make(main, 'button', { 'data-action': 'leave' }, 'Leave')
+    : make(main, 'button', { 'data-action': 'restart' }, 'Restart');
+  const select = make(
+    main,
+    'button',
+    online ? { 'data-action': 'select', hidden: '' } : { 'data-action': 'select' },
+    'Champion, arena, teams and difficulty',
+  );
   const keys = make(main, 'button', { 'data-action': 'keys' }, 'Keys');
   const kit = make(main, 'button', { 'data-action': 'kit' }, 'Kit');
   // `Menu` writes its `data-muted` and its text, since the settings load after the build.
