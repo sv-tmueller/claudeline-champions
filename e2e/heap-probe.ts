@@ -15,10 +15,14 @@ import type { CDPSession, Page } from '@playwright/test';
 // the sound (audio.ts: routeSounds and play run on every step's events, and both
 // probe specs unlock the audio with a real gesture before the first measured window),
 // the fog of war (fog.ts: the sight record's writer, the event gate that routeEvents and routeSounds call, and the
-// champion views' visibility; it runs in every tick and frame of a fog-on scene, which e2e/fog.spec.ts measures),
+// champion views' visibility; it runs in every tick and frame of a fog-on scene, which e2e/fog.spec.ts measures;
+// the unseen floor, floor-overlay.ts, whose refresh runs in every third tick; and the ghost markers,
+// ghost-markers.ts, whose update runs in every tick and whose draw in every frame),
 // the champions' clips (champion-anim.ts, the state machine, and clip-sampler.ts, the
 // sampler that poses the bones: both run for every champion in every frame, and the
-// clip time is read from fields inside them) and every function in main.ts (stepSim,
+// clip time is read from fields inside them), the aim preview (preview.ts, which picks the cast's
+// plan, runs in every frame; preview-plan.ts and preview-views.ts, which place and draw it, run only in the frames
+// of a windup, and the probes' held M1 has one, which is why `prime()` warms them at startup) and every function in main.ts (stepSim,
 // sampleAim, draw and the hook writers). The
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
@@ -40,7 +44,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -144,12 +148,40 @@ export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
 // under the smallest mutation it gates: a two-element array made in every `Fog.update` call read 1216, 1296 and
 // 1344 B (3 of 3 attempts failed; 640 to 768 B of it in `main.ts:stepSim`, where V8 inlines `update`). In the
 // measured windows (ticks 3389 to 3509 before F9, 2999 to 3119 after it, where the five readings are 456 336 432 480
-// 552 B, median 456 B, and the bots' median is 6840 B against 18 000) all four champion views are drawn, so the hide and show path (a view's
-// visibility, a bar and a clip hook that change) is not measured there (13 of the 117 reads of an
-// attempt found one hidden, which only warms those writes). The windows hold the steady path of the fog: the
-// sight, the marks read by the views, and no write. A runner median above
+// 552 B, median 456 B, and the bots' median is 6840 B against 18 000) all four champion views are drawn at the end of each
+// (the hooks are read once, after a window, so that is all the reads show), so the hide and show path (a view's
+// visibility, a bar, a clip hook and a ghost marker that change) is not measured there (13 of the 117 reads of an
+// attempt found one hidden, which only warms those writes; `ghost-markers.ts:show` read 132 B in window 1 of the attempt of F4,
+// a ring that began and ended between two reads, in code that had run a few times): FOG_HIDE_ALLOCATION_LIMIT_BYTES
+// below gates it. The windows hold the steady path of the fog: the sight, the floor's refresh, the marks read by the
+// views and the markers' draw. A runner median above
 // 780 B reopens it, as the live scene's does. See testing.md.
 export const FOG_ALLOCATION_LIMIT_BYTES = 780;
+// The fog-on hide and show scene's limit (e2e/fog.spec.ts): 580 B, its own literal, on the median of five measured
+// windows. The scene is the sandbox with the fog on, and the human walks south for a window and north for the next,
+// so every window holds one change of what the team sees: Lumeth's view, her bar, her clip hook, `data-seen`,
+// `data-ghosts`, the floor's refresh and the start or the end of her ghost marker (the three even windows hide
+// her, the two odd ones show her; the engine is warmed up on 12 such cycles first). Read by the limit rule (the
+// limit at 1 B, `expect.soft`, logged windows) on the F9 head (F9 merged), 15 local attempts in 5 batches of 3; the
+// V3 head (the aim preview merged) was then read at the committed 580 B with a plain `expect`, 15 local attempts in
+// 5 batches of 3 as well (the windows are logged before the assert, so no figure is lost). F9 head: medians of 336, 384 (7 times), 408 (4 times), 432, 456 and 480 B;
+// V3 head: 336 (3 times), 360 (5), 384 (3) and 408 B (4); runner attempts, F9 head 360, 432 and 312 B and V3 head 432,
+// 384 and 360 B (one on the head before F9 read 412 B). `frameMany` accounts for 192 to 552 B a window and everything
+// else counted reads 0 B bar the spikes below. The limit is 100 B above the largest clean median (480 B, local, on the
+// F9 head; the runner's largest is 432 B). Spikes of one window, none of which moves a median (all local):
+// `champion-look.ts:set` of 976 and 3744 B, `clip-sampler.ts:slerpFlat` of 3532 B, `main.ts:writeCombatHooks` of
+// 3752 B and `camera.ts:followCamera` of 864 B; on the runner `kill-feed.ts:expire` of 680 B in a window of 944 B.
+// The window of 2332 B of the first review round (head 85d9a8e, a local `npm run check`, not a runner window) was
+// a local spike in `main.ts:writeCombatHooks` (1948 B, plus `frameMany` 384 B), this function's second (3752 B on
+// the V3 head).
+// What it gates and what it does not: an array of 64 numbers made in the visibility write of `showChampions`
+// (280 B a window) read medians of 640, 688 and 712 B in 3 of 3 attempts and fails it. An array of 24 numbers
+// (120 to 136 B a window) read 456, 576 and 576 B locally (520 and 520 B before) and is NOT gated: no limit fits beside it,
+// since the largest clean median is 480 B and the margin the rule accepts is 96 to 120 B, so the limit is not pulled
+// down to fail it (the rule's "if none fits, stop and report"). A change path that allocates under about 200 B a
+// window is below what five windows of 30 frames, with the hook's own 192 to 552 B, can tell. A runner median above
+// 580 B reopens it. See testing.md.
+export const FOG_HIDE_ALLOCATION_LIMIT_BYTES = 580;
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
 // bots figure of the window that is the median by counted bytes. On bc1d6f1 the bots read
@@ -363,6 +395,26 @@ export async function runWindow(page: Page): Promise<void> {
     if (!hook) throw new Error('the dev-only frame hook is missing');
     hook(frames);
   }, WINDOW_FRAMES);
+}
+
+/**
+ * Runs single frames through the client's dev-only hook until the aim preview draws a shape (`data-preview`
+ * above 0) and returns how many frames it took, or -1 when `limit` frames drew none. The probes hold M1, whose
+ * windup draws a preview, so this is the proof that the counted preview code runs in the scene; it runs outside
+ * every measured window, since a read between frames is no part of one.
+ */
+export async function framesUntilPreview(page: Page, limit: number): Promise<number> {
+  return page.evaluate((max) => {
+    const hook = (window as unknown as { __runProbeFrames?: (frames: number) => void }).__runProbeFrames;
+    if (!hook) throw new Error('the dev-only frame hook is missing');
+    const canvas = document.querySelector('canvas');
+    if (!canvas) throw new Error('no canvas');
+    for (let frames = 0; frames <= max; frames++) {
+      if (Number(canvas.dataset['preview']) > 0) return frames;
+      hook(1);
+    }
+    return -1;
+  }, limit);
 }
 
 /**

@@ -91,7 +91,9 @@ format and the protocol are unchanged. The contract is
 `toPlayerInput(aimX, aimY, self?)`: when `selfCast` is held and `self` is
 given, the aim is `self` as `Math.round(x * 100) + 0` and the same for y, the
 quantization of `groundAimFromPointer` inlined so that no raw double crosses
-the call; otherwise it is the cursor aim. `main.ts:stepSim` samples the cursor
+the call; otherwise it is the cursor aim. `InputCore.selfCast` reads 1 after a call
+that did so and 0 after one that did not (and before the first): the integer flag the aim
+preview takes, so that it tells the key from a pointer that lies on her. `main.ts:stepSim` samples the cursor
 once per frame but maps the human's input before every step, with
 `state.champions[0]`, not once per frame: a cast reads the stored aim before
 the caster moves in that step (`step.ts` runs `advanceWindup` and `startCast`
@@ -430,6 +432,8 @@ sim steps first and the views read its state afterwards.
   kits and reads the radius, the placement and the release;
   `e2e/lingering.spec.ts` reads `data-areas` in the browser.
 - `fog.ts`: the fog of war on the local path (fog of war F3, below).
+- `floor-overlay.ts` and `ghost-markers.ts`: the unseen floor and the ghost marker of the fog (fog of war F4,
+  below).
 - `health-bars.ts`: a world-space bar above each champion, green for allies
   and red for enemies. A champion whose kit declares an on-hit counter (rules.md
   section 2.6) also gets one pooled pip row, built once in the constructor from the
@@ -444,7 +448,7 @@ sim steps first and the views read its state afterwards.
 - `preview-views.ts`: the meshes of the aim and range preview
   ([design](../superpowers/specs/2026-12-07-aim-preview-and-icons-design.md),
   section 7 option A, package V2). It draws the `Placement` that `preview-plan.ts` (V1)
-  writes, and is not wired into `main.ts` yet (V3). Four pools of four flat meshes
+  writes, for `preview.ts` (V3, below). Four pools of four flat meshes
   (disc, ring, lane, wedge: 16 meshes in one group) and six `MeshBasicMaterial`s (a
   fill and an outline for each of ready, not ready and blocked) are made once from
   the `PreviewPlans` of the local kit; the geometries are a unit disc, a unit ring, a
@@ -473,8 +477,68 @@ sim steps first and the views read its state afterwards.
   draws every slot and EX variant of the nine kits from `planKit` and `placePlan` against
   an oracle written from the design's table, counts the material and geometry
   assignments, and keeps the same objects through a run of frames (the "no new object
-  after startup" check; the byte count of a frame is the heap probe's, once V3 adds the
-  module to `COMBAT_CODE`).
+  after startup" check; the byte count of a frame is the heap probe's, which counts the
+  module since V3).
+- `preview.ts` (package V3, option 1 of the design's decision 2): the wiring of the
+  preview, `createAimPreview(plans, caster, block)` and `AimPreview.update(pose, aimX,
+  aimY, selfCast)`. `main.ts` builds it once at startup, for the local champion's kit only
+  (`planKit` over the kit of `HUMAN_ID`; a champion with no kit has none), adds its
+  `group` to the scene, and calls `update` in `draw`, after `followCamera`, with the
+  drawn pose (`humanPose`) and the aim the sim was last given, `localChampion.aimX` and
+  `aimY` (`step` writes the input's aim to the champion every step): that is the aim
+  the cast will read, at most one tick behind the pointer. While the self-cast key is
+  held it is her own position rounded to the centimetre, a tick behind her when she
+  walks (Hargrim's M1 is `slowed`), so it gives no direction. The key is told by
+  `InputCore.selfCast`, the integer flag the last `toPlayerInput` set (1 when it gave
+  the aim as her own position, else 0), which `main.ts` passes as the fourth argument:
+  the aim cannot tell it, because the sim's `aimsAtSelf` covers only a projectile with
+  `allyEffects` and every other effect fires along `aim - position`, so a pointer 0.3 m
+  from her without the key is a direction (rules.md section 6). Only while the flag is
+  1 does `AimPreview` drop every placed shape whose place depends on the direction (`byDirection` on the record: a
+  lane, a wedge, a dash, an end area, an `ahead` area, a `fixed` teleport, and any
+  shape after a dash or a `fixed` teleport) and draws the self ring (`SELF_RING`) in
+  place of them, unless a kept shape already has a ring at her feet; the circle of an
+  `aim` area and the ring of a teleport that is not `fixed` stay (design section 7,
+  "Where it runs"); with the key not held every shape is drawn toward the aim, the
+  pointer within 0.5 m of her included (the lane of an ally projectile alone is swapped for
+  the ring by `preview-plan.ts`, as `aimsAtSelf` does). It shows the preview of the cast in her
+  windup (`champion.cast`, the plan of its slot or its EX variant) in the ready look,
+  since a cast that has started will fire whatever the slot's state is now, and hides it
+  when no cast is in its windup or she is dead; a hidden frame writes nothing. Holding a
+  cast key starts the cast at once, so the preview shows for the windup ticks of an
+  ability that has one (60 of the 81 abilities); an instant ability (windup 0) draws
+  nothing, and the preview of a slot before it is cast is the preview key's, which is
+  not built (V4), and so is `isReady`, which V3 does not call. `update` returns the
+  number of shapes drawn, and `main.ts` writes it to `data-preview` only on a change
+  (`0` when none). The block test of the teleport marker is `arenaBlockTest(state)`, the
+  sim's allocation-free `lineOfSight` (`vision.ts`) bound to the match's state: a
+  `BlockTest` is true when blocked and `lineOfSight` is true when clear, so it is
+  negated there, once, and `preview-plan.test.ts` holds the negation against
+  `lineOfSight` and `hasLineOfSight` over a grid of segments and the arena it reads.
+  Only Skerrow's F is a teleport with a windup (18 ticks), so it is the one marker this
+  option shows; the three that fire at once show only under the preview key. The shapes
+  do not dim after a blocked teleport: the marker turns red and the shapes after it keep
+  the look of the slot (V2). Dimming would say that the slot is not ready, which is
+  another fact, and a grey wedge at the landing would still be in the wrong place, since
+  a blocked teleport leaves her where she stood and the sim fires the later effects from
+  there; drawing them from her own position when the marker is red is a change to
+  `placePlan`, left to a later package. The frame path of the preview allocates nothing
+  once hot, and it is hot only after `AimPreview.prime()`: the code runs only in the
+  windups of a cast (a quarter of the frames of a held M1), so it stayed in V8's
+  interpreter, where every double allocates, and read 4.4 to 6.0 KB a window in the
+  sandbox probe (limit 580 B); `prime()` places and draws every plan of the kit 500
+  times over at five aims (four directions and the key held at her own spot, so the
+  direction shapes get 400 calls, as they did before the self-cast round existed) at
+  startup (`main.ts`, once, after the scene add) and the
+  windows read 0 B for `preview.ts`, `preview-plan.ts` and `preview-views.ts`.
+  `placePlanFrom` takes the position as a record (a `Pose` or a champion) and keeps the
+  aim and the reach in the fields of the cursor, whose numbers are doubles from
+  creation, as the rule of the frame path asks; `placePlan` is the two-number form for
+  tests. `preview.test.ts` plays the real sim (the wedge
+  of Hargrim's M1 on every tick of its windup, the EX plan, a dead champion, the self-cast key held by
+  a walking and a standing caster, which leaves the self ring and no wedge, lane or dash, and Skerrow's
+  F across the arena01 pillar and clear of it, against the `teleport` event's `blocked`);
+  `e2e/preview.spec.ts` holds M1 and E in the sandbox and takes `preview.png`.
 - `orb-view.ts`: the energy orb. Two meshes of one material (`ORB_COLOUR`,
   `#2f4bff`), built once from `state.match.orb` and never added to or removed:
   a flat ring on the floor at the point, as wide as the reach of a champion
@@ -509,7 +573,9 @@ sim steps first and the views read its state afterwards.
   in centimetres), `data-f0` (its facing in radians, three decimals),
   `data-projectiles`, `data-areas` (the views drawn, so an unseen enemy's are not counted), `data-hits`, `data-deaths`, `data-flashing`,
   `data-rings`, `data-orb` (hidden, warning or up), `data-fog` (`on`, or `off` under `fog=off`),
-  `data-seen` (the ids of the champion views that are drawn, as `flashTexts` writes a mask: `0,1,3`), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
+  `data-preview` (the shapes the aim preview draws), `data-seen` (the ids of the champion views that are drawn, as `flashTexts` writes a mask: `0,1,3`), `data-ghosts`
+  (the ids of the champions whose ghost marker shows, in the same text; empty for none), `data-floor` (`on` while the
+  unseen floor is drawn, else `off`), `data-bar0` to `data-bar3`, or to `data-bar5` in a 3v3 (a
   champion's fill percent, "x" for a bar that is not drawn: a dead champion's or an unseen enemy's), `data-anim0` to `data-anim3`,
   or to `data-anim5` in a 3v3 (what a champion's clips play, see Animation),
   `data-overlay`,
@@ -528,7 +594,7 @@ sim steps first and the views read its state afterwards.
 
 The client hides what the human's team does not see, in the `round` phase of the local match
 ([fog of war design](../superpowers/specs/2026-12-07-fog-of-war-design.md), sections 5, 8 and 10;
-fog of war F3, #410; `rules.md` section 1.4 is the rule and sections 7 and 8 are the client's).
+fog of war F3, #410, and F4, #412; `rules.md` section 1.4 is the rule and sections 7 and 8 are the client's).
 The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `filterEventsFor`
 (`redact.ts`, F2) are the sim's, and the client reads them.
 
@@ -551,7 +617,42 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   to the `sync` of the two `EntityViews`, whose `count` is the views drawn. Every one of them writes a
   visibility only when it changes, as `orb-view.ts` does, so a steady frame writes nothing: a hard cut,
   no fade. A hidden champion's clips, flash look and pose are still maintained, so a view that comes into
-  sight is where it is and doing what it does.
+  sight is where it is and doing what it does. `data-flashing` is the flashes masked with the champions drawn
+  (`drawnMask`, `fog.ts`), so an enemy hit while it was seen stops reading as flashing the step it leaves sight,
+  and not up to 8 ticks later.
+- **The unseen floor.** `FloorOverlay` (`floor-overlay.ts`, design 5B) is a plane at y = 0.02, above the floor and
+  under the area discs (0.03), the impact rings and the orb ring, drawn before the other transparent things
+  (`renderOrder` -1). Its texture is 60 by 40 bytes on the arenas, one a cell of the bots' grid
+  (`NAV_CELL_SIZE`, 0.5 m, row 0 south), 0 where a living ally has a line of sight to the cell's centre and 255
+  where none has; the texture is `RedFormat`, one channel, and the material is black with its map chunk patched to read the red channel as alpha (an alpha-only texture cannot be immutable storage), so the byte is the plane's
+  alpha (opacity 0.55 at 255), with linear filtering, so the edge of a shadow is soft by about a cell. `stepSim`
+  calls `floorOverlay.update(state, fog)` after `fog.update`, which refreshes on the first tick of the fog and
+  then on the ticks divisible by 3 (20 Hz): 2400 cells, each tested against the living allies and stopping at the
+  first that sees it, with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), written in
+  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of 2400 B. "Allocation-free"
+  covers the client's write and not three's upload: each 20 Hz upload calls `getTextureCacheKey` in three's `initTexture`
+  (three 0.186.1), which builds a 14-item array and a joined string, and three is not in the heap probe's `COMBAT_CODE`,
+  so the probe never counts it. The
+  plane is hidden outside the fog (`fog.sight.fog` false: free play, the warmup, the round end, `fog=off`) and
+  nothing is computed then. The texture only paints: the exact test decides what is drawn, so the edge can
+  disagree with it by up to a cell, and a champion can be hidden a hair inside a lit area. Three ticks at
+  5.5 m/s is 0.275 m, under a cell, so the lag is inside the softness of the edge.
+  The refresh measured 0.23 to 0.28 ms in Node (one run 0.44 ms) on the three arenas with three allies each,
+  on a shared 6-core host at a load average of 38, against the design's 0.12 to 0.13 ms on a quiet one:
+  at 20 Hz that is 0.5 percent of a core under that load. `floor-overlay-allocation.test.ts` is the Node allocation test of the refresh (arena01 and arena03, with
+  `hasLineOfSight` as the control). `data-floor` reads `on` while the plane is drawn, and the dev-only hook
+  `__floorBytes()` copies the bytes for `e2e/fog.spec.ts`.
+- **The ghost marker.** `GhostMarkers` (`ghost-markers.ts`, design decision 2) is one pooled ring a champion by id
+  (flat on the floor, the enemy projectile's orange, a width of 0.15 m, at y = 0.045). `stepSim` calls
+  `ghosts.update(state, fog.championMarks())` after every step: a living enemy whose mark is 1 has its position
+  copied into the marker's memory (two `Float64Array`s), and the update its mark turns to 0 starts the ring
+  there, at the place it was last seen and never at the place it is now. `draw` places a live ring and fades it
+  over `GHOST_TICKS` = 120 ticks (2 s, a starting value, by the tick and the clock's `alpha`), and the ring is
+  gone at once when the enemy is seen again or dies. An enemy that was not seen alive in the fog leaves no ring
+  (so a round that starts with an enemy out of sight shows none), a corpse leaves none, and the memory is
+  cleared the update the fog is off, so nothing crosses a round. The visibility is written only when it changes.
+  `data-ghosts` reads the ids of the champions whose ring shows. It is the client's memory of what it was shown,
+  so it tells nothing the team had not seen.
 - **The events.** `delivered(state, fog, event)` (`fog.ts`) is the answer of `filterEventsFor` for one event,
   without allocating: the three classes of design section 5.1 (public, by champion, by place), judged by
   the sight record of the state after the step and, for a place, by the sim's `lineOfSight` from each living
@@ -588,9 +689,12 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   ally's bolt that ends at a place no living ally has a line to makes no ring. The `damage` of an unseen
   enemy starts no flash, which the design's table (hit flash hidden with the champion) reads as the same
   thing. Design 5 keeps an enemy's hit flash and bar with the champion; both go with its view here.
-  The ghost marker and the dark unseen floor are F4, and the debug overlay's rule is decision 7's.
-- **The probe.** `fog.ts` is in `COMBAT_CODE`. `e2e/fog.spec.ts` plays the fog on: a visibility test on the
-  sandbox and a heap-probe scene on the live match (see [testing](testing.md)).
+  The debug overlay's rule is decision 7's.
+- **The probe.** `fog.ts`, `floor-overlay.ts` and `ghost-markers.ts` are in `COMBAT_CODE`. `e2e/fog.spec.ts` plays
+  the fog on: a visibility test and a ghost marker test on the sandbox, a screenshot of the floor for each
+  arena, a heap-probe scene on the live match, which counts the refresh and the markers' draw, and a heap-probe
+  scene of five windows that each hold a change of what the team sees, the hide and show path (see
+  [testing](testing.md)).
 
 The frame path allocates nothing in steady state: views are pooled, text comes
 from tables and is written only on a change, and the numbers a frame carries
