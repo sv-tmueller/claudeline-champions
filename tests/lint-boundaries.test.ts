@@ -73,6 +73,7 @@ const protocolBannedImports: [string, string][] = [
   ['a type from @claudeline/bots', "import type { Difficulty } from '@claudeline/bots'; export type D = Difficulty;"],
   ['@claudeline/client', "import '@claudeline/client';"],
   ['@claudeline/server', "import '@claudeline/server';"],
+  ['ws', "import 'ws';"],
   ['a deep path of ws', "import 'ws/lib/websocket';"],
   ['a package that looks like ws', "import 'wss';"],
   ['a node: builtin', "import 'node:fs';"],

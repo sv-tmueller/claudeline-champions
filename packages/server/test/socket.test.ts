@@ -262,7 +262,9 @@ describe('the router, over real sockets', () => {
   });
 
   it('closes a socket that goes silent after welcome, and the empty room ends its child', async () => {
-    const r = await start({ idleMs: 300 });
+    // A window of seconds: the child's cold start (fork, type stripping, loading the data) must not
+    // use it up before `welcome`, so the row tests the idle close and not the start time.
+    const r = await start({ idleMs: 3000 });
     const host = await connect();
     host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
     const { roomCode } = await host.next('welcome');
