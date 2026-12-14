@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createMatch } from '@claudeline/sim';
 import type { ChampionState, GameState, ProjectileState } from '@claudeline/sim';
-import { createBot } from '../src/bot';
+import { AIM_ERROR_HOLD, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { segmentClear } from '../src/geometry';
+import { TIERS } from '../src/difficulty';
 import { buildNavGrid } from '../src/grid';
 import type { Vec2 } from '../src/grid';
 import { cellFree } from '../src/kite';
+import { createRng } from '../src/rng';
 import { steerTowardInto } from '../src/steer';
 import type { MoveCommand } from '../src/steer';
 import { arena01, configMirror, nineKits } from './helpers';
@@ -30,7 +32,7 @@ import { spawnBolt } from './scenes';
  * must be under the limit of Maglev alone. It is a file of its own, as fog-allocation.test.ts is: V8
  * keeps the type feedback per function and shares it by every bot of a process, so a scene of
  * allocation.test.ts that reaches a case warms it for every pin after it. Here no pin reaches the
- * case of another (pin 1 never has two yes coins at once, pin 2 never has a bolt that has hit), and
+ * case of another (pin 1 never has a bolt that has hit, pin 2 never has two yes coins at once), and
  * each is red on its own (`-t`) against the code before the change.
  *
  * Maglev alone only (Node 26.7, the `bots-heap-maglev` project of vitest.heap.config.ts).
@@ -52,6 +54,9 @@ const RENUMBER_EVERY = 9;
 const SEED = 5;
 
 const deltas = new Float64Array(WINDOW);
+/** The move of every think of the window, for the model of the coins (`expectTwoYesCoinsReached`). */
+const moveXs = new Float64Array(WINDOW);
+const moveYs = new Float64Array(WINDOW);
 const bases = new Float64Array(WINDOW);
 const sorted = new Float64Array(WINDOW);
 
@@ -184,9 +189,50 @@ function windowAfter(scene: Scene, change: () => void): { figure: number; moves:
     const before = heap();
     const input = bot.think(state);
     deltas[i] = heap() - before;
+    moveXs[i] = input.moveX;
+    moveYs[i] = input.moveY;
     if (input.moveX !== 0 || input.moveY !== 0) moves++;
   }
   return { figure: median(deltas, WINDOW) - median(bases, WINDOW), moves };
+}
+
+/**
+ * Pin 1 reaches its case: on some think of the window both bolts have a yes coin. The coins are draws
+ * of the bot's own generator (mulberry32 of the seed, rng.ts), so the test draws the same stream. A
+ * bot acts on what it decided `delay` thinks ago and idles until then, so the aim and the dodge run
+ * from think `delay` on: the aim error draw is the first draw, and one more every `AIM_ERROR_HOLD`
+ * thinks; the coin of bolt A is drawn on the think a block of `RENUMBER_EVERY` thinks reaches the
+ * reaction delay (the block must have started once the bot acts), and in the window the coin of bolt
+ * B follows it; a yes is a draw under the tier's chance. The pick is the threat that hits first among
+ * the yes coins, which is B (sweep 11) whenever its coin is a yes and A (sweep 19) when only its own
+ * is, and the sidestep tells the two apart: A flies along x, so the step is along y, and B's is a
+ * diagonal. A scene that does not reach the case moves the bot on other thinks, or to the other side,
+ * than the draws say, and the pick of each think is compared with the draw's.
+ */
+function expectTwoYesCoinsReached(): void {
+  const { dodgeChance, castDelay, delay } = TIERS.normal;
+  const rng = createRng(SEED);
+  const expected: number[] = [];
+  let both = 0;
+  for (let t = delay; t < WARM_UP + WINDOW; t++) {
+    if ((t - delay) % AIM_ERROR_HOLD === 0) rng.next();
+    const inWindow = t >= WARM_UP;
+    const j = inWindow ? t - WARM_UP : t;
+    const drawn = j % RENUMBER_EVERY === castDelay && t - castDelay >= delay;
+    const a = drawn && rng.next() < dodgeChance;
+    const b = drawn && inWindow && rng.next() < dodgeChance;
+    if (!inWindow) continue;
+    if (a && b) both++;
+    expected.push(b ? 2 : a ? 1 : 0);
+  }
+  const observed = Array.from(moveXs, (x, i) => {
+    if (x === 0 && moveYs[i] === 0) return 0;
+    return x === 0 ? 1 : 2;
+  });
+  expect(observed, 'the pick of each think of the window (0 none, 1 bolt A, 2 bolt B), as the coins say').toEqual(
+    expected,
+  );
+  expect(both, 'blocks of the window where both coins are a yes').toBeGreaterThan(0);
 }
 
 function expectClean(name: string, figure: number): void {
@@ -215,6 +261,7 @@ describe('dodgeInto, the first time it meets a case', () => {
       activateBoltB(scene);
     });
     expect(moves, 'thinks that moved the bot after the change').toBeGreaterThan(0);
+    expectTwoYesCoinsReached();
     expectClean('two yes coins', figure);
   });
 
