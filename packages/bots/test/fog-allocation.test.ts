@@ -5,7 +5,7 @@ import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { hypot2 } from '../src/hypot';
 import type { Intent } from '../src/intent';
-import { arena01, configMirror, nineKits } from './helpers';
+import { arena01, configMirror, nineKits, oracleBlocked } from './helpers';
 import { spawnBolt } from './scenes';
 
 /*
@@ -273,6 +273,29 @@ function buildScenes(): Scene[] {
         put(state, 2, 4, -3);
         settle(bot, state, record, 'A');
         put(state, 2, 12, 6);
+      },
+      { hidden: [2] },
+    ),
+    // The search's obstacle fallback (memory.ts, `searchPointInto`): the enemy was last seen at (3, 0)
+    // running west at 3 m/s, so half a second on (the 30 ticks that `PROJECT_TICKS` allows) it would be at
+    // (0, 0), inside the arena's pillar, and the search goes to the last seen place instead. The state is
+    // 30 ticks on from the sighting, since a frozen scene has no age to project over.
+    scene(
+      'search, remembered velocity into an obstacle',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 3, 0);
+        ch(state, 2).vx = -3;
+        // The scene is only worth its figure if the projection is blocked and the sighting is not.
+        expect(oracleBlocked(arena01, 0, 0), 'the projected place is inside the pillar').toBe(true);
+        expect(oracleBlocked(arena01, 3, 0), 'the last seen place is clear').toBe(false);
+        settle(bot, state, record, 'A');
+        put(state, 2, 12, 6);
+        state.tick = 30;
       },
       { hidden: [2] },
     ),

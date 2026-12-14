@@ -34,7 +34,8 @@ CI is split by cost:
   V8 shares the type feedback of a function between all bots of a process, so a scene of
   `allocation.test.ts` that reaches a case warms it for every pin after it). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
-  scenes, 15 since #409 added the memory and the search, in a file of its own so that the
+  scenes, 15 since #409 added the memory and the search, 16 since #427 added the search's
+  obstacle fallback, in a file of its own so that the
   pins of `allocation.test.ts` stay where they are). The unit job runs both files on Node 22
   (`allocation.test.ts` and `fog-allocation.test.ts`; the `bots` project of
   `vitest.config.ts` includes every file of `packages/bots/test`; 5.7 s for the second in

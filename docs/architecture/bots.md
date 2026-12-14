@@ -1163,10 +1163,12 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  15 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  16 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
   enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
-  and remembers nothing, and one with `fog` off; and two of the memory of #409: a search toward
-  an enemy the bot remembers, and an orb contest that reads a remembered enemy), the same warm-up,
+  and remembers nothing, and one with `fog` off; and three of the memory of #409: a search toward
+  an enemy the bot remembers, one whose remembered velocity projects into the arena01 pillar, so
+  that `searchPointInto` takes the last seen place (#427; 0 B), and an orb contest that reads a
+  remembered enemy), the same warm-up,
   windows and limits as allocation.test.ts.
   The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
