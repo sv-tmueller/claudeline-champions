@@ -49,8 +49,8 @@ CI is split by cost:
 - The gate job ("Build and Playwright gate") runs last, always, and passes
   only if the build job and the Playwright job both ended `success`. GitHub
   counts a skipped job as passing, so on a draft the two jobs' own checks are
-  green without having run; the gate is red there (#405), so a draft cannot
-  merge. Marking the pull request ready starts a new run (`ready_for_review`)
+  green without having run; the gate is red there (#405), so once the owner
+  adds it to the branch protection a draft cannot merge. Marking the pull request ready starts a new run (`ready_for_review`)
   and the gate turns green when both jobs pass. Branch protection on main
   today requires "Production build", "Playwright smoke test", the unit job,
   the two heap jobs and `orchestrai/review`. The gate is not a required check
