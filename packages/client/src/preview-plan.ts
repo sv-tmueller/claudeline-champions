@@ -245,8 +245,9 @@ export function planAbility(slot: Slot, ex: boolean, spec: AbilitySpec): Preview
 /**
  * Whether a straight segment is blocked: the sim's `hasLineOfSight` says no, so a caller binds
  * `(from, to) => !hasLineOfSight(state, from, to)`, or the allocation-free port of the sim's vision
- * module. It is asked once per teleport shape per placement, with two points the placement owns and
- * reuses, so a port that allocates nothing keeps the frame that calls it free of allocation.
+ * module. It is asked for each teleport shape of a placement and again for each shape after a teleport,
+ * which starts from where the sim leaves her, with two points the placement owns and reuses, so a port that
+ * allocates nothing keeps the frame that calls it free of allocation.
  */
 export type BlockTest = (from: Point, to: Point) => boolean;
 
