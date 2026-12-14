@@ -1,5 +1,5 @@
 import { createTeamSight, type GameState, type TeamSight } from '@claudeline/sim';
-import { AlphaFormat, LinearFilter, UnsignedByteType, type Mesh, type MeshBasicMaterial, type PlaneGeometry } from 'three';
+import { RedFormat, LinearFilter, UnsignedByteType, type Mesh, type MeshBasicMaterial, type PlaneGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   FLOOR_DARK,
@@ -49,7 +49,7 @@ describe('FloorOverlay cells', () => {
     const texture = overlay.texture;
     expect([texture.image.width, texture.image.height]).toEqual([COLS, ROWS]);
     expect(texture.image.data).toBe(overlay.bytes);
-    expect(texture.format).toBe(AlphaFormat);
+    expect(texture.format).toBe(RedFormat);
     expect(texture.type).toBe(UnsignedByteType);
     expect(texture.magFilter).toBe(LinearFilter);
     expect(texture.minFilter).toBe(LinearFilter);
@@ -116,6 +116,16 @@ describe('FloorOverlay plane', () => {
     expect(mesh.material.map).toBe(overlay.texture);
     expect(mesh.material.transparent).toBe(true);
     expect(mesh.material.depthWrite).toBe(false);
+  });
+
+  it('reads the byte as the alpha of a black plane: the shader samples the red channel of the map', () => {
+    const mesh = createFloorOverlay(arena).mesh as Mesh<PlaneGeometry, MeshBasicMaterial>;
+    expect(mesh.material.color.getHex()).toBe(0);
+    const shader = { fragmentShader: 'before\n#include <map_fragment>\nafter' };
+    mesh.material.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.fragmentShader).not.toContain('#include <map_fragment>');
+    expect(shader.fragmentShader).toContain('texture2D( map, vMapUv ).r');
+    expect(shader.fragmentShader).toContain('diffuseColor.a *=');
   });
 
   it('maps the texture so that row 0 is the south edge and column 0 the west edge', () => {

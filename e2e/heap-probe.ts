@@ -15,7 +15,9 @@ import type { CDPSession, Page } from '@playwright/test';
 // the sound (audio.ts: routeSounds and play run on every step's events, and both
 // probe specs unlock the audio with a real gesture before the first measured window),
 // the fog of war (fog.ts: the sight record's writer, the event gate that routeEvents and routeSounds call, and the
-// champion views' visibility; it runs in every tick and frame of a fog-on scene, which e2e/fog.spec.ts measures),
+// champion views' visibility; it runs in every tick and frame of a fog-on scene, which e2e/fog.spec.ts measures;
+// the unseen floor, floor-overlay.ts, whose refresh runs in every third tick; and the ghost markers,
+// ghost-markers.ts, whose update runs in every tick and whose draw in every frame),
 // the champions' clips (champion-anim.ts, the state machine, and clip-sampler.ts, the
 // sampler that poses the bones: both run for every champion in every frame, and the
 // clip time is read from fields inside them) and every function in main.ts (stepSim,
@@ -40,7 +42,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -143,12 +145,29 @@ export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
 // the four fog-on medians (536 B) would be inside it. It is 244 B above the largest clean median here and 436 B
 // under the smallest mutation it gates: a two-element array made in every `Fog.update` call read 1216, 1296 and
 // 1344 B (3 of 3 attempts failed; 640 to 768 B of it in `main.ts:stepSim`, where V8 inlines `update`). In the
-// measured windows (ticks 3389 to 3509) all four champion views are drawn, so the hide and show path (a view's
-// visibility, a bar and a clip hook that change) is not measured there (13 of the 117 reads of an
-// attempt found one hidden, which only warms those writes). The windows hold the steady path of the fog: the
-// sight, the marks read by the views, and no write. A runner median above
+// measured windows (ticks 3389 to 3509) all four champion views are drawn at the end of each (the hooks are read
+// once, after a window, so that is all the reads show), so the hide and show path (a view's visibility, a bar,
+// a clip hook and a ghost marker that change) is not gated there (13 of the 117 reads of an attempt found one hidden,
+// which only warms those writes; `ghost-markers.ts:show` read 132 B in window 1 of the attempt of F4, a ring that
+// began and ended between two reads, in code that had run a few times): FOG_HIDE_ALLOCATION_LIMIT_BYTES below gates it. The windows hold the steady path
+// of the fog: the sight, the floor's refresh, the marks read by the views and the markers' draw. A runner median above
 // 780 B reopens it, as the live scene's does. See testing.md.
 export const FOG_ALLOCATION_LIMIT_BYTES = 780;
+// The fog-on hide and show scene's limit (e2e/fog.spec.ts): 500 B, its own literal, on the median of five measured
+// windows. The scene is the sandbox with the fog on, and the human walks south for a window and north for the next,
+// so every window holds one change of what the team sees: Lumeth's view, her bar, her clip hook, `data-seen`,
+// `data-ghosts`, the floor's refresh and the start or the end of her ghost marker (the three even windows hide
+// her, the two odd ones show her; the engine is warmed up on 12 such cycles first). Four local attempts read
+// medians of 408 (windows 384 480 288 408 456), 408 (432 336 408 408 384), 408 (408 336 456 408 360) and 384 B
+// (312 384 456 288 432), the first with a `ghost-markers.ts:show` of 24 B in each hiding window (a double loaded in
+// the interpreter) that is gone since `show` leaves the position to `draw`; `frameMany` accounts for 264 to 504 B
+// and everything else counted reads 0 B. The limit is 92 B above the largest clean median (408 B) and under the
+// smallest mutation it gates, one array of 24 numbers made in the visibility write of `showChampions` (136 B a window:
+// medians 520 and 520 B in 2 of 2 attempts; at the 520 B the limit was first set the strict comparison failed it
+// 2 of 2); an array of 10 numbers (64 B a window) read medians 472 and 424 B and is not gated. A change path that
+// allocates under about 100 B a window is below what five windows of 30 frames, with the hook's own 264 to 504 B,
+// can tell. A runner median above 500 B reopens it. See testing.md.
+export const FOG_HIDE_ALLOCATION_LIMIT_BYTES = 500;
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
 // bots figure of the window that is the median by counted bytes. On bc1d6f1 the bots read

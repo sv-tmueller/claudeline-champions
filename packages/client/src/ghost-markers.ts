@@ -126,15 +126,13 @@ export class GhostMarkers {
 
   private show(i: number, tick: number): void {
     this.startTicks[i] = tick;
-    // Placed now as well as in `draw`, so a ring is where it belongs before its first draw.
-    const mesh = this.meshes[i] as Mesh;
-    mesh.position.x = this.lastX[i] as number;
-    mesh.position.z = -(this.lastY[i] as number);
+    // The position is `draw`'s: it runs before the render of the frame, and it is optimized, where this runs once
+    // in a while in V8's interpreter, which boxes the double it loads (24 B a call in the heap probe).
     if (this.active[i] !== 1) {
       this.active[i] = 1;
       this.count += 1;
       this.mask |= 1 << i;
-      mesh.visible = true;
+      (this.meshes[i] as Mesh).visible = true;
     }
   }
 

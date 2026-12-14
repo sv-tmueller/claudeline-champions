@@ -914,15 +914,26 @@ the follow update on a zoomed camera.
   (it shows the corpse drawn, which is the unculled mesh), and the last read,
   300 ticks on, still reads Death. `data-anim1` reads Idle at every check
   (champion 3 is a bot and walks).
-- `fog.spec.ts`: the fog of war on the local path (fog of war F3, `fog.png`), two tests with the fog on.
+- `fog.spec.ts`: the fog of war on the local path (fog of war F3 and F4, `fog.png`, `fog-floor-arena01.png`,
+  `fog-floor-arena02.png`, `fog-floor-arena03.png`), seven tests with the fog on.
   The visibility test plays the sandbox: the human (champion 0) walks south until the block at x = -8 is
   on her segment to Lumeth (champion 2, idle at her spawn) and Quillon's segment runs through the pillar,
-  so `data-seen` loses 2 and `data-bar2` reads `x`; `fog.png` is taken then. The dev-only hook
+  so `data-seen` loses 2 and `data-bar2` reads `x`; the floor under Lumeth is dark in the bytes of the
+  dev-only hook `__floorBytes` and the human's is lit, `data-ghosts` lists Lumeth; `fog.png` is taken then. The dev-only hook
   `__fireDebugFrom` spawns a bolt and a fused area owned by Lumeth at her unseen point, and neither is
   drawn (`data-projectiles` and `data-areas` do not move), while an ally's bolt is; the human walks back
-  north, and `data-seen` regains 2, `data-bar2` reads 100, her armed area and her bolt are drawn. The sound,
-  the ring and the flash of an unseen enemy are `fog-routing.test.ts`, on the real sim. The second test is
-  the fog-on heap-probe scene (see the heap probe below).
+  north, and `data-seen` regains 2, `data-bar2` reads 100, her armed area and her bolt are drawn, her ghost
+  marker is gone and the floor under her is lit at the next refresh. The sound,
+  the ring and the flash of an unseen enemy are `fog-routing.test.ts`, on the real sim. The ghost marker
+  test holds the human south until Lumeth is hidden and reads `data-ghosts` 110 ticks later (still showing)
+  and 130 ticks later (gone) with her still hidden: the marker lasts the 120 ticks of `GHOST_TICKS`. The
+  floor test runs once for each arena, in the default match at the round's start at 1280x720: `data-floor`
+  is `on`, the bytes are lit or dark with 3 to 70 percent of them dark and the cell under the human lit,
+  and a second page loads the same address with `fog=off` and the same tick (to a frame): the pictures are
+  compared pixel by pixel in the page, and the floor is darker where the fog is on in 3 to 30 percent of the
+  pixels (10.6 to 15.1 percent read; a floor that does not sample its texture is dark whole, about half
+  of the viewport, which the upper bound catches: the first alpha-only format did exactly that). The two
+  heap-probe scenes are below.
 - `live-probe.spec.ts`: the heap probe's second scene, the default match
   (`DEFAULT_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
   window, no picture (see the heap probe below). It also reads the clips of the
@@ -1123,12 +1134,13 @@ no limit moved. The tier of a reported function is still not printed: reading it
 Three specs count the allocations of the per-frame code over windows of frames,
 with the sampling heap profiler and garbage included, so a plain heap delta is
 not needed: `combat.spec.ts` on the dev-only sandbox, `live-probe.spec.ts` on
-the default match, and `fog.spec.ts` on the default match with the fog of war on.
+the default match, and `fog.spec.ts` on the default match with the fog of war on and, for the
+hide and show windows, on the sandbox with it on.
 The first two run with `fog=off` (`FOG_OFF` in `support.ts`, and each spec asserts
 `data-fog` reads `off`): the fog's frame path is not in their windows, their enemy
 hooks stand, and the local bots keep full vision, so the limits of 580, 780 and
-18 000 B were measured on the frame they still run. The fog-on scene is the
-third, below. They share `e2e/heap-probe.ts`, which is not a spec (like
+18 000 B were measured on the frame they still run. The fog-on scenes are the
+third and the fourth, below. They share `e2e/heap-probe.ts`, which is not a spec (like
 `support.ts`) and holds the counted-code pattern, the limits, `summarise`, the
 window runners (`runWindow` and `runMarkedWindow`), `openProbe`, `startSampling` and
 `stopSampling`, `splitWindows`, `measureWindows`, `probeLine` and the one function
@@ -1180,26 +1192,43 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   ticks (the floor is 60; 300 on the bots of #213). The human walks W and D in the first window, then A
   and D in turn at y of about 3.9 m, west of the block at x = -8, with M1 held;
   Hargrim's M1 windup is `slowed`, so the walk goes on under the cast.
-- The fog-on scene (`fog.spec.ts`, fog of war F3). It is the live scene with the fog on: the same
+- The fog-on scene (`fog.spec.ts`, fog of war F3 and F4). It is the live scene with the fog on: the same
   address without `fog=off`, the same driving (`live-driver.ts`, which `live-probe.spec.ts` imports
   too: the walk, the two pointer pixels and the driver), the same warm-up to round 3, lead of 11
   windows and five measured windows, so the match is the same to the tick (the fog reads the state and
-  the local bots keep full vision until F9). Each step computes `teamSight` into one record, each routed
-  event asks `delivered`, and each frame writes the views' visibility, the bars' and the debug circles'
-  only when it changes. The counted code is the live scene's `COMBAT_CODE` plus `fog.ts`. The median of
+  the local bots keep full vision until F9). Each step computes `teamSight` into one record, refreshes the
+  unseen floor on every third tick (F4: 2400 cells, `floor-overlay.ts`), updates the ghost markers
+  and asks `delivered` for each routed event, and each frame writes the views' visibility, the bars', the
+  debug circles' and the markers' only when it changes and draws the live markers. The counted code is the live
+  scene's `COMBAT_CODE` plus `fog.ts`, `floor-overlay.ts` and `ghost-markers.ts`. The median of
   the five windows is held to `FOG_ALLOCATION_LIMIT_BYTES`, 780 B, and the bots' median to
   `LIVE_BOTS_LIMIT_BYTES`; it asserts nothing about an enemy's hook (the fog decides what those read),
   only that the match went on as the live scene's does (the round, the deaths, the human's walk and facing
-  following the pointer, M1 cast) and that `data-fog` is `on`. The four local attempts read counted
-  bytes per window of 480 336 432 504 552, 712 504 584 536 360, 552 480 488 432 480 and 528 504 528 504
+  following the pointer, M1 cast) and that `data-fog` is `on` and `data-floor` is `on`. The four local attempts of F3
+  read counted bytes per window of 480 336 432 504 552, 712 504 584 536 360, 552 480 488 432 480 and 528 504 528 504
   600 (medians 480, 536, 480 and 528 B), and the live scene with the fog off in the same run 624 456 560
-  384 624 (median 560 B): `fog.ts` and the sight read 0 B and the figures are `frameMany` and the
-  view acquire. A two-element array per `Fog.update` call failed it 3 of 3 (medians 1216 to 1344 B,
-  640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
-  champion view hidden (13 of 117, none in the measured windows, where all four champions are in
-  sight). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
-  about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
-  a scratch copy with the timeout raised.
+  384 624 (median 560 B). With the refresh and the markers counted (F4, a local attempt on the same match) the
+  windows read 384 540 624 456 576 B, median 540 B: `floor-overlay.ts` and the sight read 0 B, and the figures are
+  `frameMany` (288 to 456 B), the view acquire (48 to 240 B) and, once, a `ghost-markers.ts:show` of 132 B in window 1, a
+  ring that began and ended between two reads. A two-element array per `Fog.update` call failed it 3 of 3 (medians 1216 to
+  1344 B, 640 to 768 B of them in `stepSim`). The log line `heap probe fog sight` counts the reads that found a
+  champion view hidden (13 of 117, and the five reads after the measured windows show all four drawn: the reads
+  are after a window, so a hide and show inside one is not seen by them). On a loaded machine the 360 s test timeout can fire before the
+  run ends (a live attempt is about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures
+  above were read on a scratch copy with the timeout raised.
+- The fog-on hide and show scene (`fog.spec.ts`, fog of war F4). The live scene's windows end with every champion
+  drawn, so they do not gate a view, a bar, a clip hook or a ghost marker that changes. This scene does: the
+  sandbox (`/?scene=sandbox&zoom=1`, the fog on, at the probe viewport) with the human walking south for a window
+  of 30 ticks and north for the next, across the line where the block at x = -8 hides Lumeth, so every window
+  holds one change of what the team sees (hidden by about the seventh tick going south, seen by about the
+  twenty-fourth going north): her view, `data-seen`, her bar and clip hooks, `data-ghosts`, the floor's
+  refresh and the start or the end of her ghost marker. The engine warms up on 12 south-north cycles, and then five
+  windows are measured, south, north, south, north, south, with the keys pressed and released between windows. Each
+  window's read is asserted: hidden after a south window (`data-seen` without 2, `data-bar2` and `data-anim2` `x`,
+  `data-ghosts` with 2, the floor under her dark) and seen after a north one. The median of the five is held to
+  `FOG_HIDE_ALLOCATION_LIMIT_BYTES`, 500 B (see its comment in `heap-probe.ts`): four attempts read medians of 408, 408,
+  408 and 384 B, and an array of 24 numbers made on each visibility change (136 B a window) fails it 2 of 2, while an
+  array of 10 (64 B a window) is below what these windows tell. The sandbox's bot is not asserted.
 - The live scene on the bots of #213 (a melee champion stands inside its reach).
   The first two rounds now run until tick 7529, not 4289, so round 3 is no longer
   the measured round: on the old constants (warm-up 2100, lead 2, windows 2 to 6

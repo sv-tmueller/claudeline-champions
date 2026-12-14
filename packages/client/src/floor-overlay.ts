@@ -1,6 +1,6 @@
 import { NAV_CELL_SIZE } from '@claudeline/bots';
 import { lineOfSight, type ArenaDef, type GameState, type Point } from '@claudeline/sim';
-import { AlphaFormat, DataTexture, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, UnsignedByteType } from 'three';
+import { DataTexture, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, RedFormat, UnsignedByteType } from 'three';
 import type { FogView } from './fog';
 
 /*
@@ -56,19 +56,28 @@ export class FloorOverlay {
     this.originX = -width / 2;
     this.originY = -height / 2;
     this.bytes = new Uint8Array(this.cols * this.rows);
-    this.texture = new DataTexture(this.bytes, this.cols, this.rows, AlphaFormat, UnsignedByteType);
+    this.texture = new DataTexture(this.bytes, this.cols, this.rows, RedFormat, UnsignedByteType);
     this.texture.magFilter = LinearFilter;
     this.texture.minFilter = LinearFilter;
     this.texture.generateMipmaps = false;
     this.texture.unpackAlignment = 1;
     this.texture.needsUpdate = true;
-    // A texture with only an alpha samples as (0, 0, 0, a): the plane is black and the byte is its alpha.
+    // The plane is black and the byte is its alpha. three allocates a texture as immutable storage, which an
+    // alpha-only format (an unsized one) cannot be, so the byte is the red channel of a one-channel texture and
+    // the material's map chunk reads it as the alpha, which no stock map slot does (`alphaMap` reads green).
     const material = new MeshBasicMaterial({
+      color: 0x000000,
       map: this.texture,
       transparent: true,
       opacity: FLOOR_DARKNESS,
       depthWrite: false,
     });
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        'diffuseColor.a *= texture2D( map, vMapUv ).r;',
+      );
+    };
     this.mesh = new Mesh(new PlaneGeometry(width, height), material);
     // The plane's local (x, y) is the sim's (x, y) once it lies on the ground: scene (x, 0, -y).
     this.mesh.rotation.x = -Math.PI / 2;
