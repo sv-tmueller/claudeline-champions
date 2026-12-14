@@ -765,7 +765,14 @@ the follow update on a zoomed camera.
   normal as current. The default test lists eight `data-hud` elements (the
   eighth is `scoreboard`, hidden and not displayed) and reads
   `data-silenced="false"` on all seven slots, while only F reads
-  `data-blocked="true"`: the silence flag is not the energy gate.
+  `data-blocked="true"`: the silence flag is not the energy gate. The box (package I3 of the icons
+  design): a case reads the seven boxes of the default match, each with the glyph and badges the walk
+  of `abilityGlyph` gives for Hargrim's kit file (`readKit` of `support.ts`), the name of the ability text
+  table, the key (`Space` for SPACE, `M1` and `M2` for the mouse) and the EX pip on his two `ex` slots only;
+  a case writes the 63 names of the nine kits one after another into the name cell and fails on any whose
+  `scrollWidth` passes its `clientWidth`; and the default test checks a box 6.5 units wide, a glyph 4 and a
+  row of 49.5 at 1280x720 and 1920x1080, and that the middle of a line or a solid piece of every glyph
+  hits the canvas (`elementFromPoint`), so no glyph takes the pointer.
 - `hud.spec.ts`: the shield, the scoreboard and the silence flag, on the
   sandbox (`/?scene=sandbox`) with a paused clock and tick budgets, like
   `combat.spec.ts` (`scoreboard.png`, at 1280x720). At the start the
@@ -991,7 +998,9 @@ the follow update on a zoomed camera.
   link reloads to six bars with the menu hidden and Restart keeps it, and a
   rebinding of right to KeyL is refused on a second action as a duplicate,
   survives `page.reload()`, moves the champion east on KeyL and not on KeyD, and
-  is reset. The menu is clicked at 1280x720 and the frames run at 320x180. The
+  is reset. Another case rebinds Q to KeyZ and SPACE to Digit1 and reads the HUD boxes (`Z` and `1`,
+  the others unchanged, a refused duplicate changing none), reloads (the boxes show the saved keys) and
+  resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
   menu's select reads the difficulty row (normal current, the three hrefs), its
   hard link reloads to
   `?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2` with hard current
