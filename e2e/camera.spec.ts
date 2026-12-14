@@ -260,13 +260,52 @@ async function waitForNextRound(page: Page, failed: Problems['failed']): Promise
   expect(await canvasHook(page, 'data-phase'), 'the match ended before the next round: the bots changed, pick another one').not.toBe('matchEnd');
 }
 
-/** From the start zoom 0.4: the wheel zooms out to 0.6, and a key zooms in to 0.5. */
-async function changeZoomOnTheWay(page: Page, failed: Problems['failed']): Promise<void> {
+// The case below runs on a paused page clock, as self-cast.spec.ts does. A match is three rounds (the bots win
+// each one against the idle human), and on a real clock a host under load can be slow enough between the two
+// changes that round 3 has started before the second wait reads the round it waits past: it then waits for a
+// round 4 the match does not have, and the match ends. On the paused clock the sim moves only in `runFor`, so
+// load changes how long the case takes and not which round a wait is for. A frame of 16 ms is about 10 ticks at
+// the dev time scale, and a round start is at least 360 ticks after the one before (the 180 of the round end
+// and the 180 of the next warmup), so a step of 30 frames (about 290 ticks) never passes a round start unseen.
+const FRAME_MS = 16;
+const PAUSE_AT_MS = 60_000;
+const STEP_FRAMES = 30;
+// Frames cost a render each, and the case reads no pixel: the probe size keeps them cheap on a loaded host.
+const PROBE_VIEWPORT = { width: 320, height: 180 };
+// The warmup of a round, in ticks (rules.md section 1), and the budget from one round start to the next: the
+// round clock (5400), the sudden death after it (1800), the round end and the warmup, with a margin.
+const WARMUP_TICKS = 180;
+const NEXT_ROUND_BUDGET_TICKS = 8000;
+
+async function tickOf(page: Page): Promise<number> {
+  return Number(await canvasHook(page, 'data-tick'));
+}
+
+/** Runs the paused clock in steps until `done` holds, and fails if the sim passes the tick budget. */
+async function stepUntil(page: Page, label: string, budgetTicks: number, done: () => Promise<boolean>): Promise<void> {
+  const start = await tickOf(page);
+  while (!(await done())) {
+    expect((await tickOf(page)) - start, `${label}: not reached within ${budgetTicks} ticks`).toBeLessThanOrEqual(budgetTicks);
+    await page.clock.runFor(STEP_FRAMES * FRAME_MS);
+  }
+}
+
+/** Steps the paused clock until the match is in a round after the one that is running now. */
+async function runToNextRound(page: Page): Promise<void> {
+  const running = Number(await canvasHook(page, 'data-round'));
+  await stepUntil(page, 'the next round', NEXT_ROUND_BUDGET_TICKS, async () => Number(await canvasHook(page, 'data-round')) > running);
+  expect(await canvasHook(page, 'data-phase'), 'the match ended before the next round: the bots changed, pick another one').not.toBe('matchEnd');
+}
+
+/** From the start zoom 0.4: the wheel zooms out to 0.6, and a key zooms in to 0.5. An event writes `data-zoom` itself. */
+async function changeZoomOnTheWay(page: Page): Promise<void> {
   await page.mouse.wheel(0, 100);
   await page.mouse.wheel(0, 100);
-  await waitForHook(page, 'data-zoom', '0.6', failed);
+  await page.clock.runFor(FRAME_MS);
+  expect(await canvasHook(page, 'data-zoom'), 'two wheel steps out').toBe('0.6');
   await page.keyboard.press('Equal');
-  await waitForHook(page, 'data-zoom', '0.5', failed);
+  await page.clock.runFor(FRAME_MS);
+  expect(await canvasHook(page, 'data-zoom'), 'one key step in').toBe('0.5');
 }
 
 test('every round starts on the start zoom again, after the wheel or a zoom key changed it', async ({ page }) => {
@@ -274,18 +313,21 @@ test('every round starts on the start zoom again, after the wheel or a zoom key 
   const { problems, failed } = watchProblems(page);
 
   try {
+    await page.clock.install({ time: 0 });
     await page.goto(ROUNDS_ADDRESS);
     await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
-    await waitForPhase(page, 'round', failed);
+    await page.clock.pauseAt(PAUSE_AT_MS);
+    await page.setViewportSize(PROBE_VIEWPORT);
+    await stepUntil(page, 'the round phase', 2 * WARMUP_TICKS, async () => (await canvasHook(page, 'data-phase')) === 'round');
     expect(await canvasHook(page, 'data-zoom'), 'the first round starts on the stored default').toBe('0.4');
 
-    await changeZoomOnTheWay(page, failed);
-    await waitForNextRound(page, failed);
+    await changeZoomOnTheWay(page);
+    await runToNextRound(page);
     expect(await canvasHook(page, 'data-zoom'), 'the next round starts on the stored default, not on the session zoom').toBe('0.4');
 
     // The same again: the reset is every round, and the zoom of a round is the session's until the next.
-    await changeZoomOnTheWay(page, failed);
-    await waitForNextRound(page, failed);
+    await changeZoomOnTheWay(page);
+    await runToNextRound(page);
     expect(await canvasHook(page, 'data-zoom'), 'and the round after that').toBe('0.4');
   } finally {
     expect(problems).toEqual([]);
