@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PROBE_VIEWPORT } from './heap-probe';
-import { FOG_OFF, orFail, watchProblems } from './support';
+import { orFail, watchProblems } from './support';
 
 // The aim and range preview (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md, row V3,
 // option 1 of section 6), in a browser: holding a cast key starts the cast, and the preview of that ability
@@ -70,7 +70,7 @@ test('holding a cast key draws the preview of that ability for the ticks of its 
   try {
     // 1. A paused clock and the sandbox, as in fuse.spec.ts; the warmup runs at the small viewport.
     await page.clock.install({ time: 0 });
-    await page.goto(`/?scene=sandbox&zoom=1${FOG_OFF}`);
+    await page.goto('/?scene=sandbox&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     await page.clock.pauseAt(PAUSE_AT_MS);
     await page.setViewportSize(PROBE_VIEWPORT);

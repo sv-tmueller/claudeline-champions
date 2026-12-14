@@ -1,8 +1,8 @@
-import type { ChampionState } from '@claudeline/sim';
+import { CHAMPION_RADIUS, type ChampionState } from '@claudeline/sim';
 import type { Group } from 'three';
 import { createPoses, type Pose } from './interpolate';
-import { createPlacement, placePlanFrom } from './preview-plan';
-import type { BlockTest, Placement, PreviewPlan, PreviewPlans } from './preview-plan';
+import { SELF_RING, createPlacement, placePlanFrom } from './preview-plan';
+import type { BlockTest, PlacedShape, Placement, PreviewPlan, PreviewPlans } from './preview-plan';
 import { createPreviewViews, type PreviewViews } from './preview-views';
 
 // The aim and range preview, part three (docs/superpowers/specs/2026-12-07-aim-preview-and-icons-design.md,
@@ -13,6 +13,8 @@ import { createPreviewViews, type PreviewViews } from './preview-views';
 
 /** Rounds of `prime` over every plan: enough calls for V8 to leave its lower tiers (client.md, the frame path). */
 const PRIME_ROUNDS = 400;
+
+const SELF_SQUARED = CHAMPION_RADIUS * CHAMPION_RADIUS;
 
 /** The aims `prime` places every plan at, in whole centimetres: four directions and her own spot (the self ring). */
 const PRIME_AIMS: readonly (readonly [number, number])[] = [
@@ -83,9 +85,55 @@ export class AimPreview {
   private show(plan: PreviewPlan, pose: Pose, aimX: number, aimY: number): number {
     const placement = this.placement;
     placePlanFrom(plan, placement, pose, this.caster.team, aimX, aimY, this.block);
+    // The self-cast key: the aim is her own position (rounded, and a tick behind her when she walks), so it is no
+    // direction. Read as the sim's `aimsAtSelf` reads it, from the drawn pose; the doubles stay in this frame.
+    const dx = aimX / 100 - pose.x;
+    const dy = aimY / 100 - pose.y;
+    if (dx * dx + dy * dy <= SELF_SQUARED) this.dropByDirection(pose);
     this.views.draw(placement, true);
     this.shown = true;
     return placement.count;
+  }
+
+  /**
+   * While the self-cast key is held, keeps of the placed shapes only those that do not depend on the direction
+   * (`byDirection`: the circle on her, the circle at an `aim`, the ring of a teleport that goes as far as the
+   * aim), and the self ring in place of the ones it drops, unless a kept shape already has a ring at her feet
+   * (design section 7, "Where it runs"). Swaps the records and writes their fields: nothing is made.
+   */
+  private dropByDirection(pose: Pose): void {
+    const placement = this.placement;
+    const shapes = placement.shapes;
+    let kept = 0;
+    let dropped = false;
+    let ring = false;
+    for (let i = 0; i < placement.count; i++) {
+      const placed = shapes[i] as PlacedShape;
+      const kind = placed.shape.kind;
+      if (placed.shape.byDirection) {
+        dropped = true;
+        continue;
+      }
+      if (kind === 'self' || kind === 'teleport') ring = true;
+      shapes[i] = shapes[kept] as PlacedShape;
+      shapes[kept] = placed;
+      kept++;
+    }
+    // A dropped shape left its record at `kept` or later, so there is room for the ring.
+    if (dropped && !ring) {
+      const placed = shapes[kept] as PlacedShape;
+      placed.shape = SELF_RING;
+      placed.x = pose.x;
+      placed.y = pose.y;
+      placed.endX = pose.x;
+      placed.endY = pose.y;
+      placed.dirX = 1;
+      placed.dirY = 0;
+      placed.length = 0;
+      placed.blocked = false;
+      kept++;
+    }
+    placement.count = kept;
   }
 
   /** Hides every mesh, once: a frame with no cast in its windup writes nothing after the first. */

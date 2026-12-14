@@ -2,6 +2,7 @@ import { Button, createMatch, parseArenaDef, step, type ChampionState, type Game
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
+import brimwickJson from '../../../data/kits/brimwick.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import skerrowJson from '../../../data/kits/skerrow.json';
 import { PROJECTILE_ALLY_COLOUR } from './entity-views';
@@ -14,6 +15,7 @@ import { createAimPreview, type AimPreview } from './preview';
 // frame. The casts are the real sim's: a button is held, a step starts the cast, and `champion.cast` is what
 // the preview reads.
 
+const BRIMWICK = brimwickJson as unknown as KitDef;
 const HARGRIM = hargrimJson as unknown as KitDef;
 const SKERROW = skerrowJson as unknown as KitDef;
 
@@ -138,6 +140,90 @@ describe('the preview of a cast in its windup', () => {
     hero.alive = false;
     expect(preview.update(hero, 0, 1000)).toBe(0);
     expect(visible(preview)).toHaveLength(0);
+  });
+});
+
+// While the self-cast key is held the aim the sim is given is her own position, rounded to the centimetre (`toPlayerInput`
+// in input.ts), a tick behind where she stands once she walks. Every shape whose place depends on the direction would
+// then point along the walk or the rounding, which is no direction the cast takes (design section 7, "Where it runs"):
+// the preview draws no shape for it but the self ring.
+describe('the preview of a cast with the self-cast key held', () => {
+  /**
+   * A cast started with the self-cast key held, by a caster who walks east when the ability lets her (`walks`: a
+   * `slowed` or `free` windup; a `locked` one keeps her standing); the pose is the one drawn between the two ticks.
+   */
+  function selfCast(kit: KitDef, buttons: number, energy: number, walks: boolean): { preview: AimPreview; hero: ChampionState; pose: { x: number; y: number; facing: number } } {
+    const state = matchOf(kit);
+    const preview = previewOf(state, kit);
+    const hero = caster(state);
+    hero.energy = energy;
+    const beforeX = hero.x;
+    // As `toPlayerInput` writes it: her own position before the step, in whole centimetres.
+    step(state, [
+      { moveX: walks ? 1 : 0, moveY: 0, aimX: Math.round(hero.x * 100) + 0, aimY: Math.round(hero.y * 100) + 0, buttons },
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(hero.cast, 'the cast is in its windup').not.toBeNull();
+    if (walks) {
+      // She has walked: the aim is a tick behind her (the walk of a tick is about 9 cm).
+      expect(hero.x - beforeX, 'she walks while the cast winds up').toBeGreaterThan(0.01);
+      expect(hero.aimX / 100 - hero.x, 'the aim is behind her').toBeLessThan(-0.01);
+    } else {
+      expect(hero.x, 'she stands').toBe(beforeX);
+    }
+    return { preview, hero, pose: { x: (beforeX + hero.x) / 2, y: hero.y, facing: 0 } };
+  }
+
+  const names = (preview: AimPreview): string[] => visible(preview).map((mesh) => mesh.name);
+
+  it("draws the self ring and no wedge for Hargrim's M1 held by a walking caster", () => {
+    const { preview, hero, pose } = selfCast(HARGRIM, Button.M1, 0, true);
+    expect(hero.cast?.slot).toBe('M1');
+    expect(preview.update(pose, hero.aimX, hero.aimY)).toBe(1);
+    expect(names(preview)).toEqual(['preview-ring']);
+    // The ring is at her feet, as drawn.
+    expect(visible(preview)[0]?.position.x).toBeCloseTo(pose.x, 6);
+    expect(visible(preview)[0]?.scale.x).toBeCloseTo(0.5, 6);
+  });
+
+  it("draws the self ring and no lane for Hargrim's E, no circle ahead for M2 and no dash for F", () => {
+    for (const [button, slot, energy, walks] of [
+      [Button.E, 'E', 0, false],
+      [Button.M2, 'M2', 0, true],
+      [Button.F, 'F', 100, false],
+    ] as const) {
+      const { preview, hero, pose } = selfCast(HARGRIM, button, energy, walks);
+      expect(hero.cast?.slot).toBe(slot);
+      expect(preview.update(pose, hero.aimX, hero.aimY), slot).toBe(1);
+      expect(names(preview), slot).toEqual(['preview-ring']);
+    }
+  });
+
+  it("keeps the circle of an aim area at her feet: Brimwick's M2, with no ring beside it", () => {
+    const { preview, hero, pose } = selfCast(BRIMWICK, Button.M2, 0, true);
+    expect(hero.cast?.slot).toBe('M2');
+    expect(preview.update(pose, hero.aimX, hero.aimY)).toBe(1);
+    expect(names(preview).sort()).toEqual(['preview-disc', 'preview-ring']);
+    expect(visible(preview).every((mesh) => Math.abs(mesh.position.x - pose.x) < 0.1)).toBe(true);
+  });
+
+  it("keeps the ring of a teleport that is not fixed at her feet and drops the arc after it: Skerrow's F", () => {
+    const { preview, hero, pose } = selfCast(SKERROW, Button.F, 100, false);
+    expect(hero.cast?.slot).toBe('F');
+    expect(preview.update(pose, hero.aimX, hero.aimY)).toBe(1);
+    expect(names(preview).filter((name) => name === 'preview-wedge')).toEqual([]);
+    expect(names(preview)).toContain('preview-ring');
+  });
+
+  it('still draws the wedge for a cast aimed away from her: only her own position is the self aim', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    stepHolding(state, Button.M1, 0, 1000);
+    expect(preview.update(hero, 0, 1000)).toBe(1);
+    expect(visible(preview).map((mesh) => mesh.name)).toEqual(['preview-wedge']);
   });
 });
 

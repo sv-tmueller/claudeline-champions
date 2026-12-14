@@ -61,6 +61,13 @@ export interface PreviewShape {
   cosHalfAngle: number;
   halfAngle: number;
   show: ShowMode;
+  /**
+   * Whether the shape's place depends on the direction of the cast: a lane, a wedge, a dash, an end area, an
+   * area `ahead` and a `fixed` teleport, and any shape after a dash or a `fixed` teleport. It is false for the
+   * self ring, for an `area` placed on the caster or at the aim, and for a teleport that goes as far as the aim:
+   * under the self-cast key those stay where they are, at her feet, whatever direction the sim takes.
+   */
+  byDirection: boolean;
 }
 
 /** The records of one slot or EX variant, and what the ready test reads. */
@@ -81,7 +88,7 @@ function unreachable(value: never): never {
 }
 
 function shape(kind: ShapeKind, steps: readonly OriginStep[], fields: Partial<PreviewShape>): PreviewShape {
-  return {
+  const made: PreviewShape = {
     kind,
     steps,
     reach: 'none',
@@ -91,8 +98,31 @@ function shape(kind: ShapeKind, steps: readonly OriginStep[], fields: Partial<Pr
     cosHalfAngle: 1,
     halfAngle: 0,
     show: 'always',
+    byDirection: false,
     ...fields,
   };
+  made.byDirection = dependsOnDirection(made);
+  return made;
+}
+
+function dependsOnDirection(record: PreviewShape): boolean {
+  for (const step of record.steps) {
+    if (step.type === 'dash' || step.fixed) return true;
+  }
+  switch (record.kind) {
+    case 'lane':
+    case 'endArea':
+    case 'wedge':
+    case 'dash':
+      return true;
+    case 'area':
+    case 'teleport':
+      return record.reach === 'fixed';
+    case 'self':
+      return false;
+    default:
+      return unreachable(record.kind);
+  }
 }
 
 /** The ring a dash, a teleport and the self ring share: a champion's own circle, 0.5 m. */
@@ -282,6 +312,9 @@ export interface Placement {
 }
 
 const NO_SHAPE = shape('self', [], {});
+
+/** The ring on the caster's own circle, for a frame that draws it where a plan holds none (`AimPreview`, the self-cast key). */
+export const SELF_RING = shape('self', [], { radius: RING_RADIUS });
 
 /** A placement with room for `capacity` shapes, the most a plan holds; a plan with more draws the first ones. */
 export function createPlacement(capacity: number): Placement {

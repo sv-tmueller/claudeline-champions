@@ -479,10 +479,20 @@ sim steps first and the views read its state afterwards.
   aimY)`. `main.ts` builds it once at startup, for the local champion's kit only
   (`planKit` over the kit of `HUMAN_ID`; a champion with no kit has none), adds its
   `group` to the scene, and calls `update` in `draw`, after `followCamera`, with the
-  drawn pose (`humanPose`) and the aim the sim was last given, `inputs[HUMAN_ID]`: that
-  is the aim the cast will read, so while the self-cast key is held it is her own
-  position and the preview takes the direction the sim takes (the rounding residue), and
-  it is at most one tick behind the pointer. It shows the preview of the cast in her
+  drawn pose (`humanPose`) and the aim the sim was last given, `localChampion.aimX` and
+  `aimY` (`step` writes the input's aim to the champion every step): that is the aim
+  the cast will read, at most one tick behind the pointer. While the self-cast key is
+  held it is her own position rounded to the centimetre, a tick behind her when she
+  walks (Hargrim's M1 is `slowed`), so it gives no direction: when the aim lies within
+  her own circle of the drawn pose (the sim's `aimsAtSelf`), `AimPreview` drops every
+  placed shape whose place depends on the direction (`byDirection` on the record: a
+  lane, a wedge, a dash, an end area, an `ahead` area, a `fixed` teleport, and any
+  shape after a dash or a `fixed` teleport) and draws the self ring (`SELF_RING`) in
+  place of them, unless a kept shape already has a ring at her feet; the circle of an
+  `aim` area and the ring of a teleport that is not `fixed` stay (design section 7,
+  "Where it runs"). The client sees only the aim, so the same test drops those shapes
+  for a pointer held within 0.5 m of her without the key, as the sim's own self-aim
+  test treats it. It shows the preview of the cast in her
   windup (`champion.cast`, the plan of its slot or its EX variant) in the ready look,
   since a cast that has started will fire whatever the slot's state is now, and hides it
   when no cast is in its windup or she is dead; a hidden frame writes nothing. Holding a
@@ -514,7 +524,8 @@ sim steps first and the views read its state afterwards.
   aim and the reach in the fields of the cursor, whose numbers are doubles from
   creation, as the rule of the frame path asks; `placePlan` is the two-number form for
   tests. `preview.test.ts` plays the real sim (the wedge
-  of Hargrim's M1 on every tick of its windup, the EX plan, a dead champion, and Skerrow's
+  of Hargrim's M1 on every tick of its windup, the EX plan, a dead champion, the self-cast key held by
+  a walking and a standing caster, which leaves the self ring and no wedge, lane or dash, and Skerrow's
   F across the arena01 pillar and clear of it, against the `teleport` event's `blocked`);
   `e2e/preview.spec.ts` holds M1 and E in the sandbox and takes `preview.png`.
 - `orb-view.ts`: the energy orb. Two meshes of one material (`ORB_COLOUR`,

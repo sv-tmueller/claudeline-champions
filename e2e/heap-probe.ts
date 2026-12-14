@@ -19,8 +19,8 @@ import type { CDPSession, Page } from '@playwright/test';
 // the champions' clips (champion-anim.ts, the state machine, and clip-sampler.ts, the
 // sampler that poses the bones: both run for every champion in every frame, and the
 // clip time is read from fields inside them), the aim preview (preview.ts, which picks the cast's
-// plan, and preview-plan.ts and preview-views.ts, which place and draw it: all three run in every frame, and the
-// probes' held M1 draws a preview in the frames of its windup) and every function in main.ts (stepSim,
+// plan, runs in every frame; preview-plan.ts and preview-views.ts, which place and draw it, run only in the frames
+// of a windup, and the probes' held M1 has one, which is why `prime()` warms them at startup) and every function in main.ts (stepSim,
 // sampleAim, draw and the hook writers). The
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup

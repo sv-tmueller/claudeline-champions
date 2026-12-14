@@ -398,6 +398,42 @@ describe('placePlan, the self ring', () => {
   });
 });
 
+describe('planAbility, the shapes whose place depends on the direction', () => {
+  const flags = (kit: KitDef, slot: Slot): [string, boolean][] =>
+    planAbility(slot, false, kit.slots[slot]).shapes.map((s) => [s.kind, s.byDirection]);
+
+  it('flags a lane, a wedge, an area ahead, a dash and a fixed teleport', () => {
+    expect(flags(BRIMWICK, 'M1')).toEqual([['lane', true]]);
+    expect(flags(HARGRIM, 'M1')).toEqual([['wedge', true]]);
+    expect(flags(HARGRIM, 'M2')).toEqual([['area', true]]);
+    expect(flags(DURNHAL, 'SPACE')).toEqual([
+      ['dash', true],
+      ['area', true],
+    ]);
+    expect(flags(QUILLON, 'SPACE')).toEqual([['teleport', true]]);
+    expect(flags(YSMEER, 'Q')).toEqual([
+      ['lane', true],
+      ['endArea', true],
+    ]);
+  });
+
+  it('leaves the ring, the area on her, the area at the aim and the teleport to the aim unflagged', () => {
+    expect(flags(HARGRIM, 'R')).toEqual([['self', false]]);
+    expect(flags(HARGRIM, 'Q')).toEqual([['area', false]]);
+    expect(flags(BRIMWICK, 'M2')).toEqual([['area', false]]);
+    expect(flags(SKERROW, 'R')).toEqual([['teleport', false]]);
+  });
+
+  it('flags the arc after a teleport, and an area on her after a dash', () => {
+    expect(flags(SKERROW, 'F')).toEqual([
+      ['teleport', false],
+      ['wedge', true],
+    ]);
+    // Ondrel's SPACE lists a circle after a top-level dash: it is the dash's, so the direction decides it.
+    expect(flags(ONDREL, 'SPACE')[0]).toEqual(['dash', true]);
+  });
+});
+
 describe('placePlan, the placement', () => {
   it('reuses its records: a second call writes into the same objects', () => {
     const plan = planAbility('SPACE', false, DURNHAL.slots.SPACE);

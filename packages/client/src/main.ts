@@ -423,16 +423,11 @@ const rigs: ClipRig[] = [];
 function draw(): void {
   interpolatePoses(previousPoses, state.champions, clock, drawnPoses);
   followCamera(camera, cameraRig, humanPose, localChampion.alive);
-  // The aim preview, from the drawn pose and the aim the sim was last given (the self-cast key's own
-  // position included, so the preview is the direction the cast will take). Only a draw changes the count,
-  // so the hook is written here.
-  const previewInput = inputs[HUMAN_ID];
-  const previewShapes =
-    aimPreview === undefined
-      ? 0
-      : previewInput === undefined
-        ? aimPreview.update(humanPose, aimX, aimY)
-        : aimPreview.update(humanPose, previewInput.aimX, previewInput.aimY);
+  // The aim preview, from the drawn pose and the aim the sim was last given: `step` writes the input's aim to the
+  // champion every step, so `localChampion.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
+  // walking champion) while it is held, and the preview then draws the self ring for the shapes that depend on
+  // the direction. Only a draw changes the count, so the hook is written here.
+  const previewShapes = aimPreview === undefined ? 0 : aimPreview.update(humanPose, localChampion.aimX, localChampion.aimY);
   if (previewShapes !== written.preview) {
     written.preview = previewShapes;
     canvas.setAttribute('data-preview', intText(previewShapes));
