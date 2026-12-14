@@ -26,6 +26,7 @@ import type { Measure } from './hypot';
 import { chooseIntent, scoreIntentsInto } from './intent';
 import type { Intent, ScoredIntent, Scores } from './intent';
 import { KITE_STEP, createKiteScratch, kiteStepInto } from './kite';
+import { createMemory, observe, searchPointInto } from './memory';
 import { nearerThanEnemies, orbUpInto } from './orb';
 import type { BotProfile } from './profile';
 import {
@@ -65,9 +66,9 @@ export const AIM_ERROR_HOLD = 15;
 
 /**
  * What the path follower is walking to: the target, the bot's own spawn, a cell that sees the
- * target or the energy orb.
+ * target, the energy orb or the place the bot last saw an enemy it no longer sees.
  */
-type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb';
+type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search';
 
 interface Decision {
   intent: Intent;
@@ -242,6 +243,10 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
   const spawnPoint: Vec2 = { x: 0.5, y: 0.5 };
   const goalPoint: Vec2 = { x: 0.5, y: 0.5 };
   const orbPoint: Vec2 = { x: 0.5, y: 0.5 };
+  const searchPoint: Vec2 = { x: 0.5, y: 0.5 };
+  // Where each enemy was last seen, kept 300 ticks (memory.ts). Private state, written only from what
+  // the sight record marks; it is empty for a bot that has no record.
+  const memory = createMemory();
   const kiteScratch = createKiteScratch();
   const dodgeScratch = createDodgeScratch(tier.dodgeChance, tier.castDelay);
   const kitCache = createKitCache();
@@ -295,7 +300,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     // enemy. Decided here, so it goes through the reaction delay with the intent.
     decided.orb =
       orbUpInto(orbPoint, state) &&
-      nearerThanEnemies(state, me, orbPoint, view) &&
+      nearerThanEnemies(state, me, orbPoint, view, memory) &&
       !enemyInReach(state, me, profile, sight, dist, view);
     const targetId = chooseTarget(state, me, decided.targetId, dist, view);
     const target = state.champions[targetId];
@@ -605,6 +610,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         return input;
       }
 
+      observe(memory, state, me, view);
       const kit = findKit(state, me.championId);
       // A rebuild means another kit or champion id: the ally held for the windup of the old one is
       // an id in another match, and must not be aimed at.
@@ -653,8 +659,21 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       escapeScratch.streak = cues.escapeThink ? escapeScratch.streak + 1 : 0;
       // The orb contest replaces the move alone, and only while the orb is still up: the decision is
       // `delay` thinks old. The intent, the target, the casts and the aim stand as decided.
+      //
+      // The search, with a record whose fog is on: no enemy is seen on this think and the memory holds
+      // one, so the bot walks to the place it last saw it (the move of an idle bot is to stand). The
+      // acted decision is idle then (its target, if it has one, is out of sight), and it does not wait
+      // for the reaction delay: it acts on its own memory, which needs no reaction to a change.
       if (acted.orb && orbUpInto(orbPoint, state)) {
         follow('orb', navGrid(state), me, orbPoint);
+      } else if (
+        decided.intent === 'idle' &&
+        view !== undefined &&
+        view.fog &&
+        searchPointInto(searchPoint, memory, state, me)
+      ) {
+        advancing = false;
+        follow('search', navGrid(state), me, searchPoint);
       } else {
         move(state, me, profile, view);
       }

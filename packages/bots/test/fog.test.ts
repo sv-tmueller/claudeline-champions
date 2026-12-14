@@ -316,6 +316,8 @@ interface Tally {
   presses: Map<string, number>;
   /** Thinks that pressed F, the ultimate, by the kit of the bot. */
   fPresses: Map<string, number>;
+  /** Thinks of a living bot that stood idle (no enemy seen) and walked, with the orb not shown: the search. */
+  searches: number;
   /** Thinks that were shown the bot at full energy (a clone carried 100 energy for every champion). */
   fullEnergyTicks: number;
   /** Thinks on which the bot of this kit acted. */
@@ -337,6 +339,7 @@ function createTally(): Tally {
     acted: 0,
     presses: new Map(),
     fPresses: new Map(),
+    searches: 0,
     fullEnergyTicks: 0,
     actedByKit: new Map(),
     mixed: 0,
@@ -392,7 +395,9 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
     // enemies it must not. The clones are not stepped, so the world is not touched.
     const match = base.match;
     const block = Math.floor(t / 30);
+    let orbShown = false;
     if (match !== undefined && match.orb !== undefined && match.phase === 'round' && block % 2 === 0) {
+      orbShown = true;
       const beside = base.champions[(block * 7) % base.champions.length] as ChampionState;
       match.phaseTicks = Math.max(match.phaseTicks, ORB_COLLECTIBLE_TICKS);
       match.orb = { x: beside.x + 0.8, y: beside.y, taken: false };
@@ -435,7 +440,9 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
         if (aText !== bText && tally.mismatches.length < 3) {
           tally.mismatches.push(`tick ${base.tick}, champion ${c.id} (${c.championId}), ${mode}: ${aText} against ${bText}`);
         }
-        if (c.alive && aText.split(',')[5] !== 'idle') {
+        const fields = aText.split(',');
+        if (c.alive && fields[5] === 'idle' && !orbShown && (fields[0] !== '0' || fields[1] !== '0')) tally.searches++;
+        if (c.alive && fields[5] !== 'idle') {
           tally.acted++;
           bump(tally.actedByKit, c.championId);
           if (a.buttons !== 0) bump(tally.presses, c.championId);
@@ -498,12 +505,13 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         total.mixed += tally.mixed;
         total.orbTicks += tally.orbTicks;
         total.fullEnergyTicks += tally.fullEnergyTicks;
+        total.searches += tally.searches;
         for (const [k, n] of tally.presses) total.presses.set(k, (total.presses.get(k) ?? 0) + n);
         for (const [k, n] of tally.fPresses) total.fPresses.set(k, (total.fPresses.get(k) ?? 0) + n);
         for (const [k, n] of tally.actedByKit) total.actedByKit.set(k, (total.actedByKit.get(k) ?? 0) + n);
       }
       console.log(
-        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}; ${total.fullEnergyTicks} ticks at full energy, F presses ${[...total.fPresses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
+        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}; ${total.fullEnergyTicks} ticks at full energy, ${total.searches} thinks of a search, F presses ${[...total.fPresses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
       );
       // The test is live: things were hidden and replaced, in every kind, while the bots acted, and
       // every kit's profile acted and pressed.
@@ -522,6 +530,10 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
       // every mark on every tick a target never stays seen for the run an F press needs, so the random
       // mode is left out, as it is for the presses above.
       expect(total.fullEnergyTicks, 'ticks at full energy').toBeGreaterThan(300);
+      // The bots search: F5b's memory is private state that a read of an unseen enemy would corrupt, and
+      // it shows only in thinks that walk to a remembered place. The geometry record hides too few
+      // enemies for it (14 thinks), the other two hide enough.
+      if (mode !== 'geometry') expect(total.searches, 'thinks of a search').toBeGreaterThan(1000);
       if (mode !== 'random') {
         const fPresses = [...total.fPresses.values()].reduce((sum, n) => sum + n, 0);
         expect(fPresses, 'thinks that pressed F').toBeGreaterThan(FLOOR_F_PRESSES);

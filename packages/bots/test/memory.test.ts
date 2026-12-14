@@ -14,6 +14,9 @@ import { OPEN } from './scenes';
 // champion 1), champions 2 and 3 the enemies. The records are written by hand: a bot sees what the
 // record marks, whatever the arena hides, so a scene says what is seen and what is not.
 
+/** 5 s at 60 Hz, the memory of the design: written out here, so that the tests pin the constant too. */
+const KEPT_TICKS = 300;
+
 function duel(): GameState {
   const config: MatchConfig = {
     teamSize: 2,
@@ -59,6 +62,11 @@ function recordOf(state: GameState, seen: readonly number[]): TeamSight {
 const POINT = (): Vec2 => ({ x: 0.5, y: 0.5 });
 
 describe('the memory of the enemies a bot has seen', () => {
+  it('is 300 ticks, 5 s, and the projection is at most 30 ticks, half a second', () => {
+    expect(MEMORY_TICKS).toBe(KEPT_TICKS);
+    expect(PROJECT_TICKS).toBe(30);
+  });
+
   it('remembers an enemy it saw for 300 ticks and forgets it after', () => {
     const state = duel();
     const memory = createMemory();
@@ -69,16 +77,16 @@ describe('the memory of the enemies a bot has seen', () => {
     put(state, 2, -9, -9);
     const hidden = recordOf(state, [3]);
     const seenAt = state.tick;
-    for (const age of [1, 150, MEMORY_TICKS]) {
+    for (const age of [1, 150, KEPT_TICKS]) {
       state.tick = seenAt + age;
       observe(memory, state, ch(state, 0), hidden);
       expect(isRemembered(memory, state, 2), `age ${age}`).toBe(true);
     }
     // What it remembers is where it was seen, and how it moved.
     expect([memory.x[2], memory.y[2], memory.vx[2], memory.vy[2]]).toEqual([5, 3, 2, -1]);
-    state.tick = seenAt + MEMORY_TICKS + 1;
+    state.tick = seenAt + KEPT_TICKS + 1;
     observe(memory, state, ch(state, 0), hidden);
-    expect(isRemembered(memory, state, 2), `age ${MEMORY_TICKS + 1}`).toBe(false);
+    expect(isRemembered(memory, state, 2), `age ${KEPT_TICKS + 1}`).toBe(false);
   });
 
   it('refreshes the memory of an enemy on every sighting', () => {
@@ -93,11 +101,11 @@ describe('the memory of the enemies a bot has seen', () => {
     const second = state.tick;
     put(state, 2, -9, 9);
     // 300 ticks after the first sighting is long past; the second keeps it for its own 300.
-    state.tick = second + MEMORY_TICKS;
+    state.tick = second + KEPT_TICKS;
     observe(memory, state, me, recordOf(state, [3]));
     expect(isRemembered(memory, state, 2)).toBe(true);
     expect([memory.x[2], memory.y[2], memory.vx[2], memory.vy[2]]).toEqual([1, -4, 0, 3]);
-    state.tick = second + MEMORY_TICKS + 1;
+    state.tick = second + KEPT_TICKS + 1;
     observe(memory, state, me, recordOf(state, [3]));
     expect(isRemembered(memory, state, 2)).toBe(false);
   });
@@ -161,7 +169,7 @@ describe('the memory of the enemies a bot has seen', () => {
     observe(memory, state, me, recordOf(state, []));
     expect([memory.x[2], memory.y[2], memory.vx[2], memory.vy[2]]).toEqual([12, 2, 0, 0]);
     expect(isRemembered(memory, state, 2)).toBe(true);
-    state.tick += MEMORY_TICKS;
+    state.tick += KEPT_TICKS;
     expect(isRemembered(memory, state, 2)).toBe(true);
     state.tick += 1;
     expect(isRemembered(memory, state, 2)).toBe(false);
@@ -205,7 +213,7 @@ describe('the place a bot searches', () => {
     const point = POINT();
     expect(searchPointInto(point, memory, state, me)).toBe(true);
     expect([point.x, point.y]).toEqual([-4, 6]);
-    state.tick += MEMORY_TICKS + 1;
+    state.tick += KEPT_TICKS + 1;
     expect(searchPointInto(point, memory, state, me)).toBe(false);
   });
 
@@ -274,12 +282,14 @@ function walk(bot: Bot, state: GameState, record: TeamSight, count: number, stri
 }
 
 describe('a bot that sees no enemy and remembers one', () => {
-  /** Champion 0 at (-10, 0) has just seen champion 2 at (8, 0), and champion 3 is dead and seen. */
+  // The coordinates of the scenes below are centres of the 0.5 m cells of the bots' grid (a multiple of
+  // 0.5 and 0.25), so the path of a walk along an axis is a line and its moves are the axis' own.
+  /** Champion 0 at (-10.25, 0.25) has just seen champion 2 at (8.25, 0.25), and champion 3 is dead and seen. */
   function lostSight(): { state: GameState; bot: Bot } {
     const state = duel();
     ch(state, 3).alive = false;
-    put(state, 0, -10, 0);
-    put(state, 2, 8, 0);
+    put(state, 0, -10.25, 0.25);
+    put(state, 2, 8.25, 0.25);
     const bot = createBot(0, 'hard', 7);
     const seen = recordOf(state, [2, 3]);
     for (let i = 0; i < 20; i++) {
@@ -288,7 +298,7 @@ describe('a bot that sees no enemy and remembers one', () => {
     }
     expect(bot.inspect().intent, 'the bot engages what it sees').not.toBe('idle');
     // It steps out of sight, to the north.
-    put(state, 2, 8, 12);
+    put(state, 2, 8.25, 12.25);
     return { state, bot };
   }
 
@@ -296,18 +306,15 @@ describe('a bot that sees no enemy and remembers one', () => {
     const { state, bot } = lostSight();
     const me = ch(state, 0);
     const hidden = recordOf(state, [3]);
-    const distance = (): number => Math.hypot(8 - me.x, 0 - me.y);
+    const distance = (): number => Math.hypot(8.25 - me.x, 0.25 - me.y);
     const start = distance();
     const inputs = walk(bot, state, hidden, 30, 0.1);
     // Straight east, from the first think on: no reaction delay, no wait for the old target.
-    for (const [i, input] of inputs.entries()) {
-      expect(input.moveX, `think ${i}`).toBeGreaterThan(0.9);
-      expect(Math.abs(input.moveY), `think ${i}`).toBeLessThan(0.2);
-    }
+    for (const [i, input] of inputs.entries()) expect([input.moveX, input.moveY], `think ${i}`).toEqual([1, 0]);
     expect(distance()).toBeLessThan(start - 2);
-    walk(bot, state, hidden, 150, 0.1);
-    expect(distance(), 'it arrives').toBeLessThan(1);
-    // The enemy was last seen at tick 1020 and the memory runs out at 1320: this is tick 1200.
+    walk(bot, state, hidden, 170, 0.1);
+    expect(distance(), 'it arrives').toBeLessThan(0.2);
+    // The enemy was last seen at tick 1020 and the memory runs out at 1320: this is tick 1220.
     expect(bot.inspect()).toEqual({ intent: 'idle', targetId: -1 });
     const arrived = walk(bot, state, hidden, 10, 0.1);
     for (const input of arrived) expect([input.moveX, input.moveY]).toEqual([0, 0]);
@@ -327,7 +334,7 @@ describe('a bot that sees no enemy and remembers one', () => {
     ch(dead, 2).alive = false;
     const idle = createBot(0, 'hard', 7);
     // The memory runs out 300 ticks after the last sighting; a bot that is left alone for longer stands.
-    state.tick += MEMORY_TICKS + 1;
+    state.tick += KEPT_TICKS + 1;
     dead.tick = state.tick;
     const hidden = recordOf(state, [3]);
     for (let i = 0; i < 40; i++) {
@@ -336,7 +343,7 @@ describe('a bot that sees no enemy and remembers one', () => {
       expect(FIELDS(bot.think(state, hidden)), `think ${i}`).toBe(FIELDS(idle.think(dead)));
     }
     expect(bot.inspect()).toEqual({ intent: 'idle', targetId: -1 });
-    expect(ch(state, 0).x).toBe(-10);
+    expect(ch(state, 0).x).toBe(-10.25);
   });
 
   it('goes for an enemy it sees again, and fights it', () => {
@@ -349,9 +356,9 @@ describe('a bot that sees no enemy and remembers one', () => {
 
   it('heads for the nearer of two remembered enemies', () => {
     const state = duel();
-    put(state, 0, 0, 0);
-    put(state, 2, 10, 0);
-    put(state, 3, 0, -4);
+    put(state, 0, 0.25, 0.25);
+    put(state, 2, 10.25, 0.25);
+    put(state, 3, 0.25, -3.75);
     const bot = createBot(0, 'hard', 7);
     const seen = recordOf(state, [2, 3]);
     for (let i = 0; i < 20; i++) {
@@ -361,9 +368,8 @@ describe('a bot that sees no enemy and remembers one', () => {
     put(state, 2, 13, 8);
     put(state, 3, 13, -8);
     const input = walk(bot, state, recordOf(state, []), 1, 0)[0] as PlayerInput;
-    // South, to (0, -4), not east to (10, 0).
-    expect(input.moveY).toBeLessThan(-0.9);
-    expect(Math.abs(input.moveX)).toBeLessThan(0.2);
+    // South, to (0.25, -3.75), not east to (10.25, 0.25).
+    expect([input.moveX, input.moveY]).toEqual([0, -1]);
   });
 
   it('does not search with a record whose fog is off, or with none: it stands, as it does with every enemy dead', () => {
@@ -406,24 +412,25 @@ describe('the orb contest counts a remembered enemy as near', () => {
     put(state, 2, 13, 8);
     expect(nearerThanEnemies(state, me, orb, recordOf(state, [3]), memory)).toBe(false);
     // Once the memory has run out, it does not exist for the bot.
-    state.tick += MEMORY_TICKS + 1;
+    state.tick += KEPT_TICKS + 1;
     expect(nearerThanEnemies(state, me, orb, recordOf(state, [3]), memory)).toBe(true);
     // And with no memory handed in, an unseen enemy is not near, as before F5b.
-    state.tick -= MEMORY_TICKS + 1;
+    state.tick -= KEPT_TICKS + 1;
     expect(nearerThanEnemies(state, me, orb, recordOf(state, [3]))).toBe(true);
   });
 
   /**
-   * The bot at (-4, 0) saw champion 2 at `seenAt`, which is 4 m from the orb at (0, -6) when it is at
-   * (-4, -6) and 14 m when at (-4, 8); then it lost sight of it, and champion 2 went to `wentTo`.
-   * The bot is 7.2 m from the orb. Returns the think it makes 20 thinks later, the bot at rest.
+   * The bot at (-3.75, 0.25) saw champion 2 at `seenAt`, which is 4 m from the orb at (0.25, -5.75) when
+   * it is at (-3.75, -5.75) and 14 m when at (-3.75, 8.25); then it lost sight of it, and champion 2 went
+   * to `wentTo`. The bot is 7.2 m from the orb. Returns the think it makes 20 thinks later, the bot at
+   * rest.
    */
   function contest(seenAt: readonly [number, number], wentTo: readonly [number, number]): PlayerInput {
     const state = duel();
     ch(state, 3).alive = false;
-    put(state, 0, -4, 0);
+    put(state, 0, -3.75, 0.25);
     put(state, 2, seenAt[0], seenAt[1]);
-    upOrb(state, 0, -6);
+    upOrb(state, 0.25, -5.75);
     const bot = createBot(0, 'hard', 7);
     walk(bot, state, recordOf(state, [2, 3]), 20, 0);
     put(state, 2, wentTo[0], wentTo[1]);
@@ -434,16 +441,15 @@ describe('the orb contest counts a remembered enemy as near', () => {
   it('leaves the orb to a remembered enemy that was nearer to it, searching for it instead', () => {
     // Remembered 4 m from the orb, though it is now 14 m away: the bot is not nearer, and searches for
     // the place it saw it, straight south of it.
-    const input = contest([-4, -6], [-4, 8]);
-    expect(Math.abs(input.moveX)).toBeLessThan(0.2);
-    expect(input.moveY).toBeLessThan(-0.9);
+    const input = contest([-3.75, -5.75], [-3.75, 8.25]);
+    expect([input.moveX, input.moveY]).toEqual([0, -1]);
   });
 
   it('contests the orb when the remembered enemy was far from it, whatever stands near it now', () => {
     // Remembered 14 m from the orb, though it is now 4 m from it, unseen: the bot is nearer and walks to
-    // the orb at (0, -6), to the south east of it, and not to the place it last saw the enemy.
-    const input = contest([-4, 8], [-4, -6]);
-    expect(input.moveX).toBeGreaterThan(0.3);
-    expect(input.moveY).toBeLessThan(-0.3);
+    // the orb at (0.25, -5.75), to the south east of it, and not to the place it last saw the enemy
+    // (to the north).
+    const input = contest([-3.75, 8.25], [-3.75, -5.75]);
+    expect([input.moveX, input.moveY]).toEqual([1, -1]);
   });
 });
