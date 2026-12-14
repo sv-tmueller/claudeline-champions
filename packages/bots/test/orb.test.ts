@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ORB_COLLECTIBLE_TICKS, cloneState, step } from '@claudeline/sim';
-import type { ChampionState, GameState, PlayerInput } from '@claudeline/sim';
+import { ORB_COLLECTIBLE_TICKS, ORB_WARNING_TICKS, cloneState, createTeamSight, step } from '@claudeline/sim';
+import type { ChampionState, GameState, PlayerInput, TeamSight } from '@claudeline/sim';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { TIERS } from '../src/difficulty';
@@ -10,8 +10,9 @@ import { arena01, jsonKits } from './helpers';
 import { OPEN, sceneOf } from './scenes';
 
 // The orb rule of spec section 6 and bots.md (The energy orb), on frozen scenes with the orb on. A
-// bot contests the orb when it is up (collectible: round phase, not taken, phaseTicks at least
-// 1200), no enemy is within the bot's own reach (alive, within rangeMax inclusive, clear shot of
+// bot contests the orb when it is up (warned or collectible, #437: round phase, not taken, phaseTicks
+// at least 1020, the tick of the warning; the sim lets a champion take it from 1200, which the bot
+// never reads), no enemy is within the bot's own reach (alive, within rangeMax inclusive, clear shot of
 // 0.5 m: `enemyInReach`), and it is strictly nearer the orb than every alive enemy. The contest is
 // observed with a twin: the same state but for `orb.taken = true`, thought on by a bot of the same
 // seed. The contest is the first think on which the two streams differ; the rule changes the move
@@ -81,17 +82,17 @@ const FAR_ENEMY: readonly [number, number] = [-3, -5.5];
 
 describe('a bot contests the energy orb when it is up, nothing is in reach and it is nearer', () => {
   it.each(['easy', 'normal', 'hard'] as const)(
-    'walks to the orb exactly `delay` thinks after it becomes collectible (%s)',
+    'walks to the orb exactly `delay` thinks after the warning (%s)',
     (tier) => {
       const delay = TIERS[tier].delay;
-      const a = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: ORB_COLLECTIBLE_TICKS - 1 } });
+      const a = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: ORB_WARNING_TICKS - 1 } });
       const b = twinOf(a);
       const botA = createBot(0, tier, 1);
       const botB = createBot(0, tier, 1);
-      // Settled with the orb not yet collectible: the streams are the same.
+      // Settled with the warning not yet given: the streams are the same.
       expect(diffOf(thinkRows(botA, a, 60), thinkRows(botB, b, 60)).first).toBe(-1);
-      (a.match as NonNullable<GameState['match']>).phaseTicks = ORB_COLLECTIBLE_TICKS;
-      (b.match as NonNullable<GameState['match']>).phaseTicks = ORB_COLLECTIBLE_TICKS;
+      (a.match as NonNullable<GameState['match']>).phaseTicks = ORB_WARNING_TICKS;
+      (b.match as NonNullable<GameState['match']>).phaseTicks = ORB_WARNING_TICKS;
       const diff = diffOf(thinkRows(botA, a, delay + WINDOW), thinkRows(botB, b, delay + WINDOW));
       // The decision of the first think reaches the legs `delay` thinks later, and only the move.
       expect(diff.first).toBe(delay);
@@ -193,19 +194,34 @@ describe('the bot must be strictly nearer the orb than every alive enemy', () =>
   });
 });
 
-describe('the orb is up only when it is collectible', () => {
+describe('the orb is walked to from the warning, and the take is the sim\'s from tick 1200', () => {
   const at = (orb: NonNullable<Parameters<typeof sceneOf>[2]>['orb']) =>
     hargrim({ me: ME, enemy: FAR_ENEMY, orb });
 
-  it('does not contest at tick 1199 and contests at tick 1200', () => {
-    expect(contest(at({ phaseTicks: 1199 })).first).toBe(-1);
-    expect(contest(at({ phaseTicks: 1200 })).first).toBe(TIERS.hard.delay);
+  it('does not walk before the warning, up to tick 1019, and walks from tick 1020 (#437)', () => {
+    expect(ORB_WARNING_TICKS).toBe(1020);
+    for (const phaseTicks of [0, 500, 1019]) {
+      expect(contest(at({ phaseTicks })).first, `tick ${phaseTicks}`).toBe(-1);
+    }
+    for (const phaseTicks of [1020, 1021, 1100, 1199]) {
+      expect(contest(at({ phaseTicks })).first, `tick ${phaseTicks}`).toBe(TIERS.hard.delay);
+    }
   });
 
-  it('does not pre-position at the warning (tick 1020) and contests at 1201 and later', () => {
-    expect(contest(at({ phaseTicks: 1020 })).first).toBe(-1);
-    expect(contest(at({ phaseTicks: 1201 })).first).toBe(TIERS.hard.delay);
-    expect(contest(at({ phaseTicks: 4000 })).first).toBe(TIERS.hard.delay);
+  it('walks at tick 1200 and later as it did before: the same moves as from the warning', () => {
+    for (const phaseTicks of [1200, 1201, 4000]) {
+      expect(contest(at({ phaseTicks })).first, `tick ${phaseTicks}`).toBe(TIERS.hard.delay);
+    }
+    const thinks = TIERS.hard.delay + WINDOW;
+    const warned = thinkRows(createBot(0, 'hard', 1), at({ phaseTicks: 1100 }), thinks);
+    const up = thinkRows(createBot(0, 'hard', 1), at({ phaseTicks: ORB_COLLECTIBLE_TICKS }), thinks);
+    expect(warned).toEqual(up);
+  });
+
+  it('walks toward the orb point: east along y 2.5 from 3 m west of it', () => {
+    const rows = thinkRows(createBot(0, 'hard', 1), at({ phaseTicks: 1100 }), TIERS.hard.delay + WINDOW);
+    const last = rows[rows.length - 1] as Row;
+    expect([last[0], last[1]]).toEqual([1, 0]);
   });
 
   it('does not contest an orb that is taken', () => {
@@ -246,15 +262,15 @@ describe('the orb is up only when it is collectible', () => {
 describe('the reaction delay carries the contest, and the act time checks it again', () => {
   it('never walks to an orb taken inside the delay', () => {
     const tier = 'hard';
-    const a = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: ORB_COLLECTIBLE_TICKS - 1 } });
+    const a = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: ORB_WARNING_TICKS - 1 } });
     const b = twinOf(a);
     const botA = createBot(0, tier, 1);
     const botB = createBot(0, tier, 1);
     expect(diffOf(thinkRows(botA, a, 60), thinkRows(botB, b, 60)).first).toBe(-1);
-    // The orb is up for one think, then gone: the decision to contest is in the ring, and the
+    // The orb is warned for one think, then gone: the decision to walk is in the ring, and the
     // bot must not act on it.
-    (a.match as NonNullable<GameState['match']>).phaseTicks = ORB_COLLECTIBLE_TICKS;
-    (b.match as NonNullable<GameState['match']>).phaseTicks = ORB_COLLECTIBLE_TICKS;
+    (a.match as NonNullable<GameState['match']>).phaseTicks = ORB_WARNING_TICKS;
+    (b.match as NonNullable<GameState['match']>).phaseTicks = ORB_WARNING_TICKS;
     (b.match as NonNullable<GameState['match']>).orb!.taken = true;
     const rowsA = thinkRows(botA, a, 1);
     (a.match as NonNullable<GameState['match']>).orb!.taken = true;
@@ -284,3 +300,125 @@ describe('only the move is replaced', () => {
   });
 });
 
+describe('the pre-walk is the contest rule of #225 from tick 1020: the same threat and nearer tests', () => {
+  const WARNED = 1100;
+
+  it('does not walk with an enemy within its reach, inclusive, at tick 1100', () => {
+    const reach = profileFor('hargrim', jsonKits().find((k) => k.id === 'hargrim')).rangeMax;
+    const at = (distance: number) =>
+      hargrim({ me: ME, enemy: [ME[0], ME[1] - distance], orb: { phaseTicks: WARNED } });
+    expect(contest(at(reach)).first).toBe(-1);
+    expect(contest(at(reach + 0.05)).first).toBe(TIERS.hard.delay);
+  });
+
+  it('does not walk when an enemy is nearer the orb, or as near, at tick 1100', () => {
+    const at = (r: number) => hargrim({ me: ME, enemy: [0, 2.5 + r], orb: { phaseTicks: WARNED } });
+    expect(contest(at(2.95)).first).toBe(-1);
+    expect(contest(at(3)).first).toBe(-1);
+    expect(contest(at(3.05)).first).toBe(TIERS.hard.delay);
+  });
+
+  it('does not walk when a second enemy, not the target, is nearer the orb, at tick 1100', () => {
+    const s = hargrim({ me: ME, enemy: [0, 5.55], orb: { phaseTicks: WARNED } });
+    const second = s.champions[3] as ChampionState;
+    second.alive = true;
+    second.x = 2;
+    second.y = 2.5;
+    expect(contest(s).first).toBe(-1);
+  });
+
+  it('walks when an ally is nearer the orb: the rule has no ally test (bots.md, The energy orb)', () => {
+    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: [-1, 2.5], orb: { phaseTicks: WARNED } });
+    expect(contest(s).first).toBe(TIERS.hard.delay);
+  });
+
+  it('does not walk in any phase but the round, or to an orb that is taken, at tick 1100', () => {
+    for (const phase of ['warmup', 'roundEnd', 'matchEnd'] as const) {
+      expect(contest(hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phase, phaseTicks: WARNED } })).first, phase).toBe(-1);
+    }
+    const taken = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: WARNED, taken: true } });
+    const walkers = thinkRows(createBot(0, 'hard', 1), taken, 40).filter((r) => r[0] > 0 && r[1] === 0);
+    expect(walkers).toEqual([]);
+  });
+
+  it('does not walk in free play, or in a match with no orb, at any tick', () => {
+    const free = hargrim({ me: ME, enemy: FAR_ENEMY });
+    const noOrb = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: WARNED } });
+    delete (noOrb.match as NonNullable<GameState['match']>).orb;
+    const taken = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks: WARNED, taken: true } });
+    const reference = thinkRows(createBot(0, 'hard', 1), taken, 40);
+    expect(thinkRows(createBot(0, 'hard', 1), free, 40)).toEqual(reference);
+    expect(thinkRows(createBot(0, 'hard', 1), noOrb, 40)).toEqual(reference);
+  });
+});
+
+describe('a bot that starts at the warning is on the orb when the sim lets it take it', () => {
+  /** Steps a match from `phaseTicks` with bot 0 against idle champions; the phase tick after the step that takes the orb, or -1. */
+  function takenAt(phaseTicks: number): number {
+    const state = hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phaseTicks } });
+    const bot = createBot(0, 'hard', 1);
+    const idle: PlayerInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
+    for (let t = 0; t < 400; t++) {
+      const input = bot.think(state);
+      step(state, [{ ...input }, idle, idle, idle]);
+      if (state.events.some((e) => e.type === 'orbTaken' && e.championId === 0)) {
+        return (state.match as NonNullable<GameState['match']>).phaseTicks;
+      }
+    }
+    return -1;
+  }
+
+  it('takes it on the first step that can take it when it starts 3 m away at tick 1020', () => {
+    // The step that starts at phaseTicks 1200 is the first the sim lets take it, and it ends at 1201.
+    expect(takenAt(ORB_WARNING_TICKS)).toBe(ORB_COLLECTIBLE_TICKS + 1);
+  });
+
+  it('takes it later when it starts at tick 1200 from the same place: the walk is what the warning saves', () => {
+    expect(takenAt(ORB_COLLECTIBLE_TICKS)).toBeGreaterThan(ORB_COLLECTIBLE_TICKS + 10);
+  });
+});
+
+describe('the pre-walk reads a remembered enemy under fog (#409)', () => {
+  /** Team A's record with the fog on: its own champions are marked, and of the enemies those listed. */
+  function recordOf(state: GameState, seen: readonly number[]): TeamSight {
+    const record = createTeamSight();
+    record.fog = true;
+    record.champions = new Uint8Array(state.champions.length);
+    record.projectiles = new Uint8Array(state.projectiles.length);
+    record.areas = new Uint8Array(state.areas.length);
+    for (const c of state.champions) record.champions[c.id] = c.team === 'A' || seen.includes(c.id) ? 1 : 0;
+    return record;
+  }
+
+  /**
+   * The bot at (-3.75, 0.25) saw champion 2 at `seenAt` for 20 thinks at tick 1100, then lost sight of
+   * it, and champion 2 went to `wentTo`. The orb is at (0, -5.75), 7.1 m from the bot; `seenAt` is 3.75
+   * m from the orb when it is at (-3.75, -5.75) and 14 m when at (-3.75, 8.25). Returns the move of the
+   * think 20 thinks later.
+   */
+  function moveAfterLosingSight(seenAt: readonly [number, number], wentTo: readonly [number, number]): readonly [number, number] {
+    const state = hargrim({ me: [-3.75, 0.25], enemy: seenAt, orb: { phaseTicks: 1100 } });
+    // The ring's end circle keeps the orb of a scene off y -5.75: put it there by hand.
+    (state.match as NonNullable<GameState['match']>).orb = { x: 0, y: -5.75, taken: false };
+    const bot = createBot(0, 'hard', 7);
+    const think = (record: TeamSight) => {
+      state.tick++;
+      return bot.think(state, record);
+    };
+    for (let i = 0; i < 20; i++) think(recordOf(state, [2]));
+    const enemy = state.champions[2] as ChampionState;
+    enemy.x = wentTo[0];
+    enemy.y = wentTo[1];
+    let input = think(recordOf(state, []));
+    for (let i = 0; i < 19; i++) input = think(recordOf(state, []));
+    return [input.moveX, input.moveY];
+  }
+
+  it('leaves the orb to an enemy it remembers nearer to it, and searches for the place it saw it', () => {
+    expect(moveAfterLosingSight([-3.75, -5.75], [-3.75, 8.25])).toEqual([0, -1]);
+  });
+
+  it('walks to the orb when the enemy it remembers was far from it, whatever stands near it now', () => {
+    expect(moveAfterLosingSight([-3.75, 8.25], [-3.75, -5.75])).toEqual([1, -1]);
+  });
+});

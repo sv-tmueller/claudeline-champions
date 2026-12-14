@@ -61,8 +61,8 @@ first.
   openers and escapes for Hargrim, Quillon and Skerrow (#81), Skerrow's wait at
   6 to 8 m and her Quiet Dart opener, and no dash pressed on an escape think for
   any kit (#98); aim leading and three tiers; the contest of the energy orb (a
-  bot walks to it once it is collectible when no enemy is in its own reach and it
-  is nearer than every enemy, #225). A think allocates 0 B in the optimizing
+  bot walks to it from the warning, tick 1020, so that it is on it at 1200, when no enemy is in its own reach and it
+  is nearer than every enemy, #225, #437). A think allocates 0 B in the optimizing
   tiers in the steady state and a plan search only its path
   (`packages/bots/test/allocation.test.ts`; baseline code after a first-time deopt
   does allocate, see [Bots](bots.md#what-the-rule-guarantees-in-a-match-290)). Lumeth has Binding Sigil beside an

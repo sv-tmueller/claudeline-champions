@@ -340,6 +340,13 @@ control without deciding the round.
   1200 ticks into the round), "closer than any enemy" is strictly nearer by
   centre distance than every alive enemy, and the contest replaces only the
   bot's move (see [bots](../../architecture/bots.md), The energy orb).
+  Amended 2026-12-14 by #437 (batch #432): "up" means warned or collectible (round
+  phase, not taken, at least 1020 ticks into the round, the tick of the warning), so a
+  bot the rule sends starts to walk at the warning and is on the orb when the sim lets a
+  champion take it, at 1200. The rule is otherwise unchanged: the threat range, the
+  nearer test and the remembered enemy of fog of war F5b are evaluated from tick 1020
+  as they were from 1200, and there is no ally test (see
+  [bots](../../architecture/bots.md), The energy orb).
 - **The client** draws the warning marker, the orb, and a line in the kill
   feed when it is taken.
 

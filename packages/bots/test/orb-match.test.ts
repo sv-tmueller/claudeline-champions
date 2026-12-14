@@ -32,10 +32,11 @@ import type { Cell } from './six-cells';
 // What the first run measured: the end tick and the longest ordinary round, see six-cells.ts. The
 // pair re-read below is the Lumeth mirror: after #187 changed the aim of the one-hit areas the
 // Quillon v Lumeth pair read exactly half its orb rounds taken on arena01, so the scan was re-read
-// and this pair, which reads 3 of 4 and 4 of 4 on the two arenas since #222, stands as the cell.
+// and this pair, which reads 3 of 4 and 4 of 4 on the two arenas since #222 (3 of 4 and 3 of 3 since the walk from the
+// warning of #437, which re-recorded the arena02 cell), stands as the cell.
 const CELLS: Cell[] = [
   cellOf('lumeth', 'lumeth', 'arena01', 11085, 3658),
-  cellOf('lumeth', 'lumeth', 'arena02', 9611, 2609),
+  cellOf('lumeth', 'lumeth', 'arena02', 10029, 3596),
 ];
 
 function playOrb(cell: Cell): Played {
