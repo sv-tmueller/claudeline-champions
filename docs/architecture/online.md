@@ -270,7 +270,7 @@ One line a layer
   router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull`, a token
   routed to its room, the first-message and idle closes, the 1009 size close, the
   congested close, a child that addresses another room's socket). `afterEach`
-  closes the clients, waits (8 s at most) for each room to end and its child to
+  closes the clients, waits (30 s at most) for each room to end and its child to
   exit, and only then ends the router, so a room that never ends fails the test.
 - Client units: the snapshot buffer, the render clock, event release, input
   ticks.

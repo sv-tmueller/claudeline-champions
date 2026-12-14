@@ -553,7 +553,7 @@ timeouts stand.
   Rows for each refusal and close of the router (the congested close through
   `congestionBytes: -1`, and a child in `test/room-child-rogue.ts` that
   addresses another room's socket), and an `afterEach` that closes the clients,
-  waits at most 8 s for every room to end, and fails any test whose room does not
+  waits at most 30 s for every room to end, and fails any test whose room does not
   or leaves a child alive. Beside it: `room-code.test.ts`,
   `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
   loopback). The file takes about 10 s locally.

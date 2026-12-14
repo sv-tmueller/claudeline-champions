@@ -63,8 +63,12 @@ function alive(pid: number): boolean {
   }
 }
 
-/** How long a room child may take, after its clients are gone, to end its room and exit. */
-const ROOM_END_MS = 8000;
+/**
+ * How long a room child may take, after its clients are gone, to end its room and exit. A match
+ * that has started plays on to its end with bots only (there is no grace period before P5), and one
+ * at ten times the clock takes up to some ten seconds, so the bound is well above that.
+ */
+const ROOM_END_MS = 30_000;
 
 /** True when `promise` settled within `ms`, false when the time ran out first. */
 async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
