@@ -201,9 +201,9 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  *                                                  stay under 128)
  *   a double stored in a module variable in the    the wrenna spend scene, 32 B (two boxes a
  *     `spendBase` branch of exFor (#281)           think)
- *   main's computeCues, the wide-ultimate reads    the computeCues pin, 224 B in both windows
- *     behind `cues.reserve` and a full bar (#290)
- *   SIGHT_CLEARANCE, the import, as the else of    the computeCues pin, 16 B in both windows
+ *   main's computeCues, the wide-ultimate reads    the wide-ultimate pin, 224 B in both windows,
+ *     behind `cues.reserve` and a full bar (#290)  and the F-ready pin, 80 B
+ *   SIGHT_CLEARANCE, the import, as the else of    the wide-ultimate pin, 16 B in both windows
  *     the select that stores the stand clearance
  *   main's computeCues, the loads of the reserve   the F-ready pin, 96 B in both windows
  *     behind the cooldown test (#345)
