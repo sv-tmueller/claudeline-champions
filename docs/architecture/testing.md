@@ -844,6 +844,17 @@ the follow update on a zoomed camera.
   (320x180) and 2 at 105 to 210 ms, about 50 reads at 32 to 75 ms, so the body
   takes about 9 to 13 s and the test about 15 s with the load; the 45 s
   timeout is more than twice that. It does not use `__runProbeFrames`.
+- `preview.spec.ts`: the aim preview (`preview.png`, at 1280x720), on the dev-only
+  sandbox with a paused clock and tick budgets, like `fuse.spec.ts`. After the warmup
+  the cursor goes east of the centre and `data-preview` reads 0; M1 held (Hargrim's arc,
+  windup 9) reads 1, one wedge, and goes back to 0 with the windup; E held (the bolt,
+  windup 18) reads 1, one lane, for longer. The units behind it are `preview.test.ts`,
+  `preview-plan.test.ts` and `preview-views.test.ts`. Both probe specs hold M1, whose
+  windup draws a preview: the sandbox runs single frames through the hook until
+  `data-preview` is above 0 before its measured windows (`framesUntilPreview` in
+  `heap-probe.ts`), and the live spec reads `data-preview` with the M1 box's
+  `data-windup` at every read (the two agree) and requires a preview at one of the
+  measured reads.
 - `fuse.spec.ts`: the armed look of a fused area (`fuse.png`, at 1280x720), on
   the dev-only sandbox with a paused clock and tick budgets, like
   `lingering.spec.ts`. Only Ysmeer's kit has fuses (#271; she is in the select
@@ -1206,8 +1217,10 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
 - The fog-on scene (`fog.spec.ts`, fog of war F3). It is the live scene with the fog on: the same
   address without `fog=off`, the same driving (`live-driver.ts`, which `live-probe.spec.ts` imports
   too: the walk, the two pointer pixels and the driver), the same warm-up to round 3, lead of 11
-  windows and five measured windows, so the match is the same to the tick (the fog reads the state and
-  the local bots keep full vision until F9). Each step computes `teamSight` into one record, each routed
+  windows and five measured windows. Since F9 (#413) its bots think on their team's sight, so it is no
+  longer the live scene's match (round 3 began at tick 2639 with 5 deaths, the windows ended at tick 3119),
+  and it is the only scene where the bot driver's sight path runs. Each step computes `teamSight` into one
+  record for the human's team and one for the other team (`updateBotSights`), each routed
   event asks `delivered`, and each frame writes the views' visibility, the bars' and the debug circles'
   only when it changes. The counted code is the live scene's `COMBAT_CODE` plus `fog.ts`. The median of
   the five windows is held to `FOG_ALLOCATION_LIMIT_BYTES`, 780 B, and the bots' median to
@@ -1222,7 +1235,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   champion view hidden (13 of 117, none in the measured windows, where all four champions are in
   sight). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
   about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
-  a scratch copy with the timeout raised.
+  a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
+  `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B
+  against 18 000), with 4 of 104 reads finding a champion view hidden and none in the windows.
 - The live scene on the bots of #213 (a melee champion stands inside its reach).
   The first two rounds now run until tick 7529, not 4289, so round 3 is no longer
   the measured round: on the old constants (warm-up 2100, lead 2, windows 2 to 6
@@ -1357,8 +1372,12 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   Web Audio), the champions' clips (`champion-anim.ts`, the state machine, and
   `clip-sampler.ts`, which poses the bones: both run for every champion in every
   frame), the orb view (`orb-view.ts`, whose `sync` runs after every step; it is
-  hidden in the windows, which fall before the warning, and reads 0 B) and
-  everything in `main.ts`, including the hook's `frameMany` and the
+  hidden in the windows, which fall before the warning, and reads 0 B), the aim
+  preview (`preview.ts`, which picks the plan of the cast in its windup, and
+  `preview-plan.ts` and `preview-views.ts`, which place and draw it; the sim's
+  `lineOfSight` behind the teleport marker is `sim/vision.ts` and is not counted,
+  and no window plays a teleport: its allocation is the sim's own allocation test)
+  and everything in `main.ts`, including the hook's `frameMany` and the
   one `opensSelect` call of its module evaluation. The pre-match select
   (`select-dom.ts`, with `launch.ts` and `result-dom.ts`, uncounted builders
   like `hud-dom.ts`) never runs in a frame and never runs in either probe, since

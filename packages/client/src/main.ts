@@ -13,7 +13,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import orbTable from '../../../data/orbs.json';
 import { arenaById } from './arenas';
 import { bindSoundUnlock, routeSounds } from './audio';
-import { createBotDriver } from './bot-driver';
+import { createBotDriver, createBotSights, updateBotSights } from './bot-driver';
 import {
   CAMERA_VERTICAL_FOV_DEG,
   createCameraRig,
@@ -42,6 +42,8 @@ import { HudTooltips, tooltipModels } from './hud-tooltip';
 import { counterCap, primeStatusReads } from './hud-views';
 import { createImpactRings } from './impact-rings';
 import { createKillFeed } from './kill-feed';
+import { createAimPreview } from './preview';
+import { arenaBlockTest, planKit } from './preview-plan';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import { opensSelect, parseLaunch } from './launch';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
@@ -152,14 +154,23 @@ const feedback = new CombatFeedback(state.champions, human.team, impactRings, ki
   startRoundZoom();
 });
 scene.add(areaViews.group, projectileViews.group, impactRings.group, healthBars.group, orbView.group);
+// The aim and range preview of the local champion's kit (preview.ts): its plans are built here, once, and the
+// teleport marker asks the sim's own line of sight, bound to this match's arena. A champion with no kit has
+// none. The frame path only writes the pooled meshes.
+const localKit = state.kits.find((kit) => kit.id === human.championId);
+const aimPreview = localKit === undefined ? undefined : createAimPreview(planKit(localKit), human, arenaBlockTest(state));
+if (aimPreview !== undefined) {
+  scene.add(aimPreview.group);
+  aimPreview.prime();
+}
 
-// Built before the models load, so the HUD shows while they do.
+// Built before the models load, so the HUD shows while they do. `localKit` is the one lookup of the kit, above.
 const hudDom = buildHud(
   hudRoot,
   roundsToWin,
   localCounterCap,
   tooltipModels(state.kits, human.championId),
-  state.kits.find((kit) => kit.id === human.championId),
+  localKit,
 );
 const hud = new Hud(hudDom, state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
 // The hover of the ability boxes: a hit test of the pointer against the box rectangles, which resize() reads.
@@ -246,6 +257,9 @@ const clock = createFixedStepClock(devLaunch?.timeScale ?? 1);
 // The fog of war (fog.ts): the local team's sight, written once a tick in stepSim, and what the views, the
 // bars, the rings and the sounds read of it. A production page always has it; a dev page may say `fog=off`.
 const fog = new Fog(human.team, devLaunch?.fog ?? true);
+// What each team's bots see (F9): the human team's record is the fog's own and the other team's is one more,
+// written after every step. With `fog=off` there is none, so the bots keep full vision, as the probe specs play.
+const botSights = fog.enabled ? createBotSights(human.team, fog.sight) : undefined;
 
 // The pose before the latest tick, the one being drawn, and the inputs array
 // the sim reads. Champion 0 is the human, the bots write their own entries
@@ -343,7 +357,7 @@ function writeHooks(): void {
 }
 
 // The last value written to each combat hook, so the DOM is only touched on a change.
-const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1 };
+const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1 };
 
 function writeCombatHooks(): void {
   if (projectileViews.count !== written.projectiles) {
@@ -387,11 +401,14 @@ function stepSim(steps: number): void {
     capturePoses(state.champions, previousPoses);
     projectileViews.capture(state.projectiles);
     areaViews.capture(state.areas);
-    bots.think(state, inputs);
+    // The bots read the sights written after the last step, which are the sights of this state.
+    bots.think(state, inputs, botSights);
     step(state, inputs);
     // Every step: what the local team sees of the state after it (a dead local champion adds none, her living
     // allies do), then the events, which are routed by it: an unseen enemy makes no ring, flash or sound.
     fog.update(state);
+    // And what the other team sees, for its bots at the next think.
+    if (botSights) updateBotSights(state, botSights, localChampion.team);
     // Every step: the sim clears its events at the start of the next one.
     routeEvents(state, feedback, fog);
     routeSounds(state, platform.sound, HUMAN_ID, fog);
@@ -420,6 +437,16 @@ const rigs: ClipRig[] = [];
 function draw(): void {
   interpolatePoses(previousPoses, state.champions, clock, drawnPoses);
   followCamera(camera, cameraRig, humanPose, localChampion.alive);
+  // The aim preview, from the drawn pose and the aim the sim was last given: `step` writes the input's aim to the
+  // champion every step, so `localChampion.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
+  // walking champion) while it is held, and `input.selfCast` says so (the last mapping's flag, an integer): the
+  // preview then draws the self ring for the shapes that depend on the direction. Only a draw changes the count, so
+  // the hook is written here.
+  const previewShapes = aimPreview === undefined ? 0 : aimPreview.update(humanPose, localChampion.aimX, localChampion.aimY, input.selfCast);
+  if (previewShapes !== written.preview) {
+    written.preview = previewShapes;
+    canvas.setAttribute('data-preview', intText(previewShapes));
+  }
   // The views of what the team does not see are not drawn (a hard cut), and `data-seen` reads the ones that are.
   const marks = fog.championMarks();
   const seen = showChampions(champions.children, marks);

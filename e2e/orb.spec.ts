@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { colourNear, countPixels, orFail, watchProblems } from './support';
+import { FOG_OFF, colourNear, countPixels, orFail, watchProblems } from './support';
 
 // The energy orb in the standard match (rules.md 3.3, client.md Scene): the warning ring from the
 // `orbSpawn` event 17 s into the round, the orb itself from 20 s, and a kill-feed line of kind orb
@@ -88,7 +88,10 @@ async function open(page: Page, failed: Promise<never>): Promise<void> {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(PAUSE_AT_MS);
   await page.setViewportSize(PROBE_VIEWPORT);
-  await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&zoom=1&timescale=${SCALE}`);
+  // The fog is off, so the bots keep full vision and play the match this spec was written on: with the fog on
+  // (F9, #413) the bots think on their team's sight and a bot takes the orb within a frame of its being up
+  // (tick 1382 of the match, from 1380), which step 4 below rules out. The fog does not change what it reads.
+  await page.goto(`/?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2&zoom=1&timescale=${SCALE}${FOG_OFF}`);
   await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
 }
 
