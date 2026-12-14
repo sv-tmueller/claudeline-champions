@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { cloneState, createMatch, createTeamSight, step } from '@claudeline/sim';
-import type { ChampionState, GameState, MatchConfig, PlayerInput, TeamSight } from '@claudeline/sim';
+import type { ArenaDef, ChampionState, GameState, MatchConfig, Obstacle, PlayerInput, TeamSight } from '@claudeline/sim';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
+import { buildNavGrid } from '../src/grid';
 import type { Vec2 } from '../src/grid';
 import { MEMORY_TICKS, PROJECT_TICKS, createMemory, isRemembered, observe, searchPointInto } from '../src/memory';
 import { nearerThanEnemies } from '../src/orb';
 import { nineKits } from './helpers';
 import { OPEN } from './scenes';
+
+const OPEN_GRID = buildNavGrid(OPEN);
+/** A pillar on the middle of the arena: a champion centre keeps 2 m from its centre. */
+const PILLAR: Obstacle = { type: 'circle', x: 0, y: 0, r: 1.5, height: 2, blocksProjectiles: true };
 
 // The memory of 5 s and the search (fog of war F5b, docs/architecture/bots.md, Fog of war: the memory
 // and the search). Four champions on an open arena, champion 0 the bot under test (team A, with
@@ -17,7 +22,7 @@ import { OPEN } from './scenes';
 /** 5 s at 60 Hz, the memory of the design: written out here, so that the tests pin the constant too. */
 const KEPT_TICKS = 300;
 
-function duel(): GameState {
+function duel(arena: ArenaDef = OPEN): GameState {
   const config: MatchConfig = {
     teamSize: 2,
     roundsToWin: 3,
@@ -28,7 +33,7 @@ function duel(): GameState {
       { championId: 'quillon', team: 'B' },
     ],
   };
-  const state = createMatch(config, OPEN, 1, nineKits());
+  const state = createMatch(config, arena, 1, nineKits());
   while (state.match?.phase !== 'round') step(state, []);
   state.tick = 1000;
   return state;
@@ -211,10 +216,10 @@ describe('the place a bot searches', () => {
     put(state, 2, 13, 8);
     put(state, 3, 13, -8);
     const point = POINT();
-    expect(searchPointInto(point, memory, state, me)).toBe(true);
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(true);
     expect([point.x, point.y]).toEqual([-4, 6]);
     state.tick += KEPT_TICKS + 1;
-    expect(searchPointInto(point, memory, state, me)).toBe(false);
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(false);
   });
 
   it('goes to the lower id of two remembered enemies at one distance', () => {
@@ -226,7 +231,7 @@ describe('the place a bot searches', () => {
     put(state, 3, -5, 0);
     observe(memory, state, me, recordOf(state, [2, 3]));
     const point = POINT();
-    expect(searchPointInto(point, memory, state, me)).toBe(true);
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(true);
     expect([point.x, point.y]).toEqual([5, 0]);
   });
 
@@ -240,12 +245,12 @@ describe('the place a bot searches', () => {
     const point = POINT();
     // Out of sight for 12 ticks: 12/60 s at (6, -3) m/s.
     state.tick += 12;
-    expect(searchPointInto(point, memory, state, me)).toBe(true);
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(true);
     expect(point.x).toBeCloseTo(1.2, 9);
     expect(point.y).toBeCloseTo(-0.6, 9);
     // From PROJECT_TICKS on it stays: the enemy is not assumed to run on for 5 s.
     state.tick += 200;
-    expect(searchPointInto(point, memory, state, me)).toBe(true);
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(true);
     expect(point.x).toBeCloseTo((6 * PROJECT_TICKS) / 60, 9);
     expect(point.y).toBeCloseTo((-3 * PROJECT_TICKS) / 60, 9);
   });
@@ -259,9 +264,29 @@ describe('the place a bot searches', () => {
     observe(memory, state, me, recordOf(state, [2, 3]));
     state.tick += PROJECT_TICKS;
     const point = POINT();
-    expect(searchPointInto(point, memory, state, me)).toBe(true);
-    expect(Math.abs(point.x)).toBeLessThan(OPEN.size.width / 2);
-    expect(Math.abs(point.y)).toBeLessThan(OPEN.size.height / 2);
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(true);
+    expect(Math.abs(point.x)).toBeLessThanOrEqual(OPEN.size.width / 2 - 0.5);
+    expect(Math.abs(point.y)).toBeLessThanOrEqual(OPEN.size.height / 2 - 0.5);
+  });
+
+  it('is the last seen place when the projected one is inside an obstacle', () => {
+    const arena: ArenaDef = { ...OPEN, obstacles: [PILLAR] };
+    const grid = buildNavGrid(arena);
+    const state = duel();
+    const memory = createMemory();
+    const me = ch(state, 0);
+    put(state, 0, -12, 5);
+    // Last seen pushing east along the pillar's row at 6 m/s: the sim's vx is the walking velocity before
+    // collision, so 30 ticks on the projection is 3 m east, at (-0.25, 0.25), inside the pillar.
+    put(state, 2, -3.25, 0.25, 6, 0);
+    observe(memory, state, me, recordOf(state, [2, 3]));
+    state.tick += PROJECT_TICKS;
+    const point = POINT();
+    expect(searchPointInto(point, memory, state, me, grid)).toBe(true);
+    expect([point.x, point.y]).toEqual([-3.25, 0.25]);
+    // Without the pillar the same enemy is searched for 3 m on.
+    expect(searchPointInto(point, memory, state, me, OPEN_GRID)).toBe(true);
+    expect([point.x, point.y]).toEqual([-0.25, 0.25]);
   });
 });
 
@@ -344,6 +369,23 @@ describe('a bot that sees no enemy and remembers one', () => {
     }
     expect(bot.inspect()).toEqual({ intent: 'idle', targetId: -1 });
     expect(ch(state, 0).x).toBe(-10.25);
+  });
+
+  it('walks to the last seen place of an enemy that was pushing along a pillar, and does not stand', () => {
+    const state = duel({ ...OPEN, obstacles: [PILLAR] });
+    ch(state, 3).alive = false;
+    put(state, 0, -10.25, 0.25);
+    put(state, 2, -3.25, 0.25, 6, 0);
+    const bot = createBot(0, 'hard', 7);
+    const seen = recordOf(state, [2, 3]);
+    for (let i = 0; i < 20; i++) {
+      state.tick++;
+      bot.think(state, seen);
+    }
+    put(state, 2, -3.25, 12.25);
+    // 30 ticks on, the projected place is inside the pillar: the bot goes to where it saw the enemy.
+    const inputs = walk(bot, state, recordOf(state, [3]), 40, 0.1);
+    for (const [i, input] of inputs.entries()) expect([input.moveX, input.moveY], `think ${i}`).toEqual([1, 0]);
   });
 
   it('goes for an enemy it sees again, and fights it', () => {

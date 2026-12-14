@@ -1,6 +1,7 @@
-import { TICK_RATE } from '@claudeline/sim';
+import { CHAMPION_RADIUS, TICK_RATE } from '@claudeline/sim';
 import type { ChampionState, GameState, TeamSight } from '@claudeline/sim';
-import type { Vec2 } from './grid';
+import { segmentClear } from './geometry';
+import type { NavGrid, Vec2 } from './grid';
 import { seesChampion } from './view';
 
 // The memory of a bot under fog of war (F5b, bots.md, Fog of war: the memory and the search). For each
@@ -24,8 +25,11 @@ export const PROJECT_TICKS = 30;
 /** The champions of a match: two teams of at most three. A champion with a higher id is never kept. */
 const SLOTS_KEPT = 6;
 
-/** How far inside the arena's edge the place of a search is kept, in metres. */
-const EDGE_MARGIN = 0.5;
+/**
+ * The place a candidate of the search is tried at: a segment of no length, which `segmentClear` calls
+ * clear only for a place a champion's centre may stand at. Its fields are doubles from the first.
+ */
+const probe: Vec2 = { x: 0.5, y: 0.5 };
 
 export interface Memory {
   /** The `match.round` of the last think that wrote, or -1 before the first. */
@@ -127,12 +131,21 @@ export function isRemembered(memory: Memory, state: GameState, id: number): bool
  * The place a bot with no enemy in sight walks to, written into `out`: of the remembered enemies of
  * the other team, the one whose place is nearest to the bot (a tie goes to the lower id), where the
  * place is the last seen position moved along the last seen velocity for the ticks since, at most
- * `PROJECT_TICKS` of them, and kept inside the arena. False, with `out` untouched, when no enemy is
- * remembered.
+ * `PROJECT_TICKS` of them, and kept inside the arena (a champion radius from its edge). When that
+ * place is one the bot's champion could not stand at, because the velocity is the walking one before
+ * the sim's collision and it can run into an obstacle, the place is the last seen position, which the
+ * sim has resolved clear of obstacles. False, with `out` untouched, when no enemy is remembered.
+ * `grid` is the bot's own navigation grid of the arena.
  */
-export function searchPointInto(out: Vec2, memory: Memory, state: GameState, me: ChampionState): boolean {
-  const halfWidth = state.arena.size.width / 2 - EDGE_MARGIN;
-  const halfHeight = state.arena.size.height / 2 - EDGE_MARGIN;
+export function searchPointInto(
+  out: Vec2,
+  memory: Memory,
+  state: GameState,
+  me: ChampionState,
+  grid: NavGrid,
+): boolean {
+  const halfWidth = state.arena.size.width / 2 - CHAMPION_RADIUS;
+  const halfHeight = state.arena.size.height / 2 - CHAMPION_RADIUS;
   let found = false;
   let bestX = 0;
   let bestY = 0;
@@ -148,6 +161,12 @@ export function searchPointInto(out: Vec2, memory: Memory, state: GameState, me:
     else if (x < -halfWidth) x = -halfWidth;
     if (y > halfHeight) y = halfHeight;
     else if (y < -halfHeight) y = -halfHeight;
+    probe.x = x;
+    probe.y = y;
+    if (!segmentClear(grid, probe, probe)) {
+      x = memory.x[c.id] as number;
+      y = memory.y[c.id] as number;
+    }
     const dx = x - me.x;
     const dy = y - me.y;
     const distance = dx * dx + dy * dy;

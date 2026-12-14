@@ -670,7 +670,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         decided.intent === 'idle' &&
         view !== undefined &&
         view.fog &&
-        searchPointInto(searchPoint, memory, state, me)
+        searchPointInto(searchPoint, memory, state, me, navGrid(state))
       ) {
         advancing = false;
         follow('search', navGrid(state), me, searchPoint);

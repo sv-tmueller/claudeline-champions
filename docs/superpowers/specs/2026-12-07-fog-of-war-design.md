@@ -375,11 +375,11 @@ full vision, whichever of F5a, F5b and F6 are in.
 
 Built as 4C by F5a (#397: `think(state, sight?)` and the sight-gated reads) and F5b (#409: the
 memory and the search), `docs/architecture/bots.md`, Fog of war. Three readings the table leaves
-open, so that they are not found by a reviewer: the memory starts a round, and a bot's first think
+open, written here so that no reader has to infer them: the memory starts a round, and a bot's first think
 under fog, with each enemy at its spawn point (the arena's, public; measured on the first pairing of the harness, on arena02 and arena03 no enemy
 is in sight at the start of a round in either mode, and a bot that remembered nothing would stand
 there until an enemy came into sight); the search goes to the last seen place moved along the last seen velocity for
-at most 30 ticks, kept inside the arena (the velocity is stored for it); and a bot at the place stands
+at most 30 ticks, kept inside the arena, and the last seen place itself when that one is inside an obstacle (the velocity is stored for it); and a bot at the place stands
 until the memory has run out, 300 ticks after the sighting: it does not drop a place it can see is
 empty.
 

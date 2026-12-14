@@ -611,7 +611,11 @@ decides what it decided before.
   to the bot (a tie goes to the lower id), and is its last seen position moved along its last seen
   velocity for the ticks since, at most `PROJECT_TICKS` (30, half a second) of them, and clamped to
   0.5 m inside the arena: the velocity is what makes the bot head for where an enemy that rounded a
-  pillar at a run is, and not for the pillar. The goal kind is `search`, so the follower is fresh on
+  pillar at a run is, and not for the pillar. The velocity is the walking one before the sim's
+  collision, so an enemy last seen pushing along an obstacle projects into it: when the projected
+  place is one a champion's centre may not stand at (`segmentClear` of a segment of no length), the
+  place is the last seen position instead, which the sim had resolved clear. A goal inside an
+  obstacle has no cell for the path planner, and the bot would stand for the rest of its memory. The goal kind is `search`, so the follower is fresh on
   the change from another kind, as for the orb. The search replaces the move only, as the orb contest
   does: the bot keeps its aim and presses nothing, because the acted decision is idle (an acted
   target that is out of sight is no target, see `enemyAlive`), and `inspect()` says idle, target -1,
@@ -635,7 +639,7 @@ decides what it decided before.
 Tests. `packages/bots/test/memory.test.ts` pins it: an enemy seen and then hidden is remembered for
 300 ticks and forgotten after, a sighting refreshes it, a seen death or a round reset drops it, the
 first think of a round writes the spawns, the memory is per bot and with no record writes nothing;
-the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena); a bot that lost
+the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena, the last seen one when the projected one is inside an obstacle, and a bot that walks to it); a bot that lost
 sight of its target walks straight to the place, from the first think and with no delay, arrives and
 stands; it stands as it does with every enemy dead once the memory has run out; it fights an enemy
 it sees again; and the orb contest with an enemy it remembers near the orb (it leaves the orb and
@@ -1121,8 +1125,9 @@ stays outside it:
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
   `searchPointInto` read and write them in place, keep every double in a local, pass none to a call
   (a champion's id and the tick are integers) and write the place into the `Vec2` of the bot. The
-  round reset writes through the same arrays, and the spawn points it reads are the arena's
-  arrays of integers.
+  round reset writes through the same arrays, and the spawn points it reads are the arena's, which
+  are not all integers (arena02 and arena03 put the third spawn at 12.5). The obstacle test of the
+  search writes the place into one module-level `Vec2` of doubles and hands it to `segmentClear`.
 - `hypot2` is V8's algorithm for `Math.hypot` of two numbers, which allocates
   32 B per call, so a bot that measures a dozen distances allocated 400 B for
   them. A test compares it, bit for bit, with `Math.hypot`. That test pins the
