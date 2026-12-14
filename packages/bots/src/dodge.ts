@@ -75,6 +75,19 @@ export function clearDodgeMemo(scratch: DodgeScratch): void {
  * when the first lands in a blocked cell or has no clear segment. The step is written into `out`
  * and the result is true; false leaves `out` untouched.
  *
+ * Feedback before the first compile (#346, #303). V8 compiles this function in Maglev when it is hot,
+ * which is before a projectile has reached most of it, and an operation that has not run has no type
+ * feedback: the first think that reaches one deoptimizes the function, which then runs in baseline
+ * code, boxing the doubles of the scan, for hundreds of ticks. Three cases were measured in a browser
+ * match: a projectile that has hit a champion already (the keyed load of `hitIds[k]`), the first coin
+ * that is a yes and the first time two threats both have a yes (the two compares of the pick). Each
+ * is now an operation that runs for every projectile that gets that far, with the same answer: the
+ * `hitIds` loop takes one turn when the list is empty (it loads `undefined`, which is not `me.id`),
+ * and the two compares of the pick are taken before the guards and read through two locals.
+ * `packages/bots/test/dodge-feedback.test.ts` pins the second compare and the `hitIds` load, Maglev
+ * alone; the first yes coin cannot be pinned there (see that file), and is shown by the trace of the
+ * match (bots.md).
+ *
  * It runs on the think path and allocates nothing. The coin is mulberry32 of rng.ts written out
  * over the bot's own state word, the same operations in the same order as the draw in `aim`
  * (a call of `rng.next` runs in the interpreter and boxes its result), and the doubles stay in
@@ -101,9 +114,14 @@ export function dodgeInto(
     if (p.team === me.team || !seesProjectile(view, i)) continue;
     // An ally bolt with no effect on enemies passes the other team.
     if (p.allyEffects !== undefined && p.effects.length === 0) continue;
+    // The loop over `hitIds` takes one turn when it is empty, so its keyed load runs for every
+    // projectile and has feedback before a projectile that has hit someone reaches it (an empty
+    // list loads `undefined`, which is not `me.id`: the same answer). See the head of this function.
     let hitBefore = false;
-    for (let k = 0; k < p.hitIds.length; k++) {
-      if (p.hitIds[k] === me.id) hitBefore = true;
+    const hits = p.hitIds;
+    const hitCount = hits.length;
+    for (let k = 0; k < hitCount || k === 0; k++) {
+      if (hits[k] === me.id) hitBefore = true;
     }
     if (hitBefore) continue;
 
@@ -117,13 +135,20 @@ export function dodgeInto(
     const a = vx * vx + vy * vy;
     const b = 2 * (dx * vx + dy * vy);
     const c = dx * dx + dy * dy - reach * reach;
-    // Already overlapping (it hits on the next sweep whatever the bot does), or not closing in.
-    if (!(c > 0) || !(b < 0) || !(a > 0)) continue;
     const disc = b * b - 4 * a * c;
-    if (!(disc >= 0)) continue;
     const t = (2 * c) / (-b + Math.sqrt(disc));
     // Champions move before the projectiles sweep, and `remainingTicks` counts the next sweep.
     const sweep = Math.ceil(t * TICK_RATE);
+    // The two compares of the pick are taken here, for every projectile that gets this far, so they
+    // have feedback long before the first coin that is a yes (`first`) and the first two threats that
+    // both have one (`sooner`). They read what the pick reads, and nothing writes `best` or
+    // `bestSweep` between here and there, so the pick is the same; a NaN or an infinity (no root,
+    // not closing in) only compares false, and is dropped by the guards below.
+    const first = best < 0;
+    const sooner = sweep < bestSweep;
+    // Already overlapping (it hits on the next sweep whatever the bot does), or not closing in.
+    if (!(c > 0) || !(b < 0) || !(a > 0)) continue;
+    if (!(disc >= 0)) continue;
     if (!(sweep <= p.remainingTicks)) continue;
     from.x = p.x;
     from.y = p.y;
@@ -153,7 +178,7 @@ export function dodgeInto(
       r ^= r + Math.imul(r ^ (r >>> 7), r | 61);
       coins[slot] = ((r ^ (r >>> 14)) >>> 0) / 4294967296 < scratch.chance ? 1 : 0;
     }
-    if (coins[slot] === 1 && (best < 0 || sweep < bestSweep)) {
+    if (coins[slot] === 1 && (first || sooner)) {
       best = i;
       bestSweep = sweep;
     }
