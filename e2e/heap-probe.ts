@@ -72,7 +72,8 @@ const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
 // - 480 B over the 24 plain runner attempts (windows 1008, 480, 16 756, 504 and 384 B; its
 //   median of five was 504 B),
 // - 456 B over the 45 runner attempts with V8's `--trace-deopt --trace-opt`,
-// - 432 B over the 10 earlier CI attempts named in testing.md (312 to 432 B),
+// - 432 B over the 10 CI attempts before the temporary workflow runs, named in testing.md (312
+//   to 432 B),
 // - 408 B over the 15 local attempts (288 to 408 B; the median of five read 336 to 480 B),
 // - 384 B on the failed attempt (1004, 360, 4824, 384 and 712 B).
 // The limit is 100 B above the largest, 480 B. (500 B is 20 B above a runner value, so it was

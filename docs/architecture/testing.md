@@ -1573,7 +1573,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   |---|---|---|
   | Runner, plain (runs 49081646398 and 49082182101) | 24 | 480 (windows 1008, 480, 16 756, 504, 384; the median of five read 504) |
   | Runner, `--trace-deopt --trace-opt` (same runs) | 45 | 456 |
-  | Earlier CI attempts (one per run: 48990896633, 48990960897, 48998217112, 48995017749, 48993556079, 48991048255, 49003729640, 48992451697, 49002324404, and the second attempt of 48995896254) | 10 | 432 (312 to 432) |
+  | CI attempts before the temporary workflow runs (one per run: 48990896633, 48990960897, 48998217112, 48995017749, 48993556079, 48991048255, 49003729640, 48992451697, 49002324404, and the second attempt of 48995896254) | 10 | 432 (312 to 432) |
   | Local, `af330db` | 15 | 408 (288 to 408; the median of five read 336 to 480) |
   | The failed attempt (run 48995896254, windows 1004, 360, 4824, 384, 712) | 1 | 384 |
 
@@ -1883,9 +1883,14 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   dependency). The figure is the median over 15 windows of the `heapUsed` delta
   around 1000 steady calls, per call, after 30 000 warm-up calls through the
   same loop; the median is not moved by the one window a scavenge shrinks or a
-  compile inflates. It runs two states, a `matchEnd` one (the panel shown once,
-  and the test asserts that no measured call wrote) and a `round` one (hidden).
-  The limit is 4 B a call. Clean `update` reads 0.14 to 0.26 B a call, which is
+  compile inflates. It runs three states for the local team A, a won `matchEnd` one (A:3 B:1, Victory; the panel shown once,
+  and the test asserts that no measured call wrote), a lost `matchEnd` one (A:1 B:3, Defeat, which
+  pins the Defeat arm) and a `round` one (hidden).
+  The limit is 4 B a call. It sits 3.7 B above the clean reading (0.256 B a
+  call, the `memoryUsage` pair's 256 B over 1000 calls) and 20 B below the
+  mutation's (24.24 to 24.26 B a call), so one V8 object per call (a heap
+  number is 12 to 16 B) would cross it. The probes' "about 100 B" is a per-window margin
+  over 1000 calls, not a per-call one. Clean `update` reads 0.14 to 0.26 B a call, which is
   the empty pair (`process.memoryUsage()` allocates by itself) over 1000 calls,
   and the mutation, the template of the mutation table (`` `r${state.match?.round}` ``
   kept in `globalThis.__r`, first line of `update`), reads 24.2 B a call: 24.16
@@ -1903,10 +1908,12 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   | Clean, Node 22.24.0, 15 alone | 15 of 15 pass |
   | Mutation, Node 24.22.3 | 3 of 3 fail, 24.16 to 24.26 B against 4 B, both states |
   | Mutation, Node 22.24.0 | 3 of 3 fail, 24.24 to 24.26 B against 4 B, both states |
+  | Clean, with the lost-match state (three states), 15 alone in a row | 15 of 15 pass |
+  | Mutation, with the lost-match state (three states) | 3 of 3 fail, 24.256 B against 4 B, all three states |
 
   What it does not gate: an allocation on a branch the two steady states do
   not reach (the writes run once, in the call that shows the panel, which the
-  warm-up has made), and anything that depends on how a browser tiers `update`
+  test makes before the warm-up), and anything that depends on how a browser tiers `update`
   up. `result-screen` stays in `COMBAT_CODE`, so the browser probes still
   count its bytes. A new branch of `update` that runs in a steady state needs a
   state of its own in the test.
