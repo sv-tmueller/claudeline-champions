@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  Button,
+  MAX_ENERGY,
   ORB_COLLECTIBLE_TICKS,
   SLOTS,
   cloneState,
@@ -25,6 +27,7 @@ import arena03Json from '../../../data/arenas/arena03.json';
 import orbsJson from '../../../data/orbs.json';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
+import { MEMORY_TICKS } from '../src/memory';
 import { arena01, arena02, nineKits } from './helpers';
 
 // The sight of a bot (fog of war F5a, docs/architecture/bots.md API): `think(state, sight?)` reads an
@@ -33,6 +36,8 @@ import { arena01, arena02, nineKits } from './helpers';
 // thinks on the state with every unseen enemy champion, projectile and area replaced by random
 // values gives the same output as the bot that thinks on the state, tick after tick, so the bot's
 // private state (its target, delay ring, cast runs, follower, dodge memo and rng) is covered too.
+// Since F5b (#409) that covers the memory of 5 s as well, and the clones carry full energy in alternate
+// blocks, so that the bots press F and a read that only feeds F is visible.
 
 const arena03: ArenaDef = parseArenaDef(arena03Json);
 const ARENAS: readonly ArenaDef[] = [arena01, arena02, arena03];
@@ -311,6 +316,12 @@ interface Tally {
   acted: number;
   /** Thinks with a button pressed, by the kit of the bot. */
   presses: Map<string, number>;
+  /** Thinks that pressed F, the ultimate, by the kit of the bot. */
+  fPresses: Map<string, number>;
+  /** Thinks of a living bot that stood idle (no enemy seen) and walked, with the orb not shown: the search. */
+  searches: number;
+  /** Thinks that were shown the bot at full energy (a clone carried 100 energy for every champion). */
+  fullEnergyTicks: number;
   /** Thinks on which the bot of this kit acted. */
   actedByKit: Map<string, number>;
   /** Thinks on which the bot had an enemy it did not see while it saw another. */
@@ -329,6 +340,9 @@ function createTally(): Tally {
     hiddenAreas: 0,
     acted: 0,
     presses: new Map(),
+    fPresses: new Map(),
+    searches: 0,
+    fullEnergyTicks: 0,
     actedByKit: new Map(),
     mixed: 0,
     orbTicks: 0,
@@ -348,6 +362,12 @@ type RecordMode = 'geometry' | 'random' | 'sticky';
  * which a coin on every tick never allows. The blocks of the champions are staggered by id.
  */
 const STICKY_TICKS = 60;
+
+/** The length of a block of ticks in which every champion of the clones carries full energy. */
+const FULL_ENERGY_TICKS = 60;
+
+/** The metamorphic test is live only if at least this many thinks press F in a mode that can show it. */
+const FLOOR_F_PRESSES = 500;
 
 /**
  * Plays a match of full-vision bots (the world), and each tick lets a twin pair of bots per champion
@@ -377,11 +397,22 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
     // enemies it must not. The clones are not stepped, so the world is not touched.
     const match = base.match;
     const block = Math.floor(t / 30);
+    let orbShown = false;
     if (match !== undefined && match.orb !== undefined && match.phase === 'round' && block % 2 === 0) {
+      orbShown = true;
       const beside = base.champions[(block * 7) % base.champions.length] as ChampionState;
       match.phaseTicks = Math.max(match.phaseTicks, ORB_COLLECTIBLE_TICKS);
       match.orb = { x: beside.x + 0.8, y: beside.y, taken: false };
       tally.orbTicks++;
+    }
+    // Every champion of the clone carries full energy in every other block of 60 ticks (the orb's
+    // blocks are 30, so the two overlap in some ticks and not in others), whatever its bar is in the
+    // match: the ultimate costs 100, the bars of a match rarely get there, and with no F press the
+    // reads that only feed F (its band, the cues that gate it, the energy it holds back) are
+    // invisible to the test. The clones are not stepped, so the world is not touched.
+    if (Math.floor(t / FULL_ENERGY_TICKS) % 2 === 0) {
+      for (const c of base.champions) c.energy = MAX_ENERGY;
+      tally.fullEnergyTicks++;
     }
     addDecoys(base, rng);
     for (const team of ['A', 'B'] as const) {
@@ -411,10 +442,13 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
         if (aText !== bText && tally.mismatches.length < 3) {
           tally.mismatches.push(`tick ${base.tick}, champion ${c.id} (${c.championId}), ${mode}: ${aText} against ${bText}`);
         }
-        if (c.alive && aText.split(',')[5] !== 'idle') {
+        const fields = aText.split(',');
+        if (c.alive && fields[5] === 'idle' && !orbShown && (fields[0] !== '0' || fields[1] !== '0')) tally.searches++;
+        if (c.alive && fields[5] !== 'idle') {
           tally.acted++;
           bump(tally.actedByKit, c.championId);
           if (a.buttons !== 0) bump(tally.presses, c.championId);
+          if ((a.buttons & Button.F) !== 0) bump(tally.fPresses, c.championId);
           const enemyUnseen = base.champions.some((e) => e.team !== team && e.alive && record.champions[e.id] !== 1);
           if (enemyUnseen) tally.mixed++;
         }
@@ -472,11 +506,14 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         total.acted += tally.acted;
         total.mixed += tally.mixed;
         total.orbTicks += tally.orbTicks;
+        total.fullEnergyTicks += tally.fullEnergyTicks;
+        total.searches += tally.searches;
         for (const [k, n] of tally.presses) total.presses.set(k, (total.presses.get(k) ?? 0) + n);
+        for (const [k, n] of tally.fPresses) total.fPresses.set(k, (total.fPresses.get(k) ?? 0) + n);
         for (const [k, n] of tally.actedByKit) total.actedByKit.set(k, (total.actedByKit.get(k) ?? 0) + n);
       }
       console.log(
-        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
+        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}; ${total.fullEnergyTicks} ticks at full energy, ${total.searches} thinks of a search, F presses ${[...total.fPresses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
       );
       // The test is live: things were hidden and replaced, in every kind, while the bots acted, and
       // every kit's profile acted and pressed.
@@ -490,6 +527,18 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         // With a coin for every mark on every tick, a target comes and goes too fast for the longest
         // windups.
         if (mode !== 'random') expect(total.presses.get(kit) ?? 0, `${kit} pressed`).toBeGreaterThan(0);
+      }
+      // F is pressed: a read that only feeds F is visible only if some bot presses it. With a coin for
+      // every mark on every tick a target never stays seen for the run an F press needs, so the random
+      // mode is left out, as it is for the presses above.
+      expect(total.fullEnergyTicks, 'ticks at full energy').toBeGreaterThan(300);
+      // The bots search: F5b's memory is private state that a read of an unseen enemy would corrupt, and
+      // it shows only in thinks that walk to a remembered place. The geometry record hides too few
+      // enemies for it (14 thinks), the other two hide enough.
+      if (mode !== 'geometry') expect(total.searches, 'thinks of a search').toBeGreaterThan(1000);
+      if (mode !== 'random') {
+        const fPresses = [...total.fPresses.values()].reduce((sum, n) => sum + n, 0);
+        expect(fPresses, 'thinks that pressed F').toBeGreaterThan(FLOOR_F_PRESSES);
       }
     });
   }
@@ -625,6 +674,14 @@ describe('a bot with a record that marks no enemy', () => {
         const blind = createBot(0, tier, 9);
         const me = alive.champions[0] as ChampionState;
         const moved: string[] = [];
+        // The first think of a bot in a round remembers where the enemies spawn (F5b, bots.md, the
+        // memory), and a bot that remembers an enemy it does not see searches for it. So the bot thinks
+        // once, and the pin is of the think that comes after the memory has run out: no enemy seen, none
+        // remembered, which is the idle of Decisions. Both bots take the first think, to keep step.
+        alive.tick = dead.tick = 1000;
+        idle.think(dead);
+        blind.think(alive, record);
+        alive.tick = dead.tick = 1000 + MEMORY_TICKS + 1;
         for (let i = 0; i < 90; i++) {
           const expected = outcome(idle, idle.think(dead));
           const got = outcome(blind, blind.think(alive, record));

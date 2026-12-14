@@ -237,20 +237,65 @@ function buildScenes(): Scene[] {
       },
       { seen: [2] },
     ),
-    // Nothing is marked: the bot has no target and stands. The unmarked enemy is next to it, in
-    // reach, with a bolt at it: all of it unread.
+    // Nothing is marked and nothing is remembered: the bot has no target and stands. The unmarked
+    // enemy is next to it, in reach, with a bolt at it: all of it unread. The first think of a bot in a
+    // round remembers where the enemies spawn, so the bot thinks twice at tick 0, nothing marked, and
+    // the state is then 400 ticks on: the memory of 300 has run out.
     scene(
-      'nothing marked',
+      'nothing marked, nothing remembered',
       1,
       'idle',
       false,
       false,
-      (state) => {
+      (state, bot, record) => {
         put(state, 1, -4, -3);
         put(state, 2, -1, -3);
         spawnBolt(state, { from: [3, -3], dir: [-1, 0] });
+        for (let i = 0; i < 2; i++) {
+          teamSight(state, 'A', record);
+          record.champions[2] = 0;
+          bot.think(state, record);
+        }
+        state.tick = 400;
       },
       { hidden: [2], hiddenProjectiles: [0] },
+    ),
+    // The bot saw the enemy, lost it (it is out of sight, 8 m off) and remembers where it was: it
+    // searches, a path follow toward the last seen place, with the memory read for the search point.
+    scene(
+      'search, enemy remembered',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 4, -3);
+        settle(bot, state, record, 'A');
+        put(state, 2, 12, 6);
+      },
+      { hidden: [2] },
+    ),
+    // The orb contest with the memory read for the enemies it counts as near: the enemy it remembers
+    // (and one that spawns in the memory) is farther from the orb than the bot, so the bot walks to it.
+    scene(
+      'orb contest, enemy remembered',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -3, 2.5);
+        put(state, 2, 4, -6);
+        ch(state, 1).cooldowns.fill(100);
+        const match = state.match;
+        if (match === undefined) throw new Error('no match flow');
+        match.phaseTicks = 1200;
+        match.orb = { x: 0, y: 2.5, taken: false };
+        settle(bot, state, record, 'A');
+        put(state, 2, 5, 6);
+      },
+      { hidden: [2] },
     ),
     // `fog` off with marks that say unseen: the bot reads everything and presses, as with no record.
     scene(

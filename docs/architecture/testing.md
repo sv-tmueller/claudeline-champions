@@ -30,8 +30,8 @@ CI is split by cost:
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
   the project is Node 26 only). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
-  scenes, in a file of its own so that the pins of `allocation.test.ts` stay where they
-  are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
+  scenes, 15 since #409 added the memory and the search, in a file of its own so that the
+  pins of `allocation.test.ts` stay where they are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
@@ -97,7 +97,8 @@ from the sequencer's test file, and no other file's count changed.
   and the equivalence of `think(state)` with an all-marked record and with `fog` off): it read 41.8 s
   in job 151169386624, where it started 424 s into a 489 s Vitest run, and 30.6 s in job 151172848074
   (an earlier, larger form of it read 95.5 s); with the sticky mode of its third metamorphic test, which
-  adds about 4 s, it read 29.5 s in job 151186803340. It sits between `orb-match.test.ts` (37 s) and the
+  adds about 4 s, it read 29.5 s in job 151186803340, and 33.8 s in job 151189150851. #409 added full-energy blocks to
+  it (the bots press F, which they did not) and the memory of 5 s, and it read 38.3 s in job 151456836545. It sits between `orb-match.test.ts` (37 s) and the
   loopback file (23 s).
 - The result, on the same runner speed: 2.9 workers busy in every attempt
   (2.88), against 2.6, and the job 374 and 369 s on two fast runners (Vitest 302
