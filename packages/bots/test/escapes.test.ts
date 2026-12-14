@@ -352,11 +352,10 @@ describe('Lunge away, the dash escape of Skerrow', () => {
 
   it('skips a direction whose path a low wall blocks, which a teleport would cross', () => {
     // Arena 01, Skerrow at (6, 3) with the target 2 m south of her: straight away is (6, 9), across
-    // the low wall at (6, 5), and +45 and -45 degrees are blocked too; see Glide's pin above.
+    // the low wall at (6, 5), and +45 and -45 degrees are blocked too, as for Glide's pin above:
+    // the first clear path is +90 degrees, west to (0, 3).
     const state = lunge(2, { arena: arena01, me: [6, 3], enemy: [6, 1] });
-    const press = firstPress(state);
-    expect(press?.label).toBe('SPACE');
-    expect([press?.aimX, press?.aimY]).not.toEqual([600, 900]);
+    expect(firstPress(state)).toEqual({ label: 'SPACE', aimX: 0, aimY: 300 });
   });
 
   it('is not pressed when the landing is blocked: boxed in at the north-east corner', () => {
