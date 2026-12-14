@@ -11,7 +11,7 @@ package.json                npm workspaces root and the npm scripts
 packages/sim/               pure TypeScript, zero runtime deps, no DOM types
 packages/bots/              depends on sim only
 packages/client/            Vite + Three.js, depends on sim, bots and (milestone 6) protocol
-packages/server/            Node authoritative match room: lobby, loop, bots, snapshots (milestone 6; the transport comes with P3)
+packages/server/            Node authoritative match room (lobby, loop, bots, snapshots) and the router that forks one child per room over ws (milestone 6)
 packages/protocol/          shared network message types and pure codec, depends on sim (types only)
 packages/desktop/           Electron shell + Steamworks (milestone 8)
 tools/blender/              Python scripts run via Blender in background mode
@@ -54,18 +54,20 @@ docs/superpowers/specs/     approved designs (the design spec)
   `JSON.parse` and computes nothing with. Its tsconfig has `lib: ["ES2023"]`,
   `types: []` and `erasableSyntaxOnly`. Lint has a source block and a test
   block (relative paths, `@claudeline/sim` and `vitest`).
-- `server` (built as the P2 skeleton, #167; the amendment under spec section
-  3.2, [online design section 3](../superpowers/specs/2026-10-17-online-design.md#3-package-layout-and-rules))
-  imports relative paths, `node:` built-ins and exactly the entry points of
+- `server` (built as the P2 skeleton, #167, and the P3 transport, #433; the
+  amendment under spec section 3.2, [online design section 3](../superpowers/specs/2026-10-17-online-design.md#3-package-layout-and-rules))
+  imports relative paths, `node:` built-ins, `ws` and exactly the entry points of
   `@claudeline/sim`, `@claudeline/bots` and `@claudeline/protocol` (a deep path
-  such as `@claudeline/sim/src/kit` is red). It never imports `client`, has the
+  such as `@claudeline/sim/src/kit` or `ws/lib/websocket` is red). It never imports `client`, has the
   Node globals and may read the wall clock, so the clock, timer and math bans of
   `sim` are not applied; dynamic `import()` and `import()` types are banned.
-  `ws` joins the list with P3, which adds the dependency: the lint row "server
-  imports ws" is red until then. Its relative-path bans name `sim`, `bots`,
-  `protocol` and `client`. Its tsconfig has `lib: ["ES2023"]`, `types: ["node"]`
-  and `erasableSyntaxOnly`, since P3 runs the source through Node's type
-  stripping. The test block allows `vitest` too. `src/difficulty.ts` pins the
+  `ws` joined the list with P3, which added the dependency (exact version in
+  `packages/server/package.json`, with `@types/ws` beside it, since `ws` ships no
+  types). Its relative-path bans name `sim`, `bots`, `protocol` and `client`. Its
+  tsconfig has `lib: ["ES2023"]`, `types: ["node"]` and `erasableSyntaxOnly`,
+  since P3 runs the source through Node's type stripping and the resolve hook of
+  `tools/balance/register.ts`, which covers the protocol and server trees since
+  P3. The test block allows `ws` and `vitest` too. `src/difficulty.ts` pins the
   bots and wire `Difficulty` unions together in both directions.
 - `tools/balance` imports relative paths, `node:` builtins, `vitest` and the
   entry points of `@claudeline/sim` and `@claudeline/bots`. It reads `data/`
@@ -118,4 +120,4 @@ tick, which the client renders 6 ticks behind through the interpolation (see
 - [Simulation](simulation.md) for `PlayerInput`, `GameState` and `step`.
 - [Client](client.md) for the input mapper and renderer.
 - [Bots](bots.md) for `bot.think`.
-- [Online](online.md) for snapshots and the server.
+- [Online](online.md) for snapshots, the server and its router.

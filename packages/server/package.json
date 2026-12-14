@@ -7,8 +7,12 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@claudeline/sim": "*",
     "@claudeline/bots": "*",
-    "@claudeline/protocol": "*"
+    "@claudeline/protocol": "*",
+    "@claudeline/sim": "*",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   }
 }

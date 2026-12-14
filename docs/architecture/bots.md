@@ -1533,7 +1533,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
 | C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 1, no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
-| C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix; not `dodgeInto`'s own feedback, so not fixed by #346: owned by #429 (see below) |
+| C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix: done, #429 (the sim's `endEntities`, "`dodgeInto @52` in C3 after #429" below); the drop at the first projectile (359) is not at a round start and stays |
 | C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix (class X) |
 | C3 | the same wave, 10349 to 11069 | | 720 | 1.1 | 1.1 | accept (the functions still down are not called) |
 | C3 | `dodgeInto @806` (compare, 3 of 3) | 11189 | 150 to 180 | 101 (bot 1: 168 or 264 B; second measurement 78.4 on a strict tier-read stint and 107.7 over 11129 to 11339) | 30 | fix; fixed by #346 (see below) |
@@ -1588,7 +1588,43 @@ that saw PACKED_SMI and then PACKED, by a transition, holds only PACKED, and the
 wrong map. In a headless Node run (Node 26.7.0, `--trace-deopt`, a C3-like match) `dodgeInto @52`
 deopts with wrong map at the round start after such a round end (tick 1007), and a scratch
 `state.projectiles.length = 0` at `flow.ts:37` removes that deopt with the match ending on the same
-ticks. Not tried in Chromium, and the sim is not changed here: the fix is #429's.
+ticks. Not tried in Chromium, and the sim is not changed here: the fix is #429's (done: see
+"`dodgeInto @52` in C3 after #429").
+
+**`dodgeInto @52` in C3 after #429 (the sim follow-up of #346).** The cause #346's review named is the
+one: `endEntities` (`packages/sim/src/flow.ts`) gave `state.projectiles` and `state.areas` a fresh `[]` at
+a round end, while `step` hands each one back as the result of a `filter` (`projectile.ts`, `area.ts`),
+so every load site that had met the filtered array met another map at the next round start. It now sets
+`length = 0` on the array it holds, so each list keeps its identity and its elements kind. Nothing holds
+an entity array across a `step`: `redactFor` deep-copies by JSON, the client's views copy ids and
+positions and read the lists afresh after each `step`, the bots' sight is by index into the list of the
+state it was made from, and `step` replaces both lists with a `filter` result every tick already. A scene
+test of `flow.test.ts` pins the identity.
+
+Measured on the same clients as the table above, `npm run trace` for C3 (hargrim, 2v2, arena03), hook-free,
+3 runs each, before (main ab1bae6) and after (the head of #429), every run identical to the others of its
+set (the tick of a drop is that of the window after the line; the load average was 0.5 to 29 on 6 cores
+and moves the timing, not which drops occur). The functions that name the drop are `dodgeInto @52`,
+`stepProjectiles @12` and `expireProjectiles @12`; the trace lists drops of `packages/bots/src` only, so the
+two of the sim come from the raw log (`wrong map` bailouts of that function, by the tick of the next window mark).
+
+| Client | Before | After |
+|---|---|---|
+| fog on (as `npm run trace` runs; warm-up end 2489, match end 3599) | `@52` at 359 and 1349, `stepProjectiles @12` and `expireProjectiles @12` at 1349, 3 of 3 | `@52` at 359 only, 0 of 3 at 1349; no `stepProjectiles` or `expireProjectiles` drop; no drop after the warm-up end |
+| fog off (scratch runner, only `&fog=off` added, not committed; the match of #318; warm-up end 2639, match end 12 539) | `@52` at 359 and 3959, `stepProjectiles @12` and `expireProjectiles @12` at 3959, 3 of 3 | `@52` at 359 only, 0 of 3 at 3959; no `stepProjectiles` or `expireProjectiles` drop |
+
+What stays or appears. The `@52` at 359 is the first projectile of the match (the list goes from the empty
+literal to elements), before the warm-up end and not at a round start. With fog off, `dodgeInto` no longer
+drops at 3959, stays in Maglev, and gets a TurboFan compile; at the wave of 9779 (class X, slice 5, #349)
+that TurboFan code drops with `wrong map` at `@52`, together with the TurboFan code of other
+functions, 3 of 3 (before: a Maglev stint that the wave only marked, no `@52`). That drop is the wave's, not a round
+start (round 3 is running at 9779) and not an `endEntities` one. The client's `needsUpdate @33` (three.js's
+setters of that name) has some 850 `wrong map` drops a match in every window, before and after, and is no signal of this cause.
+In Node 26.7.0 with `--trace-deopt`, a headless C3-like match (hargrim against each of the other eight kits,
+arena03, seeds 1 to 3, 24 matches): 19 matches had a round-start `dodgeInto @52`, and the 24 had 20 drops of `stepProjectiles @12`
+and 20 of `expireProjectiles @12`; after, none has any, and the ticks of the 24 match ends are identical.
+The per-step checksums of 96 seeded matches (PR #417's digest) are the same on main and the head,
+`40732f0ed9283b6b9d4c17ef43a06f7a8f3d91c5c4f71608edfefb1e71488b94`.
 
 In Chromium's bytecode `computeCues @267` is `cache.hasBase[F_INDEX]`, the first load of the
 `cues.reserve` chain, although the reason text says named access: a reported offset can be the start
@@ -1673,7 +1709,7 @@ matches that the earlier traces and the pin show, where the drop is after the wa
   `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint:
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
-  its `@52` is the sim's, #429) and `move @678` (C3), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
+  its `@52` at a round start done in #429) and `move @678` (C3), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
   Undetermined, in the class U investigation: C1 `chooseEscape @176`. Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2

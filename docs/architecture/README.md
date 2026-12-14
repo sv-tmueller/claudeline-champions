@@ -20,8 +20,8 @@ first.
   the result with Three.js and an HTML HUD.
 - Online (milestone 6, designed in the
   [online design](../superpowers/specs/2026-10-17-online-design.md); only
-  `protocol`, the client's net core and the `server` skeleton are built so
-  far), the same sim runs on the server (`server`): clients send their input
+  `protocol`, the client's net core and the `server` with its router are built
+  so far), the same sim runs on the server (`server`): clients send their input
   stream, the server stays authoritative, and both sides read and write the
   messages through the `protocol` codec.
 - Arenas are JSON. The sim reads them for collision and Blender scripts read
@@ -169,14 +169,19 @@ first.
   blocks that keep it to `@claudeline/sim` and relative paths (see
   [Online](online.md)). The client's net core imports it (#168); `main.ts` does
   not yet. The `server` imports it.
-- `server`: the P2 skeleton (#167): `Room` with the lobby and ready flow, bot
+- `server`: the P2 skeleton (#167) and the P3 transport (#433): `Room` with the lobby and ready flow, bot
   fill, a 60 Hz accumulator loop on an injected clock, the input queue, the
   snapshot cadence and event batches, the 20-bad-messages close, the two-way
   `Difficulty` check, and a loopback test that plays a 2v2 and a 3v3 to a
   result through the codec. Its matches have the energy orb on: `RoomData`
   carries the arena's point from `data/orbs.json` and `Room` sets `energyOrb`
-  (#224). No transport, no process and no timer yet, and no `ws` dependency:
-  they come with P3 (see [Online](online.md)).
+  (#224). P3 (#433) adds the transport and the processes: `npm run server`
+  starts a router on `ws://127.0.0.1:8787` (`PORT` and `HOST` override) that draws
+  the room code, forks one child process per room and relays each socket's
+  text to it over IPC. The child runs the `Room` with a 4 ms timer while a
+  match plays and exits when the room is empty. `ws` is its one runtime
+  dependency, pinned. The socket test plays a match over real sockets and checks
+  that no child outlives it (see [Online](online.md#the-transport-and-processes-p3)).
 - `desktop`: not started (milestone 8).
 
 ## Index

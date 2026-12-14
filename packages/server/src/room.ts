@@ -43,6 +43,12 @@ import { StepClock } from './step-clock';
 export const BAD_MESSAGE_LIMIT = 20;
 
 /**
+ * A congested client with more than this many ticks (2 s) since its last snapshot is closed and
+ * treated as a disconnect (online design sections 4 and 8, a default).
+ */
+export const CONGESTION_CLOSE_TICKS = 120;
+
+/**
  * Hooks for a test that watches the Room. The loopback test records what the Room did with them;
  * production passes none, so nothing is recorded.
  */
@@ -80,6 +86,8 @@ interface ConnState {
   seat: number;
   /** Bad messages in a row since welcome. */
   bad: number;
+  /** The router says this socket's send buffer is over its limit: no snapshots until it is not. */
+  congested: boolean;
 }
 
 interface MatchRun {
@@ -95,6 +103,8 @@ interface MatchRun {
   queues: InputQueue[];
   /** By seat: the batches since that client's last snapshot. */
   pending: EventBatch[][];
+  /** By seat: the tick of the last snapshot sent to that client (the match's first tick at the start). */
+  sentTick: number[];
   inputs: (PlayerInput | undefined)[];
 }
 
@@ -129,7 +139,7 @@ export class Room {
 
   /** A connection arrived. Its first message must create or join. */
   open(conn: number): void {
-    this.conns.set(conn, { seat: -1, bad: 0 });
+    this.conns.set(conn, { seat: -1, bad: 0, congested: false });
   }
 
   /** The text of one message from a connection. A connection the Room does not know is ignored. */
@@ -148,6 +158,15 @@ export class Room {
     }
     st.bad = 0;
     if (outcome !== 'ok') this.error(conn, outcome, false);
+  }
+
+  /**
+   * The router reports that a connection's send buffer crossed its limit (`on`) or fell back under
+   * it. While it is on, `snapshots` skips the client and its batches wait for the next one it gets.
+   */
+  congested(conn: number, on: boolean): void {
+    const st = this.conns.get(conn);
+    if (st !== undefined) st.congested = on;
   }
 
   /** A connection's socket is gone. */
@@ -341,6 +360,7 @@ export class Room {
       bots: order.map(() => undefined),
       queues: lobby.seats.map(() => new InputQueue()),
       pending: lobby.seats.map(() => []),
+      sentTick: lobby.seats.map(() => state.tick),
       inputs: [],
     };
     order.forEach((seat, id) => {
@@ -426,9 +446,18 @@ export class Room {
     for (const seat of humanSeats(this.lobby)) {
       const conn = this.lobby.seats[seat]?.conn;
       if (conn === null || conn === undefined) continue;
+      if (this.conns.get(conn)?.congested === true) {
+        // The batches stay pending for the next snapshot this client gets, unless it has fallen too far behind.
+        if (run.state.tick - (run.sentTick[seat] ?? 0) > CONGESTION_CLOSE_TICKS) {
+          this.o.close(conn);
+          this.closed(conn);
+        }
+        continue;
+      }
       const ack = run.queues[seat]?.ack ?? -1;
       this.o.send(conn, encodeSnapshot(run.state.tick, ack, stateJson, run.pending[seat] ?? []));
       run.pending[seat] = [];
+      run.sentTick[seat] = run.state.tick;
     }
   }
 

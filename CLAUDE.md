@@ -50,6 +50,8 @@ npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # Node 22.15. The manual workflow
                                  # .github/workflows/balance.yml runs --check
                                  # --mode on a runner, one job per mode.
+npm run server                   # the online router on ws://127.0.0.1:8787 (PORT and HOST override):
+                                 # one ws port, one forked child process per room; Node 22.15+
 npm run fixtures:search -- <kit>   # rebuild a kit's scripted roster fixture; Node 22.15+
 npm run assets:validate          # validate_glb.py over assets/models (Python 3.9+, no Blender)
 npm run assets:test              # tools/blender unit tests; the Blender ones skip without Blender
