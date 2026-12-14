@@ -1,4 +1,18 @@
-export { BAD_MESSAGE_LIMIT, Room } from './room';
+export { BAD_MESSAGE_LIMIT, CONGESTION_CLOSE_TICKS, Room } from './room';
+export {
+  CONGESTION_BYTES,
+  CONGESTION_POLL_MS,
+  DEFAULT_HOST,
+  DEFAULT_PORT,
+  FIRST_MESSAGE_MS,
+  IDLE_MS,
+  MAX_ROOMS,
+  startRouter,
+} from './router';
+export type { ChildSpec, RoomEvent, Router, RouterOptions } from './router';
+export { runRoomChild, WAKE_MS } from './room-child';
+export type { RoomChildOptions } from './room-child';
+export { drawRoomCode } from './room-code';
 export type { RoomObserver, RoomOptions } from './room';
 export { DATA_ROOT, loadRoomData } from './data';
 export type { RoomData } from './data';
