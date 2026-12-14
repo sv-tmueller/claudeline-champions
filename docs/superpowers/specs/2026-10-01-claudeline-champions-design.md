@@ -313,6 +313,13 @@ State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
   Bots run inside the same process as the sim (browser locally, server online).
   They read the full state; fairness comes from difficulty tiers, not hidden
   information.
+  Amended 2026-12-14 by [#409](https://github.com/sv-tmueller/claudeline-champions/issues/409)
+  (fog of war F5a and F5b, [the fog-of-war design](2026-12-07-fog-of-war-design.md), section 7,
+  option 4C): `think(state, sight?)` takes an optional sight record, the `TeamSight` of the
+  sim for the bot's own team. With no record, or one whose `fog` is off, a bot reads the full state
+  as above. With a record it reads an enemy champion, projectile or area only when the record
+  marks it, plus a private memory of 5 s of each enemy's last seen position and velocity,
+  from which it searches for an enemy it no longer sees (bots.md, Fog of war).
 - Navigation: A-star over a coarse grid (0.5 m cells) baked from the arena
   definition, plus local steering to avoid champions and projectiles.
 - Decisions: utility scoring over candidate intents: engage, kite, dodge a

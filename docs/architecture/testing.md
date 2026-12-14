@@ -30,8 +30,8 @@ CI is split by cost:
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
   the project is Node 26 only). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
-  scenes, in a file of its own so that the pins of `allocation.test.ts` stay where they
-  are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
+  scenes, 15 since #409 added the memory and the search, in a file of its own so that the
+  pins of `allocation.test.ts` stay where they are). The unit job runs it on Node 22 (5.7 s in job 151169386624). The job has no
   `needs:`, runs on drafts in parallel with the unit job and takes about half a
   minute.
   See [bots](bots.md), Testing.
