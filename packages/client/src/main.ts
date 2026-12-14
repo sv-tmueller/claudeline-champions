@@ -164,13 +164,13 @@ if (aimPreview !== undefined) {
   aimPreview.prime();
 }
 
-// Built before the models load, so the HUD shows while they do.
+// Built before the models load, so the HUD shows while they do. `localKit` is the one lookup of the kit, above.
 const hudDom = buildHud(
   hudRoot,
   roundsToWin,
   localCounterCap,
   tooltipModels(state.kits, human.championId),
-  state.kits.find((kit) => kit.id === human.championId),
+  localKit,
 );
 const hud = new Hud(hudDom, state.champions, HUMAN_ID, killFeed, roundsToWin, localCounterCap);
 // The hover of the ability boxes: a hit test of the pointer against the box rectangles, which resize() reads.
@@ -434,7 +434,8 @@ function draw(): void {
   // The aim preview, from the drawn pose and the aim the sim was last given: `step` writes the input's aim to the
   // champion every step, so `localChampion.aimX`/`aimY` is the self-cast key's own position (rounded, a tick behind a
   // walking champion) while it is held, and `input.selfCast` says so (the last mapping's flag, an integer): the
-  // preview then draws the self ring for the shapes that depend on the direction. Only a draw changes the count, so the hook is written here.
+  // preview then draws the self ring for the shapes that depend on the direction. Only a draw changes the count, so
+  // the hook is written here.
   const previewShapes = aimPreview === undefined ? 0 : aimPreview.update(humanPose, localChampion.aimX, localChampion.aimY, input.selfCast);
   if (previewShapes !== written.preview) {
     written.preview = previewShapes;

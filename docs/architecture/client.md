@@ -91,7 +91,9 @@ format and the protocol are unchanged. The contract is
 `toPlayerInput(aimX, aimY, self?)`: when `selfCast` is held and `self` is
 given, the aim is `self` as `Math.round(x * 100) + 0` and the same for y, the
 quantization of `groundAimFromPointer` inlined so that no raw double crosses
-the call; otherwise it is the cursor aim. `main.ts:stepSim` samples the cursor
+the call; otherwise it is the cursor aim. `InputCore.selfCast` reads 1 after a call
+that did so and 0 after one that did not (and before the first): the integer flag the aim
+preview takes, so that it tells the key from a pointer that lies on her. `main.ts:stepSim` samples the cursor
 once per frame but maps the human's input before every step, with
 `state.champions[0]`, not once per frame: a cast reads the stored aim before
 the caster moves in that step (`step.ts` runs `advanceWindup` and `startCast`
@@ -476,23 +478,27 @@ sim steps first and the views read its state afterwards.
   module since V3).
 - `preview.ts` (package V3, option 1 of the design's decision 2): the wiring of the
   preview, `createAimPreview(plans, caster, block)` and `AimPreview.update(pose, aimX,
-  aimY)`. `main.ts` builds it once at startup, for the local champion's kit only
+  aimY, selfCast)`. `main.ts` builds it once at startup, for the local champion's kit only
   (`planKit` over the kit of `HUMAN_ID`; a champion with no kit has none), adds its
   `group` to the scene, and calls `update` in `draw`, after `followCamera`, with the
   drawn pose (`humanPose`) and the aim the sim was last given, `localChampion.aimX` and
   `aimY` (`step` writes the input's aim to the champion every step): that is the aim
   the cast will read, at most one tick behind the pointer. While the self-cast key is
   held it is her own position rounded to the centimetre, a tick behind her when she
-  walks (Hargrim's M1 is `slowed`), so it gives no direction: when the aim lies within
-  her own circle of the drawn pose (the sim's `aimsAtSelf`), `AimPreview` drops every
-  placed shape whose place depends on the direction (`byDirection` on the record: a
+  walks (Hargrim's M1 is `slowed`), so it gives no direction. The key is told by
+  `InputCore.selfCast`, the integer flag the last `toPlayerInput` set (1 when it gave
+  the aim as her own position, else 0), which `main.ts` passes as the fourth argument:
+  the aim cannot tell it, because the sim's `aimsAtSelf` covers only a projectile with
+  `allyEffects` and every other effect fires along `aim - position`, so a pointer 0.3 m
+  from her without the key is a direction (rules.md section 6). Only while the flag is
+  1 does `AimPreview` drop every placed shape whose place depends on the direction (`byDirection` on the record: a
   lane, a wedge, a dash, an end area, an `ahead` area, a `fixed` teleport, and any
   shape after a dash or a `fixed` teleport) and draws the self ring (`SELF_RING`) in
   place of them, unless a kept shape already has a ring at her feet; the circle of an
   `aim` area and the ring of a teleport that is not `fixed` stay (design section 7,
-  "Where it runs"). The client sees only the aim, so the same test drops those shapes
-  for a pointer held within 0.5 m of her without the key, as the sim's own self-aim
-  test treats it. It shows the preview of the cast in her
+  "Where it runs"); with the key not held every shape is drawn toward the aim, the
+  pointer within 0.5 m of her included (the lane of an ally projectile alone is swapped for
+  the ring by `preview-plan.ts`, as `aimsAtSelf` does). It shows the preview of the cast in her
   windup (`champion.cast`, the plan of its slot or its EX variant) in the ready look,
   since a cast that has started will fire whatever the slot's state is now, and hides it
   when no cast is in its windup or she is dead; a hidden frame writes nothing. Holding a
@@ -517,8 +523,10 @@ sim steps first and the views read its state afterwards.
   once hot, and it is hot only after `AimPreview.prime()`: the code runs only in the
   windups of a cast (a quarter of the frames of a held M1), so it stayed in V8's
   interpreter, where every double allocates, and read 4.4 to 6.0 KB a window in the
-  sandbox probe (limit 580 B); `prime()` places and draws every plan of the kit 400
-  times over at five aims at startup (`main.ts`, once, after the scene add) and the
+  sandbox probe (limit 580 B); `prime()` places and draws every plan of the kit 500
+  times over at five aims (four directions and the key held at her own spot, so the
+  direction shapes get 400 calls, as they did before the self-cast round existed) at
+  startup (`main.ts`, once, after the scene add) and the
   windows read 0 B for `preview.ts`, `preview-plan.ts` and `preview-views.ts`.
   `placePlanFrom` takes the position as a record (a `Pose` or a champion) and keeps the
   aim and the reach in the fields of the cursor, whose numbers are doubles from
