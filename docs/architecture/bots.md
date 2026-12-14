@@ -3475,7 +3475,7 @@ after them cannot fail (a scene of this shape run after the scene test read 0 B 
 with main's code). The mutation table in the header of the test
 reverts each fix of a Maglev boxing site alone, on Node 26.7 in Maglev alone,
 red in 3 of 3 runs, with the clean figures beside it (all 26 scenes at 0 B, the
-plan step 2784 B and 2400 to 2416 B, the blocks and the three pins 0 B). The rows added by
+plan step 2784 B and 2400 to 2416 B, the blocks and the four pins 0 B). The rows added by
 #290 are `spendBase` (a double stored in a module variable: 32 B in Wrenna's scene) and
 `computeCues` (above). Re-run on the final head: the `+ 0` pins (944 and 288 B), the bare
 `Math.round` in `landingInto` (the landing pin's check that a +0 aim occurs fails), both
