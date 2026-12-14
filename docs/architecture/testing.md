@@ -1184,8 +1184,10 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
 - The fog-on scene (`fog.spec.ts`, fog of war F3). It is the live scene with the fog on: the same
   address without `fog=off`, the same driving (`live-driver.ts`, which `live-probe.spec.ts` imports
   too: the walk, the two pointer pixels and the driver), the same warm-up to round 3, lead of 11
-  windows and five measured windows, so the match is the same to the tick (the fog reads the state and
-  the local bots keep full vision until F9). Each step computes `teamSight` into one record, each routed
+  windows and five measured windows. Since F9 (#413) its bots think on their team's sight, so it is no
+  longer the live scene's match (round 3 began at tick 2639 with 5 deaths, the windows ended at tick 3119),
+  and it is the only scene where the bot driver's sight path runs. Each step computes `teamSight` into one
+  record for the human's team and one for the other team (`updateBotSights`), each routed
   event asks `delivered`, and each frame writes the views' visibility, the bars' and the debug circles'
   only when it changes. The counted code is the live scene's `COMBAT_CODE` plus `fog.ts`. The median of
   the five windows is held to `FOG_ALLOCATION_LIMIT_BYTES`, 780 B, and the bots' median to
@@ -1200,7 +1202,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   champion view hidden (13 of 117, none in the measured windows, where all four champions are in
   sight). On a loaded machine the 360 s test timeout can fire before the run ends (a live attempt is
   about 3800 frames, 2.6 to 5 minutes on a host at a load of 30 to 50); the figures above were read on
-  a scratch copy with the timeout raised.
+  a scratch copy with the timeout raised. After F9 one local run read 456 336 432 480 552 B (median 456 B,
+  `fog.ts` and the sight code 0 B) and the bots' windows 2964 13336 8836 6840 4308 B (median 6840 B
+  against 18 000), with 4 of 104 reads finding a champion view hidden and none in the windows.
 - The live scene on the bots of #213 (a melee champion stands inside its reach).
   The first two rounds now run until tick 7529, not 4289, so round 3 is no longer
   the measured round: on the old constants (warm-up 2100, lead 2, windows 2 to 6
