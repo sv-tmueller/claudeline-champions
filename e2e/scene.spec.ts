@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SLOTS } from '@claudeline/sim';
+import { abilityGlyph } from '../packages/client/src/ability-glyphs';
+import { ABILITY_TEXT } from '../packages/client/src/ability-text';
 import { GLYPH_BADGES, GLYPH_PRIMARIES } from '../packages/client/src/glyph-svg';
-import { orFail, waitForPhase, WHOLE_ARENA_MATCH, watchProblems } from './support';
+import { orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
 // The slots in the order of SLOTS in the sim, which is the order on screen.
 const SLOT_NAMES = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'];
@@ -117,6 +120,131 @@ async function slotWidth(page: Page): Promise<number> {
   return box.width;
 }
 
+/** One HUD unit in CSS pixels: `--hud-u` is `min(1vw, 1.78vh)`. */
+function hudUnit(viewport: { width: number; height: number }): number {
+  return Math.min(viewport.width / 100, (viewport.height * 1.78) / 100);
+}
+
+interface RowRead {
+  box: { width: number; height: number }[];
+  row: number;
+  svg: { width: number; height: number }[];
+}
+
+/** The sizes of the HUD box row, in CSS pixels, read from the page. */
+async function readRow(page: Page): Promise<RowRead> {
+  return page.evaluate(() => {
+    const size = (rect: DOMRect) => ({ width: rect.width, height: rect.height });
+    return {
+      box: [...document.querySelectorAll('[data-slot]')].map((box) => size(box.getBoundingClientRect())),
+      row: document.querySelector('[data-hud="cooldown-icons"]')?.getBoundingClientRect().width ?? 0,
+      svg: [...document.querySelectorAll('[data-slot] > svg[data-glyph]')].map((svg) => size(svg.getBoundingClientRect())),
+    };
+  });
+}
+
+interface BoxRead {
+  slot: string | null;
+  key: string;
+  name: string;
+  glyph: string | null;
+  primary: string | null;
+  badges: (string | null)[];
+  ex: number;
+  /** The glyph's rectangle is inside the box's. */
+  glyphInside: boolean;
+}
+
+/** What each of the seven HUD boxes shows, in one evaluate. */
+async function readBoxes(page: Page): Promise<BoxRead[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-hud="cooldown-icons"] [data-part="cell"]')].map((cell) => {
+      const box = cell.querySelector<HTMLElement>('[data-slot]');
+      const svg = box?.querySelector('svg[data-glyph]');
+      const boxRect = box?.getBoundingClientRect();
+      const svgRect = svg?.getBoundingClientRect();
+      return {
+        slot: box?.getAttribute('data-slot') ?? null,
+        key: box?.querySelector('[data-part="key"]')?.textContent ?? '?',
+        name: cell.querySelector('[data-part="ability-name"]')?.textContent ?? '?',
+        glyph: svg?.getAttribute('data-glyph') ?? null,
+        primary: svg?.querySelector('[data-primary]')?.getAttribute('data-primary') ?? null,
+        badges: [...(svg?.querySelectorAll('[data-badge]') ?? [])].map((badge) => badge.getAttribute('data-badge')),
+        ex: box?.querySelectorAll('[data-part="ex"]').length ?? 0,
+        glyphInside:
+          boxRect !== undefined &&
+          svgRect !== undefined &&
+          svgRect.left >= boxRect.left - 0.5 &&
+          svgRect.right <= boxRect.right + 0.5 &&
+          svgRect.top >= boxRect.top - 0.5 &&
+          svgRect.bottom <= boxRect.bottom + 0.5,
+      };
+    }),
+  );
+}
+
+// The box of each slot: the glyph of the ability, its name, the key bound to the slot and, on the two slots
+// of the kit's `ex`, the EX pip. Hargrim is the default pick; the glyphs are read from his kit file by the
+// same walk the HUD uses, and the names from the ability text table, so a balance change fails nothing here.
+test('shows the glyph, the name, the key and the EX pip in each box', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(WHOLE_ARENA_MATCH);
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+
+    const kit = readKit('hargrim');
+    const text = ABILITY_TEXT['hargrim'];
+    if (!text) throw new Error('no ability text for hargrim');
+    const boxes = await readBoxes(page);
+    expect(boxes.map((box) => box.slot)).toEqual(SLOT_NAMES);
+    for (const [i, slot] of SLOTS.entries()) {
+      const box = boxes[i] as BoxRead;
+      const pieces = abilityGlyph(kit.slots[slot]);
+      expect(box.glyph, `${slot} glyph`).toBe(pieces.primary);
+      expect(box.primary, `${slot} primary piece`).toBe(pieces.primary);
+      expect(box.badges, `${slot} badges`).toEqual(pieces.badges);
+      expect(box.name, `${slot} name`).toBe(text.slots[slot].name);
+      expect(box.glyphInside, `${slot} glyph inside its box`).toBe(true);
+      expect(box.ex, `${slot} EX pip`).toBe(kit.ex.includes(slot) ? 1 : 0);
+    }
+    // The default keys: the two mouse buttons keep their names, the rest show the bound key.
+    expect(boxes.map((box) => box.key)).toEqual(['M1', 'M2', 'Space', 'Q', 'E', 'R', 'F']);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+// The cell of a name is 6.5 units wide and the font 0.75 units, which holds the longest names (14
+// characters) with room (spec section 11). The names of all nine champions are written into the cells
+// one after another, so the real font measures each of the 63 and a name that does not fit fails here.
+test('fits every ability name of the nine kits in its cell, uncut', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(WHOLE_ARENA_MATCH);
+    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+    const names = Object.entries(ABILITY_TEXT).map(([id, entry]) => [id, SLOTS.map((slot) => entry.slots[slot].name)] as const);
+    const read = await page.evaluate((table) => {
+      const spans = [...document.querySelectorAll<HTMLElement>('[data-part="ability-name"]')];
+      const bad: string[] = [];
+      let measured = 0;
+      for (const [id, list] of table) {
+        for (const [i, name] of list.entries()) {
+          const span = spans[i] as HTMLElement;
+          span.textContent = name;
+          measured++;
+          // scrollWidth is the width the text wants, clientWidth the width it has: an ellipsis means more.
+          if (span.scrollWidth > span.clientWidth) bad.push(`${id} ${name}: ${span.scrollWidth} > ${span.clientWidth}`);
+        }
+      }
+      return { bad, measured };
+    }, names);
+    expect(read.measured).toBe(names.length * SLOTS.length);
+    expect(read.bad).toEqual([]);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
 test('renders the scene and the HUD', async ({ page }, testInfo) => {
   // The assertion sits in finally so the collected errors are reported even
   // when the canvas never renders and the wait fails.
@@ -196,7 +324,10 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
     expect(round.round).toBe('1');
     expect(round.timer).toBe(timerText(round.tick));
 
-    // A right click must reach the canvas, so no HUD element takes the pointer.
+    // A right click must reach the canvas, so no HUD element takes the pointer: not a box, and not a
+    // glyph in it. The point is the middle of a line or of a solid piece of every glyph and badge, which
+    // an svg that took the pointer would be painted at, so the hit would be the svg's own and not the
+    // canvas. (The computed `pointer-events` of the svg cannot show this: `#hud *` already sets none.)
     const icon = await page.locator('[data-slot="Q"]').boundingBox();
     if (!icon) throw new Error('the Q icon has no box');
     const topmost = await page.evaluate(
@@ -204,8 +335,37 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
       { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 },
     );
     expect(topmost).toBe('CANVAS');
+    const hits = await page.evaluate(() => {
+      const found: { slot: string | null; hit: string; tag: string }[] = [];
+      for (const svg of document.querySelectorAll('[data-slot] > svg[data-glyph]')) {
+        const slot = svg.parentElement?.getAttribute('data-slot') ?? null;
+        for (const element of svg.querySelectorAll('line, [data-fill="solid"]')) {
+          const rect = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          found.push({ slot, hit: hit?.tagName ?? 'none', tag: element.tagName });
+        }
+      }
+      return found;
+    });
+    expect(hits.length, 'the glyphs have lines and solid pieces to hit').toBeGreaterThanOrEqual(SLOT_NAMES.length);
+    for (const entry of hits) expect(entry.hit, `the ${entry.slot} glyph's <${entry.tag}> takes no pointer`).toBe('CANVAS');
 
-    // The HUD scales with the window: at half the size an icon is half as wide.
+    // The HUD scales with the window: a box is 6.5 units wide, 4 of them the glyph, and the row of seven
+    // is 49.5 units (seven boxes, six gaps of half a unit, half a unit of padding at each end), at two
+    // viewports of different size. At half the size a box is half as wide.
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+      await page.setViewportSize(viewport);
+      const unit = hudUnit(viewport);
+      const read = await readRow(page);
+      expect(read.box.length).toBe(SLOT_NAMES.length);
+      for (const [i, box] of read.box.entries()) {
+        expect(box.width, `${SLOT_NAMES[i]} width at ${viewport.width}`).toBeCloseTo(6.5 * unit, 0);
+        expect(read.svg[i]?.width, `${SLOT_NAMES[i]} glyph at ${viewport.width}`).toBeCloseTo(4 * unit, 0);
+      }
+      expect(read.row, `the row at ${viewport.width}`).toBeCloseTo(49.5 * unit, 0);
+      expect(read.row, 'the row fits the window').toBeLessThan(viewport.width);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     const full = await slotWidth(page);
     await page.setViewportSize({ width: 640, height: 360 });
     const half = await slotWidth(page);
@@ -422,10 +582,13 @@ test('starts on the hard tier from the launch address, and reads an unknown tier
   }
 });
 
-// The SVG builder is not in the page's bundle (nothing calls it yet), so the case loads the module from
+// The case builds every glyph and badge, not only the seven of the kit, so it loads the module from
 // the dev server, which serves the client's `src` at `/src` (`packages/client` is the Vite root). The
 // specifier sits in a variable so that neither TypeScript nor Playwright's transform resolves it: it is
-// a plain dynamic `import()` in the page.
+// a plain dynamic `import()` in the page. The HUD's own seven glyphs are in the page already and stay.
+// It does not read `pointer-events` of the svg: `#hud *` sets it to none, so that read passed with or
+// without the glyph rule and could not fail. The hit test of the scene case can (the mutation that turns
+// it red: `pointer-events: auto` on `#hud svg[data-glyph]` in hud.css).
 test('builds every glyph and badge in the page, each with a box, drawn in the HUD text colour', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
@@ -438,13 +601,13 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
         const { buildGlyphSvg } = (await import(url)) as typeof import('../packages/client/src/glyph-svg');
         const hud = document.getElementById('hud');
         if (!hud) throw new Error('no #hud');
+        const before = document.querySelectorAll('svg').length;
         const container = document.createElement('div');
         hud.appendChild(container);
         const rows: {
           label: string;
           width: number;
           height: number;
-          pointerEvents: string;
           elements: { tag: string; stroke: string; fill: string; solid: boolean }[];
         }[] = [];
         const measure = (svg: SVGSVGElement, selector: string, label: string): void => {
@@ -455,7 +618,6 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
             label,
             width: box.width,
             height: box.height,
-            pointerEvents: getComputedStyle(svg).pointerEvents,
             elements: [...part.children].map((element) => {
               const style = getComputedStyle(element);
               return {
@@ -478,6 +640,7 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
         return {
           text: getComputedStyle(hud).color,
           built,
+          before,
           left: document.querySelectorAll('svg').length,
           rows,
         };
@@ -493,7 +656,6 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
     for (const row of read.rows) {
       expect(row.width, `${row.label} width`).toBeGreaterThan(0);
       expect(row.height, `${row.label} height`).toBeGreaterThan(0);
-      expect(row.pointerEvents, `${row.label} takes no pointer`).toBe('none');
       expect(row.elements.length, `${row.label} has elements`).toBeGreaterThan(0);
       for (const element of row.elements) {
         // Every outline is stroked in the HUD text colour, and a solid element is filled in it too.
@@ -501,9 +663,10 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
         expect(element.fill, `${row.label} <${element.tag}> fill`).toBe(element.solid ? read.text : 'none');
       }
     }
-    // The container is gone, so no glyph stays in the HUD for the screenshots.
-    expect(read.left).toBe(0);
-    expect(await page.locator('svg').count()).toBe(0);
+    // The container is gone: only the HUD's own seven glyphs stay.
+    expect(read.before).toBe(SLOT_NAMES.length);
+    expect(read.left).toBe(read.before);
+    expect(await page.locator('svg').count()).toBe(read.before);
   } finally {
     expect(problems).toEqual([]);
   }

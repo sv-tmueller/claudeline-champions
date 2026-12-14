@@ -1,4 +1,5 @@
-import { EX_ENERGY_COST, MAX_ENERGY, ULTIMATE_ENERGY_COST, type MatchState, type TeamId } from '@claudeline/sim';
+import { EX_ENERGY_COST, MAX_ENERGY, SLOTS, ULTIMATE_ENERGY_COST, type MatchState, type TeamId } from '@claudeline/sim';
+import { keyLabel, type Bindings } from './bindings';
 import {
   SUDDEN_DEATH_TEXT,
   TIMER_TEXT,
@@ -53,8 +54,8 @@ export interface HudHandles {
    * counter, which renders no pips at all.
    */
   pips: { root: HudElement; slots: readonly HudElement[] };
-  /** One per slot in `SLOTS` order. */
-  slots: readonly { icon: HudElement; seconds: HudElement }[];
+  /** One per slot in `SLOTS` order: the box, its seconds, and its key label (`Hud.writeKeys` writes it). */
+  slots: readonly { icon: HudElement; seconds: HudElement; key: HudElement }[];
   score: HudElement;
   timer: HudElement;
   /** The ring warning: its root carries the flags, the three spans carry the values. */
@@ -165,6 +166,8 @@ export class Hud {
   private readonly slotWindup: number[] = [];
   private readonly slotBlocked: number[] = [];
   private readonly slotSilenced: number[] = [];
+  // The key label last written to each box, '' for none yet (`writeKeys`).
+  private readonly slotKeys: string[] = [];
   private readonly lineShown: number[] = [];
   private readonly lineKiller: number[] = [];
   private readonly lineVictim: number[] = [];
@@ -198,6 +201,7 @@ export class Hud {
       this.slotWindup.push(-1);
       this.slotBlocked.push(-1);
       this.slotSilenced.push(-1);
+      this.slotKeys.push('');
     }
     for (let i = 0; i < KILL_FEED_LINES; i++) {
       this.lineShown.push(-1);
@@ -205,6 +209,23 @@ export class Hud {
       this.lineVictim.push(-2);
       // A line is built with the kind death, so a death line writes no kind.
       this.lineKind.push(KILL_KIND_DEATH);
+    }
+  }
+
+  /**
+   * Writes the key label of each box that follows a binding (SPACE, Q, E, R and F; `M1` and `M2` are
+   * the mouse buttons and stay as built), and only the labels that differ from the ones last written.
+   * Event code: `main.ts` calls it once after it applies the saved bindings and the menu calls it when a
+   * key is rebound or reset (`MenuActions.bindingsChanged`). A frame never calls it.
+   */
+  writeKeys(bindings: Bindings): void {
+    for (let i = 0; i < SLOTS.length; i++) {
+      const slot = SLOTS[i] as (typeof SLOTS)[number];
+      if (slot === 'M1' || slot === 'M2') continue;
+      const text = keyLabel(bindings[slot]);
+      if (text === this.slotKeys[i]) continue;
+      this.slotKeys[i] = text;
+      (this.handles.slots[i] as HudHandles['slots'][number]).key.textContent = text;
     }
   }
 

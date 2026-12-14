@@ -30,6 +30,7 @@ function setup() {
       setPaused: (on) => calls.push(`paused:${on}`),
       restart: () => calls.push('restart'),
       releaseInput: () => calls.push('release'),
+      bindingsChanged: () => undefined,
     },
     false,
     1,

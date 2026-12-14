@@ -27,7 +27,7 @@ interface Scene {
   board: Scoreboard;
   feedback: CombatFeedback;
   shield: { root: Fake; fill: Fake };
-  slots: { icon: Fake; seconds: Fake }[];
+  slots: { icon: Fake; seconds: Fake; key: Fake }[];
   boardRoot: Fake;
   rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
   /** One sim tick with the buttons of champions 0 and 3, then the event pass and both writers. */
@@ -51,7 +51,7 @@ function scene(): Scene {
     [HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT],
   );
   const shield = { root: fake(), fill: fake() };
-  const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake() }));
+  const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake() }));
   const elements = {
     healthText: fake(),
     healthFill: fake(),

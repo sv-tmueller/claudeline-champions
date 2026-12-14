@@ -401,7 +401,7 @@ The HUD is an HTML and CSS overlay `[spec]`. It has these elements:
 |---------|---------|
 | Health bar | Current and max health of the local champion, in detail. A shield shows as an extra segment. |
 | Energy bar | Energy from 0 to 100. Marks at 25 (EX ready) and 100 (ultimate ready). A champion with an on-hit counter (section 2.6) shows it as pips under the bar: one slot per point of the kit's cap, the first `count` filled. A kit with no counter shows none. |
-| Cooldown icons | One icon per slot: M1, M2, SPACE, Q, E, R, F. Each shows the remaining cooldown, and whether it is blocked by silence or low energy. |
+| Cooldown icons | One box per slot: M1, M2, SPACE, Q, E, R, F (amended 2026-12-14 by #414). Each shows a glyph drawn from the effects of its ability, the ability's name, the key bound to the slot and the remaining cooldown, and whether it is blocked by silence or low energy. M1 and M2 show their mouse button, the other five show the key the player bound (section 6), and the label changes when a key is rebound. The two slots of the kit's EX variants carry a small EX mark; an EX variant has no glyph of its own. The glyph is built at startup in the HUD text colour. |
 | Round score | Round wins of both teams, with the 3 needed to win the match. |
 | Round timer | Time left in the round. After it reaches 0 it shows sudden death. |
 | Ring warning | A countdown from 10 s before sudden death starts `[tuned]`. During sudden death a red edge warning shows when the local champion is outside the ring. |
