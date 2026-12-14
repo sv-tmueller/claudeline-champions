@@ -328,15 +328,18 @@ describe('a place the bot sees empty', () => {
   const SHADOW: ArenaDef = { ...OPEN, id: 'shadow', obstacles: [wall(-4, -4, 6, 1)] };
   const SHADOW_GRID = buildNavGrid(SHADOW);
 
-  /** Champion 0 at (-4, 0) has seen champion 2 at (8, 0) and champion 3 at (-4, -8), and has lost both. */
-  function twoPlaces(): { state: GameState; memory: Memory; me: ChampionState } {
+  /**
+   * Champion 0 at (-4, 0) has seen champion 2 at (8, 0) and champion 3 at (-4, -8), and has lost both. With
+   * `swapped`, champion 2 was at (-4, -8) and champion 3 at (8, 0): the place that is kept has the lower id.
+   */
+  function twoPlaces(swapped = false): { state: GameState; memory: Memory; me: ChampionState } {
     const state = duel(SHADOW);
     const memory = createMemory();
     const me = ch(state, 0);
     put(state, 0, -4, 0);
     put(state, 1, -12, 8);
-    put(state, 2, 8, 0);
-    put(state, 3, -4, -8);
+    put(state, swapped ? 3 : 2, 8, 0);
+    put(state, swapped ? 2 : 3, -4, -8);
     observe(memory, state, me, recordOf(state, [2, 3]));
     // Both have moved off, out of the record.
     put(state, 2, 13, 8);
@@ -355,6 +358,16 @@ describe('a place the bot sees empty', () => {
     expect(isRemembered(memory, state, 2), 'the place seen empty').toBe(false);
     expect(isRemembered(memory, state, 3), 'the place it does not see').toBe(true);
     expect([point.x, point.y]).toEqual([-4, -8]);
+  });
+
+  it('is forgotten whether or not it is the nearest: a place seen empty farther than a hidden one goes too', () => {
+    const { state, memory, me } = twoPlaces(true);
+    const point = POINT();
+    // (-4, -8), champion 2's, is hidden and 8 m off; (8, 0), champion 3's, is in view, 12 m off and empty.
+    expect(searchFor(point, memory, state, me, SHADOW_GRID)).toBe(true);
+    expect([point.x, point.y]).toEqual([-4, -8]);
+    expect(isRemembered(memory, state, 2), 'the hidden place, the nearer').toBe(true);
+    expect(isRemembered(memory, state, 3), 'the place seen empty, the farther').toBe(false);
   });
 
   it('is kept while no champion of the team sees it, and the search goes to it', () => {

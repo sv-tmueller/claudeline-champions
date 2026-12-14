@@ -603,9 +603,13 @@ of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksT
 `effects`, and it keeps `type`, `ownerId`, `team`, `targets`, `fuseTicks`, `bonusDamage` and
 `castId`. The two bots must give the same input, intent and target on every think, which covers the
 private state too, the memory of F5b included: a bot that read an unseen thing once would drift from
-its twin from then on. The random and sticky modes have the bots search on 3903 and 3243 thinks (a
-bot that stands idle and walks with no orb shown), the geometry mode on 14, and the test asserts the
-floor for the first two. It
+its twin from then on. The random and sticky modes have the bots search on 1235 and 1584 thinks (a
+bot that stands idle and walks with no orb shown; 3903 and 3243 before search v2 of #439, which drops
+the places the team sees empty), the geometry mode on 14, and the test asserts the floor (1000) for the
+first two. Of those searches 1079 and 1375 (12 in geometry) have a bolt of the other team that the
+record marks in the state, so the dodge of a searching bot has something to read, and the test asserts
+more than 500 of them in the same two modes; the clones carry the bolts the record leaves out as random
+ones, so a dodge that read one would drift from its twin. It
 runs in three modes, because each catches reads the others miss: the record of `teamSight`
 (geometry, where few enemies are hidden but the hiding is real), a record of coin-flip marks drawn
 on every tick (any enemy is unseen on any tick, in every scene, but a target never stays seen for a
@@ -619,11 +623,12 @@ that a record that marks everything, and one with `fog` off and every mark 0, gi
 run out, does what it does with every enemy dead (the idle of Decisions), the walk to a collectible
 orb included.
 
-### Fog of war: the memory and the search (#409)
+### Fog of war: the memory and the search (#409, #439)
 
 `packages/bots/src/memory.ts`, with the readers in `bot.ts` and `orb.ts`. The memory is what 4C of
 the design adds beyond reading only what the record marks: a bot that has lost sight of every enemy
-walks to the place it last saw one instead of standing. It exists only for a bot with a record
+walks to the place it last saw one instead of standing, drops a place it sees empty and goes on to
+the next (search v2, #439), and dodges on the way. It exists only for a bot with a record
 whose `fog` is on; with no record, or with `fog` off, the bot sees everything, writes nothing and
 decides what it decided before.
 
@@ -653,7 +658,8 @@ decides what it decided before.
   replaces them.
 - The search (`searchPointInto`, and the branch in `think`): when this think's decision is idle (no
   enemy is seen, see Decisions) and the memory holds an enemy, the move of the bot is the path
-  follower toward the place. The place is of the remembered enemies of the other team the one nearest
+  follower toward the place. The place is of the remembered enemies of the other team, those whose
+  place the team does not see empty (the next bullet), the one nearest
   to the bot (a tie goes to the lower id), and is its last seen position moved along its last seen
   velocity for the ticks since, at most `PROJECT_TICKS` (30, half a second) of them, and clamped to
   0.5 m inside the arena: the velocity is what makes the bot head for where an enemy that rounded a
@@ -668,29 +674,63 @@ decides what it decided before.
   while it walks. It does not wait for the reaction delay: it acts on its own memory, which is not a
   change of the world to react to. The orb contest goes first when both apply: the bot walks to an orb
   it is nearer to than any enemy it sees or remembers, as an idle bot did before.
-- At the place the bot stands, with the path follower's arrival, until the memory has run out; then
-  it does what it does with no enemy alive, the idle of Decisions, the walk to a collectible orb
-  included. A bot does not drop a place it can see is empty.
+- A place seen empty is dropped (#439, search v2; in `searchPointInto`). The search runs only on a
+  think that sees no enemy, and an enemy standing where a living champion of the bot's team has a
+  clear line would be marked: the record marks an enemy when any living champion of the team has a
+  clear centre to centre segment to it, through the obstacles that block projectiles, with no range
+  limit (`teamSight`, vision.ts). So the bot tests every remembered place, the one it would walk to
+  (projected, as above), with the `lineOfSight` of sight.ts (the bot's own port, which gives the
+  sim's answer and allocates nothing, over the bot's own scratch), from each living champion of its
+  team, itself and its allies (the positions of its own side are never hidden), and writes -1 into
+  the entry of a place that is seen: that enemy is forgotten until it is seen again. The search then
+  goes to the nearest place left, which is the next remembered place. A bot that stands on the place
+  sees it from there, so arriving is the same test, and the bot no longer stands at the place until
+  the memory has run out: with no place left it does what it does with no enemy alive, the idle of
+  Decisions, the walk to a collectible orb included. Every remembered place is tested and not only
+  the nearest, so a place that is seen empty goes whether or not it was the one the bot walked to.
+  Nothing of an enemy is read for this, only the memory, the arena and the positions of the bot's side,
+  which is why the metamorphic test holds. The store is made on every candidate, with the entry's own
+  value when the place is kept, and not only in the branch of a drop: V8 compiles `think` long before
+  the first drop, and a store that has not run has no type feedback (#346, `dodgeInto`). It still goes
+  to one place at a time, with no sweep of several, and the 300 and the 30 ticks are unchanged. A
+  place is dropped on a think that searches: a bot that walks to the orb (the contest goes first)
+  tests nothing on that think, and the contest counts a remembered place until a search think drops
+  it.
 - The orb contest (`nearerThanEnemies`, orb.ts): an enemy the record does not mark counts as near
   when the memory holds it, measured at the place it last saw it (as written, not projected), and
   is not counted when it does not. The reach test that stops the contest (`enemyInReach`) is still
   of the enemies the bot sees: a remembered place is not a clear shot.
 - The dodge stays on projectiles the record marks. The memory has no projectile and the dodge does
   not read it: a bolt of an enemy the bot does not see, and that the record does not mark, is not
-  dodged, as in F5a. A searching bot does not dodge at all, since its think returns before the dodge
-  as an idle bot's does (see Not built yet).
+  dodged, as in F5a. A searching bot dodges (#439): on a think that searched, `dodgeInto` runs after
+  the follow as it does for an acting bot, with the same record and scratch. It draws its coin from
+  the bot's own generator (the idle path drew none before) and, when it steps aside, rewrites the move
+  alone: the follower, the goal kind and `inspect()` (idle, target -1) stay as they were, and the aim
+  and the buttons too. A bot that does not search, with no record, with `fog` off or with nothing
+  remembered, returns before the dodge as an idle bot always did, so with no record the code of the
+  idle path is what it was (the per-step checksum digest of PR #417's script over 96 matches with no
+  record is the same on main and with #439).
 - The team sums (`teamAhead`), the finisher and the reach tests do not read the memory either: a
   remembered enemy has a place and a velocity, not a health or a clear shot.
 
 Tests. `packages/bots/test/memory.test.ts` pins it: an enemy seen and then hidden is remembered for
 300 ticks and forgotten after, a sighting refreshes it, a seen death or a round reset drops it, the
 first think of a round writes the spawns, the memory is per bot and with no record writes nothing;
-the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena, the last seen one when the projected one is inside an obstacle, and a bot that walks to it); a bot that lost
-sight of its target walks straight to the place, from the first think and with no delay, arrives and
-stands; it stands as it does with every enemy dead once the memory has run out; it fights an enemy
-it sees again; and the orb contest with an enemy it remembers near the orb (it leaves the orb and
-searches) and with one it remembers far from it (it walks to the orb whatever stands near it now). The
-heap check has two more scenes (below, Allocation).
+the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena, the last seen one when
+the projected one is inside an obstacle; with the team's sight hidden, so that these test the choice
+and not the drop); a bot that lost sight of its target walks to a place it cannot see, from the first
+think and with no delay, and stops on the think where its line to the place clears, having dropped it
+(the test checks every think: it walks if and only if the place is hidden from it); it stands as it does
+with every enemy dead once the memory has run out; it fights an enemy it sees again; and the orb contest
+with an enemy it remembers near the orb (it leaves the orb and searches, the place behind a wall) and
+with one it remembers far from it (it walks to the orb whatever stands near it now). Search v2 (#439)
+adds: a place the bot sees empty is forgotten and the search turns to the next one (a bot that has a
+nearer place in view and a farther one behind a wall walks to the farther); a place no one of the team
+sees is kept; an ally that sees it empty drops it, a dead ally does not; the bot on the place drops it;
+the projected place is the one tested, and not the last seen one; a dropped place does not come back; a
+bot that has dropped every place stands; and a searching bot steps aside from a bolt the record marks
+(the sidestep is the bolt's perpendicular), does not from one it does not mark, and a bot with no record
+or with nothing remembered does not dodge. The heap check has more scenes (below, Allocation).
 
 ## Clear shot
 
@@ -1165,18 +1205,24 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  15 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  18 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
   enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
-  and remembers nothing, and one with `fog` off; and two of the memory of #409: a search toward
-  an enemy the bot remembers, and an orb contest that reads a remembered enemy), the same warm-up,
-  windows and limits as allocation.test.ts.
+  and remembers nothing, and one with `fog` off; two of the memory of #409: a search toward
+  an enemy the bot remembers (behind the pillar, since a place in view is dropped), and an orb contest
+  that reads a remembered enemy; and three of search v2 (#439): a place seen empty is dropped and
+  the next is searched, a search with three bolts the record marks (it steps aside: the move is
+  pinned at (1, 0) where the search walks (1, 1)), and the same bolts unmarked (the move is pinned
+  at the search's), pinned so that a scene is red when the drop or the dodge is missing), the
+  same warm-up, windows and limits as allocation.test.ts.
   The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
   `searchPointInto` read and write them in place, keep every double in a local, pass none to a call
   (a champion's id and the tick are integers) and write the place into the `Vec2` of the bot. The
   round reset writes through the same arrays, and the spawn points it reads are the arena's, which
   are not all integers (arena02 and arena03 put the third spawn at 12.5). The obstacle test of the
-  search writes the place into one module-level `Vec2` of doubles and hands it to `segmentClear`.
+  search writes the place into one module-level `Vec2` of doubles and hands it to `segmentClear`, and
+  the same object to `lineOfSight` for the drop of #439 (a champion of the state is the other point
+  and the bot's `SightScratch` holds the table), so a place seen empty costs no object.
 - `hypot2` is V8's algorithm for `Math.hypot` of two numbers, which allocates
   32 B per call, so a bot that measures a dozen distances allocated 400 B for
   them. A test compares it, bit for bit, with `Math.hypot`. That test pins the
@@ -1621,7 +1667,11 @@ far. The pick is the same: the per-step checksums over the seeded matches equal 
 pins, Maglev alone, in `packages/bots/test/dodge-feedback.test.ts` (a file of its own: V8 shares the
 feedback of a function between all bots of a process, so a scene of allocation.test.ts that meets a
 case warms it for every pin after): two yes coins (848 B a think before, 0 after) and a bolt that has
-hit (416 B before, 0 after), each red on its own, 3 of 3 runs. The first yes coin has no pin: with its
+hit (416 B before, 0 after), each red on its own, 3 of 3 runs. A third pin is of #439, the first place
+the search drops (`searchPointInto`): the store of the entry is made on every candidate, and a store
+inside the branch of the drop deoptimized `searchPointInto` at the first drop ("Insufficient type
+feedback for generic keyed access", 336 B a think on the window, 0 as built); the pin warms the bot on
+fights from every side first, since a search warmed alone deoptimizes `think` once on its own. The first yes coin has no pin: with its
 compare fixed, Node's Maglev deopts on the sidestep behind it (operations no think has run), so a pin
 reads red with the fix too; its evidence is the Chromium trace. `@52` is not `dodgeInto`'s own
 feedback, #346 does not fix it, and #429 (the sim follow-up) owns it: the loop condition
@@ -2149,7 +2199,8 @@ the bot's output is a pure function of the state, the record and the bot's priva
 memory of a bot under fog (see Fog of war: the memory and the search) is private state; `think`
 stays a pure function of the state and that state: the memory is written from the state and the
 record of the think and the arena's spawn points, ages by `state.tick`, and is never read from the
-clock, a counter of calls or an unmarked enemy.
+clock, a counter of calls or an unmarked enemy. What drops a place from it (#439) is the position
+and life of the bot's own side and the arena's obstacles.
 The exceptions are three references the
 bot
 keeps for identity checks, each rebuilt when the object it was built from is
@@ -2215,11 +2266,12 @@ match replays exactly from its input stream.
   presses (Hargrim Q), and the rest of the roster's bot sketches: a target
   choice by lowest health (the target is the nearest enemy), and per-slot
   finishers (the one finisher is the rule above).
-- More of the search than the memory of #409 (see Fog of war: the memory and the search): a bot at the
-  place it searches stands until the memory has run out and does not drop a place it can see is
-  empty; the search goes to one remembered place, the nearest, and does not sweep several; a bot that
-  searches does not dodge, press or aim; the spawn points are the only guess about an enemy that was
-  never seen; and the 300 ticks and the 30-tick projection are starting values, not measured.
+- More of the search than #409 and #439 (see Fog of war: the memory and the search): the search goes
+  to one remembered place, the nearest one not seen empty, and does not sweep several; a place is
+  dropped on a think that searches (not on one that walks to the orb or fights); a bot that searches
+  dodges but does not press or aim, and a bot with nothing remembered does not dodge; the spawn points
+  are the only guess about an enemy that was never seen; and the 300 ticks and the 30-tick projection
+  are starting values, not measured.
 - A dash away from the target for Skerrow (Lunge away): the dash hold leaves it
   unpressed on an escape think. Glide is built, see Openers and escapes.
 - More of the orb than the contest of #225 and its walk from the warning (#437; see The energy
