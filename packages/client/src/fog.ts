@@ -75,6 +75,16 @@ export function showChampions(views: readonly { visible: boolean }[], marks: Uin
   return mask;
 }
 
+/**
+ * The mask of the champions the marks draw, bit `i` for champion `i` of the first `count`: what `showChampions`
+ * returns, without touching a view. With no marks the fog is off and every champion is drawn. Allocates nothing.
+ */
+export function drawnMask(marks: Uint8Array | undefined, count: number): number {
+  let mask = 0;
+  for (let i = 0; i < count; i++) if (marks === undefined || marks[i] === 1) mask |= 1 << i;
+  return mask;
+}
+
 // A teleport names two points, and the sight test takes one point object: these hold each in turn.
 const tail: Point = { x: 0, y: 0 };
 const head: Point = { x: 0, y: 0 };

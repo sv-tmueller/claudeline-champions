@@ -7,7 +7,7 @@ import {
   type SimEvent,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import { Fog, delivered, showChampions } from './fog';
+import { Fog, delivered, drawnMask, showChampions } from './fog';
 import { HIDDEN, PLAYERS, SEEN, arena, place, scene } from './fog-scene';
 
 function marks(array: Uint8Array | undefined, n: number): number[] | undefined {
@@ -311,5 +311,22 @@ describe('showChampions', () => {
     expect(writes, 'the first call hides one').toBe(1);
     for (let i = 0; i < 5; i++) showChampions(list, marks);
     expect(writes, 'five steady calls').toBe(1);
+  });
+});
+
+describe('drawnMask', () => {
+  it('gives the bit of each champion whose mark is 1, as showChampions does', () => {
+    const list = Array.from({ length: 4 }, () => ({ visible: true }));
+    const marks = Uint8Array.of(1, 1, 0, 1);
+    expect(drawnMask(marks, 4)).toBe(0b1011);
+    expect(drawnMask(marks, 4)).toBe(showChampions(list, marks));
+  });
+
+  it('reads only the first `count` marks, the record being longer than the state', () => {
+    expect(drawnMask(Uint8Array.of(1, 0, 1, 1, 1, 1, 1, 1), 2)).toBe(0b01);
+  });
+
+  it('is every champion when there are no marks, the fog being off', () => {
+    expect(drawnMask(undefined, 4)).toBe(0b1111);
   });
 });
