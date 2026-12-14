@@ -207,6 +207,50 @@ describe('input core: the held self-cast key', () => {
   });
 });
 
+describe('input core: the self-cast flag', () => {
+  const SELF = { x: -11.996, y: 2.004 };
+
+  it('is 0 before any input is mapped, and 1 only when the last mapping gave the aim as her own position', () => {
+    const core = createInputCore();
+    expect(core.selfCast).toBe(0);
+    press(core, 'KeyC');
+    // The key is held, but no mapping has read it yet.
+    expect(core.selfCast).toBe(0);
+    core.toPlayerInput(1500, -300, SELF);
+    expect(core.selfCast).toBe(1);
+    core.keyUp('KeyC', NO_MODS);
+    core.toPlayerInput(1500, -300, SELF);
+    expect(core.selfCast).toBe(0);
+  });
+
+  it('stays 0 for a pointer that lies on her without the key', () => {
+    const core = createInputCore();
+    core.toPlayerInput(-1200, 200, SELF);
+    expect(core.selfCast).toBe(0);
+  });
+
+  it('is 0 when no self position is given, as the aim is then the cursor', () => {
+    const core = createInputCore();
+    press(core, 'KeyC');
+    core.toPlayerInput(1500, -300);
+    expect(core.selfCast).toBe(0);
+  });
+
+  it('follows a rebinding and is cleared by releaseAll', () => {
+    const core = createInputCore();
+    core.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV' });
+    press(core, 'KeyC');
+    core.toPlayerInput(1500, -300, SELF);
+    expect(core.selfCast).toBe(0);
+    press(core, 'KeyV');
+    core.toPlayerInput(1500, -300, SELF);
+    expect(core.selfCast).toBe(1);
+    core.releaseAll();
+    core.toPlayerInput(1500, -300, SELF);
+    expect(core.selfCast).toBe(0);
+  });
+});
+
 describe('input core: preventing the browser default', () => {
   it.each(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'ShiftLeft', 'ShiftRight'])(
     'prevents keydown and keyup of %s',

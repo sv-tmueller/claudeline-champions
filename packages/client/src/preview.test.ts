@@ -65,7 +65,7 @@ describe('the preview of a cast in its windup', () => {
     const state = matchOf(HARGRIM);
     const preview = previewOf(state, HARGRIM);
     const hero = caster(state);
-    expect(preview.update(hero, 500, 0)).toBe(0);
+    expect(preview.update(hero, 500, 0, 0)).toBe(0);
     expect(visible(preview)).toHaveLength(0);
   });
 
@@ -76,7 +76,7 @@ describe('the preview of a cast in its windup', () => {
     stepHolding(state, Button.M1, 0, 1000);
     expect(hero.cast?.slot).toBe('M1');
     const pose = { x: 1.5, y: -2, facing: 0 };
-    expect(preview.update(pose, 150, 800)).toBe(1);
+    expect(preview.update(pose, 150, 800, 0)).toBe(1);
     const shown = visible(preview);
     expect(shown.map((mesh) => mesh.name)).toEqual(['preview-wedge']);
     // The wedge is 2.5 m long (the radius of the arc), anchored on the pose, in the ready colour.
@@ -95,13 +95,13 @@ describe('the preview of a cast in its windup', () => {
     expect(windup).toBe(9);
     let drawn = 0;
     while (hero.cast !== null) {
-      expect(preview.update(hero, 0, 1000), `windupLeft ${hero.cast.windupLeft}`).toBe(1);
+      expect(preview.update(hero, 0, 1000, 0), `windupLeft ${hero.cast.windupLeft}`).toBe(1);
       drawn++;
       stepHolding(state, 0, 0, 1000);
     }
     // The cast was in its windup after the step that started it and after each step but the one that fired it.
     expect(drawn).toBe(windup);
-    expect(preview.update(hero, 0, 1000)).toBe(0);
+    expect(preview.update(hero, 0, 1000, 0)).toBe(0);
     expect(visible(preview)).toHaveLength(0);
   });
 
@@ -110,7 +110,7 @@ describe('the preview of a cast in its windup', () => {
     const basePreview = previewOf(base, HARGRIM);
     stepHolding(base, Button.M2, 1000, 0);
     expect(caster(base).cast?.ex).toBe(false);
-    basePreview.update(caster(base), 1000, 0);
+    basePreview.update(caster(base), 1000, 0, 0);
     const baseRadius = visible(basePreview).find((mesh) => mesh.name === 'preview-disc')?.scale.x;
 
     const ex = matchOf(HARGRIM);
@@ -118,7 +118,7 @@ describe('the preview of a cast in its windup', () => {
     caster(ex).energy = 100;
     stepHolding(ex, Button.M2 | Button.SHIFT, 1000, 0);
     expect(caster(ex).cast?.ex).toBe(true);
-    exPreview.update(caster(ex), 1000, 0);
+    exPreview.update(caster(ex), 1000, 0, 0);
     const exRadius = visible(exPreview).find((mesh) => mesh.name === 'preview-disc')?.scale.x;
 
     const spec = HARGRIM.slots.M2;
@@ -136,9 +136,9 @@ describe('the preview of a cast in its windup', () => {
     const preview = previewOf(state, HARGRIM);
     const hero = caster(state);
     stepHolding(state, Button.M1, 0, 1000);
-    expect(preview.update(hero, 0, 1000)).toBe(1);
+    expect(preview.update(hero, 0, 1000, 0)).toBe(1);
     hero.alive = false;
-    expect(preview.update(hero, 0, 1000)).toBe(0);
+    expect(preview.update(hero, 0, 1000, 0)).toBe(0);
     expect(visible(preview)).toHaveLength(0);
   });
 });
@@ -181,7 +181,7 @@ describe('the preview of a cast with the self-cast key held', () => {
   it("draws the self ring and no wedge for Hargrim's M1 held by a walking caster", () => {
     const { preview, hero, pose } = selfCast(HARGRIM, Button.M1, 0, true);
     expect(hero.cast?.slot).toBe('M1');
-    expect(preview.update(pose, hero.aimX, hero.aimY)).toBe(1);
+    expect(preview.update(pose, hero.aimX, hero.aimY, 1)).toBe(1);
     expect(names(preview)).toEqual(['preview-ring']);
     // The ring is at her feet, as drawn.
     expect(visible(preview)[0]?.position.x).toBeCloseTo(pose.x, 6);
@@ -196,7 +196,7 @@ describe('the preview of a cast with the self-cast key held', () => {
     ] as const) {
       const { preview, hero, pose } = selfCast(HARGRIM, button, energy, walks);
       expect(hero.cast?.slot).toBe(slot);
-      expect(preview.update(pose, hero.aimX, hero.aimY), slot).toBe(1);
+      expect(preview.update(pose, hero.aimX, hero.aimY, 1), slot).toBe(1);
       expect(names(preview), slot).toEqual(['preview-ring']);
     }
   });
@@ -204,7 +204,7 @@ describe('the preview of a cast with the self-cast key held', () => {
   it("keeps the circle of an aim area at her feet: Brimwick's M2, with no ring beside it", () => {
     const { preview, hero, pose } = selfCast(BRIMWICK, Button.M2, 0, true);
     expect(hero.cast?.slot).toBe('M2');
-    expect(preview.update(pose, hero.aimX, hero.aimY)).toBe(1);
+    expect(preview.update(pose, hero.aimX, hero.aimY, 1)).toBe(1);
     expect(names(preview).sort()).toEqual(['preview-disc', 'preview-ring']);
     expect(visible(preview).every((mesh) => Math.abs(mesh.position.x - pose.x) < 0.1)).toBe(true);
   });
@@ -212,18 +212,34 @@ describe('the preview of a cast with the self-cast key held', () => {
   it("keeps the ring of a teleport that is not fixed at her feet and drops the arc after it: Skerrow's F", () => {
     const { preview, hero, pose } = selfCast(SKERROW, Button.F, 100, false);
     expect(hero.cast?.slot).toBe('F');
-    expect(preview.update(pose, hero.aimX, hero.aimY)).toBe(1);
+    expect(preview.update(pose, hero.aimX, hero.aimY, 1)).toBe(1);
     expect(names(preview).filter((name) => name === 'preview-wedge')).toEqual([]);
     expect(names(preview)).toContain('preview-ring');
   });
 
-  it('still draws the wedge for a cast aimed away from her: only her own position is the self aim', () => {
+  it('still draws the wedge for a cast aimed away from her: only the key makes the aim no direction', () => {
     const state = matchOf(HARGRIM);
     const preview = previewOf(state, HARGRIM);
     const hero = caster(state);
     stepHolding(state, Button.M1, 0, 1000);
-    expect(preview.update(hero, 0, 1000)).toBe(1);
+    expect(preview.update(hero, 0, 1000, 0)).toBe(1);
     expect(visible(preview).map((mesh) => mesh.name)).toEqual(['preview-wedge']);
+  });
+
+  it('keeps the wedge toward a pointer 0.3 m from her when the key is not held: the sim fires along that aim', () => {
+    const state = matchOf(HARGRIM);
+    const preview = previewOf(state, HARGRIM);
+    const hero = caster(state);
+    // The pointer 0.3 m east of her, inside her own circle (0.5 m), with no key: the sim swings the arc east.
+    const aimX = Math.round((hero.x + 0.3) * 100);
+    const aimY = Math.round(hero.y * 100);
+    stepHolding(state, Button.M1, aimX, aimY);
+    expect(hero.cast?.slot).toBe('M1');
+    expect(preview.update(hero, hero.aimX, hero.aimY, 0)).toBe(1);
+    const shown = visible(preview);
+    expect(shown.map((mesh) => mesh.name)).toEqual(['preview-wedge']);
+    // The wedge points east: its rotation is the direction the sim was given.
+    expect(shown[0]?.rotation.y).toBeCloseTo(0, 6);
   });
 });
 
@@ -252,7 +268,7 @@ describe('the teleport marker of a cast in its windup', () => {
   it('is red when the sim would block it: the landing lies across the pillar', () => {
     // Aimed 8 m east along y = 0: the line from (-4, 0) to (4, 0) crosses the pillar.
     const { state, preview } = windingUpF(-4, 0, 400, 0);
-    expect(preview.update(caster(state), 400, 0)).toBeGreaterThanOrEqual(2);
+    expect(preview.update(caster(state), 400, 0, 0)).toBeGreaterThanOrEqual(2);
     const colours = markerColours(preview);
     // The ring and the line of the teleport both turn red; the wedge after it keeps the ready look.
     expect(colours.filter((colour) => colour === ENEMY_BAR_COLOUR)).toHaveLength(2);
@@ -260,7 +276,7 @@ describe('the teleport marker of a cast in its windup', () => {
 
   it('is the clear marker when the sim would not block it: the same line at y = 4 clears the pillar', () => {
     const { state, preview } = windingUpF(-4, 4, 400, 400);
-    expect(preview.update(caster(state), 400, 400)).toBeGreaterThanOrEqual(2);
+    expect(preview.update(caster(state), 400, 400, 0)).toBeGreaterThanOrEqual(2);
     const colours = markerColours(preview);
     expect(colours).toHaveLength(2);
     expect(colours).not.toContain(ENEMY_BAR_COLOUR);
@@ -273,7 +289,7 @@ describe('the teleport marker of a cast in its windup', () => {
     ] as const) {
       const { state, preview } = windingUpF(-4, y, 400, y * 100);
       const hero = caster(state);
-      preview.update(hero, 400, y * 100);
+      preview.update(hero, 400, y * 100, 0);
       const red = markerColours(preview).includes(ENEMY_BAR_COLOUR);
       while (hero.cast !== null) stepHolding(state, 0, 400, y * 100);
       const event = state.events.find((e) => e.type === 'teleport');
