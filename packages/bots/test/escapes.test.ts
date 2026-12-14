@@ -315,7 +315,7 @@ describe('Vanish Step, the escape of Skerrow', () => {
 // target within 6 m) and the gates: it is pressed when Vanish Step is refused, aimed at the end of
 // a dash of 6 m in the first of the five directions whose end cell is free and whose straight path
 // is clear. It is always the base Lunge (an escape press is never an EX variant), so it costs no
-// energy, and with no landing it is not pressed at all (the dash hold keeps the walk from it).
+// energy, and with no landing it is not pressed at all (`chooseEscape` marks SPACE tried, so the walk skips it).
 describe('Lunge away, the dash escape of Skerrow', () => {
   const lunge = (d: number, options: Parameters<typeof sceneOf>[2] = {}) =>
     sceneOf('skerrow', d, { ready: ['SPACE'], health: 0.2, ...options });
@@ -370,7 +370,7 @@ describe('Lunge away, the dash escape of Skerrow', () => {
     const corner = (options: Parameters<typeof sceneOf>[2] = {}) =>
       lunge(0, { arena: arena01, me: [14.4, 9.4], enemy: [12.4, 7.4], ...options });
     expect(pressOf(corner())).toBeNull();
-    // Neither as the EX variant: the hold still keeps every dash that has no landing off the walk.
+    // Neither as the EX variant: the tried mark of `chooseEscape` keeps the walk off SPACE.
     expect(pressOf(corner({ energy: 50 }))).toBeNull();
     // The walk goes on: the bot leaves along the path instead of standing.
     expect(walks(corner())).toBe(true);

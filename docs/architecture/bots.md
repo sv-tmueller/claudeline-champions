@@ -1039,13 +1039,15 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   and the cost is her opener: a Lunge spent on leaving is on its 360 tick cooldown, so the wait
   and the dash opener come back 6 s later. It is always the base Lunge (an escape press is never an EX
   variant, as for every escape slot), so with 25 or more energy she still presses it with no
-  SHIFT: the EX Lunge (8 m and an arc at the end) stays held on an escape think by the dash hold,
-  and an EX Lunge away is not built. Boxed in (no direction passes), it is skipped and the walk
-  goes on. The slot is not escape-only: its dash band of 5 to 6 m for the opener (and the wait) is
-  unchanged off an escape think.
+  SHIFT: `chooseEscape` marks the slot tried before any gate, so the walk skips it and the EX Lunge
+  (8 m and an arc at the end) is never pressed on an escape think, and an EX Lunge away is not
+  built. Boxed in (no direction passes), it is skipped and the walk goes on. The slot is not
+  escape-only: its dash band of 5 to 6 m for the opener (and the wait) is unchanged off an escape
+  think. The committed balance block (`docs/design/balance.md`) predates Lunge away: its prose says
+  "no Lunge away" for Skerrow, and her rows move at the next regeneration.
 - The dash hold: on an escape think no slot whose ability starts with a dash is
   pressed, base or EX variant (the one that would be cast), for every kit:
-  Hargrim's Rush, EX Rush and ultimate, and Skerrow's Lunge and EX Lunge. A dash
+  Hargrim's Rush, EX Rush and ultimate. A dash
   carries the bot along its aim, toward the target it is leaving: a cornered
   Skerrow with Vanish Step cooling down used to Lunge into the Hargrim she was
   fleeing, and Rush did the same. The kit cache holds a flag per slot for each
@@ -1057,9 +1059,10 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   think `chooseEscape` marks it tried the same way, so the walk skips it before
   the hold; off one, its band of 1 m from its area lets the walk press it only
   at a target that touches her. Skerrow's Lunge is the fourth dash escape (Lunge
-  away, above), so the case that gave the hold its name now Lunges away from the
-  Hargrim and not into it; what the hold still withholds is Hargrim's Rush and
-  ultimate and Skerrow's EX Lunge. A dash escape for Hargrim (Rush away) is not
+  away, above): `chooseEscape` marks SPACE tried, so the hold never sees it, and the
+  case that gave the hold its name now Lunges away from the Hargrim and not into it;
+  the walk skips her SPACE, so the EX Lunge is not pressed either. What the hold
+  withholds is Hargrim's Rush and ultimate. A dash escape for Hargrim (Rush away) is not
   built. A press the hold withholds leaves the slot unpressed on that think:
   the walk goes on to the next slot, and a dash with an EX variant that would be
   cast is not replaced by its base.
@@ -2236,8 +2239,8 @@ match replays exactly from its input stream.
   searches does not dodge, press or aim; the spawn points are the only guess about an enemy that was
   never seen; and the 300 ticks and the 30-tick projection are starting values, not measured.
 - A dash away from the target for Hargrim (Rush away), and an EX Lunge away for
-  Skerrow (the dash of 8 m with its arc): the dash hold leaves both unpressed on an
-  escape think. Glide, Reed Step, Bulwark Charge and Skerrow's base Lunge away are
+  Skerrow (the dash of 8 m with its arc): the dash hold leaves Rush unpressed on an
+  escape think, and the tried mark of `chooseEscape` keeps the walk from Skerrow's SPACE. Glide, Reed Step, Bulwark Charge and Skerrow's base Lunge away are
   built, see Openers and escapes.
 - More of the orb than the contest of #225 and its walk from the warning (#437; see The energy
   orb): no per-champion or per-profile orb rule (the rule is generic), no
