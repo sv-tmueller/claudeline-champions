@@ -148,7 +148,8 @@ export const LIVE_ALLOCATION_LIMIT_BYTES = 780;
 // under the smallest mutation it gates: a two-element array made in every `Fog.update` call read 1216, 1296 and
 // 1344 B (3 of 3 attempts failed; 640 to 768 B of it in `main.ts:stepSim`, where V8 inlines `update`). In the
 // measured windows (ticks 3389 to 3509 before F9, 2999 to 3119 after it, where the five readings are 456 336 432 480
-// 552 B, median 456 B, and the bots' median is 6840 B against 18 000) all four champion views are drawn, so the hide and show path (a view's
+// 552 B, median 456 B, and the bots' median is 6840 B against 18 000) all four champion views are drawn at the end of each
+// (the hooks are read once, after a window, so that is all the reads show), so the hide and show path (a view's
 // visibility, a bar, a clip hook and a ghost marker that change) is not measured there (13 of the 117 reads of an
 // attempt found one hidden, which only warms those writes; `ghost-markers.ts:show` read 132 B in window 1 of the attempt of F4,
 // a ring that began and ended between two reads, in code that had run a few times): FOG_HIDE_ALLOCATION_LIMIT_BYTES
@@ -161,19 +162,21 @@ export const FOG_ALLOCATION_LIMIT_BYTES = 780;
 // so every window holds one change of what the team sees: Lumeth's view, her bar, her clip hook, `data-seen`,
 // `data-ghosts`, the floor's refresh and the start or the end of her ghost marker (the three even windows hide
 // her, the two odd ones show her; the engine is warmed up on 12 such cycles first). Read by the limit rule (the
-// limit at 1 B, `expect.soft`, logged windows) on two heads, F9 merged and then the aim preview (V3) merged, 15
-// local attempts in 5 batches of 3 on each. F9 head: medians of 336, 384 (7 times), 408 (4 times), 432, 456 and 480 B;
+// limit at 1 B, `expect.soft`, logged windows) on the F9 head (F9 merged), 15 local attempts in 5 batches of 3; the
+// V3 head (the aim preview merged) was then read at the committed 580 B with a plain `expect`, 15 local attempts in
+// 5 batches of 3 as well (the windows are logged before the assert, so no figure is lost). F9 head: medians of 336, 384 (7 times), 408 (4 times), 432, 456 and 480 B;
 // V3 head: 336 (3 times), 360 (5), 384 (3) and 408 B (4); runner attempts, F9 head 360, 432 and 312 B and V3 head 432,
 // 384 and 360 B (one on the head before F9 read 412 B). `frameMany` accounts for 192 to 552 B a window and everything
 // else counted reads 0 B bar the spikes below. The limit is 100 B above the largest clean median (480 B, local, on the
 // F9 head; the runner's largest is 432 B). Spikes of one window, none of which moves a median (all local):
 // `champion-look.ts:set` of 976 and 3744 B, `clip-sampler.ts:slerpFlat` of 3532 B, `main.ts:writeCombatHooks` of
 // 3752 B and `camera.ts:followCamera` of 864 B; on the runner `kill-feed.ts:expire` of 680 B in a window of 944 B.
-// The runner window of 2332 B that the first review read (head 85d9a8e) is not explained: its log is gone and the
-// function was not recorded.
+// The window of 2332 B of the first review round (head 85d9a8e, a local `npm run check`, not a runner window) was
+// a local spike in `main.ts:writeCombatHooks` (1948 B, plus `frameMany` 384 B), this function's second (3752 B on
+// the V3 head).
 // What it gates and what it does not: an array of 64 numbers made in the visibility write of `showChampions`
 // (280 B a window) read medians of 640, 688 and 712 B in 3 of 3 attempts and fails it. An array of 24 numbers
-// (120 B a window) read 456, 576 and 576 B locally (520 and 520 B before) and is NOT gated: no limit fits beside it,
+// (120 to 136 B a window) read 456, 576 and 576 B locally (520 and 520 B before) and is NOT gated: no limit fits beside it,
 // since the largest clean median is 480 B and the margin the rule accepts is 96 to 120 B, so the limit is not pulled
 // down to fail it (the rule's "if none fits, stop and report"). A change path that allocates under about 200 B a
 // window is below what five windows of 30 frames, with the hook's own 192 to 552 B, can tell. A runner median above
