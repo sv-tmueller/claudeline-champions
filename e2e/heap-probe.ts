@@ -167,7 +167,7 @@ export const FOG_ALLOCATION_LIMIT_BYTES = 780;
 // 2 of 2); an array of 10 numbers (64 B a window) read medians 472 and 424 B and is not gated. A change path that
 // allocates under about 100 B a window is below what five windows of 30 frames, with the hook's own 264 to 504 B,
 // can tell. A runner median above 500 B reopens it. See testing.md.
-export const FOG_HIDE_ALLOCATION_LIMIT_BYTES = 500;
+export const FOG_HIDE_ALLOCATION_LIMIT_BYTES = 1; // MEASUREMENT COMMIT, to be replaced
 // The live match's bots limit: 18 000 B, its own literal (the bots stay out of
 // COMBAT_CODE), on the median of the five measured windows' own bots figures, not on the
 // bots figure of the window that is the median by counted bytes. On bc1d6f1 the bots read

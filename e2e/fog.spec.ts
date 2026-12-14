@@ -578,7 +578,8 @@ test('the fog-on hide and show windows: a view, a bar, a clip hook and a marker 
     expect(measured.lowestOutsideSweep, 'the profiler saw too few allocations outside the sweep files').toBeGreaterThan(
       PROFILER_SANITY_BYTES,
     );
-    expect(
+    console.log(`heap probe fog hide median ${measured.asserted.combat} ${JSON.stringify(measured.asserted.combatByFunction)}`);
+    expect.soft(
       measured.asserted.combat,
       `combat code allocated ${JSON.stringify(measured.asserted.combatByFunction)}`,
     ).toBeLessThan(FOG_HIDE_ALLOCATION_LIMIT_BYTES);
