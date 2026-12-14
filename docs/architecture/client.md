@@ -229,7 +229,8 @@ must not reach a production file (the dist grep).
 `parseLaunch` reads these keys:
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
-  kit; anything else reads as the first kit in roster order (Hargrim).
+  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
+  and plays it only for Quillon (see Launch and match, the sandbox).
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
@@ -329,7 +330,10 @@ orb's view is `orb-view.ts` (see Scene):
   online player can be on B: see HUD.)
 - The sandbox is the old roster (Hargrim and Quillon against Lumeth and Skerrow)
   with match flow and exactly the Hargrim and Quillon kits, named in the code, so
-  a later kit file never changes it. Champions 0 to 2 stand and champion 3 is a
+  a later kit file never changes it. `?champion=quillon` swaps the two on team A, so
+  Quillon is champion 0 and the human (the probe of the preview key needs a teleport
+  slot, and Hargrim has none; #436); any other pick, or none, is Hargrim.
+  Champions 0 to 2 stand and champion 3 is a
   bot without a kit, which deals no damage. It is the heap probe's steady-state
   scene, since a match of bots is never in one (see the frame path below);
   the live match is the probe's second scene.

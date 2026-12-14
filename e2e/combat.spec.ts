@@ -331,3 +331,58 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     expect(problems).toEqual([]);
   }
 });
+
+// A pixel east of the centre of the probe viewport: the pointer, so the teleport has a direction and a distance.
+const PROBE_AIM_PIXEL = { x: 250, y: 90 };
+// Windows with the preview key held before the measured ones: as many as the first scene's four volleys of six windows, since
+// the code of every frame (the camera, the hooks, the aim sampling) must leave V8's lower tiers before it reads 0 B, and a
+// first attempt with 4 windows read 28 KB counted in the camera and the hooks, none of it in the preview modules, which
+// `AimPreview.prime()` warms at startup and which read 0 B in every window.
+const KEY_WARM_UP_WINDOWS = WARM_UP_VOLLEYS * WINDOWS_PER_FLIGHT;
+
+// The preview key (#436, V4) held on a teleport slot, the case the two scenes above never draw: they hold M1, whose windup
+// draws a wedge, and never a teleport marker. The sandbox with Quillon as the human (`champion=quillon`, which the sandbox
+// plays for that pick) has a SPACE that is a teleport with no windup, so the marker is drawn only because the key is held:
+// V and SPACE down for every frame of the windows, the preview a ring and a thin line, the cast never starts, and the
+// counted code (the input mapper, the preview and its views, the scene) stays under the sandbox's limit. The sim's own line
+// of sight, which the marker's colour asks, is not counted by the probe (its bytes are filed under `sim/`) and is measured
+// by the sim's allocation test (testing.md).
+test('holding V on a teleport slot draws its marker in every frame and allocates under the sandbox limit', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await page.clock.install({ time: 0 });
+    await page.goto(`/?scene=sandbox&champion=quillon&zoom=1${FOG_OFF}`);
+    await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    expect(await page.locator('canvas').getAttribute('data-fog'), 'the probe runs with the fog off').toBe('off');
+    await page.clock.pauseAt(PAUSE_AT_MS);
+    const cdp = await openProbe(page);
+    await page.setViewportSize(PROBE_VIEWPORT);
+    await runUntil(page, 'the round phase', WARMUP_BUDGET_TICKS, (h) => h.phase === 'round');
+    await zoomInForTheProbe(page);
+    await page.mouse.move(PROBE_AIM_PIXEL.x, PROBE_AIM_PIXEL.y);
+
+    // V and SPACE held to the end: nothing is cast, so the scene is as still as a scene can be, and every frame draws.
+    await page.keyboard.down('KeyV');
+    await page.keyboard.down('Space');
+    for (let window = 0; window < KEY_WARM_UP_WINDOWS; window++) await runWindow(page);
+    expect(await framesUntilPreview(page, 5), 'the held key draws a preview').toBeGreaterThanOrEqual(0);
+    const measured = await measureWindows(page, cdp, 'sandbox-preview-key', test.info().repeatEachIndex, MEASURED_WINDOWS);
+    const hooks = await readHooks(page);
+    expect(hooks.phase).toBe('round');
+    expect(await page.locator('canvas').getAttribute('data-preview'), 'one shape: the teleport marker').toBe('1');
+    // SPACE is the teleport of Quillon: it never cast under V (no cooldown, the box ready), and nothing else happened.
+    expect(await page.locator('[data-slot="SPACE"]').getAttribute('data-ready'), 'SPACE never cast').toBe('true');
+    expect(hooks.deaths).toBe(0);
+    expect(hooks.projectiles).toBe(0);
+    await page.keyboard.up('Space');
+    await page.keyboard.up('KeyV');
+    const asserted = pickSteadyLow(measured.windows);
+    expect(asserted.combat, `combat code allocated ${JSON.stringify(asserted.combatByFunction)}`).toBeLessThan(
+      COMBAT_ALLOCATION_LIMIT_BYTES,
+    );
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});

@@ -306,7 +306,6 @@ describe('the teleport marker of a cast in its windup', () => {
 // cast, with the live aim, in the ready look when a held button would start the cast and dimmed when it would not.
 // The slot index is the one `InputCore.previewSlot` gives (the order of `SLOTS`), the EX flag its `previewEx`.
 describe('the preview of a slot with the preview key held', () => {
-  const M1 = 0;
   const M2 = 1;
   const SPACE = 2;
   const E = 4;
