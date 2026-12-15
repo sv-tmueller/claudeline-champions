@@ -66,9 +66,8 @@ jobs:
       - run: npx vitest run --config vitest.heap.config.ts --reporter verbose ${{ matrix.projects }}
 
   # Build and e2e skip draft pull requests. GitHub counts a skipped job as passing, so a draft
-  # satisfies their own checks without running them: the `gate` job below is meant to be the
-  # required check for them, once the owner adds it to the branch protection (#405). Until then
-  # the required checks are still these two, and a draft passes them.
+  # satisfies their own checks without running them: the `gate` job below is the required check
+  # for them in their place (#405), so a draft cannot merge.
   build:
     name: Production build
     needs: checks
@@ -106,10 +105,10 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # The check meant to be required for build and e2e (#405), once the owner adds it to the branch
-  # protection. `if: always()` makes it run when they are skipped (a draft) or when `checks`
-  # failed, and it passes only if both ran and succeeded. A draft therefore shows it red by design,
-  # and once it is required a pull request cannot merge on skipped jobs.
+  # The required check for build and e2e (#405), in place of their own. `if: always()` makes it
+  # run when they are skipped (a draft) or when `checks` failed, and it passes only if both ran and
+  # succeeded. A draft therefore shows it red by design, and a pull request cannot merge on
+  # skipped jobs.
   gate:
     name: Build and Playwright gate
     needs: [build, e2e]

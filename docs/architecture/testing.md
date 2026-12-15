@@ -51,13 +51,14 @@ CI is split by cost:
 - The gate job ("Build and Playwright gate") runs last, always, and passes
   only if the build job and the Playwright job both ended `success`. GitHub
   counts a skipped job as passing, so on a draft the two jobs' own checks are
-  green without having run; the gate is red there (#405), so once the owner
-  adds it to the branch protection a draft cannot merge. Marking the pull request ready starts a new run (`ready_for_review`)
+  green without having run; the gate is red there (#405), so a draft cannot
+  merge. Marking the pull request ready starts a new run (`ready_for_review`)
   and the gate turns green when both jobs pass. Branch protection on main
-  today requires "Production build", "Playwright smoke test", the unit job,
-  the two heap jobs and `orchestrai/review`. The gate is not a required check
-  until the owner adds it to the branch protection; it then replaces
-  "Production build" and "Playwright smoke test" in that list.
+  requires "Typecheck, lint, unit tests and asset checks", the two bots heap
+  jobs ("Bots heap check, Node 24" and "Bots heap check, Node 26.7.0"), the
+  gate and `orchestrai/review`. Since 2026-12-15 the gate is required in place
+  of "Production build" and "Playwright smoke test", which are no longer
+  required checks themselves.
 - Changes that touch only `docs/` or Markdown files run the full CI on pull
   requests, because the required checks must always report and `assets:test`
   reads `docs/architecture/assets.md`. A push to main that touches only those
@@ -175,8 +176,8 @@ The check name and the branch protection do not change, and no test is cut. When
 a slow-runner unit job on main passes 12 minutes again, the trigger calls for
 this, in order: the list rule above first (every file at 10 s or more is on the
 list at its place); then a second unit job or a larger runner. Both need the
-owner, a second job because it is not a required check until the owner adds it
-to the branch protection, a larger runner because of its cost. A test is never
+owner, a second job because its name must be added to the branch protection to make
+it a required check, a larger runner because of its cost. A test is never
 cut to get under the trigger.
 
 Rescan with the log command below, then add the job id and the times to this
@@ -550,8 +551,8 @@ timeouts stand.
   must play in seconds: a clock ten times the wall clock, one round to win, and
   seeded entropy for the checksum row; the production entry where it does not).
   A host and a guest who joined by code play a 2v2 to `matchEnd` against two
-  bots with inputs, and the child's pid is gone after they leave (the test waits for it,
-  see below). A seeded match
+  bots with inputs, and the child's pid is gone after they leave (checked right after
+  `closed`, which the router sends only after the exit, see below). A seeded match
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
   Rows for each refusal and close of the router (the congested close through
@@ -578,8 +579,8 @@ timeouts stand.
   `closed` event with the child alive); a fake child that has an exit code or a signal ends its
   room once at the error and sends no exit (it passed on the old router, and pins the branch).
   A failed spawn (no pid) is the case `create` already refuses with `roomFull` before it
-  registers a room, which no test fakes. The waits that #451 first put into `socket.test.ts`
-  (`exited`) are gone, and the immediate `alive` checks are as on main. Beside it:
+  registers a room, which no test fakes. `socket.test.ts` checks `alive(pid)` right after
+  `roomClosed`, as on main, which the router now guarantees. Beside it:
   `room-code.test.ts`, `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
   loopback). The file takes about 10 s locally.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
@@ -1204,20 +1205,20 @@ the follow update on a zoomed camera.
   the loops also saw `fuse.spec.ts`, `preview.spec.ts`, `walk.spec.ts`, `self-cast.spec.ts` and
   `camera.spec.ts` (the view-moves case) time out. #451 gave those, and `orb.spec.ts:127`, timeouts by the same rule.
   The cases play time on the paused page clock (`combat`, `fuse`, `preview`, `self-cast`, `orb`) or
-  follow the real one a tick at a time (`walk`), and `scene` is page round trips. `camera` does both: its last three
-  cases (the round-start zoom) install the paused clock, and its first five (`camera.spec.ts:48`, `:88`, `:110`, `:148`
-  and `:192`) run on the real clock and wait on the page's hooks, with no tick budget. No clock moves the wait, so
-  the timeout is the fix. The readings are from two `npm run e2e` loops (three workers each, a copy of main) on a six-core
+  follow the real one a tick at a time (`walk`), and `scene` is page round trips. `camera` does both: only
+  `camera.spec.ts:318` (the round-start reset) installs the paused clock, and the other seven (`:48`, `:88`, `:110`,
+  `:148`, `:192`, `:344` and `:364`) run on the real clock and wait on the page's hooks, with no tick budget. No clock
+  moves the wait, so the timeout is the fix. The readings are from two `npm run e2e` loops (three workers each, a copy of main) on a six-core
   Linux host at a load average of 33 to 62: 12 runs of the full suite in the loops, and the case alone in one worker
   beside them, three runs before and three after. A cut run has no reading, so it counts as its timeout. Times are alone /
   on the runner (job 152065770376, the ready CI run 49403246817 of #446, a fast runner) / in the 12 runs of the loops / alone beside the loops
   before, after. A slow runner reads more: the readings below are from job 152160955534 (main, the e2e job took
   11.7 min) and 152108743887 (`walk`), and each timeout is 3.7 to 9.5 times them: `scene` 21.7 s (90 s, 4.1 times;
-  the old 30 s was past half), `walk` 19.8 s (90 s, 4.5), `fuse` 16.3 s (150 s, 9.2), `preview` 21.0 s (180 s, 8.6),
+  the old 30 s was past half), `walk` 19.8 s (90 s, 4.5; the old 30 s was past half), `fuse` 16.3 s (150 s, 9.2), `preview` 21.0 s (180 s, 8.6),
   `self-cast` 15.8 s (150 s, 9.5), `camera` 41.0 s for its first case (150 s, 3.7; the old 60 s was past half), `orb`
-  58.1 s (360 s, 6.2; the old 120 s was past half) and `combat` 2.0 min (600 s, 5.0; the old 240 s was at half). No
-  `GITHUB_ACTIONS` split of the values is needed: the slow runner already read past (or, for `combat`, at) half of the old values, so keeping
-  them there would break the rule on the runner too, and the new ones hold it on both hosts. A single hang still fails
+  58.1 s (360 s, 6.2; the old 120 s was just under half) and `combat` 2.0 min (600 s, 5.0; the old 240 s was at half). No
+  `GITHUB_ACTIONS` split of the values is needed: the slow runner already read past half of the old values (`scene`, `walk`, `camera`), at half
+  (`combat`) or just under it (`orb`), so keeping them there would break the rule on the runner too, and the new ones hold it on both hosts. A single hang still fails
   by name inside the 20 min e2e job (600 s is its largest, next to a suite of 6 to 12 min), and `combat`'s waits after
   the page load are tick budgets.
   - `scene.spec.ts` (the render test, which had the 30 s default) to 90 s: 5.9 s / 11.2 s / 16.4 to 29.0 s, one cut at
