@@ -1648,7 +1648,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `hasStatus`, `chooseCast` (`embedded weak objects cleared`, 5579) | instrumented runs only | 270 to 450 | 8.6 to 11.4 over 5789 to 6029 | - | artifact (0 of 2 hook-free) |
 | C2 | `finisher @108` (compare), `decide @287` (call) | 6839 | 60; open, 300 (90 in the round) | 35 (bot 3, 1 window); 25.4 over 3 windows in the round (7.6 over all 300 ticks, second measurement) | 3.5; 3.8 | accept (3): every consistent S is under 8 |
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | fix: persistent |
-| C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | fix |
+| C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | not reproduced in the shipped game (fog on): closed by trace, no source change, #347 ("`move @678` in C3 after #347" below) |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
 | C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
@@ -1828,6 +1828,26 @@ in TurboFan in 3 of 3 runs of main and of the head, and none dropped it. The cha
 matches that the earlier traces and the pin show, where the drop is after the warm-up end (C3 at 3119, C4 at
 4889); the pin of `allocation.test.ts` does not use the client.
 
+**`move @678` in C3 after #347 (slice 3 of #303, closed by trace).** The row's figures are #318's, from main
+02dc630: a full-vision match, with its warm-up end at 2639 and its match end at 12 539. Decision 2 on #453 has
+the #303 slices measure the game as shipped, and since F9 (#423) the shipped game is the fog-on one, so the
+slice starts with a trace of it: `npm run trace -- --champion hargrim --teamsize 2 --arena arena03` on main
+b631c85 (after #437, #438 and the fog of war), hook-free, Chromium 153.0.8010.12, 3 runs one after the other.
+The load average (`uptime`) was 1.41 at the start of run 1, 11.48 and 13.71 at the start of runs 2 and 3 and 11.73
+at the end of run 3; most of it is the trace's own Chromium, and other packages share the host. The match is the
+fog-on one: warm-up end 2489, match end 3599.
+
+- `move`, `splitPath` and `decide` have no deopt and no mark after the warm-up end in 3 of 3 runs, and none with the
+  reason `wrong call target`. The runs are identical for the three. The drops are in the warm-up, all for type
+  feedback and none of them the row's: `decide @253` at 719 and `@304` at 1829, `move @487` at 989 and `splitPath
+  @34` at 1019 (a binary operation), and all three are back in Maglev at 2009 (`decide`, `splitPath`) and 2069
+  (`move`), 420 ticks before the warm-up end. The raw logs were searched for bailouts of the three names, not only
+  the report: a stint's later deopt is absorbed into the open stint of the report, and would not show in it.
+- The only `wrong call target` line of any run is the client's `getUniformList` (three.js) at offset 0, at the start.
+- The report's "Drops after the warm-up end" is none in runs 1 and 2. In run 3 it lists `hasStatus @7` at 2639,
+  `chooseTarget @49` at 2759 and `hasStatus @27` at 2759, back in Maglev within 0 to 60 ticks, and `hasStatus` was
+  marked for cleared weak objects at 2429 (class G); they are other functions and no part of this row.
+
 **Decisions per class.**
 
 - **W, the warm-up of the default match.** Rounds 1 and 2 have 52 and 54 bots-named events in two
@@ -1837,7 +1857,8 @@ matches that the earlier traces and the pin show, where the drop is after the wa
   `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint:
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
-  its `@52` at a round start done in #429) and `move @678` (C3), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
+  its `@52` at a round start done in #429), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
+  `move @678` (C3) is not reproduced in the shipped game and is closed by trace (#347, above).
   Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
   measured): C3 `computeCues @0`, which points at #349. Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
