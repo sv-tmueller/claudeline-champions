@@ -1648,7 +1648,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `hasStatus`, `chooseCast` (`embedded weak objects cleared`, 5579) | instrumented runs only | 270 to 450 | 8.6 to 11.4 over 5789 to 6029 | - | artifact (0 of 2 hook-free) |
 | C2 | `finisher @108` (compare), `decide @287` (call) | 6839 | 60; open, 300 (90 in the round) | 35 (bot 3, 1 window); 25.4 over 3 windows in the round (7.6 over all 300 ticks, second measurement) | 3.5; 3.8 | accept (3): every consistent S is under 8 |
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | fix: persistent |
-| C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | not reproduced in the shipped game (fog on): closed by trace, no source change, #347 ("`move @678` in C3 after #347" below) |
+| C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | not reproduced in the shipped game (fog on, 0 of 3); with fog off it is there, 3 of 3: closed by trace, no source change, #347 ("`move @678` in C3 after #347" below) |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
 | C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
@@ -1841,12 +1841,26 @@ fog-on one: warm-up end 2489, match end 3599.
   reason `wrong call target`. The runs are identical for the three. The drops are in the warm-up, all for type
   feedback and none of them the row's: `decide @253` at 719 and `@304` at 1829, `move @487` at 989 and `splitPath
   @34` at 1019 (a binary operation), and all three are back in Maglev at 2009 (`decide`, `splitPath`) and 2069
-  (`move`), 420 ticks before the warm-up end. The raw logs were searched for bailouts of the three names, not only
+  (`move`), 420 or more ticks before the warm-up end. The raw logs were searched for bailouts of the three names, not only
   the report: a stint's later deopt is absorbed into the open stint of the report, and would not show in it.
 - The only `wrong call target` line of any run is the client's `getUniformList` (three.js) at offset 0, at the start.
 - The report's "Drops after the warm-up end" is none in runs 1 and 2. In run 3 it lists `hasStatus @7` at 2639,
   `chooseTarget @49` at 2759 and `hasStatus @27` at 2759, back in Maglev within 0 to 60 ticks, and `hasStatus` was
   marked for cleared weak objects at 2429 (class G); they are other functions and no part of this row.
+- Fog off, the secondary reference (a scratch copy of `tools/trace/run.ts` that differs only in `&fog=off` on the
+  URL, not committed; warm-up end 2639, match end 12 419; 3 runs, the load average 11.19, 12.22 and 9.58 at the
+  start of each and 12.10 at the end of run 3, with another package's trace and test runs on the host; runs 2 and 3
+  print the SHA of the docs commit of this change as their commit, with the same `packages/`). The drop is there in
+  3 of 3 runs, identical: `move @703`, `wrong call target`, at 2639, back in Maglev at 3029 (390 ticks, all after
+  the warm-up end); `decide @130`, `out of bounds`, at 2459, back at 2969; `splitPath @34`, a binary operation
+  (type feedback), at 1079, back at 2699 (60 ticks after the warm-up end). `@703` is presumably the table's `@678`, 25 bytes later
+  for the code added in front of it since 02dc630 (a fog-off trace of 2c217d9 also reads `@703`); `@130` is presumably the table's `@116`, which is not
+  checked. It is the configuration #318 measured (its match end was 12 539, 120 ticks later). The cause of the call target is not looked for: the
+  slice has no source fix to make while the shipped game does not drop.
+
+The slice closes here, as the issue says it does when the drop is not in the shipped game (decision 2 on #453):
+nothing under `packages/` changes, so what a bot decides is that of main byte for byte, and no Maglev pin is added, since
+there is no fix for one to fail without.
 
 **Decisions per class.**
 
