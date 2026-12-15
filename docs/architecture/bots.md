@@ -1644,7 +1644,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C0 | `segmentHitsBox @228` (wrong map, private) | 209 to 239 | no compile line after the drop in 2 of 4 hook-free runs (1 of 2 in each measurement) and in the traced instrumented run of each measurement (open, 4050); back in TurboFan at once in the other 2 (a compile queued before the drop completes in its window or the next, at 239) | not separable | - | fix by the rule where persistent: the owner's question (a compile race) |
 | C1 (3929, 5159) | `chooseEscape @176` (type feedback) | 4139 to 4169 | 450, 300 in a round with bot 2 alive (2 of 2) | bot 2 (36 B on 177 of 265 thinks): 10.4 against the 5 before, which hold class U (about 14.7 B); 25.1 against zero, as the 5 after have no bot 2: it is dead (second measurement 10.5 and 25.1) | 5.2 to 12.6 | undetermined: to the class U investigation |
 | C1 | `kiteDirectionInto @176` | 2279 to 2309 | open, to the end; reads Sparkplug | at most 10.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: not reproduced in the local match (fog on, 0 of 3), see "The persistent rows of C1, C2, C4 and C5 after fog (#351, slice 7 of #303)" below |
-| C1 | `exFor @35` | 419 | open, to the end | at most 10.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: in the local match (fog on) a stint of 30 to 450 ticks (389, back at 419 to 839, 3 of 3, warm-up end 3359), accepted by step 2, see the same paragraph below |
+| C1 | `exFor @35` | 419 | open, to the end | at most 10.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: in the local match (fog on) a stint of 30 to 480 ticks (389, back at 419 to 869, 3 of 3, warm-up end 3359), accepted by step 2, see the same paragraph below |
 | C2 (5789, 7139) | `hasStatus @7` and `@27` | - | - | - | - | not reproduced (0 of 2); the instrumented run shows `@27` at 6029 (T 90, E 0): artifact |
 | C2 | `hasStatus`, `chooseCast` (`embedded weak objects cleared`, 5579) | instrumented runs only | 270 to 450 | 8.6 to 11.4 over 5789 to 6029 | - | artifact (0 of 2 hook-free) |
 | C2 | `finisher @108` (compare), `decide @287` (call) | 6839 | 60; open, 300 (90 in the round) | 35 (bot 3, 1 window); 25.4 over 3 windows in the round (7.6 over all 300 ticks, second measurement) | 3.5; 3.8 | accept (3): every consistent S is under 8 |
@@ -1664,13 +1664,13 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C3 | `hasStatus @7` and `@27` (at 11159 and 11249) | instrumented runs only | 60 to 90 | - | - | artifact (step 1, no decision, no slice): no `hasStatus` deopt after 9749 in any hook-free run (0 of 3 and 0 of 3); the tier reads disagree (Sparkplug at 11129 and 11219 in the first measurement's runs, Maglev throughout in the second's) |
 | C4 (3809, 5849) | `computeCues @267` (hook-free 2 of 2; `@308` in the instrumented run) | 4859 to 4889 | 90 (tier reads) to 300 (trace; the second measurement read 300) | 204 (168 or 204 B on all thinks) | 31 (T 90) to 102 (T 300) | fix: done, #345 (below) |
 | C4 | `orbUpInto @51`, `kiteDirectionInto @213` | 1379 to 3089 | 2310 to 3690 | at most 8.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: in the local match (fog on) `orbUpInto` drops at 1229, back at 1469, and `kiteDirectionInto` at 1949, back at 2189 (240 ticks each, 3 of 3), both before the warm-up end 2429: accepted by step 2, see the same paragraph below |
-| C4 | `ownSpawnInto @125`, `findPath @79` | 1799, 2789 | 2310 to 3690; `findPath` open | at most 8.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: not reproduced in C4 in the local match (fog on, 0 of 3 each); `ownSpawnInto` drops in C1, C2 and C5 and `findPath` in C5, and #351 fixed both there, see the same paragraph below |
+| C4 | `ownSpawnInto @125`, `findPath @79` | 1799, 2789 | 2310 to 3690; `findPath` open | at most 8.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: not reproduced in C4 in the local match (fog on, 0 of 3 each); `ownSpawnInto` drops in C1, C2 and C5 and `findPath` in C5; #351 fixed `findPath` in C5 and `ownSpawnInto` in C1 and C2, and C5's `ownSpawnInto` is accepted by step 2, before and after the change, see the same paragraph below |
 | C5 (2789, 4199) | `followPathInto @101`, `aim @810` (`aim` in 3 of 3 hook-free runs of each measurement) | 1829 to 2429 | back at 2819 to 2939 (30 to 150 after the warm-up end) | 27 (bot 2, 17 thinks, 84% plans); second measurement 32 to 33 | 6.8 (E 27, T 150); 8.3 (E 33) | the figures of 02dc630 (full vision), where the measurements lie on either side of 8 B and the higher decides: fix. Closed by #348 without a fix: `@101` not reproduced; `aim @810` accepted by step 2 (back at 1649, warm-up end 2909), both in the local match (fog on), see "`followPathInto @101` and `aim @810` in C5 after fog (#348)" below |
 | C5 | `decide @51`, `orbUpInto @51` (3 of 3) | 3959 to 4019 | open, 180 to 240 | 0.0 (29 thinks) | 0 | accept (3) |
 | C5 | `dodgeInto @404`, `dodgeInto` (`embedded weak objects cleared`) | - | - | - | - | not reproduced (0 of 3) |
 | C5 | `kiteDirectionInto @213` | 1829 | open | at most 4.0 | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: not reproduced in the local match (fog on, 0 of 3), see the same paragraph below |
 | C5 | `findPath @79` | 2159 | open | at most 4.0 | - | the figures of 02dc630 (full vision): fix: persistent. Fix: done, #351. In the local match (fog on) it drops at 1619 for type feedback of an array literal and is open to the match end at 4289 (2670 ticks), 3 of 3; after the change 0 of 3 (warm-up end 3179), see the same paragraph below |
-| C5 | `insideShrunkBoundary @0` | 0 | open | at most 4.0 | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: the first window's `wrong map`, open in 8 of 12 runs because its only caller after the build inlines it, with `segmentClear` back in Maglev in the same window in 12 of 12, see the same paragraph below |
+| C5 | `insideShrunkBoundary @0` | 0 | open | at most 4.0 | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix, and not a stint: the first window's `wrong map`, open in 9 of 12 runs, but after the build every call runs inlined in `segmentClear`'s optimized (TurboFan) code, see the same paragraph below |
 
 **`dodgeInto` in C3 after #346 (slice 2 of #303).** Two clients, because F9 (#423) put the local bots on
 their team's sight record in the dev page: `npm run trace` runs the page as it is, with fog on, and a
@@ -1932,14 +1932,14 @@ compares with a strict `>`): the drops are at 29, 389, 659, 1229, 1349, 1619, 19
 | `kiteDirectionInto @213` | C4 | 1949, back in Maglev at 2189 (240 ticks) | step 2: accepted (warm-up end 2429) |
 | `orbUpInto @51` | C2 | none, 0 of 3 | not reproduced |
 | `orbUpInto @51` | C1, C4, C5 | 1229, back at 1529, 1469 and 1319 (300, 240 and 90 ticks) | step 2: accepted (3359, 2429, 3179) |
-| `exFor @35` | C1, C2, C4, C5 | 389, back at 419 to 839, 419 to 1319, 419, 899 (30 to 930 ticks) | step 2: accepted |
+| `exFor @35` | C1, C2, C4, C5 | 389, back at 419 to 869 (C1: 419, 809 and 839 in the three runs, 869 in a fourth), 419 to 1319, 419, 899 (30 to 930 ticks) | step 2: accepted |
 | `ownSpawnInto` | C4 | none, 0 of 3 | not reproduced |
 | `ownSpawnInto @38` (binary operation) | C2 | 1349, back at 2609 (1260 ticks) | step 2: accepted (2939); fixed anyway, see below |
 | `ownSpawnInto @104` (named access) | C5 | 659, back at 2279 (1620 ticks) | step 2: accepted (3179); fixed anyway, see below |
-| `ownSpawnInto @104` (named access) | C1 | 2939, back at 4109 (1170 ticks, 750 after the warm-up end 3359) | crosses the warm-up end, not persistent: step 3 (E not measured): fix |
+| `ownSpawnInto @104` (named access) | C1 | 2939, back at 4109 (1170 ticks, 750 after the warm-up end 3359) | crosses the warm-up end, not persistent: step 3 accepts it at 0 B (arena01's spawns are whole numbers, so S = 0); fixed anyway, see below |
 | `findPath @79` (array literal) | C4, C1, C2 | none, 0 of 3 each | not reproduced |
 | `findPath @79` (array literal) | C5 | 1619, open to the match end at 4289 (2670 ticks) | persistent (step 3): fix |
-| `insideShrunkBoundary @0` (wrong map) | C1, C2, C4, C5 | 29; open to the match end in 3 of 3 (C1, C4), 1 of 3 (C2) and 2 of 3 (C5), back at 209 in the others | no source fix, see below |
+| `insideShrunkBoundary @0` (wrong map) | C1, C2, C4, C5 | 29; open to the match end in 3 of 3 (C1, C4), 1 of 3 (C2) and 2 of 3 (C5), back at 209 in the others | not a stint, no source fix, see below |
 
 The rows that match no earlier figure are the ones the fog and #437 and #438 moved: the match is another match, so its
 ticks are compared with the ranges of the table above and not to them. `kiteDirectionInto` and `orbUpInto` are the
@@ -1997,13 +1997,20 @@ start of the 12 runs was 10.8, 26.9, 14.1 (C1), 12.6, 11.7, 18.3 (C2), 28.2, 18.
 likely cause (an inference, not isolated): the function is compiled while `buildNavGrid` fills its cells through
 `pointBlocked` (`geometry.ts`) on the object it is building, and the first `segmentClear` of the match reads the grid
 it returned (`{ ...grid, blocked, shapes }`), another map; a Node run of a match shows the same deopt before its first
-window. It is "open" in 8 of the 12 runs of ab7bf2a and 4 of 12 of the head (the others have a compile at 209, a race), and
-that is no stint with a cost: after the build its only caller is `segmentClear`, which inlines it, and `segmentClear` drops in the
-same window and is back in Maglev in the same one (0 ticks) in 12 of 12 runs; a Node trace of a lumeth 3v3 match on arena03
-(`--trace-opt --trace-maglev-inlining`) shows `segmentClear` recompiled with `insideShrunkBoundary` inlined twice and no further
-compile of the function by itself. #318's figure for it, at most 4.0 B with class U inside, stands, and the Maglev scenes of
-`allocation.test.ts`, which build their grid the same way and run `segmentClear` several times a think, read 0 B in all 26.
-So the cost is not measured in Chromium, and there is nothing to pin: it stays open, with no source fix, by the exit the issue allows.
+window. It is "open" in 9 of the 12 runs of ab7bf2a (3 of 3 in C1 and C4, 1 of 3 in C2, 2 of 3 in C5) and 4 of 12 of the head (the others have a
+compile at 209, a race), and that is not a stint with a cost: after the build its only caller is `segmentClear`, and every call runs
+inlined in `segmentClear`'s optimized (TurboFan) code. The browser's own tiers show it (two further traces of ab7bf2a, C1 and C5): in C1 the
+row is open from 29 to 11 099 while `segmentClear` is back at 29 and in TurboFan from 239 to the end, with no later event, and in C5
+the row is back at 209, just after `segmentClear`'s marks at 209, as a function that is still called gets compiled again. The inlining
+is TurboFan's and not Maglev's: a scratch copy of the runner with `--trace-maglev-inlining --trace-turbo-inlining` shows that in
+Chromium `segmentClear`'s first Maglev compile skips the inline (call frequency 0.928571 under 0.95), and that TurboFan inlines
+`insideShrunkBoundary` into `segmentClear` at 29, 59, 209 and 239. (A Node trace of a lumeth 3v3 match on arena03 with `--trace-opt --trace-maglev-inlining` shows a
+Maglev inline there, but Node's Maglev and Chromium's TurboFan answer differently, and the browser's trace is the one that counts.)
+#318's figure for it, at most 4.0 B with class U inside, stands, and the Maglev scenes of `allocation.test.ts`, which build their
+grid the same way and run `segmentClear` several times a think, read 0 B in all 26. So the cost is not measured in Chromium and
+there is nothing to pin. The decision is not an exit and not a stint: after the build, every call runs inlined in `segmentClear`'s
+optimized (TurboFan) code, so no source fix applies. The same verdict applies to #352's `insideShrunkBoundary` rows (PR #468,
+merged) wherever `segmentClear` is back in optimized code, and any other open row needs its own caller check.
 
 **The fog-off reference (secondary).** A scratch copy of the tree of ab7bf2a, with `tools/trace/run.ts` differing only in
 `&fog=off` on the URL (a scratch git repository, not committed, the runner of the repository unchanged), the client #318
@@ -2045,7 +2052,7 @@ trace covers that path.
   `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint:
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
-  its `@52` at a round start done in #429), `findPath @79` (C5) and `ownSpawnInto` (C1, C2 and C5; done in #351).
+  its `@52` at a round start done in #429), `findPath @79` (C5) and `ownSpawnInto` (C1 and C2; done in #351; C5's is accepted by step 2, before and after the change).
   Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
   measured): C3 `computeCues @0`, which points at #349. Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
@@ -2055,7 +2062,7 @@ trace covers that path.
   warm-up end 2909; closed by #348), and C1 `kiteDirectionInto @176`, C2 `kiteDirectionInto @213` and `orbUpInto @51`,
   C4 `ownSpawnInto @125` and `findPath @79`, C5 `kiteDirectionInto @213` (0 of 3 each, closed by #351). Accepted by step 2 in
   the local match (fog on): C1 `exFor @35`, C4 `orbUpInto @51` and `kiteDirectionInto @213`, and `insideShrunkBoundary @0` is closed
-  by #351 without a fix (all in "The persistent rows of C1, C2, C4 and C5 after fog (#351, slice 7 of #303)").
+  by #351 without a fix, as not a stint (all in "The persistent rows of C1, C2, C4 and C5 after fog (#351, slice 7 of #303)").
 - **G, `embedded weak objects cleared`.** Accept: E 0.5 B, S 0.1 (C3). Hook-free it happened only
   before the warm-up end (C3 2 of 3, C5 1 of 3; 0 of 4 and 0 of 4 in the second measurement); after
   it only in instrumented runs, which use `gc()` and heap flags. It depends on collection timing.
