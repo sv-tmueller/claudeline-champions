@@ -2036,7 +2036,10 @@ ticks), 3 of 3. In the raw log the line before the first mark of the wave is a d
 lines of a run follow it (on b631c85: 53 to 73 of 62 to 85). With the fix, on the head of this branch (3 runs, load average 16.7, 15.9 and 16.3 at the start; the
 same match, the same round starts and match end): the wave is gone in 3 of 3, no line of `drop 9779`, no line of `chooseEscape`,
 `enemyInReach` or `nearerThanEnemies`, and 0 marks follow the ring step's deopt, which each run still has once (the first run
-of that branch, a type-feedback miss with nothing after it); the same on b631c85 with the first version of the fix (3 of 3).
+of that branch, a type-feedback miss with nothing after it); the same on b631c85 with the first version of the fix (3 of 3). On the head of the
+fix round (4ec8820, the three runs of the starred names below, with `--print-bytecode` on; load average 10.9, 10.3 and 22.6 at the start; the same rounds and
+match end): marks only at 29, 59 and 209, no drop of any function at 9779 or after, and no line of `chooseEscape`, `enemyInReach` or
+`nearerThanEnemies` after their compiles at 1319, 3 of 3.
 The other drops after the warm-up end are before the ring and alike in both sets: `sweep* @882` at 3179 and `think* @724` at 5129
 in every run, and in some runs `chooseCast`, `hasStatus*` and `chooseTarget` at 2819 to 2909. The starred names, each
 checked in the raw logs of the head (the fix round: three more fog-off runs with V8's `--print-bytecode` for one name each,
