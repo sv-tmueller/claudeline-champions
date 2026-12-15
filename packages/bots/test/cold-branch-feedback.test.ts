@@ -101,7 +101,7 @@ function configQuillons(): MatchConfig {
  * write of both values makes the field mutable before any code is compiled.
  */
 function fleeScene(): { state: GameState; bot: Bot } {
-  const spawns = {
+  const spawns: ArenaDef['spawns'] = {
     teamA: [
       [-12.5, 0],
       [-12.5, 1.5],
