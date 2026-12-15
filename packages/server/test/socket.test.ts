@@ -46,7 +46,11 @@ async function connect(): Promise<SocketClient> {
   return client;
 }
 
-/** Resolves when the child of this room has exited and the router has dropped the room. */
+/**
+ * Resolves when the router has dropped the room, which it does on the child's exit and also on an
+ * error of its channel (a write that finds the pipe shut, EPIPE, under load). The error is reported
+ * before the exit, so the child may still be alive: `exited` waits for it.
+ */
 function roomClosed(code: string): Promise<RoomEvent> {
   const done = events.find((e) => e.type === 'closed' && e.code === code);
   if (done !== undefined) return Promise.resolve(done);
@@ -84,6 +88,12 @@ async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boo
   }
 }
 
+/** Waits, for at most `ROOM_END_MS`, until the process with this pid is gone: no longer than the exit takes. */
+async function exited(pid: number): Promise<void> {
+  const deadline = Date.now() + ROOM_END_MS;
+  while (alive(pid) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
 afterEach(async () => {
   for (const c of clients) c.close();
   clients = [];
@@ -100,8 +110,12 @@ afterEach(async () => {
     stuck.map((e) => `${e.code} (child ${e.pid})`),
     `rooms that did not end after their clients left, within ${ROOM_END_MS} ms`,
   ).toEqual([]);
-  // However a test ended, no room child may outlive it.
-  for (const e of opened) expect(alive(e.pid), `room child ${e.pid} is still running`).toBe(false);
+  // However a test ended, no room child may outlive it. A room dropped on a channel error (see
+  // `roomClosed`) is not in the router's running set, so `router.close()` did not wait for its exit.
+  for (const e of opened) {
+    await exited(e.pid);
+    expect(alive(e.pid), `room child ${e.pid} is still running`).toBe(false);
+  }
 }, ROOM_END_MS * 2);
 
 /** The state a client rebuilds from a snapshot (online design section 8). */
@@ -180,6 +194,7 @@ describe('the router, over real sockets', () => {
     guest.send({ t: 'leave' });
     const closed = await roomClosed(code);
     expect(closed.pid).toBe(pid);
+    await exited(pid);
     expect(alive(pid)).toBe(false);
     expect(r.rooms.size).toBe(0);
 
