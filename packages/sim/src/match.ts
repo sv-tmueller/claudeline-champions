@@ -75,10 +75,10 @@ export function createMatch(
       facing: player.team === 'A' ? 0 : Math.PI,
       aimX: Math.round(x * 100) + ahead,
       aimY: Math.round(y * 100) + 0,
-      // A double at first, set to the whole `maxHealth` below: see there.
+      // A double at first, set to the whole `maxHealth` below, like `recoverable`: see there.
       health: 0.5,
       maxHealth,
-      recoverable: 0,
+      recoverable: 0.5,
       energy: 0,
       alive: true,
       statuses: [],
@@ -87,13 +87,17 @@ export function createMatch(
       cast: null,
     };
     // V8 gives a field the representation of the first value stored in it: a whole number makes it a
-    // Smi, and the first health that is not whole (the ring takes `damagePerSecond / TICK_RATE` a tick,
-    // the one thing that does in the matches measured) changes it to a double, which marks the optimized
-    // code of every function that loads from a champion, in the bots, the sim and the client, for
-    // deoptimization at once (47 to 85 marks in a Chromium trace; #349, bots.md, "The drops of #303").
-    // The literal above makes the field a double from the start, and this store gives it its value.
-    // The value is the same: no checksum, state or snapshot reads a representation.
+    // Smi, and the first value that is not whole changes it to a double, which marks the optimized code
+    // of every function that loads from a champion, in the bots, the sim and the client, for
+    // deoptimization at once (47 to 85 marks in a Chromium trace). Two things take a fraction of a point:
+    // the ring (`damagePerSecond / TICK_RATE` a tick) and a heal that a wound cuts (`applyHeal`: `amount *
+    // (100 - 10 * stacks) / 100`), which changes `health` and `recoverable` in the same tick. Of 1512
+    // seeded 2v2 matches 294 get a fractional health: 193 first by the ring, 101 first by a wound-cut heal,
+    // as early as tick 360 in round 1. The literals above make both fields doubles from the start, and these
+    // stores give them their values. The values are the same: no checksum, state or snapshot reads a
+    // representation (#349; bots.md, "The wave of class X in C3 (#349, slice 5 of #303)").
     built.health = maxHealth;
+    built.recoverable = 0;
     // The key is left out, never undefined, for a kit with no counter (`checksum` throws on it).
     if (kit?.counter !== undefined) built.counter = { count: 0, lastHitTick: 0 };
     return built;
