@@ -634,8 +634,9 @@ describe('a run', () => {
   // matches measure about 3 to 5 minutes wall, so the timeout is 600 s (testing.md, Check suite).
   it('plays 36 cells over the shipped data, and two 2-seed runs render the same bytes', { timeout: 600_000 }, () => {
     const run = () => {
-      const cells = playCells(V1, TWO);
-      return { cells, text: renderReport({ vision: 'full', head: 'abc1234', seeds: TWO, kitIds: V1_IDS, cells }) };
+      // The play and the render name the same vision: the default of the run, the sight.
+      const cells = playCells(V1, TWO, undefined, 'sight');
+      return { cells, text: renderReport({ vision: 'sight', head: 'abc1234', seeds: TWO, kitIds: V1_IDS, cells }) };
     };
     const first = run();
     const second = run();

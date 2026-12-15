@@ -1695,8 +1695,9 @@ Durnhal 17.7, 18.0, 15.3; Hargrim 13.2, 13.3, 12.9; Lumeth 84.4, 84.4, 86.8;
 Ondrel 55.6, 55.3, 55.4; Quillon 73.1, 73.8, 73.3; Skerrow 17.6, 17.1, 15.4;
 Wrenna 65.9, 65.8, 67.2 and Ysmeer 70.5, 69.8, 72.9.
 
-**A to B, the bot changes.** 192 of the 216 rates moved (101 of the 108 cells of
-2v2 and 102 of 3v3 changed in some figure of the row), but by little: the mean
+**A to B, the bot changes.** 192 of the 216 rates moved (all 216 rows differ in
+some figure, the round mean alone in 106 of 2v2 and 105 of 3v3; the Fills column
+changed in 101 of the 108 cells of 2v2 and 102 of 3v3), but by little: the mean
 distance a rate moved is 1.7 points in 2v2 and 2.2 in 3v3, no 2v2 cell moved
 beyond the noise and one 3v3 cell did (arena01 Quillon v Wrenna, 52.4 to 61.3).
 The count in band falls from 29 to 25, 12 to 10 in 2v2 and 17 to 15 in 3v3.
@@ -1715,9 +1716,10 @@ before and after. The probable cause is the bot changes #437 and #438: they are
 the two commits between A and B that change what a full-vision bot decides (the
 others, F5a, F5b, #439, the perf changes #424 and #425 and the sim's #429, are
 pinned or meant not to move a bot with no sight record, bots.md, Fog of war, and
-this run does not test that apart from the sum). The walk to the orb of #437 is
-in every cell, the orb being on everywhere, and would move all of them a little,
-which is the spread seen; #438 changes only Skerrow's escape. The two were not
+this run does not test that apart from the sum; the sim's F1 (#389), F2 (#399)
+and #418 are among the others too, and `step` calls none of them). The walk to
+the orb of #437 is in every cell, the orb being on everywhere, and would move all
+of them a little, which is the spread seen; #438 changes only Skerrow's escape. The two were not
 run apart, so this reading does not split the effect between them.
 
 **B to C, the fog.** 205 of the 216 rates moved, and the moves are larger: the
@@ -1753,28 +1755,60 @@ arena03 the record hides the other side at the start of a round, and this
 reading goes no further than that. The distance to the band rises by 338.4
 points (4917.7 to 5256.1) while the count in band rises by three. C's rates are
 also over fewer matches than B's where a cell has budget hits, which are left
-out of the rates.
+out of the rates; what that can do to a verdict is bounded under the budget hits
+below.
 
 **The budget hits.** Block C has 253 matches that did not end in 60 000 ticks
 (0.64 percent of 39 312), where A and B have none: 165 in 2v2 and 88 in 3v3, in 95
 of the 216 cells, 207 of them on arena01 and 46 on arena03 and none on arena02,
 with every one of the nine kits among the X, Y and fills (41 to 72 a kit as X or
 Y). They are left out of every rate (the decided matches are the base), listed
-under the table of section 4, and 12 of the 95 cells are in band. One was played
-again to look at it, a scratch script not committed: arena01, 2v2, Brimwick v
-Durnhal with the fill Lumeth, seed 13. At ticks 20 000, 40 000 and 59 990 of round
-1 the state is the same: one champion of the Durnhal team is dead, Brimwick and
-Lumeth (team A) stand at the same points on one side, the other Lumeth (team B,
-18 health left) at one point on the other, and none of the three is seen by the
-other team (the record marks no champion of the other side for either). All
-three bots are idle and none moves in 40 000 ticks, so none has a place left to
-search, and the round never ends. This is one match, not a measure of the 253.
-It ends as #123 did, with bots standing until the budget, but by another cause,
-and it is a bots matter that this package leaves to a follow-up: a bot whose
-memory has run out stands (bots.md, "Fog of war: the memory and the search":
-"it stands as it does with every enemy dead once the memory has run out"). It is
-also a cost: the 253 matches play 60 000 ticks each, probably part of why the
-sight run took more CPU than the full-vision one (section 7).
+under the table of section 4, and 12 of the 95 cells are in band.
+
+*The effect on the cells is bounded.* A cell has at most 10 hits, in 196 matches
+(2v2) or 168 (3v3), so its rate could move by at most 5.1 points (10 of 196) if
+the hits were played out as all wins or all losses of X. Counted that way, only
+two in-band verdicts depend on how the hits would end, and no other verdict can
+move: 2v2 arena01 Durnhal v Hargrim, 59.7 with 10 hits (56.6 to 61.7), which is
+one of the 14 cells counted above as entering the band from B to C, and 3v3
+arena01 Brimwick v Ondrel, 40.2 with 4 hits (39.3 to 41.7). The counts of this
+section stand with that caveat on those two.
+
+*The cause is the same in all 253.* A replay of all of them at the head (a
+scratch script running the loop of `playSpec`, not committed) hits the budget in
+each and ends in the same state:
+
+- Every living champion stands inside the 3 m end circle, which holds, and none
+  of them is seen by the other team (the record of each team marks no champion of
+  the other side).
+- Every living bot is idle, after the orb was taken. The orb was taken in every
+  stalled round, and the last move of a bot came a median of 32 ticks after the
+  pickup, in 250 of the 253 before the round timer ran out. No bot has a place
+  left to search, and none moves afterwards.
+- The orb point lies in the end circle by rule, and what stands in that circle
+  decides whether the two sides can see each other there: on arena01 the pillar
+  of 1.5 m radius and on arena03 the wall of 1 by 4 m block sight, and arena02's
+  circle is open (fog spec, section 10). That is the split of 207, 46 and none.
+- No match rule ends such a round: the ring holds at 3 m after its 30 s and there
+  is no win by timer (rules.md 1.1 and 1.3). The harness budget is the only stop,
+  and a local round with only bots left alive would not end either.
+
+One of them, as an example: arena01, 2v2, Brimwick v Durnhal with the fill
+Lumeth, seed 13. At ticks 20 000, 40 000 and 59 990 of round 1 the state is the
+same: one champion of the Durnhal team is dead, Brimwick and Lumeth (team A) stand
+at the same points on one side, and the other Lumeth (team B, 18 health left) at
+one point on the other. It ends as #123 did, with bots standing until the budget,
+but by another cause, and it is a bots matter: a bot whose memory has run out
+stands (bots.md, "Fog of war: the memory and the search": "it stands as it does
+with every enemy dead once the memory has run out"). The bots follow-up is issue
+#460; this package changes no bot and tunes no kit for it. The block is committed
+with the hits on purpose: it measures the game as it ships, and the stall shows in
+the Budget hits column, in the list under the table and in this reading.
+
+The hits are also a cost, but a small one: the 253 matches play 60 000 ticks each,
+and the 253 configs replay in 52 s with the sight and 30 s with full vision, so
+they account for about 22 s of the 579 s of user CPU time that the sight run used
+more than the full-vision one (section 7).
 
 **What it says.** The count in band moved from 29 (A) to 25 (B) to 28 (C), two
 opposite moves of the bot changes (down four) and of the fog (up three). The
@@ -1985,8 +2019,15 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   s at full vision (9.2 percent more; 253 of the sight matches ran to the 60 000
   tick budget) and 5933.8 s of #327's run (that one at an earlier head, before
   #437). It was not measured on the runner: the 150 and 250 minute timeouts of
-  `balance.yml` were sized on the 47.9 and 97.8 minutes of #327, and 9.2 percent
-  more CPU is inside their 25 percent margin, an estimate and not a measurement.
+  `balance.yml` were sized on the 47.9 and 97.8 minutes of #327. 9.2 percent more
+  CPU does not fit the sizing rule below for 3v3: 97.8 x 1.092 x 2 x 1.25 is 267,
+  so 270, and against #327's CPU (6869.0 s is 15.8 percent more than 5933.8 s)
+  97.8 x 1.158 x 2 x 1.25 is 283, so 290. With 250 a failure replay of 3v3 keeps
+  a margin of 17 or 10 percent, not 25, the kind of shortfall that made #327 raise
+  220. 2v2 holds (47.9 x 1.092 x 2 x 1.25 is 131, so 140, under its 150). These
+  are estimates from local CPU time, not a measurement: the runner measurement
+  decides, and the timeout is the owner's to set (follow-up #461; the workflow
+  file is not changed here).
   The block was reproduced in 2v2 after its commit (`0a3d937`): `npm run balance
   -- --check --mode 2v2` printed `played 21168 matches in 2943.9 s` and
   `reproduces in 2v2` (49 min 4 s wall, from 10:39 UTC; `sar -q` read 23.3 at
