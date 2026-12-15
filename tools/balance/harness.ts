@@ -1,5 +1,20 @@
-import { DEFAULT_ROUNDS_TO_WIN, RING_SOURCE_ID, createMatch, step } from '@claudeline/sim';
-import type { ArenaDef, KitDef, MatchConfig, OrbPoint, PlayerConfig, PlayerInput, TeamId } from '@claudeline/sim';
+import {
+  DEFAULT_ROUNDS_TO_WIN,
+  RING_SOURCE_ID,
+  createMatch,
+  createTeamSight,
+  step,
+  teamSight,
+} from '@claudeline/sim';
+import type {
+  ArenaDef,
+  KitDef,
+  MatchConfig,
+  OrbPoint,
+  PlayerConfig,
+  PlayerInput,
+  TeamId,
+} from '@claudeline/sim';
 import { createBot } from '@claudeline/bots';
 
 // The bot-versus-bot balance harness: pure. It plays the shipped bots through the entry points of
@@ -7,6 +22,16 @@ import { createBot } from '@claudeline/bots';
 // same inputs give the same report byte for byte. run.ts reads the data/ files and writes the doc.
 
 export type Mode = '2v2' | '3v3';
+
+/**
+ * What a bot reads of the state (fog of war F6, spec section 2 decision 4): `sight`, the record of its
+ * team's `teamSight` with the memory of bots.md, as the local game plays it since F9; or `full`, the whole
+ * state, which decides exactly as the harness did before the fog and is kept for comparison (`--vision full`).
+ */
+export type Vision = 'sight' | 'full';
+
+/** The visions in the order `--vision` lists them; the first is the default. */
+export const VISIONS: readonly Vision[] = ['sight', 'full'];
 
 /** An unordered pairing of two different kits, X before Y in kit order. */
 export interface Pairing {
@@ -122,12 +147,16 @@ export interface MatchSpec {
   botSeeds: readonly number[];
   kits: readonly KitDef[];
   maxTicks: number;
+  /** What each bot reads: its team's sight, or the full state. */
+  vision: Vision;
 }
 
 /**
  * Plays one match with a normal bot for every champion: each tick every bot thinks, then the sim
  * steps, until `matchEnded` or `maxTicks` ticks. The kits are handed to `createMatch` as given,
- * which validates them.
+ * which validates them. With `vision: 'sight'` each tick first writes `teamSight` of both teams for
+ * the state the bots think on, and each bot thinks with the record of its champion's team, as
+ * `updateBotSights` and `createBotDriver` of the client do; with `'full'` the bots think on the state alone.
  */
 export function playSpec(spec: MatchSpec): MatchRecord {
   const state = createMatch(
@@ -141,6 +170,8 @@ export function playSpec(spec: MatchSpec): MatchRecord {
     if (seed === undefined) throw new Error(`no bot seed for champion ${c.id}`);
     return createBot(c.id, 'normal', seed);
   });
+  const sights = { A: createTeamSight(), B: createTeamSight() };
+  const seen = spec.vision === 'sight';
   // A bot returns its own record and the sim copies it in `step`, so no copy is needed here.
   const inputs: PlayerInput[] = [];
   const rounds: RoundRecord[] = [];
@@ -150,8 +181,14 @@ export function playSpec(spec: MatchSpec): MatchRecord {
   let firstHit: number | null = null;
   let ended = false;
   while (!ended && state.tick < spec.maxTicks) {
+    if (seen) {
+      teamSight(state, 'A', sights.A);
+      teamSight(state, 'B', sights.B);
+    }
     bots.forEach((bot, i) => {
-      inputs[i] = bot.think(state);
+      const champion = state.champions[i];
+      if (champion === undefined) throw new Error(`no champion ${i}`);
+      inputs[i] = seen ? bot.think(state, sights[champion.team]) : bot.think(state);
     });
     step(state, inputs);
     for (const e of state.events) {
@@ -182,7 +219,8 @@ export function playSpec(spec: MatchSpec): MatchRecord {
 
 /**
  * Plays the match of `config` on `arena` with seed `seed`: the match seed is `seed`, the bot of
- * champion id i has `botSeed(seed, i)`, and the sides follow `matchConfig`.
+ * champion id i has `botSeed(seed, i)`, and the sides follow `matchConfig`. The bots read their
+ * team's sight unless `vision` is `full`.
  */
 export function playMatch(
   config: Config,
@@ -191,6 +229,7 @@ export function playMatch(
   seed: number,
   maxTicks: number = MATCH_BUDGET_TICKS,
   orb?: OrbPoint,
+  vision: Vision = 'sight',
 ): MatchRecord {
   const match = matchConfig(config, seed, orb);
   return playSpec({
@@ -200,6 +239,7 @@ export function playMatch(
     botSeeds: match.players.map((_, id) => botSeed(seed, id)),
     kits,
     maxTicks,
+    vision,
   });
 }
 
@@ -294,13 +334,15 @@ export function planCells(
 
 /**
  * Plays every cell of the plan: within a cell each fill in turn with the seeds 1 to the mode's
- * count, on the arena's orb point (the standard match, spec section 6). `onMatch` hears of each
- * finished match, for progress only.
+ * count, on the arena's orb point (the standard match, spec section 6), with the bots reading
+ * `vision` (the sight of their team by default). `onMatch` hears of each finished match, for
+ * progress only.
  */
 export function playCells(
   inputs: RunInputs,
   schedule: SeedSchedule,
   onMatch?: (done: number) => void,
+  vision: Vision = 'sight',
 ): Cell[] {
   const plan = planCells(
     inputs.kits.map((kit) => kit.id),
@@ -315,7 +357,7 @@ export function playCells(
     const cell: Cell = { mode: planned.mode, arena: planned.arena, x: planned.x, y: planned.y, played: [] };
     for (const config of planned.configs) {
       for (let seed = 1; seed <= planned.seeds; seed++) {
-        const record = playMatch(config, arena, inputs.kits, seed, MATCH_BUDGET_TICKS, orb);
+        const record = playMatch(config, arena, inputs.kits, seed, MATCH_BUDGET_TICKS, orb, vision);
         cell.played.push({ fill: config.fill.join('+'), seed, record });
         onMatch?.(++done);
       }
@@ -517,6 +559,8 @@ const CELL_HEADER = [
 export interface ReportInput {
   /** The short head the sources were read at; it goes into the head line only. */
   head: string;
+  /** What the bots read. `full` renders the text the report had before the sight, byte for byte. */
+  vision: Vision;
   /** The seeds played, 1 to the count of each mode; a mode left out was not played. */
   seeds: SeedSchedule;
   kitIds: readonly string[];
@@ -531,7 +575,9 @@ export function renderReport(input: ReportInput): string {
     REPORT_START,
     `${HEAD_PREFIX} from the sources at \`${input.head}\`.`,
     '',
-    `${seedsText(input.seeds)}, every bot at the normal tier. X's rate`,
+    `${seedsText(input.seeds)}, every bot at the normal tier${
+      input.vision === 'sight' ? " with its team's sight and a memory of 5 s" : ''
+    }. X's rate`,
     'is the share of the decided matches X won, in percent; the band is 40 to 60',
     'inclusive, on the exact rate.',
     `Cells in band: ${inside} of ${summaries.length}.`,

@@ -40,6 +40,8 @@ describe.skipIf(!HAS_HOOKS)('the balance CLI', () => {
       expect(text.split('\n').filter((line) => /^\| 2v2 \|/.test(line))).toHaveLength(108);
       expect(text.split('\n').filter((line) => /^\| 3v3 \|/.test(line))).toHaveLength(0);
       expect(text).toContain('Seeds 1 to 1 for each config');
+      // The default is the sight: the bots play with their team's (--vision full keeps the old play).
+      expect(text).toContain("every bot at the normal tier with its team's sight and a memory of 5 s");
       expect(text).not.toMatch(/\d+\.\d s\b/);
     } finally {
       rmSync(dir, { recursive: true });
@@ -49,12 +51,13 @@ describe.skipIf(!HAS_HOOKS)('the balance CLI', () => {
   // The message is pinned, not only the exit code: a parser that rejects `--mode 3v3` fails with "--mode needs
   // one of" and never reaches the last two rows' "never writes the doc", which only a parsed mode gets (the
   // regression of #195, where `--mode 3v3` was always rejected, and which the 3v3 CLI row at 360 matches pinned).
-  // Ten spawns of the CLI in a row (a Node start, the type stripping and the hook each), which is wall time
+  // Eleven spawns of the CLI in a row (a Node start, the type stripping and the hook each), which is wall time
   // the default 5 s did not cover on a loaded host (#426). Measured on a six-core Linux host (Node 24, the
   // case alone with the other packages running, load average 25: 3.3 to 3.5 s in three runs; beside two other
   // `npm run e2e` loops, load average 38 to 72: 4.9, 6.6, 7.9, 7.9, 8.4 and 8.7 s in six runs, five of them
   // red on the 5 s default; CI saw 6.8 s once). The timeout is the smallest of 10, 15 or 20 s that is at least
-  // twice the slowest time seen (testing.md, Check suite): twice 8.7 s is 17.5 s, so 20 s.
+  // twice the slowest time seen (testing.md, Check suite): twice 8.7 s is 17.5 s, so 20 s. Those times are of ten spawns; the
+  // eleventh (#454, the `--vision` row) adds a tenth, about 9.6 s projected and not re-measured, twice 19.2 s: still 20 s.
   it('exits 1 with the message of the rule broken, and with no output on stdout', { timeout: 20_000 }, () => {
     const bad: [string[], RegExp][] = [
       [['--bogus'], /unknown argument --bogus/],
@@ -64,6 +67,7 @@ describe.skipIf(!HAS_HOOKS)('the balance CLI', () => {
       [['--mode'], /--mode needs one of 2v2, 3v3/],
       [['--mode', '4v4'], /--mode needs one of 2v2, 3v3/],
       [['--mode', '2V2', '--out', 'x.md'], /--mode needs one of 2v2, 3v3/],
+      [['--vision', 'fog'], /--vision needs one of sight, full/],
       // A single mode never writes the doc: it needs --out or --check.
       [['--mode', '2v2'], /never writes the doc: add --out <file> or --check/],
       [['--mode', '2v2', '--seeds', '1'], /never writes the doc: add --out <file> or --check/],
