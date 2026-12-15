@@ -1228,15 +1228,16 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  18 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  19 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
   enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
-  and remembers nothing, and one with `fog` off; two of the memory of #409: a search toward
-  an enemy the bot remembers (behind the pillar, since a place in view is dropped), and an orb contest
-  that reads a remembered enemy; and three of search v2 (#439): a place seen empty is dropped and
-  the next is searched, a search with three bolts the record marks (it steps aside: the move is
-  pinned at (1, 0) where the search walks (1, 1)), and the same bolts unmarked (the move is pinned
-  at the search's), pinned so that a scene is red when the drop or the dodge is missing), the
-  same warm-up, windows and limits as allocation.test.ts.
+  and remembers nothing, and one with `fog` off; three of the memory of #409: a search toward
+  an enemy the bot remembers (behind the pillar, since a place in view is dropped), one whose
+  remembered velocity projects into the arena01 pillar, so that `searchPointInto` takes the last
+  seen place (#427; 0 B), and an orb contest that reads a remembered enemy; and three of search v2
+  (#439): a place seen empty is dropped and the next is searched, a search with three bolts the
+  record marks (it steps aside: the move is pinned at (1, 0) where the search walks (1, 1)), and
+  the same bolts unmarked (the move is pinned at the search's), pinned so that a scene is red when
+  the drop or the dodge is missing), the same warm-up, windows and limits as allocation.test.ts.
   The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
   `searchPointInto` read and write them in place, keep every double in a local, pass none to a call

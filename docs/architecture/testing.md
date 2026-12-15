@@ -36,7 +36,7 @@ CI is split by cost:
   `allocation.test.ts` that reaches a case warms it for every pin after it). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
   scenes, 15 since #409 added the memory and the search, 18 since #439 added the drop and the dodge of
-  the search, in a file of its own so that the
+  the search, 19 since #427 added the search's obstacle fallback, in a file of its own so that the
   pins of `allocation.test.ts` stay where they are). The unit job runs both files on Node 22
   (`allocation.test.ts` and `fog-allocation.test.ts`; the `bots` project of
   `vitest.config.ts` includes every file of `packages/bots/test`; 5.7 s for the second in
@@ -51,8 +51,8 @@ CI is split by cost:
 - The gate job ("Build and Playwright gate") runs last, always, and passes
   only if the build job and the Playwright job both ended `success`. GitHub
   counts a skipped job as passing, so on a draft the two jobs' own checks are
-  green without having run; the gate is red there (#405), so a draft cannot
-  merge. Marking the pull request ready starts a new run (`ready_for_review`)
+  green without having run; the gate is red there (#405), so once the owner
+  adds it to the branch protection a draft cannot merge. Marking the pull request ready starts a new run (`ready_for_review`)
   and the gate turns green when both jobs pass. Branch protection on main
   today requires "Production build", "Playwright smoke test", the unit job,
   the two heap jobs and `orchestrai/review`. The gate is not a required check

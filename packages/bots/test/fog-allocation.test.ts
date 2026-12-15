@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checksum, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
+import { TICK_RATE, checksum, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
 import type { ChampionState, GameState, MatchConfig, TeamSight } from '@claudeline/sim';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { hypot2 } from '../src/hypot';
 import type { Intent } from '../src/intent';
-import { arena01, configMirror, nineKits } from './helpers';
+import { PROJECT_TICKS } from '../src/memory';
+import { arena01, configMirror, nineKits, oracleBlocked } from './helpers';
 import { spawnBolt } from './scenes';
 
 /*
@@ -288,6 +289,32 @@ function buildScenes(): Scene[] {
         put(state, 2, 4, 0);
         settle(bot, state, record, 'A');
         put(state, 2, 12, 6);
+      },
+      { hidden: [2] },
+    ),
+    // The search's obstacle fallback (memory.ts, `searchPointInto`): the enemy was last seen at (3, 0)
+    // running west at 3 m/s, so `PROJECT_TICKS` ticks (30, half a second) on it would be at (1.5, 0), inside
+    // the arena's pillar (r 1.5 at the origin, 2 m for a champion's centre), and the search goes to the last
+    // seen place instead. The state is `PROJECT_TICKS` ticks on from the sighting, since a frozen scene has no
+    // age to project over; the guard computes the projection from the constants, so a shorter projection that
+    // no longer reaches the pillar fails it.
+    scene(
+      'search, remembered velocity into an obstacle',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 3, 0);
+        ch(state, 2).vx = -3;
+        // The scene is only worth its figure if the projection is blocked and the sighting is not.
+        const projectedX = 3 + (-3 * PROJECT_TICKS) / TICK_RATE;
+        expect(oracleBlocked(arena01, projectedX, 0), `the projected place (${projectedX}, 0) is inside the pillar`).toBe(true);
+        expect(oracleBlocked(arena01, 3, 0), 'the last seen place is clear').toBe(false);
+        settle(bot, state, record, 'A');
+        put(state, 2, 12, 6);
+        state.tick = PROJECT_TICKS;
       },
       { hidden: [2] },
     ),

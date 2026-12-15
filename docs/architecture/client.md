@@ -615,15 +615,16 @@ sim steps first and the views read its state afterwards.
   sim's allocation-free `lineOfSight` (`vision.ts`) bound to the match's state: a
   `BlockTest` is true when blocked and `lineOfSight` is true when clear, so it is
   negated there, once, and `preview-plan.test.ts` holds the negation against
-  `lineOfSight` and `hasLineOfSight` over a grid of segments and the arena it reads.
+  `lineOfSight` and `hasLineOfSight` over a grid of segments and the arena it reads. A shape after
+  a teleport is placed from the landing, unless the block test refuses that segment: `placePlan` then
+  leaves the origin where she stands, as the sim does (#427), so the marker is red and the arc after
+  it starts at her feet; it asks the block test once more for each such shape, with no allocation.
   Only Skerrow's F is a teleport with a windup (18 ticks), so it is the one marker this
   option shows; the three that fire at once show only under the preview key. The shapes
   do not dim after a blocked teleport: the marker turns red and the shapes after it keep
   the look of the slot (V2). Dimming would say that the slot is not ready, which is
-  another fact, and a grey wedge at the landing would still be in the wrong place, since
-  a blocked teleport leaves her where she stood and the sim fires the later effects from
-  there; drawing them from her own position when the marker is red is a change to
-  `placePlan`, left to a later package. The frame path of the preview allocates nothing
+  another fact. They are drawn from her own position, since a blocked teleport leaves her
+  where she stood and the sim fires the later effects from there (#427, above). The frame path of the preview allocates nothing
   once hot, and it is hot only after `AimPreview.prime()`: the code runs only in the
   windups of a cast (a quarter of the frames of a held M1), so it stayed in V8's
   interpreter, where every double allocates, and read 4.4 to 6.0 KB a window in the

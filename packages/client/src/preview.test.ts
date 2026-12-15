@@ -228,20 +228,23 @@ describe('the preview of a cast with the self-cast key held', () => {
     expect(visible(preview).map((mesh) => mesh.name)).toEqual(['preview-wedge']);
   });
 
-  it('keeps the wedge toward a pointer 0.3 m from her when the key is not held: the sim fires along that aim', () => {
+  it('keeps the wedge toward a pointer 0.3 m north of her when the key is not held: the sim fires along that aim', () => {
     const state = matchOf(HARGRIM);
     const preview = previewOf(state, HARGRIM);
     const hero = caster(state);
-    // The pointer 0.3 m east of her, inside her own circle (0.5 m), with no key: the sim swings the arc east.
-    const aimX = Math.round((hero.x + 0.3) * 100);
-    const aimY = Math.round(hero.y * 100);
+    // The pointer 0.3 m north of her, inside her own circle (0.5 m), with no key: the sim swings the arc north.
+    const aimX = Math.round(hero.x * 100);
+    const aimY = Math.round((hero.y + 0.3) * 100);
     stepHolding(state, Button.M1, aimX, aimY);
     expect(hero.cast?.slot).toBe('M1');
-    expect(preview.update(hero, hero.aimX, hero.aimY, 0)).toBe(1);
+    // Her drawn facing is east, as it is a frame before she turns, and so is the team's forward direction: only the
+    // aim points north, so a wedge that follows either of them would not match.
+    const pose = { x: hero.x, y: hero.y, facing: 0 };
+    expect(preview.update(pose, hero.aimX, hero.aimY, 0)).toBe(1);
     const shown = visible(preview);
     expect(shown.map((mesh) => mesh.name)).toEqual(['preview-wedge']);
-    // The wedge points east: its rotation is the direction the sim was given.
-    expect(shown[0]?.rotation.y).toBeCloseTo(0, 6);
+    // The wedge points north: its rotation is the direction the sim was given.
+    expect(shown[0]?.rotation.y).toBeCloseTo(Math.PI / 2, 6);
   });
 });
 
@@ -274,6 +277,18 @@ describe('the teleport marker of a cast in its windup', () => {
     const colours = markerColours(preview);
     // The ring and the line of the teleport both turn red; the wedge after it keeps the ready look.
     expect(colours.filter((colour) => colour === ENEMY_BAR_COLOUR)).toHaveLength(2);
+  });
+
+  it('draws the arc after a blocked teleport from where she stands, and after a clear one from the landing', () => {
+    for (const [y, fromX] of [
+      [0, -4],
+      [4, 4],
+    ] as const) {
+      const { state, preview } = windingUpF(-4, y, 400, y * 100);
+      preview.update(caster(state), 400, y * 100, 0);
+      const wedge = visible(preview).find((mesh) => mesh.name === 'preview-wedge');
+      expect(wedge?.position.x, `y ${y}`).toBeCloseTo(fromX, 6);
+    }
   });
 
   it('is the clear marker when the sim would not block it: the same line at y = 4 clears the pillar', () => {
