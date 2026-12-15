@@ -24,9 +24,13 @@ const E_WINDUP_TICKS = 18;
 const SLACK_TICKS = 4;
 // A pixel east of the centre of the 1280x720 picture: the aim, so a lane or a wedge has a direction.
 const AIM_PIXEL = { x: 900, y: 300 };
-// Ten frames at 1280x720 plus about 200 at 320x180 and the page load; the 60 s timeout is more than twice
-// what a run takes locally (the rule of testing.md).
-const TEST_TIMEOUT_MS = 60_000;
+// Ten frames at 1280x720 plus about 200 at 320x180 and the page load: 5.2 and 5.9 s alone and 10.7 s on the runner (the
+// first case, job 152065770376). The 60 s timeout was more than twice that, but not on a loaded host: beside two other
+// `npm run e2e` loops (three workers each) on a six-core Linux host (load average 33 to 62) the first case read 19.0 to
+// 30.6 s in 10 runs of the full suite and the second 20.0 to 47.8 s in 11; alone in one worker beside them they read
+// 22.4 to 31.6 s, 25.5 to 37.9 s with the new timeout, and 66 s in a run beside more test processes (load average 38 to
+// 48, #451). The timeout is 180 s: more than twice 66 s (132 s), and no reading is past half of it (90 s).
+const TEST_TIMEOUT_MS = 180_000;
 
 interface Hooks {
   tick: number;

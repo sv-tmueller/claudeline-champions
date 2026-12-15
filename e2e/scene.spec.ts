@@ -21,6 +21,12 @@ const HUD_ELEMENTS = [
 const ROUND_TICKS = 5400;
 const TICK_RATE = 60;
 const WARMUP_TICKS = 180;
+// The test of the scene and the HUD has a timeout of its own (the others keep the 30 s default). Alone it takes 5.9 s,
+// and 11.2 s on the runner (job 152065770376). Beside two other `npm run e2e` loops (three workers each) on a six-core
+// Linux host (load average 33 to 62) it read 16.4 to 29.0 s in 12 runs of the full suite and one was cut at the 30 s
+// default; the case alone in one worker beside them read 21.8 to 24.4 s, and 15.2 to 30.1 s with the new timeout
+// (#451). The timeout is 90 s: more than twice 30.1 s, and no reading is past half of it.
+const SCENE_TEST_TIMEOUT_MS = 90_000;
 
 interface HudRead {
   slots: {
@@ -246,6 +252,7 @@ test('fits every ability name of the nine kits in its cell, uncut', async ({ pag
 });
 
 test('renders the scene and the HUD', async ({ page }, testInfo) => {
+  test.setTimeout(SCENE_TEST_TIMEOUT_MS);
   // The assertion sits in finally so the collected errors are reported even
   // when the canvas never renders and the wait fails.
   const { problems, failed } = watchProblems(page);

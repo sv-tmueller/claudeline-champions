@@ -43,14 +43,17 @@ const AFTER_FIRE_TICKS = 4;
 // Mend Bolt has a cooldown of 36 ticks; it was cast well before the release, so this is a margin.
 const M1_READY_BUDGET_TICKS = 40;
 const CONTROL_BUDGET_TICKS = 10;
-// A frame costs 17 to 24 ms at 320x180 on the runner (about 250: the warmup, the 6 and 18 ticks of
-// the windups and about 60 read one by one), so the frames take 4 to 6 s; a read costs 32 to 75 ms
-// and there are about 70, so 2 to 5 s; with the page load the test takes about 15 s. The 45 s
-// timeout is more than twice that (the rule of testing.md); a run past half of it applies the rule
-// again. Measured on 2026-10-27 on Apple silicon: 2.0 to 2.7 s a test, 3.4 s for five in parallel
-// (`--repeat-each=5`, no flake); the last read of 0 is 35 ticks into the round, 44 before the first
-// bot projectile.
-const TEST_TIMEOUT_MS = 45_000;
+// A frame costs 17 to 24 ms at 320x180 on the runner (about 250: the warmup, the 6 and 18 ticks of the windups and
+// about 60 read one by one), so the frames take 4 to 6 s; a read costs 32 to 75 ms and there are about 70, so 2 to 5 s;
+// with the page load the test takes about 15 s. The 45 s timeout was more than twice that (the rule of testing.md): 8.7
+// s on the runner (job 152065770376). Measured on 2026-10-27 on Apple silicon: 2.0 to 2.7 s a test, 3.4 s for five in
+// parallel (`--repeat-each=5`, no flake); the last read of 0 is 35 ticks into the round, 44 before the first bot
+// projectile. On a loaded host it is slower than that: 4.2 s alone on the Linux host of #451, and beside two other `npm
+// run e2e` loops (three workers each) on a six-core Linux host (load average 33 to 62) 18.4 to 42.7 s in 11 runs of the
+// full suite; alone in one worker beside them it read 19.5 to 28.2 s, 21.4 to 26.3 s with the new timeout, and 59.2 s
+// in a run beside three more test processes (load average 48 to 54). The timeout is 150 s: more than twice 59.2 s (118
+// s), and no reading is past half of it (75 s).
+const TEST_TIMEOUT_MS = 150_000;
 
 interface Hooks {
   tick: number;

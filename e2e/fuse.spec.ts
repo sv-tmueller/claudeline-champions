@@ -36,11 +36,15 @@ const FIRST_READ_TICKS = 30;
 const PICTURE_AT_TICKS = 60;
 // The area is gone within a few ticks of its 90th, and the budget allows for a slow frame.
 const DETONATION_BUDGET_TICKS = FUSE_TICKS - PICTURE_AT_TICKS + 15;
-// The warmup and the fuse run at the probe viewport, the picture at 1280x720. About 300 frames at 320x180
-// (17 to 24 ms each) and a handful at 1280x720 (105 to 210 ms), so 6 to 9 s; with the page load, the
-// reads and the screenshot the test takes about 12 s. The 45 s timeout is more than twice that
-// (the rule of testing.md); a run past half of it applies the rule again.
-const TEST_TIMEOUT_MS = 45_000;
+// The warmup and the fuse run at the probe viewport, the picture at 1280x720. About 300 frames at 320x180 (17 to 24 ms
+// each) and a handful at 1280x720 (105 to 210 ms), so 6 to 9 s; with the page load, the reads and the screenshot the
+// test takes about 12 s (4.0 s alone, 8.3 s on the runner, job 152065770376). The 45 s timeout was more than twice
+// that, but not on a loaded host: beside two other `npm run e2e` loops (three workers each) on a six-core Linux host
+// (load average 33 to 62) it read 20.8 to 31.2 s in 12 runs of the full suite and 2 were cut at 45 s; alone in one
+// worker beside them it read 21.6 to 24.3 s, 17.6 to 34.4 s with the new timeout, and 51.4 s in a run beside three more
+// test processes (load average 52, #451). The timeout is 150 s: more than twice 51.4 s (103 s), and no reading is past
+// half of it (75 s).
+const TEST_TIMEOUT_MS = 150_000;
 
 interface Hooks {
   tick: number;

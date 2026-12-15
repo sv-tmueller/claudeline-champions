@@ -18,7 +18,14 @@ const SCREEN_CENTRE = { x: 640, y: 360 };
 // about 5 m from the arena centre.
 const LEFT_OF_CENTRE = { x: SCREEN_CENTRE.x - 160, y: SCREEN_CENTRE.y };
 const RIGHT_OF_CENTRE = { x: SCREEN_CENTRE.x + 160, y: SCREEN_CENTRE.y };
-const TEST_TIMEOUT_MS = 60_000;
+// Every case here shares the timeout. Alone the case that the view moves with the champion reads 11.0 s and the others
+// 7 to 12 s; on the runner it read 16.6 s (job 152065770376). Beside two other `npm run e2e` loops (three workers each)
+// on a six-core Linux host (load average 33 to 62) the slowest cases read 24.9 to 44.8 s (the view moves, 14 runs of
+// the full suite), 29.6 to 49.9 s (the first case, 14 runs, one cut at the 60 s it had) and 25.1 to 42.8 s (the zoom
+// keys, 13 runs); alone in one worker beside them the view moves read 20.2 to 27.1 s, and 24.6 to 34.4 s with the new
+// timeout (#451). The timeout is 150 s: more than twice the 60 s of the cut run, which has no reading of its own, and
+// no reading is past half of it (75 s).
+const TEST_TIMEOUT_MS = 150_000;
 
 async function canvasHook(page: Page, name: string): Promise<string | null> {
   return page.evaluate((hook) => document.querySelector('canvas')?.getAttribute(hook) ?? null, name);

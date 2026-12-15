@@ -133,14 +133,18 @@ const MEASURED_WINDOWS = 5;
 const SCREENSHOT_VIEWPORT = { width: 1280, height: 720 };
 // The warmup is 180 ticks, WARMUP_TICKS in the sim.
 const WARMUP_BUDGET_TICKS = 200;
-// The CI job timed out at the default 30 s on 2026-10-02 (run 36967340392).
-// On the runner (2 cores, SwiftShader) steps 1 to 7 take about 45 s, because a
-// frame renders in 105 to 210 ms at 1280x720 and each tick-exact frame also
-// pays a hook read of 32 to 75 ms. Step 8 took about 30 s at 320x180 with 8
-// warm-up volleys, where a frame is 17 to 24 ms, and about 18 s with 4. That is
-// about 63 s in all, plus the warmup wait of step 1 (180 ticks at 320x180, about
-// 5 s), so 240 s is a margin of more than 3x.
-const TEST_TIMEOUT_MS = 240_000;
+// The CI job timed out at the default 30 s on 2026-10-02 (run 36967340392). On the runner (2 cores, SwiftShader) steps
+// 1 to 7 take about 45 s, because a frame renders in 105 to 210 ms at 1280x720 and each tick-exact frame also pays a
+// hook read of 32 to 75 ms. Step 8 took about 30 s at 320x180 with 8 warm-up volleys, where a frame is 17 to 24 ms, and
+// about 18 s with 4. That is about 63 s in all, plus the warmup wait of step 1 (180 ticks at 320x180, about 5 s), so
+// 240 s is a margin of more than 3x. The runner read 1.1 min for it (job 152065770376). The case plays its frames on
+// the paused clock, so on a loaded host the wall time is the cost of its frames: 21 s alone on the Linux host of #451,
+// and beside two other `npm run e2e` loops (three workers each) on a six-core Linux host (load average 33 to 62) 2.5 to
+// 3.4 min in 12 runs of the full suite (2 were cut at 240 s) and 2.6 to 3.5 min alone in one worker beside them; 4.1
+// min in the loops of #426 at load 50 to 75. With the new timeout it read 1.7 to 2.9 min. The timeout is 600 s: more
+// than twice 4.1 min (492 s), and no reading is past half of it (300 s). The hold-V case below shares it and read 59 to
+// 138 s in the same runs.
+const TEST_TIMEOUT_MS = 600_000;
 
 /**
  * Eight shots in the same frame. A key press is dispatched in the page before

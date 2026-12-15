@@ -71,7 +71,7 @@ export interface RouterOptions {
 export interface Router {
   /** The port the router listens on. */
   readonly port: number;
-  /** The rooms in the code table, by code. A room leaves it when it is empty or its child exits. */
+  /** The rooms in the code table, by code. A room leaves it when it is empty, its child's channel errors or its child exits. */
   readonly rooms: ReadonlyMap<string, { readonly pid: number }>;
   /** Stops listening, closes every socket and ends every room child, and resolves once they have exited. */
   close(): Promise<void>;
@@ -217,7 +217,15 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
           message satisfies never;
       }
     });
-    child.on('error', () => ended(room));
+    child.on('error', () => {
+      // An error is not an exit: a write that finds the channel shut (EPIPE) leaves the process alive
+      // for a moment, and `closed` and `close()` promise that it has exited. Drop the code (nobody can
+      // join a room whose channel failed) and leave the end to `exit`.
+      if (rooms.get(code) === room) rooms.delete(code);
+      // Node says `exit` "may or may not" follow an error. A child with no process left reports no
+      // more, so it ends here, or the room (and `close()`) would wait for an event that never comes.
+      if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) ended(room);
+    });
     child.on('exit', () => ended(room));
     attach(client, room, text);
   };
