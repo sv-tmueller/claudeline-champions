@@ -27,6 +27,7 @@ import {
   RING_SOURCE_ID,
   ROUND_END_TICKS,
   ROUND_TICKS,
+  RECOVERABLE_PERCENT,
   SELF_CAST_HEAL_PERCENT,
   SLOWED_WINDUP_FACTOR,
   SLOW_CAP_PERCENT,
@@ -46,6 +47,7 @@ describe('status and motion constants', () => {
     expect(HASTE_CAP_PERCENT).toBe(50);
     expect(WOUND_PERCENT_PER_STACK).toBe(10);
     expect(WOUND_MAX_STACKS).toBe(3);
+    expect(RECOVERABLE_PERCENT).toBe(40);
     expect(KNOCKBACK_CAP_METERS).toBe(6);
     expect(STATUS_PULSE_TICKS).toBe(30);
     expect(MOTION_SUBSTEP_METERS).toBe(0.25);

@@ -434,12 +434,12 @@ describe('playMatch', () => {
 
   // The runs of packages/bots/test/lumeth.test.ts, with its configs, bot seeds 101 and up by champion
   // id and match seed 7: the harness plays the same match as the bots' own tests, so the end ticks
-  // they pin (8438, 5271, 9504 and 4809) come out of it too.
+  // they pin (5818, 5271, 6700 and 10375 since the recoverable band, #354) come out of it too.
   it.each([
-    { name: 'a 2v2 on arena01', arena: 'arena01', size: 2, endTick: 8438 },
+    { name: 'a 2v2 on arena01', arena: 'arena01', size: 2, endTick: 5818 },
     { name: 'a 2v2 on arena02', arena: 'arena02', size: 2, endTick: 5271 },
-    { name: 'a 3v3 on arena01', arena: 'arena01', size: 3, endTick: 9504 },
-    { name: 'a 3v3 on arena02', arena: 'arena02', size: 3, endTick: 4809 },
+    { name: 'a 3v3 on arena01', arena: 'arena01', size: 3, endTick: 6700 },
+    { name: 'a 3v3 on arena02', arena: 'arena02', size: 3, endTick: 10375 },
   ] as const)('reproduces the end tick of the Lumeth run of the bots tests, $name', ({ arena, size, endTick }) => {
     const team = (ids: readonly string[], t: TeamId) => ids.map((championId) => ({ championId, team: t }));
     const match: MatchConfig =

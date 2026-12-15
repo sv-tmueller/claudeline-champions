@@ -34,6 +34,12 @@
 //
 // "Replay once in a separate process" is met by the committed checksums, which the authoring run
 // produced, plus every CI run that replays them again, on Linux x86 as well as on a Mac.
+//
+// Regenerated for the recoverable band (#354, rules.md section 5), by the method above. The state
+// gained `recoverable` on every champion, which the checksum covers, so every checkpoint and the
+// checksum moved from the first one on. The play changed too: with the key left out of the checksum
+// the checkpoints held to tick 900, and the first diff is the step that makes `state.tick` 949, where
+// champion 3's heal of 2 on itself restores 0 because its band is empty. The segments and actions are unchanged.
 import { describe, expect, it } from 'vitest';
 import fixtureJson from './fixtures/scripted-abilities-arena01-2v2.json';
 import { checksum, cloneState, createMatch, step } from '../src/index';

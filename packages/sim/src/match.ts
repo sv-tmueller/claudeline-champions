@@ -77,6 +77,7 @@ export function createMatch(
       aimY: Math.round(y * 100) + 0,
       health: maxHealth,
       maxHealth,
+      recoverable: 0,
       energy: 0,
       alive: true,
       statuses: [],

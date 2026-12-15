@@ -231,6 +231,7 @@ function scrambleChampion(c: ChampionState, arena: ArenaDef, rng: Rng): void {
   c.aimY = Math.round((rng() - 0.5) * 4000);
   c.maxHealth = 1 + Math.floor(rng() * 400);
   c.health = rng() * c.maxHealth;
+  c.recoverable = rng() * 0.4 * c.maxHealth;
   c.energy = rng() * 100;
   c.alive = rng() < 0.7;
   c.statuses = Array.from({ length: Math.floor(rng() * 4) }, () => randomStatus(rng));

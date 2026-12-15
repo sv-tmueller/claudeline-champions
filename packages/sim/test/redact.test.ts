@@ -23,6 +23,7 @@ function load(c: ChampionState): void {
   c.aimX = 333;
   c.aimY = -444;
   c.health = 61.5;
+  c.recoverable = 33.25;
   c.energy = 47;
   c.statuses.push({ type: 'stun', sourceId: 0, slot: 'Q', remainingTicks: 9 });
   c.dash = {
@@ -70,6 +71,7 @@ describe('redactFor: champions', () => {
       aimX: 0,
       aimY: 0,
       health: 0,
+      recoverable: 0,
       energy: 0,
       statuses: [],
       dash: null,
@@ -90,6 +92,7 @@ describe('redactFor: champions', () => {
         'health',
         'id',
         'maxHealth',
+        'recoverable',
         'statuses',
         'team',
         'vx',
@@ -98,6 +101,28 @@ describe('redactFor: champions', () => {
         'y',
       ].sort(),
     );
+  });
+
+  it('hides the recoverable band of an unseen enemy as it hides its health, and shows the rest', () => {
+    const state = scene();
+    champion(state, 2).health = 70;
+    champion(state, 2).recoverable = 33.25;
+    champion(state, 3).health = 80;
+    champion(state, 3).recoverable = 21.5;
+    champion(state, 1).health = 90;
+    champion(state, 1).recoverable = 17;
+    const sight = sightOf(state, 'A');
+    expect(sight.champions[2]).toBe(0);
+    expect(sight.champions[3]).toBe(1);
+    const out = redactFor(state, 'A', sight);
+    expect(champion(out, 2).health).toBe(0);
+    expect(champion(out, 2).recoverable).toBe(0);
+    expect(JSON.stringify(champion(out, 2))).not.toContain('33.25');
+    // A seen enemy and an ally keep theirs.
+    expect(champion(out, 3).recoverable).toBe(21.5);
+    expect(champion(out, 1).recoverable).toBe(17);
+    // Redaction reads the state and leaves it alone.
+    expect(champion(state, 2).recoverable).toBe(33.25);
   });
 
   it('zeroes the counter of an unseen enemy whose kit has one, and adds none to a kit without', () => {
@@ -132,6 +157,7 @@ describe('redactFor: champions', () => {
     expect(out.hidden).toEqual([0, 1]);
     expect(champion(out, 0).x).toBe(0);
     expect(champion(out, 1).health).toBe(0);
+    expect(champion(out, 1).recoverable).toBe(0);
     expect(champion(out, 2)).toEqual(champion(state, 2));
     expect(champion(out, 3)).toEqual(champion(state, 3));
   });

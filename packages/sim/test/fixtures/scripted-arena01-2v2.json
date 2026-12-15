@@ -34,12 +34,12 @@
     { "tick": 200, "type": "area", "spec": { "ownerId": 2, "x": 12, "y": 5, "radius": 4, "durationTicks": 60, "intervalTicks": 20, "targets": "allies", "effects": [{ "type": "heal", "amount": 5 }] } }
   ],
   "checkpoints": [
-    { "tick": 100, "checksum": 2358508535 },
-    { "tick": 200, "checksum": 3047533862 },
-    { "tick": 300, "checksum": 2315406940 },
-    { "tick": 400, "checksum": 308737297 },
-    { "tick": 500, "checksum": 931992276 },
-    { "tick": 600, "checksum": 1979187871 }
+    { "tick": 100, "checksum": 2749491607 },
+    { "tick": 200, "checksum": 2465415946 },
+    { "tick": 300, "checksum": 2908881516 },
+    { "tick": 400, "checksum": 2529182557 },
+    { "tick": 500, "checksum": 4240795792 },
+    { "tick": 600, "checksum": 1168716027 }
   ],
-  "checksum": 1979187871
+  "checksum": 1168716027
 }

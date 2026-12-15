@@ -86,7 +86,7 @@ describe('the counter state', () => {
     const state = createMatch(CONFIG, openArena(), 1, [kitWith('dps')]);
     for (const c of state.champions) expect('counter' in c).toBe(false);
     expect(Object.keys(champion(state, 0)).sort()).toEqual(
-      ['aimX', 'aimY', 'alive', 'cast', 'championId', 'cooldowns', 'dash', 'energy', 'facing', 'health', 'id', 'maxHealth', 'statuses', 'team', 'vx', 'vy', 'x', 'y'].sort(),
+      ['aimX', 'aimY', 'alive', 'cast', 'championId', 'cooldowns', 'dash', 'energy', 'facing', 'health', 'id', 'maxHealth', 'recoverable', 'statuses', 'team', 'vx', 'vy', 'x', 'y'].sort(),
     );
   });
 

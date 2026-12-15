@@ -16,6 +16,12 @@
 //
 // "Replay once in a separate process" is met by the committed checksum, which
 // the authoring run produced, plus every CI run that replays it again.
+//
+// Regenerated for the recoverable band (#354, rules.md section 5), by the method above. The state
+// gained `recoverable` on every champion, which the checksum covers, so every checkpoint and the
+// checksum moved from the first one on. The play did not change: with the key left out of the
+// checksum the committed values still held at every checkpoint, so the first diff is the band, the
+// key itself, and not a heal that the band cut short. The segments and actions are unchanged.
 import { describe, expect, it } from 'vitest';
 import fixtureJson from './fixtures/replay-arena01-2v2.json';
 import { checksum, cloneState, createMatch, step } from '../src/index';

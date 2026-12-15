@@ -362,6 +362,12 @@ export interface ChampionState {
   aimY: number;
   health: number;
   maxHealth: number;
+  /**
+   * The health a heal can still restore (rules.md section 5): damage fills it, up to
+   * `RECOVERABLE_PERCENT` of `maxHealth`, a heal restores from it and drains it, and ring damage
+   * never fills it. 0 at the start and after a round reset. Never above `maxHealth - health`.
+   */
+  recoverable: number;
   energy: number;
   alive: boolean;
   /** In application order; see the Statuses section of simulation.md. */

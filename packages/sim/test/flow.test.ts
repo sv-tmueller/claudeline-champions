@@ -695,6 +695,7 @@ describe('the round reset', () => {
     champion(state, 0).cooldowns[3] = 99;
     champion(state, 1).cooldowns[0] = 5;
     champion(state, 0).health = 17;
+    champion(state, 0).recoverable = 40;
     applyStatus(state, 1, { type: 'slow', percent: 30, ticks: 500 }, { sourceId: 2, slot: 'Q' });
     startDash(state, 0, { dirX: 1, dirY: 0, distance: 3, ticks: 6 });
     place(state, 1, 3, 3);
@@ -725,6 +726,7 @@ describe('the round reset', () => {
       [120, 120, true],
     ]);
     for (const c of state.champions) {
+      expect(c.recoverable).toBe(0);
       expect(c.energy).toBe(0);
       expect(c.cooldowns).toEqual([0, 0, 0, 0, 0, 0, 0]);
       expect(c.statuses).toEqual([]);

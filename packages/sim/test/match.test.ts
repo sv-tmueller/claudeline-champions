@@ -57,6 +57,7 @@ describe('createMatch', () => {
         vy: 0,
         health: 120,
         maxHealth: 120,
+        recoverable: 0,
         energy: 0,
         alive: true,
         statuses: [],

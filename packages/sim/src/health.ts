@@ -1,4 +1,10 @@
-import { MAX_ENERGY, STATUS_PULSE_TICKS, WOUND_PERCENT_PER_STACK } from './constants';
+import {
+  MAX_ENERGY,
+  RECOVERABLE_PERCENT,
+  RING_SOURCE_ID,
+  STATUS_PULSE_TICKS,
+  WOUND_PERCENT_PER_STACK,
+} from './constants';
 import { direction } from './geometry';
 import type { Point } from './geometry';
 import type { Slot } from './input';
@@ -40,7 +46,9 @@ function checkAmount(what: 'damage' | 'heal', amount: number): void {
  * `depleted`. `ignoreShields` skips them all, for the ring (rules.md 1.1). An invulnerable target
  * takes nothing either way. An amount too small to change the health emits no damage event. Not a
  * kit primitive: it is the building block projectiles, areas, melee arcs, damage over time and the
- * ring use.
+ * ring use. The health removed also fills the target's `recoverable` band, up to
+ * `RECOVERABLE_PERCENT` of its max health, except the ring's (`RING_SOURCE_ID`), which never fills it
+ * (rules.md section 5).
  */
 export function applyDamage(
   state: GameState,
@@ -85,6 +93,10 @@ export function applyDamage(
   const { health } = champion;
   const removed = before - health;
   if (removed === 0) return 0;
+  if (sourceId !== RING_SOURCE_ID) {
+    const cap = (champion.maxHealth * RECOVERABLE_PERCENT) / 100;
+    champion.recoverable = Math.min(cap, champion.recoverable + removed);
+  }
   state.events.push({ type: 'damage', targetId, sourceId, amount: removed, health });
   if (champion.health === 0) {
     champion.alive = false;
@@ -110,8 +122,9 @@ function woundStacks(champion: ChampionState): number {
 
 /**
  * Restores up to `amount` health and returns what was restored. A wound on the target cuts the
- * amount first, by 10 percent per stack as `amount * (100 - 10 * stacks) / 100`, and the
- * max-health clamp comes after; the event and the return value carry the cut amount. A dead
+ * amount first, by 10 percent per stack as `amount * (100 - 10 * stacks) / 100`, and the clamps
+ * come after: only the target's `recoverable` band can be restored, and it is drained by what was
+ * restored (rules.md section 5). The event and the return value carry the amount restored. A dead
  * champion stays dead, and an amount too small to change the health emits nothing. Invulnerable
  * does not stop it.
  */
@@ -128,10 +141,14 @@ export function applyHeal(
   // No wound: the amount stays as it is, as `amount * 100 / 100` is not always `amount`, 0.007 for one.
   const cut = stacks === 0 ? amount : (amount * (100 - WOUND_PERCENT_PER_STACK * stacks)) / 100;
   const before = champion.health;
-  champion.health = before + Math.min(champion.maxHealth - before, cut);
+  const { recoverable } = champion;
+  const taken = Math.min(champion.maxHealth - before, recoverable, cut);
+  champion.health = before + taken;
   const { health } = champion;
   const restored = health - before;
   if (restored === 0) return 0;
+  // Exactly 0 when the heal used the whole band, so no rounding leaves a sliver in it.
+  champion.recoverable = taken >= recoverable ? 0 : recoverable - taken;
   state.events.push({ type: 'heal', targetId, sourceId, amount: restored, health });
   return restored;
 }

@@ -16,7 +16,7 @@ import { applyDamage } from '../src/health';
 import { validateKit } from '../src/kit';
 import { startDash } from '../src/motion';
 import { applyKnockback, applyStatus } from '../src/status';
-import { champion, checkInvariants, input, openArena, place } from './helpers';
+import { champion, hurt, checkInvariants, input, openArena, place } from './helpers';
 import lumethJson from '../../../data/kits/lumeth.json';
 import { kitWith, quiet, quietEx } from './kits';
 
@@ -760,7 +760,7 @@ describe('top-level effects on the caster', () => {
         ],
       }),
     });
-    champion(state, 0).health = 100;
+    hurt(state, 0, 100);
     step(state, hold(Q)(0));
     expect(champion(state, 0).statuses).toEqual([
       { type: 'haste', sourceId: 0, slot: 'Q', remainingTicks: 29, percent: 20 },
@@ -925,7 +925,7 @@ describe('a cast projectile with allyEffects', () => {
   it('heals the ally on the line, pays the support energy and leaves the enemy alone (C1)', () => {
     const state = setup([kitWith('k0', { M1: quiet({ effects: [allyBolt] }) }, { support: true })]);
     place(state, 1, -2, 0);
-    champion(state, 1).health = 100;
+    hurt(state, 1, 100);
     const log = run(state, 40, (tick) => (tick === 0 ? [input(0, 0, 1000, 0, M1)] : []));
     expect(of(log, 'heal').map((l) => l.event)).toEqual([
       { type: 'heal', targetId: 1, sourceId: 0, amount: 10, health: 110 },
@@ -960,7 +960,7 @@ describe('the self-cast rule: an ally projectile aimed at the caster lands on he
   function selfSetup(bolt: typeof selfBolt = selfBolt): GameState {
     const state = setup([kitWith('k0', { M1: quiet({ effects: [bolt] }) }, { support: true })]);
     place(state, 2, -3.5, 0);
-    champion(state, 0).health = 100;
+    hurt(state, 0, 100);
     champion(state, 0).energy = 10;
     return state;
   }
@@ -1049,7 +1049,7 @@ describe("the self-cast rule on a shipped kit: Lumeth's Soothing Surge", () => {
   it('heals 14 and pulses 2 at 60 percent on her own aim', () => {
     const lumeth = { ...validateKit(lumethJson), id: 'k0' };
     const state = setup([lumeth]);
-    champion(state, 0).health = 100;
+    hurt(state, 0, 100);
     const log = run(state, 25, (tick) => (tick === 0 ? [input(0, 0, -500, 0, M2)] : []));
     expect(of(log, 'castFired')).toHaveLength(1);
     expect(of(log, 'projectileSpawned')).toEqual([]);
@@ -1063,7 +1063,7 @@ describe("the self-cast rule on a shipped kit: Lumeth's Soothing Surge", () => {
     for (const stacks of [1, 3]) {
       const lumeth = { ...validateKit(lumethJson), id: 'k0' };
       const state = setup([lumeth]);
-      champion(state, 0).health = 0;
+      hurt(state, 0, 0);
       applyStatus(state, 0, { type: 'wound', ticks: 300, stacks }, NONE);
       const log = run(state, 100, (tick) => (tick === 0 ? [input(0, 0, -500, 0, M2)] : []));
       const factor = 100 - 10 * stacks;

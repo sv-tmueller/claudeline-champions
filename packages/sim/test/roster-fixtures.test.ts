@@ -138,6 +138,14 @@
 //
 // "Replay once in a separate process" is met by the committed checksums, which the authoring run
 // produced, plus every CI run that replays them again, on Linux x86 as well as on a Mac.
+//
+// Regenerated for the recoverable band (#354, rules.md section 5), by the method above. The state
+// gained `recoverable` on every champion, which the checksum covers, so every checkpoint and the
+// checksum moved from the first one on, in every fixture. The play changed in this one: with the key
+// left out of the checksum the checkpoints held to tick 1300, and the first diff is the step that makes
+// `state.tick` 1354, where champion 0's heal of 10 on champion 1 restores 3, the band holding 3. The
+// segments and actions are unchanged, the coverage and the oracles stay green. The other eight roster
+// fixtures play as before, and only the key moved them.
 import { describe, expect, it } from 'vitest';
 import hargrimFixtureJson from './fixtures/scripted-roster-hargrim-arena01-2v2.json';
 import quillonFixtureJson from './fixtures/scripted-roster-quillon-arena01-2v2.json';
