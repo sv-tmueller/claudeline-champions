@@ -1648,7 +1648,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `hasStatus`, `chooseCast` (`embedded weak objects cleared`, 5579) | instrumented runs only | 270 to 450 | 8.6 to 11.4 over 5789 to 6029 | - | artifact (0 of 2 hook-free) |
 | C2 | `finisher @108` (compare), `decide @287` (call) | 6839 | 60; open, 300 (90 in the round) | 35 (bot 3, 1 window); 25.4 over 3 windows in the round (7.6 over all 300 ticks, second measurement) | 3.5; 3.8 | accept (3): every consistent S is under 8 |
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | fix: persistent |
-| C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | not reproduced in the shipped game (fog on, 0 of 3); with fog off it is there, 3 of 3: closed by trace, no source change, #347 ("`move @678` in C3 after #347" below) |
+| C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | the figures of 02dc630 (full vision): fix. Closed by #347 without a fix: not reproduced in the local match (fog on, 0 of 3); with fog off it is there, 3 of 3; no source change, see "`move @678` in C3 after fog (#347)" below |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
 | C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
@@ -1663,7 +1663,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C3 | `hasStatus @7` and `@27` (at 11159 and 11249) | instrumented runs only | 60 to 90 | - | - | artifact (step 1, no decision, no slice): no `hasStatus` deopt after 9749 in any hook-free run (0 of 3 and 0 of 3); the tier reads disagree (Sparkplug at 11129 and 11219 in the first measurement's runs, Maglev throughout in the second's) |
 | C4 (3809, 5849) | `computeCues @267` (hook-free 2 of 2; `@308` in the instrumented run) | 4859 to 4889 | 90 (tier reads) to 300 (trace; the second measurement read 300) | 204 (168 or 204 B on all thinks) | 31 (T 90) to 102 (T 300) | fix: done, #345 (below) |
 | C4 | `orbUpInto @51`, `ownSpawnInto @125`, `findPath @79`, `kiteDirectionInto @213` | 1379 to 3089 | 2310 to 3690; `findPath` open | at most 8.8 (class U inside) | - | fix: persistent |
-| C5 (2789, 4199) | `followPathInto @101`, `aim @810` (`aim` in 3 of 3 hook-free runs of each measurement) | 1829 to 2429 | back at 2819 to 2939 (30 to 150 after the warm-up end) | 27 (bot 2, 17 thinks, 84% plans); second measurement 32 to 33 | 6.8 (E 27, T 150); 8.3 (E 33) | fix: the measurements lie on either side of 8 B, the higher decides |
+| C5 (2789, 4199) | `followPathInto @101`, `aim @810` (`aim` in 3 of 3 hook-free runs of each measurement) | 1829 to 2429 | back at 2819 to 2939 (30 to 150 after the warm-up end) | 27 (bot 2, 17 thinks, 84% plans); second measurement 32 to 33 | 6.8 (E 27, T 150); 8.3 (E 33) | the figures of 02dc630 (full vision), where the measurements lie on either side of 8 B and the higher decides: fix. Closed by #348 without a fix: `@101` not reproduced; `aim @810` accepted by step 2 (back at 1649, warm-up end 2909), both in the local match (fog on), see "`followPathInto @101` and `aim @810` in C5 after fog (#348)" below |
 | C5 | `decide @51`, `orbUpInto @51` (3 of 3) | 3959 to 4019 | open, 180 to 240 | 0.0 (29 thinks) | 0 | accept (3) |
 | C5 | `dodgeInto @404`, `dodgeInto` (`embedded weak objects cleared`) | - | - | - | - | not reproduced (0 of 3) |
 | C5 | `kiteDirectionInto @213`, `findPath @79`, `insideShrunkBoundary @0` | 0 to 2159 | open | at most 4.0 | - | fix: persistent |
@@ -1828,14 +1828,17 @@ in TurboFan in 3 of 3 runs of main and of the head, and none dropped it. The cha
 matches that the earlier traces and the pin show, where the drop is after the warm-up end (C3 at 3119, C4 at
 4889); the pin of `allocation.test.ts` does not use the client.
 
-**`move @678` in C3 after #347 (slice 3 of #303, closed by trace).** The row's figures are #318's, from main
+**`move @678` in C3 after fog (#347, slice 3 of #303).** The row's figures are #318's, from main
 02dc630: a full-vision match, with its warm-up end at 2639 and its match end at 12 539. Decision 2 on #453 has
-the #303 slices measure the game as shipped, and since F9 (#423) the shipped game is the fog-on one, so the
-slice starts with a trace of it: `npm run trace -- --champion hargrim --teamsize 2 --arena arena03` on main
-b631c85 (after #437, #438 and the fog of war), hook-free, Chromium 153.0.8010.12, 3 runs one after the other.
-The load average (`uptime`) was 1.41 at the start of run 1, 11.48 and 13.71 at the start of runs 2 and 3 and 11.73
-at the end of run 3; most of it is the trace's own Chromium, and other packages share the host. The match is the
-fog-on one: warm-up end 2489, match end 3599.
+the #303 slices measure the game as played, and the local match that `npm run trace` plays has been under fog
+since F9 (#423), so the slice starts with a trace of it: `npm run trace -- --champion hargrim --teamsize 2
+--arena arena03` on main b631c85 (after #437, #438 and the fog of war), hook-free, Chromium 153.0.8010.12, 3 runs
+one after the other. The load average (`uptime`) was 1.41 at the start of run 1, 11.48 and 13.71 at the start of
+runs 2 and 3 and 11.73 at the end of run 3; other packages' traces and test runs shared the host, and #348's three
+base traces ran in the same minutes. The match is the fog-on one: warm-up end 2489, match end 3599. "Not
+reproduced" below is for this local match only: the online room's bots still think with full vision, in Node
+(`packages/server/src/room.ts:417`, `bot.think(state)` with no sight), until fog row F7 is built, and no trace
+covers that path.
 
 - `move`, `splitPath` and `decide` have no deopt and no mark after the warm-up end in 3 of 3 runs, and none with the
   reason `wrong call target`. The runs are identical for the three. The drops are in the warm-up, all for type
@@ -1846,21 +1849,63 @@ fog-on one: warm-up end 2489, match end 3599.
 - The only `wrong call target` line of any run is the client's `getUniformList` (three.js) at offset 0, at the start.
 - The report's "Drops after the warm-up end" is none in runs 1 and 2. In run 3 it lists `hasStatus @7` at 2639,
   `chooseTarget @49` at 2759 and `hasStatus @27` at 2759, back in Maglev within 0 to 60 ticks, and `hasStatus` was
-  marked for cleared weak objects at 2429 (class G); they are other functions and no part of this row.
+  marked for cleared weak objects at 2429 (class G). They are other functions and no part of this row, and the
+  `hasStatus` lines may be the sim's `hasStatus` (`packages/sim/src/status.ts`; the report marks the name as ambiguous
+  because the sim has a function of that name). For a follow-up issue: across 5 fog-on runs (3 of this slice and
+  2 of the review's), a `hasStatus` row after the warm-up end appears in 2 of 5 and `chooseTarget @49` in 1 of 5,
+  each 0 to 60 ticks.
 - Fog off, the secondary reference (a scratch copy of `tools/trace/run.ts` that differs only in `&fog=off` on the
   URL, not committed; warm-up end 2639, match end 12 419; 3 runs, the load average 11.19, 12.22 and 9.58 at the
   start of each and 12.10 at the end of run 3, with another package's trace and test runs on the host; runs 2 and 3
   print the SHA of the docs commit of this change as their commit, with the same `packages/`). The drop is there in
-  3 of 3 runs, identical: `move @703`, `wrong call target`, at 2639, back in Maglev at 3029 (390 ticks, all after
-  the warm-up end); `decide @130`, `out of bounds`, at 2459, back at 2969; `splitPath @34`, a binary operation
-  (type feedback), at 1079, back at 2699 (60 ticks after the warm-up end). `@703` is presumably the table's `@678`, 25 bytes later
+  3 of 3 runs, identical: `move @703`, `wrong call target`, in the window that reads 2639, the warm-up end itself
+  (so "at the warm-up end"), back in Maglev at 3029 (390 ticks); `decide @130`, `out of bounds`, at 2459, back at
+  2969; `splitPath @34`, a binary operation (type feedback), at 1079, back at 2699 (60 ticks after the warm-up end).
+  The runner's "Drops after the warm-up end" line uses a strict `>` (`tools/trace/parse.ts:183`), so it does not
+  list the `move @703` drop, and a rerun's summary reads "none" there while the drop is in the log. `@703` is
+  presumably the table's `@678`, 25 bytes later
   for the code added in front of it since 02dc630 (a fog-off trace of 2c217d9 also reads `@703`); `@130` is presumably the table's `@116`, which is not
   checked. It is the configuration #318 measured (its match end was 12 539, 120 ticks later). The cause of the call target is not looked for: the
-  slice has no source fix to make while the shipped game does not drop.
+  slice has no source fix to make while the local match does not drop.
 
-The slice closes here, as the issue says it does when the drop is not in the shipped game (decision 2 on #453):
+The slice closes here, as the issue says it does when the drop is not in the game as played (decision 2 on #453):
 nothing under `packages/` changes, so what a bot decides is that of main byte for byte, and no Maglev pin is added, since
 there is no fix for one to fail without.
+
+**`followPathInto @101` and `aim @810` in C5 after fog (#348, slice 4 of #303).** The row above is a
+record of 02dc630, before fog of war (F9, #423, gave the dev page's bots their team's sight) and before
+#437 and #438 changed bot play. Re-traced on main b631c85 with `npm run trace --
+--champion lumeth --teamsize 3 --arena arena03` (hook-free, Chromium 153.0.8010.12, the local match that
+`npm run trace` plays, with fog on; 3 runs, each identical to the others; load average 1.3 to 12.5 at the start of the runs and 11.4 to
+14.1 at their end on 6 cores), and with a scratch copy of `tools/trace/run.ts` that differs only in
+`&fog=off` on the URL (not committed, the runner is unchanged; 3 runs, load average 10.7 to 17.1 at the start),
+the client #318 measured (a different match since #437 and #438):
+
+| Client | Warm-up end, match end | `followPathInto @101` | `aim @810` |
+|---|---|---|---|
+| fog on (the local match; `npm run trace`) | 2909, 4829 | none, 0 of 3 (its only drop is `@10`, wrong map, at 209, back at 779) | drop at 1229, back in Maglev at 1649 (420 ticks), 3 of 3; no drop after the warm-up end |
+| fog off (#318's client, a different match since #437 and #438) | 2879, 4589 | `@101` (out of bounds) at 1859, back at 2669 (810 ticks, 3 of 3) | drop at 2429, back at 2939 (510 ticks; 60 after the warm-up end), 3 of 3 |
+
+The fog-off match is not the row's match (warm-up end 2879 and match end 4589, not 2789 and 4199), so its ticks are
+compared with the row's ranges, not to the tick. `@101` at 1859 falls in the row's "1829 to 2429" and `aim @810` at
+2429 is at its upper end. `aim @810` back at 2939 falls in "back at 2819 to 2939" (at its upper end) and its 60 after
+the warm-up end in "30 to 150". `@101` back at 2669 does not fall in "back at 2819 to 2939": it is 150 ticks earlier
+than the range's start. With fog on the row does not exist. By the owner's decision on batch #453 (decision 2) the slices measure the
+game as played, which for a trace is the local match, so `@101` is "not reproduced" and `aim @810` is a stint that ends before the warm-up end
+(step 2 of the rule: accepted), and the slice closes with no change to `packages/`: no branch feedback was added, so there
+is no pin and what a bot decides is what it was. The fog-on matches have only two drops that begin after the warm-up
+end of C5: `think @724` (3959, back at 4319) and `sweep @895` (4139, back at 4169). Neither is this row's.
+`think @724` (wrong call target) is most likely the bots' `think` (an inference: its function reaches offset 724 and the client's
+`think` in `packages/client/src/bot-driver.ts` is a 6-line loop); it is at the tick of the row `decide @51`, `orbUpInto @51`
+(3959), which the fog-on matches do not show. `sweep @895` is not a bots function: it is the sim's projectile `sweep`
+(`packages/sim/src/projectile.ts:297`, 95 lines; the trace prints it as `sweep*`). The runner's name scan
+(`tools/trace/parse.ts`) took `const sweep` in `packages/bots/src/dodge.ts:143` for a bots name, so it is not counted among the bots drops
+and is not a follow-up for the bots. Both are noted here and not attributed or changed.
+Four stints cross the warm-up end and begin before it, so "begin after" does not cover them: `think @708` (2609 to 2939),
+`splitPath @154` (2579 to 2969), the open `findPath @79` (from 1559) and the open `seekShot @9` (from 2009, open for 2820
+ticks to the end; no table row). Step 2 sends their after part to step 3. The two open ones are left to a follow-up issue.
+The fog-off drops are the full-vision game's: the `fog=off` URL is not what the local match plays. The online room's bots still think with
+full vision, in Node (`packages/server/src/room.ts:417`, no sight), until fog row F7 is built, and no trace covers that path.
 
 **Decisions per class.**
 
@@ -1871,13 +1916,14 @@ there is no fix for one to fail without.
   `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint:
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
-  its `@52` at a round start done in #429), `followPathInto` and `aim` (C5) and the persistent rows of C1, C2, C4 and C5.
-  `move @678` (C3) is not reproduced in the shipped game and is closed by trace (#347, above).
+  its `@52` at a round start done in #429) and the persistent rows of C1, C2, C4 and C5.
   Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
   measured): C3 `computeCues @0`, which points at #349. Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2
-  `hasStatus @7` and `@27`.
+  `hasStatus @7` and `@27`, and in the local match (fog on) C3 `move @678`, `splitPath` and `decide` (closed by
+  trace, #347) and C5 `followPathInto @101` and `aim @810` (`@101` not reproduced; `aim @810` accepted by step 2, back at 1649,
+  warm-up end 2909; closed by #348).
 - **G, `embedded weak objects cleared`.** Accept: E 0.5 B, S 0.1 (C3). Hook-free it happened only
   before the warm-up end (C3 2 of 3, C5 1 of 3; 0 of 4 and 0 of 4 in the second measurement); after
   it only in instrumented runs, which use `gc()` and heap flags. It depends on collection timing.
