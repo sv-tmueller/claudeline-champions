@@ -947,22 +947,23 @@ describe('think allocation', () => {
     ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
   });
 
-  // The first health that is not a whole number (#349, slice 5 of #303; bots.md, "The drops of #303,
-  // measured (#318)", the wave of class X). Every health a match has is a whole number until the first
-  // thing that takes a fraction of a point: in practice the ring, which takes `damagePerSecond / 60` a
-  // tick, so the first ring damage of a round that reaches sudden death (C3 with full vision, at tick
-  // 9749). The champion's `health` field was made a Smi by `createMatch`, and the first non-whole value
-  // generalized its representation to double: V8 then marked the code of 25 and more functions
-  // ("dependent prototype chain changed", the bots' `think`, `chooseEscape`, `enemyInReach` and
-  // `nearerThanEnemies` among them, and the sim's `step`) for deoptimization at once, and they ran
-  // in baseline code for 30 to 1440 ticks (126 B a think over the 600 after it, 8 to 11 B for
-  // `chooseEscape` to the match end). `createMatch` now makes the field a double from the start.
-  // The scene stands still with every slot cooling down, so the think reads each champion's health
-  // (the bot's own, for the retreat test, and the enemy's, for the target) and nothing else changes at
-  // the flip. Both champions take a half point, as the ring takes from everyone outside it. This is
-  // a describe of its own and its pin has to be the first test of the file that changes a health: the
-  // champion map is shared by every `createMatch` of the process, so a scene that has had a fractional
-  // health first would have made the field a double already, and the pin could no longer fail.
+  // The first health that is not a whole number (#349, slice 5 of #303; bots.md, "The wave of class X in
+  // C3 (#349)"). Every health a match has is a whole number until the first thing that takes a fraction of
+  // a point: in the matches measured the ring, which takes `damagePerSecond / 60` a tick, so the first ring
+  // damage of a round that reaches sudden death (C3 with full vision, at tick 9749). The champion's `health`
+  // field was a Smi, made so by `createMatch`, and the first non-whole value generalized its representation
+  // to double: V8 then marked the optimized code of every function that loads from a champion for
+  // deoptimization at once ("dependent prototype chain changed": the bots' `think`, `chooseEscape`,
+  // `enemyInReach` and `nearerThanEnemies` among them, and the sim's `step`), and they ran in baseline code for
+  // 30 to 2640 ticks of the trace (126 B a think over the 600 after it; `chooseEscape` to the match end).
+  // `createMatch` now makes the field a double from the start. The scene stands still with every slot
+  // cooling down, so the think reads each champion's health and nothing else changes at the flip. Both
+  // champions take half a point, as the ring takes from everyone outside it. A field made mutable and
+  // still a Smi is as red as main (2432 B), so it is the representation that the pin reads, not the
+  // constness of a field that nothing writes. It is a describe of its own, and its pin has to be the first
+  // test of the file that changes a health: the champion map is the process's, and a scene that had a
+  // fractional health first would have made the field a double already, and the pin could no longer fail.
+  // Red without the change: 2432 B a think in both windows, 5 of 5 runs, Node 26.7, Maglev alone.
   describe('the first fractional health (#349)', () => {
     it.runIf(MAGLEV)('keeps the think optimised when a health first is not a whole number', () => {
       const s = scene('first fractional health', 1, 'engage', false, false, (state) => {
