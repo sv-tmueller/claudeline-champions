@@ -947,6 +947,57 @@ describe('think allocation', () => {
     ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
   });
 
+  // The first health that is not a whole number (#349, slice 5 of #303; bots.md, "The drops of #303,
+  // measured (#318)", the wave of class X). Every health a match has is a whole number until the first
+  // thing that takes a fraction of a point: in practice the ring, which takes `damagePerSecond / 60` a
+  // tick, so the first ring damage of a round that reaches sudden death (C3 with full vision, at tick
+  // 9749). The champion's `health` field was made a Smi by `createMatch`, and the first non-whole value
+  // generalized its representation to double: V8 then marked the code of 25 and more functions
+  // ("dependent prototype chain changed", the bots' `think`, `chooseEscape`, `enemyInReach` and
+  // `nearerThanEnemies` among them, and the sim's `step`) for deoptimization at once, and they ran
+  // in baseline code for 30 to 1440 ticks (126 B a think over the 600 after it, 8 to 11 B for
+  // `chooseEscape` to the match end). `createMatch` now makes the field a double from the start.
+  // The scene stands still with every slot cooling down, so the think reads each champion's health
+  // (the bot's own, for the retreat test, and the enemy's, for the target) and nothing else changes at
+  // the flip. Both champions take a half point, as the ring takes from everyone outside it. This is
+  // a describe of its own and its pin has to be the first test of the file that changes a health: the
+  // champion map is shared by every `createMatch` of the process, so a scene that has had a fractional
+  // health first would have made the field a double already, and the pin could no longer fail.
+  describe('the first fractional health (#349)', () => {
+    it.runIf(MAGLEV)('keeps the think optimised when a health first is not a whole number', () => {
+      const s = scene('first fractional health', 1, 'engage', false, false, (state) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 4, -3);
+        ch(state, 1).cooldowns.fill(100);
+      });
+      const wholeBefore = s.state.champions.every((c) => Number.isInteger(c.health));
+      const { figures, hits: presses } = windowsAfter(
+        s,
+        (state) => {
+          ch(state, 1).health -= 0.5;
+          ch(state, 2).health -= 0.5;
+        },
+        (input) => input.buttons !== 0,
+      );
+      console.log(
+        `think allocation after the first fractional health, ${s.name}: ${figures.map((f) => Math.round(f)).join(', ')} B per think, ${presses} presses`,
+      );
+      // The scene reaches the case it is for: every health was a whole number before the change, the
+      // bot acts on the engage intent and presses nothing, and the change left both a half point short.
+      expect(wholeBefore, `${s.name}: every health was a whole number before the change`).toBe(true);
+      expect(s.bot.inspect().intent, `${s.name}: the intent the bot acts on`).toBe(s.intent);
+      expect(presses, `${s.name}: thinks that pressed a button`).toBe(0);
+      expect(
+        [ch(s.state, 1).health % 1, ch(s.state, 2).health % 1],
+        `${s.name}: the fractions of the two healths after the change`,
+      ).toEqual([0.5, 0.5]);
+      expect(
+        Math.min(...figures),
+        `${s.name}: lowest of the two windows after the change, median bytes per think: ${figures.map(Math.round).join(', ')}`,
+      ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+    });
+  });
+
   // Runner (ubuntu-latest, Node 22): 2.9 and 3.9 s green, 5.9, 5.9 and 5.7 s red on 5820f16
   // (runs 39001711657, 39008413462, 39009180211 x3), then 6.9, 5.0 and 4.8 s on the settled check
   // (the three attempts of run 40339535608 of PR #184, one settle window of 10 to 58 ms a scene
