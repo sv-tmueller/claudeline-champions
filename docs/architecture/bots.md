@@ -2007,6 +2007,11 @@ instrumented run's hooks and wrapper are scratch and not committed).
    configuration, with the same E to within 1 B and the same T from the tier reads, so no third run.
    A third run is due if E differs by more than 12 B or T by more than one window.
 
+### The trace screen of the untraced picks and tiers (#352, slice 8 of #303)
+
+Measurement in progress: the six picks that #318 did not trace (brimwick, durnhal, ondrel, skerrow, wrenna and
+ysmeer) and the easy and hard tiers of the default match, each by `npm run trace`, 3 runs.
+
 ### The default tiers on the runner
 
 On the first attempt of PR #132 (run 39014736086, job 117344361894: the checks
