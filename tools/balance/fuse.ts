@@ -7,7 +7,8 @@ import type { Config } from './harness.ts';
 // The fused-area measurement of #335: how Ysmeer's Falling Star and Supernova land on a target that
 // moves. Pure, like the harness: it watches a match the shipped bots play, reads the events of each
 // step and returns plain data. `fuse-run.ts` plays the matches and prints the tables. It changes
-// no bot and no sim file, and the bots play with the full vision of the harness.
+// no bot and no sim file. The bots play with full vision: `playFuseMatch` calls `think(state)` with no sight, so
+// a measurement under the sight of F6 (#454) needs it to pass each team's `teamSight` to `think`.
 
 /** A target slower than this over the lookback stands (m/s). */
 export const STATIONARY_BELOW = 0.5;
@@ -54,7 +55,10 @@ export interface FuseCast {
   leadHit: boolean;
   /** The distance from that centre to the target at the pulse, in metres. */
   leadError: number;
-  /** The target was alive at the pulse; a cast on a target that died in the fuse is left out of the rates. */
+  /**
+   * The target was alive when the area pulsed, so a pulse that kills it counts as alive; a cast on a
+   * target that died in the fuse, before the pulse, is left out of the rates.
+   */
   targetAlive: boolean;
   /** The damage of one hit: the sum of the area's damage effects. */
   damage: number;
@@ -179,16 +183,19 @@ export function createFuseWatch(): FuseWatch {
       const target = state.champions[p.cast.targetId] as ChampionState;
       const reach = p.radius + CHAMPION_RADIUS;
       const leadError = Math.hypot(target.x - p.leadX, target.y - p.leadY);
+      const hit = e.targetIds.includes(target.id);
       casts.push({
         ...p.cast,
         landTick: state.tick,
-        hit: e.targetIds.includes(target.id),
+        hit,
         hitAny: e.targetIds.length > 0,
         distance: Math.hypot(target.x - p.x, target.y - p.y),
         moved: Math.hypot(target.x - p.targetX, target.y - p.targetY),
         leadHit: leadError <= reach,
         leadError,
-        targetAlive: target.alive,
+        // The pulse fixes its target list, then lands the hits, so a hit that kills its target has
+        // already set `alive` to false when this step ends: a target that was hit was alive.
+        targetAlive: target.alive || hit,
       });
     }
   }
@@ -253,8 +260,6 @@ export interface FuseRow {
   speed: SpeedClass | 'all';
   n: number;
   hits: number;
-  /** Casts that hit any enemy, the target or not. */
-  hitsAny: number;
   /** Casts a straight lead would have hit. */
   leadHits: number;
   /** The damage of the misses of the target, nominal. */
@@ -287,7 +292,7 @@ export function summarizeFuse(casts: readonly FuseCast[], damage: number): FuseS
   const rows: FuseRow[] = [];
   for (const label of LABELS) {
     for (const speed of CLASSES) {
-      rows.push({ label, speed, n: 0, hits: 0, hitsAny: 0, leadHits: 0, lost: 0, distance: 0 });
+      rows.push({ label, speed, n: 0, hits: 0, leadHits: 0, lost: 0, distance: 0 });
     }
   }
   let dead = 0;
@@ -306,7 +311,6 @@ export function summarizeFuse(casts: readonly FuseCast[], damage: number): FuseS
       if (row.label !== label || (row.speed !== speed && row.speed !== 'all')) continue;
       row.n++;
       if (cast.hit) row.hits++;
-      if (cast.hitAny) row.hitsAny++;
       if (cast.leadHit) row.leadHits++;
       if (!cast.hit) row.lost += cast.damage;
       row.distance += cast.distance;
@@ -324,7 +328,7 @@ export function summarizeFuse(casts: readonly FuseCast[], damage: number): FuseS
     const still = rows.find((r) => r.label === label && r.speed === 'stationary');
     if (moving === undefined || still === undefined || moving.n === 0 || still.n === 0) continue;
     const extra = moving.n * (still.hits / still.n - moving.hits / moving.n);
-    // The damage of a hit of the ability: the misses' damage over its misses, or any cast's damage.
+    // The damage of a hit of the ability: that of its first cast in the sample.
     const each = casts.find((c) => labelOf(c) === label)?.damage ?? 0;
     leadGain += Math.max(0, extra) * each;
   }

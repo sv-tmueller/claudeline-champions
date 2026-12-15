@@ -11,8 +11,9 @@ import type { FuseCast } from './fuse.ts';
 //   node --experimental-strip-types --import ./tools/balance/register.ts tools/balance/fuse-run.ts
 //        [--seeds N] [--mode 2v2|3v3] [--arena <id>] [--vs <kit>] [--casts <file>]
 // plays the matches of the balance harness that have Ysmeer as X or Y (the same configs, seeds, bots
-// and orb as `npm run balance`; the bots see the whole arena) and prints the sample and the hit
-// rates of her Falling Star and Supernova by the speed of the target. It writes nothing but
+// and orb as `npm run balance`; the bots see the whole arena: the tool calls `think(state)` with no
+// sight, so a run under the sight of F6 needs it to pass each team's `teamSight`) and prints the
+// sample and the hit rates of her Falling Star and Supernova by the speed of the target. It writes nothing but
 // `--casts`, a JSON list of the casts, and it touches no bot, sim or doc file.
 //   --seeds N   the seeds 1 to N of every mode played, instead of the schedule of the balance run
 //               (28 in 2v2 and 4 in 3v3 at nine kits)
@@ -114,15 +115,16 @@ function main(): void {
     .join(', ');
   console.log(
     [
-      `Ysmeer's fused areas, the sources at ${head}, full vision, the energy orb on, bots at the normal tier.`,
+      `Ysmeer's fused areas, the sources at ${head}, full vision (the tool passes no sight to the bots; see the note below), the energy orb on, bots at the normal tier.`,
       `Sample: ${matches} matches (${seedText}; ${arenas.map((a) => a.id).join(', ')}; ${options.vs === null ? 'every config with ysmeer as X or Y' : `${KIT} v ${options.vs}`}), played in ${seconds} s.`,
       `Casts: ${casts.length} fused areas pulsed, ${summary.dead} on a target dead at the pulse (left out), ${unresolved} never pulsed (the round ended).`,
       `Target speed over the ${LOOKBACK_TICKS} ticks before the cast: stationary below ${STATIONARY_BELOW} m/s, moving from ${MOVING_FROM} m/s, slow between.`,
       '',
       renderFuse(summary),
       '',
-      `Damage dealt by Ysmeer to the other team: ${damage}.`,
+      `Damage dealt by Ysmeer to the other team: ${Math.round(damage)}.`,
       `Nominal damage of the misses on moving targets: ${summary.lostMoving} (${(summary.lostShare * 100).toFixed(1)}% of her damage plus it); on every target: ${summary.lostAll} (${(summary.lostAllShare * 100).toFixed(1)}%).`,
+      `Vision: every bot saw the whole arena. This tool plays its own match loop and calls think(state) without a sight; to measure under the sight of F6 it has to pass each team's teamSight to think, as the harness's playSpec does once F6 (#454) has landed there.`,
       `A moving cast at the stationary hit rate of its ability would add ${summary.leadGain.toFixed(0)} damage; a straight lead would add ${summary.leadGainModel} (the moving misses it would have hit) and lose ${summary.leadLossModel} (the moving hits it would have missed).`,
     ].join('\n'),
   );

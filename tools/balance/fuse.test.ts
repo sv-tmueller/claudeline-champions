@@ -17,8 +17,11 @@ const DATA = loadInputs(new URL('../../', import.meta.url));
 const ARENA01 = DATA.arenas.find((a) => a.id === 'arena01') as ArenaDef;
 const OPEN: ArenaDef = { ...ARENA01, id: 'open', obstacles: [] };
 
-/** Ysmeer (champion 0) and one Hargrim at `enemyX`, on an open arena, the two other champions dead. */
-function scene(enemyX: number): GameState {
+/**
+ * Ysmeer (champion 0) and one Hargrim (champion 2) at `enemyX`, on an open arena, the two other
+ * champions dead; `alsoAlive` keeps one of them alive, where it stands (the second enemy is 3).
+ */
+function scene(enemyX: number, alsoAlive: readonly number[] = []): GameState {
   const config: MatchConfig = {
     teamSize: 2,
     players: [
@@ -29,7 +32,7 @@ function scene(enemyX: number): GameState {
     ],
   };
   const state = createMatch(config, OPEN, 1, DATA.kits);
-  for (const id of [1, 3]) (state.champions[id] as ChampionState).alive = false;
+  for (const id of [1, 3].filter((i) => !alsoAlive.includes(i))) (state.champions[id] as ChampionState).alive = false;
   const me = state.champions[0] as ChampionState;
   const enemy = state.champions[2] as ChampionState;
   me.x = -6;
@@ -39,10 +42,22 @@ function scene(enemyX: number): GameState {
   return state;
 }
 
-/** Ysmeer presses `slot` at the enemy on every tick; the enemy walks along x by `walk` (-1, 0 or 1). */
-function cast(state: GameState, button: number, walk: -1 | 0 | 1, ticks: number): FuseCast[] {
+type Walk = -1 | 0 | 1;
+
+/**
+ * Ysmeer presses `button` on the first tick and aims at the enemy on every tick; the enemy walks
+ * along x by `walk` (-1, 0 or 1, or a function of the tick); `before` runs before each tick's step.
+ */
+function cast(
+  state: GameState,
+  button: number,
+  walk: Walk | ((tick: number) => Walk),
+  ticks: number,
+  before?: (state: GameState, tick: number) => void,
+): FuseCast[] {
   const watch = createFuseWatch();
   for (let t = 0; t < ticks; t++) {
+    before?.(state, t);
     const enemy = state.champions[2] as ChampionState;
     const press: PlayerInput = {
       moveX: 0,
@@ -51,7 +66,7 @@ function cast(state: GameState, button: number, walk: -1 | 0 | 1, ticks: number)
       aimY: Math.round(enemy.y * 100),
       buttons: t === 0 ? button : 0,
     };
-    const walker: PlayerInput = { moveX: walk, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
+    const walker: PlayerInput = { moveX: typeof walk === 'function' ? walk(t) : walk, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
     const idle: PlayerInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
     step(state, [press, idle, walker, idle]);
     watch.observe(state);
@@ -86,6 +101,69 @@ describe('the fuse watch, on a scene of the sim', () => {
     expect(c.distance).toBeGreaterThan(4);
     expect(c.leadHit).toBe(true);
     expect(c.leadError).toBeLessThan(2.5);
+  });
+
+  it('records a pulse that kills its target as a hit on a target that was alive', () => {
+    const state = scene(3);
+    (state.champions[2] as ChampionState).health = 15;
+    const casts = cast(state, Button.M2, 0, 120);
+    expect(casts).toHaveLength(1);
+    const c = casts[0] as FuseCast;
+    expect((state.champions[2] as ChampionState).alive).toBe(false);
+    expect(c.hit).toBe(true);
+    expect(c.targetAlive).toBe(true);
+    expect(summarizeFuse(casts, 20).dead).toBe(0);
+  });
+
+  it('records a target that died in the fuse, before the pulse, as dead and not as a hit', () => {
+    const state = scene(3);
+    const casts = cast(state, Button.M2, 0, 120, (s, tick) => {
+      if (tick === 40) (s.champions[2] as ChampionState).alive = false;
+    });
+    expect(casts).toHaveLength(1);
+    const c = casts[0] as FuseCast;
+    expect(c.hit).toBe(false);
+    expect(c.hitAny).toBe(false);
+    expect(c.targetAlive).toBe(false);
+    expect(summarizeFuse(casts, 0).dead).toBe(1);
+  });
+
+  it('records a miss of the target as a miss while a second enemy stays in the area and takes the hit', () => {
+    const state = scene(3, [3]);
+    const other = state.champions[3] as ChampionState;
+    other.x = 1;
+    other.y = 1.5;
+    const casts = cast(state, Button.M2, -1, 160);
+    expect(casts).toHaveLength(1);
+    const c = casts[0] as FuseCast;
+    // The target is the enemy nearest to the centre at the spawn, the walker, and it walks out.
+    expect(c.targetId).toBe(2);
+    expect(c.hit).toBe(false);
+    expect(c.hitAny).toBe(true);
+    expect(c.distance).toBeGreaterThan(4);
+    expect(other.health).toBeLessThan(other.maxHealth);
+  });
+
+  it('reads the speed of a target that starts to walk 6 ticks before the cast fires over the 10 ticks, not over its whole walk', () => {
+    const probe = cast(scene(3), Button.M2, 0, 120);
+    const fired = (probe[0] as FuseCast).fireTick;
+    const casts = cast(scene(3), Button.M2, (t) => (t >= fired - 6 ? -1 : 0), 160);
+    expect(casts).toHaveLength(1);
+    const c = casts[0] as FuseCast;
+    expect(c.fireTick).toBe(fired);
+    // 6 of the 10 ticks at the walking speed of 5.5 m/s.
+    expect(c.speed).toBeCloseTo(3.3, 5);
+    expect(speedClass(c.speed)).toBe('moving');
+  });
+
+  it('does not count a walk that ended before the 10 ticks of the lookback', () => {
+    const probe = cast(scene(3), Button.M2, 0, 120);
+    const fired = (probe[0] as FuseCast).fireTick;
+    const casts = cast(scene(3), Button.M2, (t) => (t < fired - 10 ? -1 : 0), 160);
+    expect(casts).toHaveLength(1);
+    const c = casts[0] as FuseCast;
+    expect(c.speed).toBe(0);
+    expect(speedClass(c.speed)).toBe('stationary');
   });
 
   it('reads Supernova from the F cast, with its damage of 55 and its fuse of 90', () => {
