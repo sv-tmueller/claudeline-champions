@@ -922,11 +922,12 @@ Never pressed: an ability with no band that no rule presses (an ally ability no
 rule lists: Hargrim Q, and the EX variants of Lumeth's M2 and R), and any slot
 of a champion without a kit. The rules press three kinds of slot that have no
 band: the base dash opener (Hargrim SPACE, Skerrow SPACE: its band is derived
-from the dash), the escape slots (Hargrim R, Quillon SPACE and R, Skerrow R,
+from the dash), the escape slots (Hargrim R, Quillon SPACE and R, Skerrow R and SPACE,
 Lumeth E and SPACE, Ondrel SPACE and R, Brimwick SPACE and R, Durnhal SPACE and R, Wrenna
 SPACE and R, Ysmeer SPACE and R, on an escape think only), and the ally slots (Lumeth M2, R and F, at an ally that needs them). On
-an escape think the dash openers are not pressed either (see the dash hold under
-Openers and escapes). Not every escape slot is without a band: Lumeth's E,
+an escape think a dash opener is not pressed as an opener (see the dash hold under
+Openers and escapes), but Skerrow's SPACE is pressed there by the escape choice
+(`chooseEscape` marks the slot tried before any gate, `escape.ts:187`; see Lunge away). Not every escape slot is without a band: Lumeth's E,
 Ondrel's SPACE and R and Brimwick's R reach an enemy with an area around them
 (Reed Step's 1 m, Reed Screen's 2.5 m and Smoke Pot's 3 m, each the kit band less
 the margin), so the walk presses them on that band too, and on an escape think
@@ -2169,8 +2170,8 @@ error.
   1.75 m for Supernova, and the lead stays the nominal 20 m/s. During the fuse (45 and 90 ticks) a
   target walking at 5.5 m/s covers 4.1 and 8.25 m, so a target that stands is hit (the scene of
   `ysmeer.test.ts`: 20 damage exactly 45 ticks after the cast fires) and a target that walks leaves
-  the area. A bot that leads for the fuse is not built (see Not built yet); how her stars land is for
-  the balance package that measures her.
+  the area. A bot that leads for the fuse is not built, and the gap is accepted: how her stars land on
+  a moving target is measured in "Fused areas on moving targets" below (#335).
 - Fallback: aim at the target when `c = 0`, `a >= 0` (the target is at least as
   fast as the projectile) or `t` is not finite.
 - Error: the vector to the aim point turns by `2 atan(u)` with the rational
@@ -2186,6 +2187,97 @@ error.
   subject have run, so the cadence of `u` is the one of a think that does not
   escape, and a Glide pressed on the tick an ally-aimed Soothing Surge fires
   still aims at its landing.
+
+### Fused areas on moving targets (#335)
+
+Nothing here changes a bot: no file under `packages/bots/src` or `packages/sim/src` changed for it.
+The question was how Ysmeer's fused areas land on a target that moves, and whether the aim needs a lead
+over the fuse (see Fused areas above).
+
+Reproduce it with the tool as it is, which plays with full vision: `playFuseMatch` runs its own match loop and
+calls `bot.think(state)` with no sight, so every bot sees the whole arena, whatever the harness does. When the
+harness gives the bots the sight of F6 (#454, in `playSpec`), this command still plays with full vision.
+Re-measuring under sight needs the tool to pass each team's `teamSight` to `think` (or to be built on
+`playSpec`); the table below is a full-vision one, and so is the output of the command until the tool changes:
+
+```
+node --experimental-strip-types --import ./tools/balance/register.ts tools/balance/fuse-run.ts --mode 2v2
+node --experimental-strip-types --import ./tools/balance/register.ts tools/balance/fuse-run.ts --mode 3v3
+```
+
+`--seeds N`, `--arena <id>` and `--vs <kit>` narrow it, and `--casts <file>` writes every cast as JSON.
+The tool is `tools/balance/fuse.ts` (a watch of the events of a match, pure) and `fuse-run.ts` (the CLI);
+`fuse.test.ts` and `fuse-run.test.ts` test them. The two runs above took 1119 s and 1396 s on the shared
+6-core host with a load average of 4 to 35 (`uptime`), which is why a quick look wants `--seeds`.
+
+Sample. The bots and sim sources of `7171030` (main when the work began; the tool is the only change on
+top of it, at `740eaa9`), the nine kits, the energy orb on, every bot at the normal tier. The matches are
+the ones of the committed balance block with Ysmeer as X or Y, the schedule's own seeds: 4704 matches in
+2v2 (56 configs, seeds 1 to 28, three arenas) and 4032 in 3v3 (336 configs, seeds 1 to 4, three arenas),
+8736 in all. The matches where she is only a fill are not played. 112 699 fused areas pulsed (56 202 in
+2v2, 56 497 in 3v3); 3271 of them were aimed at a target that had died in the fuse, before the pulse, and
+are left out of the rates (a pulse that kills its target is a hit and stays in), and 3198 never pulsed
+because the round ended in the fuse. The 109 428 left are 54 346 Falling Stars, 54 288 EX Falling Stars
+and 794 Supernovas.
+
+The target of a cast is the enemy nearest to the centre of the area when it spawns (the tick the cast
+fires). Its speed is the distance it covered over the 10 ticks before that tick, per second: moving
+is 2.75 m/s or more (half the walking speed of 5.5 m/s; dashes and knockbacks count), stationary is
+under 0.5 m/s, and the 0.5 to 2.75 band in between is slow. A hit is the target inside the area when
+it pulses. The thresholds were fixed before the full runs.
+
+| Ability | Target | Casts | Hits | Hit % | Lead hits | Lead hit % | Lost damage | Mean distance m |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Falling Star | moving | 18196 | 13183 | 72.4 | 8515 | 46.8 | 100260 | 2.0 |
+| Falling Star | slow | 10299 | 8857 | 86.0 | 9001 | 87.4 | 28840 | 1.5 |
+| Falling Star | stationary | 25851 | 24092 | 93.2 | 24461 | 94.6 | 35180 | 1.0 |
+| Falling Star EX | moving | 14648 | 10630 | 72.6 | 10277 | 70.2 | 80360 | 2.4 |
+| Falling Star EX | slow | 10251 | 8892 | 86.7 | 9312 | 90.8 | 27180 | 1.7 |
+| Falling Star EX | stationary | 29389 | 27910 | 95.0 | 28461 | 96.8 | 29580 | 1.0 |
+| Supernova | moving | 198 | 111 | 56.1 | 90 | 45.5 | 4785 | 3.8 |
+| Supernova | slow | 139 | 114 | 82.0 | 112 | 80.6 | 1375 | 2.3 |
+| Supernova | stationary | 457 | 432 | 94.5 | 436 | 95.4 | 1375 | 1.4 |
+
+Both modes together (the table adds the rows of the two runs). By mode the moving Falling Star hits 73.0%
+in 2v2 and 71.8% in 3v3, the EX 71.3% and 73.8%, Supernova 45.8% (72 casts) and 61.9% (126); the
+stationary ones 93.0% and 93.4%, 95.7% and 94.3%, 94.3% and 94.6%. By arena the moving rate of all three
+abilities is 73.1% on arena01, 68.9% on arena02 and 75.8% on arena03 against 92.9%, 94.4% and 95.2%
+stationary. "Lost damage" is the nominal
+damage (20 or 55) of the casts that missed their target. "Lead hits" is a model, not a bot: the same
+cast with its centre placed where the target would stand at the pulse if it kept the velocity of the 10
+ticks before the cast (inside the aim range of the slot, with no aim error); the casts it would have hit.
+
+Reading.
+
+- The fuse costs a moving target's hits: all three abilities together hit 72.4% of the moving targets
+  (23 924 of 33 042) against 94.1% of the standing ones (52 434 of 55 697) and 86.3% of the slow ones.
+  Moving targets are 30% of the casts counted. Supernova, with 198 moving casts, is the worst at 56.1%, and is
+  also the rarest: its 794 casts are 0.7% of the ones counted.
+- The damage lost is small. The misses on moving targets would have done 185 405 damage against the
+  5 696 606 she dealt in the sample: 3.2% of her damage plus the misses (3.4% in 2v2, 2.9% in 3v3), and
+  5.1% for the misses on every target. If every moving cast hit as often as a standing one, which no
+  lead could reach (a target changes course inside 45 to 90 ticks), she would deal 145 304 more, 2.6% of what she
+  dealt. The stun of Supernova and of the EX star, which would have followed a hit, is not in the number.
+- A straight lead is not the answer. It would have hit 46.8% of the moving Falling Stars where the
+  present aim hits 72.4%: the 10 ticks of velocity say little about where a target is 45 ticks later
+  (a bot turns and stops). In damage it would win 98 060 on the misses it covers and lose 199 635
+  on the hits it would turn into misses, a net loss of 101 575, 1.8% of her damage. Only the EX star comes
+  near it (the lead hits 70.2% of the moving ones, the present aim 72.6%). A lead that pays needs a better predictor than the velocity (the
+  path of the target's own bot, its intent), and that is a design of its own, not a line in `aim`.
+
+Decision: the gap is accepted, and no fuse-aware lead is built. It was checked again on the figures
+above, after the count of a pulse that kills its target was corrected (the first count left those casts
+out as dead and read every hit rate low, by 1 to 18 points): the damage lost to the misses does not change,
+since a killing pulse is a hit and loses nothing, and a lead loses more than before. The reasons, in order:
+the damage it could recover is at most 2.6% of hers, and a straight lead loses more than it wins; the predictor it needs is,
+by this estimate, larger than size M (a model of the other bot's movement or a probe of it, a new aim path with its own
+allocation and determinism tests, and a nine-kit block of 39 312 matches that took 7511.9 s to play on
+a loaded host); and Ysmeer already wins 70.5% of her matches in the committed block (the third kit, above
+the band of 40 to 60), so a stronger Falling Star moves her the wrong way. What would reopen it: Ysmeer
+falling below the band after a kit change (a balance batch would then tune the kit first), or a
+measurement with the sight of F6, which changes whom a bot aims at and how often it sees the target it
+casts at, and may show a different moving-target rate: make the tool pass each team's `teamSight` to
+`think`, run the command above and read the table against this one.
 
 ## Difficulty tiers
 
@@ -2266,11 +2358,18 @@ match replays exactly from its input stream.
   cells of Ondrel and Brimwick and the 12 of Durnhal and the one each of Wrenna and Ysmeer play to the end (see Testing). A 3v3 with the six
   kits is not played in a bots test either; the balance report plays 3v3s over
   the six (`balance.md` section 5.9, #189).
-- A fuse-aware lead (#307): the aim ignores `fuseTicks`, so the Falling Star and Supernova land where
-  the target is (plus the capped offset) and not where it will be 0.75 or 1.5 s later; a lead over
-  the fuse would predict the target's path for 45 to 90 ticks and is not measured. How her stars
-  land on a moving target is still open: the nine-kit balance report (#327) changed no bot and
-  measured nothing about it. The bigger gap #307 found, that in every match with flow it measured her
+- A fuse-aware lead (#307, decided in #335): the aim ignores `fuseTicks`, so the Falling Star and
+  Supernova land where the target is (plus the capped offset) and not where it will be 0.75 or 1.5 s
+  later. It is measured and the gap is accepted, not built: over 8736 harness matches (full vision, the
+  orb on) the Falling Star hits 72.4% of moving targets and 93.2% of standing ones, the EX star 72.6% and
+  95.0%, Supernova 56.1% (198 casts) and 94.5%; the misses on moving targets are 3.2% of her damage, a
+  lead that hit as often as on a standing target would add at most 2.6%, and a straight lead on the
+  velocity of the last 10 ticks loses more than it wins (see Fused areas on moving targets, under Aim).
+  A better predictor of the target's path would be a later package, larger than size M, with a bot
+  behaviour change and so a new nine-kit balance block, and it is not planned: she already wins 70.5% in
+  the committed block. Run the measurement again under the sight of F6 (#454), since it changes
+  whom a bot aims at; the tool plays full vision whatever the harness does, so it needs to pass each team's
+  `teamSight` to `think` first. The bigger gap #307 found, that in every match with flow it measured her
   bot never reached 100 energy (the most was 80), was measured again with the energy orb on for #317,
   and it is corrected there: her ultimate fires in 1.6% of her 2v2 matches and 13.9% of her 3v3
   ones (see Testing, the rules of #307, and
