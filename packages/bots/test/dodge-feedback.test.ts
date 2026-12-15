@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch } from '@claudeline/sim';
+import { createMatch, createTeamSight, lineOfSight, teamSight } from '@claudeline/sim';
 import type { ChampionState, GameState, ProjectileState } from '@claudeline/sim';
 import { AIM_ERROR_HOLD, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
@@ -36,6 +36,9 @@ import { spawnBolt } from './scenes';
  * case of another (pin 1 never has a bolt that has hit, pin 2 never has two yes coins at once), and
  * each is red on its own (`-t`) against the code before the change.
  *
+ * A third pin is of the same kind for the search of #439 (`searchPointInto`): the first time it drops
+ * a place that the team sees empty. See the head of that pin.
+ *
  * Maglev alone only (Node 26.7, the `bots-heap-maglev` project of vitest.heap.config.ts).
  */
 const THINK_MAGLEV_LIMIT_BYTES = 8;
@@ -53,6 +56,8 @@ const WINDOW = 300;
 const RENUMBER_EVERY = 9;
 /** The seed of the bot, the one of the dodge scene of allocation.test.ts. */
 const SEED = 5;
+/** Thinks of fighting from every side before the search of pin 3: the order of a match's first round. */
+const FIGHT_THINKS = 6000;
 
 const deltas = new Float64Array(WINDOW);
 /** The move of every think of the window, for the model of the coins (`expectTwoYesCoinsReached`). */
@@ -277,5 +282,89 @@ describe('dodgeInto, the first time it meets a case', () => {
     expect(scene.boltA.hitIds, 'bolt A has hit champion 0').toEqual([0]);
     expect(moves, 'thinks that moved the bot after the change: A is still a threat').toBeGreaterThan(0);
     expectClean('a bolt that has hit', figure);
+  });
+
+  // Pin 3: the first drop of a place (#439). `searchPointInto` writes the entry of every candidate, with its
+  // own value when the place is kept, so that the store has feedback before the first place that is seen
+  // empty. A store inside the branch of the drop has none, and the first drop, which a match has some time
+  // after the bots compile (the search starts with the first round), deoptimizes `searchPointInto`
+  // ("Insufficient type feedback for generic keyed access") and the bot runs in baseline code for
+  // hundreds of thinks: 336 B a think on the window with the store in the branch, 0 with it as built. The
+  // bot is warmed on fights from every side (as every match has them before the first search under fog,
+  // so the line-of-sight test has met every direction), then on a search for two places that it does not
+  // see, and then moves to where it sees the nearer one with nobody there: it drops it and goes on to
+  // the other. The search goes on through the window, so no path that the warm-up did not run (the idle
+  // stand) is in the figure. (The warm-up of the search itself deoptimizes `think`, `decide`,
+  // `segmentClear` and `lineOfSight` once each, as the first search after a compile does; it is not
+  // what the pin reads.)
+  it.runIf(MAGLEV)('keeps searchPointInto optimised at the first place it drops', () => {
+    const state = createMatch({ ...configMirror(), roundsToWin: 3 }, arena01, 1, nineKits());
+    const match = state.match;
+    if (match === undefined) throw new Error('the scene needs the match flow');
+    match.phase = 'round';
+    match.round = 1;
+    ch(state, 0).alive = false;
+    const me = ch(state, 1);
+    const near = ch(state, 2);
+    const far = ch(state, 3);
+    const bot = createBot(1, 'normal', SEED);
+    madeBots.push(bot);
+    const record = createTeamSight();
+    const marks = (seen: boolean): void => {
+      teamSight(state, 'A', record);
+      record.champions[2] = seen ? 1 : 0;
+      record.champions[3] = seen ? 1 : 0;
+    };
+    // Fights from every side, with a spread of positions that is the same on every run.
+    let word = 12345;
+    const unit = (): number => {
+      word = (Math.imul(word, 1664525) + 1013904223) >>> 0;
+      return word / 4294967296;
+    };
+    for (let i = 0; i < FIGHT_THINKS; i++) {
+      if (i % 10 === 0) {
+        for (const c of [me, near, far]) {
+          c.x = (unit() - 0.5) * 24;
+          c.y = (unit() - 0.5) * 16;
+        }
+      }
+      marks(true);
+      bot.think(state, record);
+    }
+    // The bot at (-4, 0) sees both places and then loses them: (4, 0) behind the pillar, and (10, 0) behind the
+    // pillar and the wall at (8, 0). From (0, 3) the line to (4, 0) is clear, and (10, 0) is still hidden.
+    me.x = -4;
+    me.y = 0;
+    near.x = 4;
+    near.y = 0;
+    far.x = 10;
+    far.y = 0;
+    marks(true);
+    for (let i = 0; i < 30; i++) bot.think(state, record);
+    const place = { x: 4, y: 0 };
+    const other = { x: 10, y: 0 };
+    expect(lineOfSight(state, me, place), 'from (-4, 0) the nearer place is hidden').toBe(false);
+    expect(lineOfSight(state, me, other), 'from (-4, 0) the farther place is hidden').toBe(false);
+    near.x = 12;
+    near.y = 6;
+    far.x = 12;
+    far.y = -6;
+    marks(false);
+    for (let i = 0; i < WARM_UP; i++) bot.think(state, record);
+    me.x = 0;
+    me.y = 3;
+    expect(lineOfSight(state, me, place), 'from (0, 3) the nearer place is seen, empty').toBe(true);
+    expect(lineOfSight(state, me, other), 'from (0, 3) the farther place is hidden').toBe(false);
+    let walking = 0;
+    for (let i = 0; i < WINDOW; i++) {
+      const emptyBefore = heap();
+      bases[i] = heap() - emptyBefore;
+      const before = heap();
+      const input = bot.think(state, record);
+      deltas[i] = heap() - before;
+      if (input.moveX !== 0 || input.moveY !== 0) walking++;
+    }
+    expect(walking, 'thinks that walk: the search goes on to the other place').toBe(WINDOW);
+    expectClean('the first dropped place', median(deltas, WINDOW) - median(bases, WINDOW));
   });
 });

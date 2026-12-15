@@ -397,7 +397,10 @@ describe('the pre-walk reads a remembered enemy under fog (#409)', () => {
    * think 20 thinks later.
    */
   function moveAfterLosingSight(seenAt: readonly [number, number], wentTo: readonly [number, number]): readonly [number, number] {
-    const state = hargrim({ me: [-3.75, 0.25], enemy: seenAt, orb: { phaseTicks: 1100 } });
+    // A wall between the bot and the place south of it keeps the bot from seeing that place empty, which
+    // it would drop (#439), and with it the enemy that makes the orb not its own.
+    const arena = { ...OPEN, obstacles: [{ type: 'rect' as const, x: -3, y: -3, w: 4, h: 0.5, height: 2, blocksProjectiles: true }] };
+    const state = hargrim({ me: [-3.75, 0.25], enemy: seenAt, arena, orb: { phaseTicks: 1100 } });
     // The ring's end circle keeps the orb of a scene off y -5.75: put it there by hand.
     (state.match as NonNullable<GameState['match']>).orb = { x: 0, y: -5.75, taken: false };
     const bot = createBot(0, 'hard', 7);
@@ -415,7 +418,8 @@ describe('the pre-walk reads a remembered enemy under fog (#409)', () => {
   }
 
   it('leaves the orb to an enemy it remembers nearer to it, and searches for the place it saw it', () => {
-    expect(moveAfterLosingSight([-3.75, -5.75], [-3.75, 8.25])).toEqual([0, -1]);
+    // Round the wall's near end, to the west, where the walk to the orb would go east.
+    expect(moveAfterLosingSight([-3.75, -5.75], [-3.75, 8.25])).toEqual([-1, -1]);
   });
 
   it('walks to the orb when the enemy it remembers was far from it, whatever stands near it now', () => {

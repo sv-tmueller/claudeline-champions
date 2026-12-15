@@ -37,7 +37,8 @@ import { arena01, arena02, nineKits } from './helpers';
 // values gives the same output as the bot that thinks on the state, tick after tick, so the bot's
 // private state (its target, delay ring, cast runs, follower, dodge memo and rng) is covered too.
 // Since F5b (#409) that covers the memory of 5 s as well, and the clones carry full energy in alternate
-// blocks, so that the bots press F and a read that only feeds F is visible.
+// blocks, so that the bots press F and a read that only feeds F is visible. Since search v2 (#439) it covers
+// the places a searching bot drops (it reads where its team stands, not an enemy) and the bolts it dodges.
 
 const arena03: ArenaDef = parseArenaDef(arena03Json);
 const ARENAS: readonly ArenaDef[] = [arena01, arena02, arena03];
@@ -320,6 +321,11 @@ interface Tally {
   fPresses: Map<string, number>;
   /** Thinks of a living bot that stood idle (no enemy seen) and walked, with the orb not shown: the search. */
   searches: number;
+  /**
+   * Of those, the thinks on which the record marked a bolt of the other team: the dodge of a searching bot
+   * (#439) has a bolt to read, and the clones replace the bolts the record leaves out.
+   */
+  searchesUnderFire: number;
   /** Thinks that were shown the bot at full energy (a clone carried 100 energy for every champion). */
   fullEnergyTicks: number;
   /** Thinks on which the bot of this kit acted. */
@@ -342,6 +348,7 @@ function createTally(): Tally {
     presses: new Map(),
     fPresses: new Map(),
     searches: 0,
+    searchesUnderFire: 0,
     fullEnergyTicks: 0,
     actedByKit: new Map(),
     mixed: 0,
@@ -443,7 +450,10 @@ function playTwins(config: MatchConfig, arena: ArenaDef, seed: number, ticks: nu
           tally.mismatches.push(`tick ${base.tick}, champion ${c.id} (${c.championId}), ${mode}: ${aText} against ${bText}`);
         }
         const fields = aText.split(',');
-        if (c.alive && fields[5] === 'idle' && !orbShown && (fields[0] !== '0' || fields[1] !== '0')) tally.searches++;
+        if (c.alive && fields[5] === 'idle' && !orbShown && (fields[0] !== '0' || fields[1] !== '0')) {
+          tally.searches++;
+          if (base.projectiles.some((p, k) => p.team !== team && record.projectiles[k] === 1)) tally.searchesUnderFire++;
+        }
         if (c.alive && fields[5] !== 'idle') {
           tally.acted++;
           bump(tally.actedByKit, c.championId);
@@ -508,12 +518,13 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
         total.orbTicks += tally.orbTicks;
         total.fullEnergyTicks += tally.fullEnergyTicks;
         total.searches += tally.searches;
+        total.searchesUnderFire += tally.searchesUnderFire;
         for (const [k, n] of tally.presses) total.presses.set(k, (total.presses.get(k) ?? 0) + n);
         for (const [k, n] of tally.fPresses) total.fPresses.set(k, (total.fPresses.get(k) ?? 0) + n);
         for (const [k, n] of tally.actedByKit) total.actedByKit.set(k, (total.actedByKit.get(k) ?? 0) + n);
       }
       console.log(
-        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}; ${total.fullEnergyTicks} ticks at full energy, ${total.searches} thinks of a search, F presses ${[...total.fPresses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
+        `metamorphic ${mode}: ${total.ticks} ticks, ${total.scrambled} thinks with a replaced thing (${total.hiddenChampions} champions, ${total.hiddenProjectiles} projectiles, ${total.hiddenAreas} areas), ${total.acted} acting thinks, ${total.mixed} of them with an unseen enemy alive; presses ${[...total.presses].map(([k, n]) => `${k} ${n}`).join(', ')}; ${total.fullEnergyTicks} ticks at full energy, ${total.searches} thinks of a search (${total.searchesUnderFire} with a marked bolt of the other team in the state), F presses ${[...total.fPresses].map(([k, n]) => `${k} ${n}`).join(', ')}`,
       );
       // The test is live: things were hidden and replaced, in every kind, while the bots acted, and
       // every kit's profile acted and pressed.
@@ -536,6 +547,10 @@ describe('a bot reads only what its record marks (metamorphic)', () => {
       // it shows only in thinks that walk to a remembered place. The geometry record hides too few
       // enemies for it (14 thinks), the other two hide enough.
       if (mode !== 'geometry') expect(total.searches, 'thinks of a search').toBeGreaterThan(1000);
+      // The searching bot dodges (#439): it reads the bolts the record marks, and the clones carry bolts the
+      // record leaves out, replaced by random ones, so a dodge that read an unmarked bolt would drift from its
+      // twin. The searches that have a marked bolt of the other team to read.
+      if (mode !== 'geometry') expect(total.searchesUnderFire, 'thinks of a search with a marked bolt').toBeGreaterThan(500);
       if (mode !== 'random') {
         const fPresses = [...total.fPresses.values()].reduce((sum, n) => sum + n, 0);
         expect(fPresses, 'thinks that pressed F').toBeGreaterThan(FLOOR_F_PRESSES);

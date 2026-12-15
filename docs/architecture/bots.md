@@ -38,8 +38,9 @@ difficulty tiers, not hidden information.
   search, below). A bot with a record whose `fog` is on keeps, for each enemy it has seen, where it
   saw it last, how it was moving and when, for 300 ticks (5 s). With no enemy seen and one
   remembered it walks to the place it was last seen (or to where it would be a few tenths of a second
-  on); the orb contest counts a remembered enemy as near; the dodge reads only projectiles the
-  record marks. When the memory has run out a bot that sees no enemy stands idle, as it does when no
+  on), and drops a place a living champion of its team sees with no enemy at it (#439), going on to
+  the next remembered place; the orb contest counts a remembered enemy as near; the dodge reads only
+  projectiles the record marks, and a searching bot dodges. When the memory has run out a bot that sees no enemy stands idle, as it does when no
   enemy is alive (Decisions, Idle), keeps its aim and still walks to an orb that is up. With no
   record, or with `fog` off, none of it exists and a bot decides what it decided before.
 - `think` returns the bot's own `PlayerInput` record and the bot's next `think`
@@ -125,7 +126,8 @@ contest of the energy orb (see The energy orb). Idle means no enemy is alive:
 the bot stands and keeps its aim. With a sight record (see API, and Fog of war below), an enemy
 that the record does not mark does not count as alive for this: idle means no enemy is seen. A bot
 that is idle for that reason and remembers an enemy searches for it instead of standing (see
-Fog of war: the memory and the search); once the memory has run out it stands.
+Fog of war: the memory and the search); a searching bot drops a place its team sees empty and dodges
+the projectiles the record marks; once the memory has run out it stands.
 
 Target: the bot keeps its current target while it is alive, unless another
 alive enemy is more than 1 m nearer. Otherwise the target is the nearest alive
@@ -316,7 +318,7 @@ of #281).
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------- |
 | hargrim  | SPACE (Rush, the dash band); E (Chain Hook), 4 to 7 m, target walking away                                                                            | R (Iron Hide)                                           | pressed in reach                  |
 | quillon  | Q (Snare Orb), kit band, target walking toward her                                                                                                    | SPACE (Skip), then R (Hush Ward)                        | pressed in reach                  |
-| skerrow  | SPACE (Lunge, the dash band); Q (Quiet Dart), kit band, target with an escape ready; waits at 6 to 8 m while SPACE has 2 to 90 ticks of cooldown left | R (Vanish Step)                                         | held for a low or cornered target |
+| skerrow  | SPACE (Lunge, the dash band); Q (Quiet Dart), kit band, target with an escape ready; waits at 6 to 8 m while SPACE has 2 to 90 ticks of cooldown left | R (Vanish Step), then SPACE (Lunge away)                | held for a low or cornered target |
 | lumeth   | Q (Binding Sigil), kit band, target within 6 m of an ally                                                                                             | E (Lantern Burst), then SPACE (Glide), on a 3 m trigger | allies only, see Ally slots       |
 | ondrel   | E (Undertow), kit band, target walking away                                                                                                           | SPACE (Reed Step), then R (Reed Screen)                 | pressed in reach                  |
 | brimwick | Q (Flash Powder), kit band, target walking toward her                                                                                                 | SPACE (Flare Step), then R (Smoke Pot)                  | held for a low or cornered target |
@@ -601,9 +603,13 @@ of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksT
 `effects`, and it keeps `type`, `ownerId`, `team`, `targets`, `fuseTicks`, `bonusDamage` and
 `castId`. The two bots must give the same input, intent and target on every think, which covers the
 private state too, the memory of F5b included: a bot that read an unseen thing once would drift from
-its twin from then on. The random and sticky modes have the bots search on 3903 and 3243 thinks (a
-bot that stands idle and walks with no orb shown), the geometry mode on 14, and the test asserts the
-floor for the first two. It
+its twin from then on. The random and sticky modes have the bots search on 1235 and 1584 thinks (a
+bot that stands idle and walks with no orb shown; 3903 and 3243 before search v2 of #439, which drops
+the places the team sees empty), the geometry mode on 14, and the test asserts the floor (1000) for the
+first two. Of those searches 1079 and 1375 (12 in geometry) have a bolt of the other team that the
+record marks in the state, so the dodge of a searching bot has something to read, and the test asserts
+more than 500 of them in the same two modes; the clones carry the bolts the record leaves out as random
+ones, so a dodge that read one would drift from its twin. It
 runs in three modes, because each catches reads the others miss: the record of `teamSight`
 (geometry, where few enemies are hidden but the hiding is real), a record of coin-flip marks drawn
 on every tick (any enemy is unseen on any tick, in every scene, but a target never stays seen for a
@@ -617,11 +623,12 @@ that a record that marks everything, and one with `fog` off and every mark 0, gi
 run out, does what it does with every enemy dead (the idle of Decisions), the walk to a collectible
 orb included.
 
-### Fog of war: the memory and the search (#409)
+### Fog of war: the memory and the search (#409, #439)
 
 `packages/bots/src/memory.ts`, with the readers in `bot.ts` and `orb.ts`. The memory is what 4C of
 the design adds beyond reading only what the record marks: a bot that has lost sight of every enemy
-walks to the place it last saw one instead of standing. It exists only for a bot with a record
+walks to the place it last saw one instead of standing, drops a place it sees empty and goes on to
+the next (search v2, #439), and dodges on the way. It exists only for a bot with a record
 whose `fog` is on; with no record, or with `fog` off, the bot sees everything, writes nothing and
 decides what it decided before.
 
@@ -651,7 +658,8 @@ decides what it decided before.
   replaces them.
 - The search (`searchPointInto`, and the branch in `think`): when this think's decision is idle (no
   enemy is seen, see Decisions) and the memory holds an enemy, the move of the bot is the path
-  follower toward the place. The place is of the remembered enemies of the other team the one nearest
+  follower toward the place. The place is of the remembered enemies of the other team, those whose
+  place the team does not see empty (the next bullet), the one nearest
   to the bot (a tie goes to the lower id), and is its last seen position moved along its last seen
   velocity for the ticks since, at most `PROJECT_TICKS` (30, half a second) of them, and clamped to
   0.5 m inside the arena: the velocity is what makes the bot head for where an enemy that rounded a
@@ -666,29 +674,66 @@ decides what it decided before.
   while it walks. It does not wait for the reaction delay: it acts on its own memory, which is not a
   change of the world to react to. The orb contest goes first when both apply: the bot walks to an orb
   it is nearer to than any enemy it sees or remembers, as an idle bot did before.
-- At the place the bot stands, with the path follower's arrival, until the memory has run out; then
-  it does what it does with no enemy alive, the idle of Decisions, the walk to a collectible orb
-  included. A bot does not drop a place it can see is empty.
+- A place seen empty is dropped (#439, search v2; in `searchPointInto`). The search runs only on a
+  think that sees no enemy, and an enemy standing where a living champion of the bot's team has a
+  clear line would be marked: the record marks an enemy when any living champion of the team has a
+  clear centre to centre segment to it, through the obstacles that block projectiles, with no range
+  limit (`teamSight`, vision.ts). So the bot tests every remembered place, the one it would walk to
+  (projected, as above), with the `lineOfSight` of sight.ts (the bot's own port, which gives the
+  sim's answer and allocates nothing, over the bot's own scratch), from each living champion of its
+  team, itself and its allies (the positions of its own side are never hidden), and writes -1 into
+  the entry of a place that is seen: that enemy is forgotten until it is seen again. The search then
+  goes to the nearest place left, which is the next remembered place. A bot that stands on the place
+  sees it from there, so arriving is the same test, and the bot no longer stands at the place until
+  the memory has run out: with no place left it does what it does with no enemy alive, the idle of
+  Decisions, the walk to a collectible orb included. Every remembered place is tested and not only
+  the nearest, so a place that is seen empty goes whether or not it was the one the bot walked to.
+  Nothing of an enemy is read for this, only the memory, the arena and the positions of the bot's side,
+  which is why the metamorphic test holds. The store is made on every candidate, with the entry's own
+  value when the place is kept, and not only in the branch of a drop: V8 compiles `think` long before
+  the first drop, and a store that has not run has no type feedback (#346, `dodgeInto`). It still goes
+  to one place at a time, with no sweep of several, and the 300 and the 30 ticks are unchanged. A
+  place is dropped on a think that searches: a bot that walks to the orb (the contest goes first)
+  tests nothing on that think, and the contest counts a remembered place until a search think drops
+  it.
 - The orb contest (`nearerThanEnemies`, orb.ts): an enemy the record does not mark counts as near
   when the memory holds it, measured at the place it last saw it (as written, not projected), and
   is not counted when it does not. The reach test that stops the contest (`enemyInReach`) is still
   of the enemies the bot sees: a remembered place is not a clear shot.
 - The dodge stays on projectiles the record marks. The memory has no projectile and the dodge does
   not read it: a bolt of an enemy the bot does not see, and that the record does not mark, is not
-  dodged, as in F5a. A searching bot does not dodge at all, since its think returns before the dodge
-  as an idle bot's does (see Not built yet).
+  dodged, as in F5a. A searching bot dodges (#439): on a think that searched, `dodgeInto` runs after
+  the follow as it does for an acting bot, with the same record and scratch, and the move is copied from
+  `command` into the input on every searching think, whatever `dodgeInto` returns (it writes `command`
+  only when it returns true, dodge.ts, so a false leaves the move as the follow made it): the two stores
+  have feedback from the first search think and not from the first sidestep (#346). It draws its coin from
+  the bot's own generator (the idle path drew none before) and, when it steps aside, rewrites the move
+  alone: the follower, the goal kind and `inspect()` (idle, target -1) stay as they were, and the aim
+  and the buttons too. A bot that does not search, with no record, with `fog` off or with nothing
+  remembered, returns before the dodge as an idle bot always did, so with no record the code of the
+  idle path is what it was (the per-step checksum digest of PR #417's script over 96 matches with no
+  record is the same on main and with #439).
 - The team sums (`teamAhead`), the finisher and the reach tests do not read the memory either: a
   remembered enemy has a place and a velocity, not a health or a clear shot.
 
 Tests. `packages/bots/test/memory.test.ts` pins it: an enemy seen and then hidden is remembered for
 300 ticks and forgotten after, a sighting refreshes it, a seen death or a round reset drops it, the
 first think of a round writes the spawns, the memory is per bot and with no record writes nothing;
-the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena, the last seen one when the projected one is inside an obstacle, and a bot that walks to it); a bot that lost
-sight of its target walks straight to the place, from the first think and with no delay, arrives and
-stands; it stands as it does with every enemy dead once the memory has run out; it fights an enemy
-it sees again; and the orb contest with an enemy it remembers near the orb (it leaves the orb and
-searches) and with one it remembers far from it (it walks to the orb whatever stands near it now). The
-heap check has two more scenes (below, Allocation).
+the place (nearest, tie, projected by at most `PROJECT_TICKS`, inside the arena, the last seen one when
+the projected one is inside an obstacle; with the team's sight hidden, so that these test the choice
+and not the drop); a bot that lost sight of its target walks to a place it cannot see, from the first
+think and with no delay, and stops on the think where its line to the place clears, having dropped it
+(the test checks every think: it walks if and only if the place is hidden from it); it stands as it does
+with every enemy dead once the memory has run out; it fights an enemy it sees again; and the orb contest
+with an enemy it remembers near the orb (it leaves the orb and searches, the place behind a wall) and
+with one it remembers far from it (it walks to the orb whatever stands near it now). Search v2 (#439)
+adds: a place the bot sees empty is forgotten and the search turns to the next one (a bot that has a
+nearer place in view and a farther one behind a wall walks to the farther); a place no one of the team
+sees is kept; an ally that sees it empty drops it, a dead ally does not; the bot on the place drops it;
+the projected place is the one tested, and not the last seen one; a dropped place does not come back; a
+bot that has dropped every place stands; and a searching bot steps aside from a bolt the record marks
+(the sidestep is the bolt's perpendicular), does not from one it does not mark, and a bot with no record
+or with nothing remembered does not dodge. The heap check has more scenes (below, Allocation).
 
 ## Clear shot
 
@@ -915,9 +960,9 @@ Openers: a slot with an opener rule is pressed on a condition narrower than its 
   ready"): one of the escapes of the target's own rule (`rulesFor` with the kit
   of its champion id) has a cooldown of at most 1, and the target is neither
   stunned nor silenced. The target's rule decides, so a Quillon counts Skip and
-  Hush Ward, a Hargrim Iron Hide, a Lumeth Lantern Burst or Glide, and a
-  champion with no rule (any champion without a kit, a kitless Lumeth included)
-  never has one: Skerrow goes on to M2 there. It
+  Hush Ward, a Hargrim Iron Hide, a Lumeth Lantern Burst or Glide, a Skerrow
+  Vanish Step or Lunge away, and a champion with no rule (any champion without a
+  kit, a kitless Lumeth included) never has one: Skerrow goes on to M2 there. It
   restricts the press the way Chain Hook's motion test restricts E, and it is
   worked out once per think into a cue, only for a champion that has such an
   opener. The point is the silence: Quiet Dart is what stops Skip and Hush Ward
@@ -977,8 +1022,8 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   The field is a Float64Array of the kit cache, -1 for the common trigger.
 - On an escape think the escape slots count the trigger, with no band and no shot test, and
   `chooseEscape` (escape.ts) tries the slots of the rule in order before the usual order: Hargrim
-  R; Quillon SPACE, then R; Skerrow R; Lumeth E, then SPACE; Ondrel SPACE, then R; Brimwick
-  SPACE, then R; Durnhal SPACE, then R; Wrenna SPACE, then R (Tumble, then Fade Step: the order
+  R; Quillon SPACE, then R; Skerrow R, then SPACE (Vanish Step, then Lunge away); Lumeth E, then
+  SPACE; Ondrel SPACE, then R; Brimwick SPACE, then R; Durnhal SPACE, then R; Wrenna SPACE, then R (Tumble, then Fade Step: the order
   keeps Fade Step's cut of 120 ticks a stack for a Tumble that is on cooldown, and it spends all
   her stacks); Ysmeer SPACE, then R (Drift, then Eclipse: a dash with a landing, then a push and a
   shield; Eclipse also has a 2.5 m band, so the walk presses it too). "SPACE, then R" is a priority
@@ -1029,9 +1074,25 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   E is refused. Reed Step comes first in Ondrel's order, ahead of Reed Screen. Bulwark Charge
   (Durnhal SPACE, a dash of 5 m with a knock-away area of 1.5 m where he lands) is the third
   dash escape, and the first escape of his order, ahead of Aegis Line.
+- Lunge away (#438): Skerrow's SPACE is the second escape of her order, after Vanish Step (R, which
+  stays first), and is found like Glide: a dash of 6 m (the kit's distance, with its haste after)
+  whose landing is the first of the five directions with a free end cell and a clear straight path,
+  and the press is aimed at it, so the Lunge carries her away from the target and not along her aim
+  toward it. It has no condition of its own, neither a cooldown nor a distance: the trigger
+  (a retreat, health below 30 percent, with the target within 6 m) and the cast gates decide, as
+  they do for Glide. It is pressed when Vanish Step is refused (on cooldown or with no landing),
+  and the cost is her opener: a Lunge spent on leaving is on its 360 tick cooldown, so the wait
+  and the dash opener come back 6 s later. It is always the base Lunge (an escape press is never an EX
+  variant, as for every escape slot), so with 25 or more energy she still presses it with no
+  SHIFT: `chooseEscape` marks the slot tried before any gate, so the walk skips it and the EX Lunge
+  (8 m and an arc at the end) is never pressed on an escape think, and an EX Lunge away is not
+  built. Boxed in (no direction passes), it is skipped and the walk goes on. The slot is not
+  escape-only: its dash band of 5 to 6 m for the opener (and the wait) is unchanged off an escape
+  think. The committed balance block (`docs/design/balance.md`) predates Lunge away: its prose says
+  "no Lunge away" for Skerrow, and her rows move at the next regeneration.
 - The dash hold: on an escape think no slot whose ability starts with a dash is
   pressed, base or EX variant (the one that would be cast), for every kit:
-  Hargrim's Rush, EX Rush and ultimate, and Skerrow's Lunge and EX Lunge. A dash
+  Hargrim's Rush, EX Rush and ultimate. A dash
   carries the bot along its aim, toward the target it is leaving: a cornered
   Skerrow with Vanish Step cooling down used to Lunge into the Hargrim she was
   fleeing, and Rush did the same. The kit cache holds a flag per slot for each
@@ -1042,8 +1103,12 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   Charge the third): on an escape
   think `chooseEscape` marks it tried the same way, so the walk skips it before
   the hold; off one, its band of 1 m from its area lets the walk press it only
-  at a target that touches her. A dash escape for another kit (Lunge away) is
-  not built. A press the hold withholds leaves the slot unpressed on that think:
+  at a target that touches her. Skerrow's Lunge is the fourth dash escape (Lunge
+  away, above): `chooseEscape` marks SPACE tried, so the hold never sees it, and the
+  case that gave the hold its name now Lunges away from the Hargrim and not into it;
+  the walk skips her SPACE, so the EX Lunge is not pressed either. What the hold
+  withholds is Hargrim's Rush and ultimate. A dash escape for Hargrim (Rush away) is not
+  built. A press the hold withholds leaves the slot unpressed on that think:
   the walk goes on to the next slot, and a dash with an EX variant that would be
   cast is not replaced by its base.
 - Smoke Pot (Brimwick R) is the second escape of her order, with no landing: its
@@ -1163,20 +1228,25 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  16 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  19 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
   enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
-  and remembers nothing, and one with `fog` off; and three of the memory of #409: a search toward
-  an enemy the bot remembers, one whose remembered velocity projects into the arena01 pillar, so
-  that `searchPointInto` takes the last seen place (#427; 0 B), and an orb contest that reads a
-  remembered enemy), the same warm-up,
-  windows and limits as allocation.test.ts.
+  and remembers nothing, and one with `fog` off; three of the memory of #409: a search toward
+  an enemy the bot remembers (behind the pillar, since a place in view is dropped), one whose
+  remembered velocity projects into the arena01 pillar, so that `searchPointInto` takes the last
+  seen place (#427; 0 B), and an orb contest that reads a remembered enemy; and three of search v2
+  (#439): a place seen empty is dropped and the next is searched, a search with three bolts the
+  record marks (it steps aside: the move is pinned at (1, 0) where the search walks (1, 1)), and
+  the same bolts unmarked (the move is pinned at the search's), pinned so that a scene is red when
+  the drop or the dodge is missing), the same warm-up, windows and limits as allocation.test.ts.
   The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
   `searchPointInto` read and write them in place, keep every double in a local, pass none to a call
   (a champion's id and the tick are integers) and write the place into the `Vec2` of the bot. The
   round reset writes through the same arrays, and the spawn points it reads are the arena's, which
   are not all integers (arena02 and arena03 put the third spawn at 12.5). The obstacle test of the
-  search writes the place into one module-level `Vec2` of doubles and hands it to `segmentClear`.
+  search writes the place into one module-level `Vec2` of doubles and hands it to `segmentClear`, and
+  the same object to `lineOfSight` for the drop of #439 (a champion of the state is the other point
+  and the bot's `SightScratch` holds the table), so a place seen empty costs no object.
 - `hypot2` is V8's algorithm for `Math.hypot` of two numbers, which allocates
   32 B per call, so a bot that measures a dozen distances allocated 400 B for
   them. A test compares it, bit for bit, with `Math.hypot`. That test pins the
@@ -1621,7 +1691,11 @@ far. The pick is the same: the per-step checksums over the seeded matches equal 
 pins, Maglev alone, in `packages/bots/test/dodge-feedback.test.ts` (a file of its own: V8 shares the
 feedback of a function between all bots of a process, so a scene of allocation.test.ts that meets a
 case warms it for every pin after): two yes coins (848 B a think before, 0 after) and a bolt that has
-hit (416 B before, 0 after), each red on its own, 3 of 3 runs. The first yes coin has no pin: with its
+hit (416 B before, 0 after), each red on its own, 3 of 3 runs. A third pin is of #439, the first place
+the search drops (`searchPointInto`): the store of the entry is made on every candidate, and a store
+inside the branch of the drop deoptimized `searchPointInto` at the first drop ("Insufficient type
+feedback for generic keyed access", 336 B a think on the window, 0 as built); the pin warms the bot on
+fights from every side first, since a search warmed alone deoptimizes `think` once on its own. The first yes coin has no pin: with its
 compare fixed, Node's Maglev deopts on the sidestep behind it (operations no think has run), so a pin
 reads red with the fix too; its evidence is the Chromium trace. `@52` is not `dodgeInto`'s own
 feedback, #346 does not fix it, and #429 (the sim follow-up) owns it: the loop condition
@@ -2149,7 +2223,8 @@ the bot's output is a pure function of the state, the record and the bot's priva
 memory of a bot under fog (see Fog of war: the memory and the search) is private state; `think`
 stays a pure function of the state and that state: the memory is written from the state and the
 record of the think and the arena's spawn points, ages by `state.tick`, and is never read from the
-clock, a counter of calls or an unmarked enemy.
+clock, a counter of calls or an unmarked enemy. What drops a place from it (#439) is the position
+and life of the bot's own side and the arena's obstacles.
 The exceptions are three references the
 bot
 keeps for identity checks, each rebuilt when the object it was built from is
@@ -2215,13 +2290,16 @@ match replays exactly from its input stream.
   presses (Hargrim Q), and the rest of the roster's bot sketches: a target
   choice by lowest health (the target is the nearest enemy), and per-slot
   finishers (the one finisher is the rule above).
-- More of the search than the memory of #409 (see Fog of war: the memory and the search): a bot at the
-  place it searches stands until the memory has run out and does not drop a place it can see is
-  empty; the search goes to one remembered place, the nearest, and does not sweep several; a bot that
-  searches does not dodge, press or aim; the spawn points are the only guess about an enemy that was
-  never seen; and the 300 ticks and the 30-tick projection are starting values, not measured.
-- A dash away from the target for Skerrow (Lunge away): the dash hold leaves it
-  unpressed on an escape think. Glide is built, see Openers and escapes.
+- More of the search than #409 and #439 (see Fog of war: the memory and the search): the search goes
+  to one remembered place, the nearest one not seen empty, and does not sweep several; a place is
+  dropped on a think that searches (not on one that walks to the orb or fights); a bot that searches
+  dodges but does not press or aim, and a bot with nothing remembered does not dodge; the spawn points
+  are the only guess about an enemy that was never seen; and the 300 ticks and the 30-tick projection
+  are starting values, not measured.
+- A dash away from the target for Hargrim (Rush away), and an EX Lunge away for
+  Skerrow (the dash of 8 m with its arc): the dash hold leaves Rush unpressed on an
+  escape think, and the tried mark of `chooseEscape` keeps the walk from Skerrow's SPACE. Glide, Reed Step, Bulwark Charge and Skerrow's base Lunge away are
+  built, see Openers and escapes.
 - More of the orb than the contest of #225 and its walk from the warning (#437; see The energy
   orb): no per-champion or per-profile orb rule (the rule is generic), no
   hysteresis on the threat test (a ranged bot that kites across its reach flips the
@@ -2294,7 +2372,8 @@ fires on that tick. The EX variants of M2 and R have no row and fail the run.
 The ultimates of Skerrow and Brimwick pass only for a target at 40 or 55 health
 or less (the damage F does, written from each kit file), or one the oracle finds
 cornered by its own walk of the five points. The dash rows (Rush, EX Rush,
-Hargrim's ultimate, Lunge, EX Lunge, Reed Step) fail a press on an escape think,
+Hargrim's ultimate, EX Lunge) fail a press on an escape think (the dash escapes,
+Lunge among them, have a row with a landing instead),
 and Quiet Dart's row fails a press at a target the oracle finds with no escape
 ready (its own table of escape slots, a cooldown of at most 1, no stun or
 silence). A tally (`tallyTeleports` in the test helpers) counts the escape
@@ -2357,10 +2436,10 @@ skips a direction, a low wall does not), the boxed-in Hush Ward, the draw
 cadence across an escape press, the reach and condition clauses of the reserve,
 the wide-ultimate stand and the hold of Reaper's Dance. A differential test
 compares the landing with the sim's teleport end bit for bit over 2000 seeded
-aims. The rules of #98 have theirs: `escapes.test.ts` pins the dash hold (Lunge
-at 5.5 m, EX Lunge at 4 m with 50 energy, Rush at 4.5 m and Hargrim's ultimate
-on a retreat are not pressed, and are pressed on a think that is no escape
-think; two edited kits tell the base flag from the EX flag), `openers.test.ts`
+aims. The rules of #98 have theirs: `escapes.test.ts` pins the dash hold (Rush at
+4.5 m and Hargrim's ultimate on a retreat are not pressed, and Lunge at 5.5 m is
+pressed away from the target, not toward it; they are pressed on a think that is no
+escape think; two edited kits of Hargrim tell the base flag from the EX flag), `openers.test.ts`
 Quiet Dart (Q at a Quillon with Skip or Hush Ward ready, M2 with both cooling
 down, at a cooldown of 1 and of 2, at a silenced and at a stunned Quillon, Q at
 a Hargrim with Iron Hide ready, M2 at a champion with no rule) and
@@ -2373,6 +2452,22 @@ test of below 1 or at most 2, and never worked out; each edge of the wait moved
 past the pin (the band at 5.9, 6.05, 7.95 and 8.1, the cooldown bounds at 1, 3,
 89 and 91, each comparison made strict) and the clear shot dropped; the tally
 counting every teleport and every block.
+
+The rules of #438 (Lunge away): `escapes.test.ts` pins it with Vanish Step cooling
+down (aimed 6 m straight away with no aim error on the easy tier, and the base Lunge
+with 50 energy, no SHIFT), after Vanish Step (R when both are ready), not with its own
+cooldown running, on the trigger (6 m inclusive, not 6.05 m, not at a healthy
+Skerrow), the first free direction (+45 before -45 behind a wall, a low wall that
+only a teleport crosses, along the wall when cornered at the west edge), not boxed in
+at the corner nor rooted, and the sim's dash
+(it starts away from the target and ends 6 m off, 10 m from it); `profile.test.ts`
+pins the escape order. The press oracle has the row (`skerrow:SPACE`, a dash of 6
+with Vanish Step before it). The cells with Skerrow in `ondrel.test.ts` and
+`durnhal.test.ts` leave the dash-escape count (6 cells where there were 8), and the
+Durnhal against Skerrow cell on arena02 is measured again (2674 ticks, a longest
+round of 857). Mutations that turn each red: Lunge before Vanish Step, the path of a dash
+read as a line of sight, the escape press an EX variant with the energy for it, the
+landing not required, Lunge no escape, and the root ignored.
 
 The rules of #106 (the trigger field, Binding Sigil and Glide):
 `escapes.test.ts` pins Lumeth's trigger (E at 3 m and not at 3.05 m on a kite
@@ -3180,9 +3275,9 @@ and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
 Lumeth 6551 and 1710, 6159 and 2325, Skerrow 4057 and 1226, 2323 and 552. Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
-dashes away in each of the 8 cells without another dash escaper (her own
-`glides`, since Lumeth's Glide counts in the others), and Brimwick casts Flare
-Step in all 8, each cast an escape because it has no band, no ally row and no EX
+dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
+#438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
+and Brimwick casts Flare Step in all 8, each cast an escape because it has no band, no ally row and no EX
 (`slots['brimwick:SPACE']`, not `tally.escapes`, which counts Quillon's Skip and
 Skerrow's Vanish Step too). Each alone, these turn the rows red: champion 0's
 dash escapes left out of `glides` (the earlier summed row stayed green on
@@ -3316,10 +3411,11 @@ Each passes the oracle, no escape is blocked, no bot stalls for more than 120 ti
 is 27 in the 12 cells), each match ends before its budget and no ordinary round passes its
 term. The end ticks and the longest ordinary round, which set the budgets: Hargrim 3291 and
 1069 (arena01), 4764 and 1193; Quillon 2732 and 696, 3301 and 899; Lumeth 3937 and 1140, 4647
-and 1217; Skerrow 2390 and 558, 2523 and 706; Ondrel 5132 and 1493, 3971 and 1706; Brimwick
+and 1217; Skerrow 2390 and 558, 2674 and 857 (2523 and 706 until Lunge away, #438); Ondrel 5132 and 1493, 3971 and 1706; Brimwick
 5103 and 1674, 3889 and 1202. Across the cells every slot but F is started, and Bulwark
-Charge, which only an escape presses, dashes away in each of the 8 cells without another
-dash escaper (his own `glides`; Lumeth's Glide and Ondrel's Reed Step count in the others, and
+Charge, which only an escape presses, dashes away in each of the 6 cells without another
+dash escaper (8 until Lunge away, #438; his own `glides`; Lumeth's Glide, Ondrel's Reed Step
+and Skerrow's Lunge away count in the others, and
 every `durnhal:SPACE` press passes the escape row of the oracle, which fails a press off the
 trigger). Three declared start edits (the precedent of Drowned Ground) run the whole play
 loop: Durnhal at 100 energy starts Last Bastion; at 20 percent health, rooted with an enemy

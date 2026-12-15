@@ -33,7 +33,8 @@ import { defineConfig } from 'vitest/config';
 // the bots' file do not move (#290). CI runs it on Node 26.7.0 only.
 //
 // It also runs packages/bots/test/dodge-feedback.test.ts (#346), the first time `dodgeInto` meets a
-// case (two yes coins, a bolt that has hit a champion), in a file of its own: V8 keeps the type
+// case (two yes coins, a bolt that has hit a champion; and, #439, the first place the search drops),
+// in a file of its own: V8 keeps the type
 // feedback of a function per function and shares it between all bots of a process, so a scene of
 // allocation.test.ts that reaches a case warms it for every pin after it, and each pin there would
 // read green against the code before the change. Maglev alone, like the file above; Node 26.7.0 only.

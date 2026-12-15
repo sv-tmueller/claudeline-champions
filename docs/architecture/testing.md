@@ -30,12 +30,13 @@ CI is split by cost:
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
   the project is Node 26 only). The Maglev project also runs
   `packages/bots/test/dodge-feedback.test.ts` (#346: the first time `dodgeInto` meets a case,
-  two yes coins and a bolt that has hit a champion, 0 B on Node 26.7.0; a file of its own because
+  two yes coins and a bolt that has hit a champion, and since #439 the first place the search drops,
+  0 B on Node 26.7.0; a file of its own because
   V8 shares the type feedback of a function between all bots of a process, so a scene of
   `allocation.test.ts` that reaches a case warms it for every pin after it). Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
-  scenes, 15 since #409 added the memory and the search, 16 since #427 added the search's
-  obstacle fallback, in a file of its own so that the
+  scenes, 15 since #409 added the memory and the search, 18 since #439 added the drop and the dodge of
+  the search, 19 since #427 added the search's obstacle fallback, in a file of its own so that the
   pins of `allocation.test.ts` stay where they are). The unit job runs both files on Node 22
   (`allocation.test.ts` and `fog-allocation.test.ts`; the `bots` project of
   `vitest.config.ts` includes every file of `packages/bots/test`; 5.7 s for the second in

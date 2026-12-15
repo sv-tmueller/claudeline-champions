@@ -19,7 +19,7 @@ const CELLS = [
   cellOf('durnhal', 'lumeth', 'arena01', 3937, 1140),
   cellOf('durnhal', 'lumeth', 'arena02', 4647, 1217),
   cellOf('durnhal', 'skerrow', 'arena01', 2390, 558),
-  cellOf('durnhal', 'skerrow', 'arena02', 2523, 706),
+  cellOf('durnhal', 'skerrow', 'arena02', 2674, 857),
   cellOf('durnhal', 'ondrel', 'arena01', 5226, 1530),
   cellOf('durnhal', 'ondrel', 'arena02', 3971, 1706),
   cellOf('durnhal', 'brimwick', 'arena01', 5103, 1674),
@@ -52,7 +52,8 @@ describe('a match of bots with Durnhal, played to matchEnd', () => {
     const own = CELLS.filter((cell) =>
       configOf(cell.mine, cell.other).players.every((p) => !others.includes(p.championId)),
     );
-    expect(own).toHaveLength(8);
+    // Eight cells before Skerrow's Lunge away (#438): it is a dash row now, and her two cells drop out.
+    expect(own).toHaveLength(6);
     for (const cell of own) expect(played(cell).glides, cell.name).toBeGreaterThan(0);
   });
 });

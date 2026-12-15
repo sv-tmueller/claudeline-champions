@@ -2,6 +2,7 @@ import { createBot } from '@claudeline/bots';
 import {
   cloneState,
   createTeamSight,
+  lineOfSight,
   parseArenaDef,
   step,
   teamSight,
@@ -231,6 +232,23 @@ describe('bot driver', () => {
     it('searches the place it last saw an enemy: the memory outlives the sight, and the enemy it left is not read', () => {
       const matches = [inRound(), inRound(), inRound()];
       const [a, b, c] = matches as [ReturnType<typeof inRound>, ReturnType<typeof inRound>, ReturnType<typeof inRound>];
+      // Team A stands behind the wall at (8, 0), where no living champion of it has a line to the spawns of team B
+      // (12, 2), (12, 0) and (12, -2): a bot drops a place its team sees empty (#439), so the places it
+      // remembers here must be ones the team cannot see.
+      for (const m of matches) {
+        for (const c of m.state.champions) {
+          if (c.team === 'A') {
+            c.x = 6;
+            c.y = c.id === 0 ? 0.25 : -0.25;
+          }
+        }
+        for (const mate of m.state.champions) {
+          if (mate.team !== 'A') continue;
+          for (const enemy of m.state.champions) {
+            if (enemy.team === 'B') expect(lineOfSight(m.state, mate, enemy), 'the wall hides the enemy').toBe(false);
+          }
+        }
+      }
       // c saw the enemies at another place, so that its memory differs from the other two.
       moveTeam(c.state, 'B');
       const drivers = matches.map((m) => createBotDriver(m.botIds, 'normal', LOCAL_SEED));

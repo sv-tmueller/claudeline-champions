@@ -46,10 +46,11 @@ describe('a match of bots with Ondrel, played to matchEnd', () => {
     const own = CELLS.filter((cell) =>
       configOf(cell.mine, cell.other).players.every((p) => !others.includes(p.championId)),
     );
-    expect(own).toHaveLength(8);
+    // Eight cells before Skerrow's Lunge away (#438): it is a dash row now, and her two cells drop out.
+    expect(own).toHaveLength(6);
     // Since #222 (the deadlock reach moved the latched stand outward) the match of Ondrel against
     // Brimwick on arena02 ends with no dash escape (`glides` 0; it was Ondrel against Quillon on
-    // arena02, glides 0, before). The other seven cells escape by dashing.
+    // arena02, glides 0, before). The other cells escape by dashing (seven before #438).
     for (const cell of own) {
       if (cell.name === 'ondrel against brimwick on arena02') continue;
       expect(playCell(cell).glides, cell.name).toBeGreaterThan(0);
