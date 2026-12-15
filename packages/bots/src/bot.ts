@@ -664,15 +664,17 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       // one, so the bot walks to the place it last saw it (the move of an idle bot is to stand). The
       // acted decision is idle then (its target, if it has one, is out of sight), and it does not wait
       // for the reaction delay: it acts on its own memory, which needs no reaction to a change.
+      let searching = false;
       if (acted.orb && orbUpInto(orbPoint, state)) {
         follow('orb', navGrid(state), me, orbPoint);
       } else if (
         decided.intent === 'idle' &&
         view !== undefined &&
         view.fog &&
-        searchPointInto(searchPoint, memory, state, me, navGrid(state))
+        searchPointInto(searchPoint, memory, state, me, navGrid(state), sight)
       ) {
         advancing = false;
+        searching = true;
         follow('search', navGrid(state), me, searchPoint);
       } else {
         move(state, me, profile, view);
@@ -684,6 +686,17 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         input.aimX = me.aimX;
         input.aimY = me.aimY;
         input.buttons = 0;
+        // A searching bot dodges the bolts it sees, as an acting one does (below); a bot that stands,
+        // with no record or with nothing to search for, does not. The coin is a draw of the bot's own
+        // generator, which the idle path has not drawn from, and the follower stands as it was. The move
+        // is copied on every searching think, whatever `dodgeInto` returns (it writes `command` only when
+        // it returns true, so a false leaves the move as it was): the two stores then have feedback from
+        // the first search think, and not from the first sidestep, long after `think` is compiled (#346).
+        if (searching) {
+          dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight, view);
+          input.moveX = command.moveX;
+          input.moveY = command.moveY;
+        }
         return input;
       }
       let pressed = false;
