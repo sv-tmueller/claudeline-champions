@@ -1653,7 +1653,7 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): not #349's wave (8579 is before the ring's first damage), which dropped the same TurboFan code with the same deopt at 9779 and no longer does |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
 | C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix: done, #429 (the sim's `endEntities`, "`dodgeInto @52` in C3 after #429" below); the drop at the first projectile (359) is not at a round start and stays |
-| C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix: done, #349 (the first fractional health, `createMatch`; "The wave of class X in C3 (#349)" below): gone in 3 of 3 fog-off traces, and not in the shipped match, which ends at 3599 |
+| C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix: done, #349 (the first fractional health, `createMatch`; "The wave of class X in C3 (#349)" below): gone in 3 of 3 fog-off traces, and not in the local match (fog on), which ends at 3599 |
 | C3 | the same wave, 10349 to 11069 | | 720 | 1.1 | 1.1 | accept (the functions still down are not called); gone with the wave (#349) |
 | C3 | `dodgeInto @806` (compare, 3 of 3) | 11189 | 150 to 180 | 101 (bot 1: 168 or 264 B; second measurement 78.4 on a strict tier-read stint and 107.7 over 11129 to 11339) | 30 | fix; fixed by #346 (see below) |
 | C3 | `chooseEscape` after the wave (marked at 9749, never recompiled in 3 of 3 hook-free traces; Sparkplug from 11099) | 9749 | open, 1440 (tier reads) | 11.4 (bots 1 and 3 read 168 and 192 B in 11099 to 11129); 8.8 without the windows of `dodgeInto @806`, 11159 to 11339 (joint row; second measurement 10.1 to 10.3 and 6.7 to 6.8) | 11.4; 8.8 (6.8) | fix (class X; whole-stint E is 8 B or more in both measurements): done, #349: the wave no longer marks it (0 of 3 fog-off traces, 3 of 3 before) |
@@ -1930,8 +1930,9 @@ full vision, in Node (`packages/server/src/room.ts:417`, no sight), until fog ro
 - **X, prototype chain.** Fix, one investigation (#303 slice 5, #349), done: the wave of C3 at 9749 is the
   ring's first damage, the first health in a match that is not a whole number, and `createMatch` now makes
   the field a double from the start ("The wave of class X in C3 (#349)" above); `chooseEscape` and `enemyInReach`
-  with `nearerThanEnemies` were the wave's and are no longer marked by it. A shipped C3 match, as traced with
-  the bots on their sight, ends before a ring and never had the wave. `move` is back in the same window
+  with `nearerThanEnemies` were the wave's and are no longer marked by it. The local C3 match (fog on, as
+  `npm run trace` plays it) ends before a ring and never had the wave; online rooms still give their bots full
+  vision until fog row F7, and a stalled round there would have had it. `move` is back in the same window
   after the wave, so the Node-only rows (Wrenna's scene as its own test, bots that think before the scene list) are
   accepted as test constraints (#302's figures stand). The default match's `think` drop at 3269 is
   not reproduced: its only `think` deopt is at tick 599 (2 hook-free runs and 1 traced instrumented
@@ -1947,21 +1948,27 @@ full vision, in Node (`packages/server/src/room.ts:417`, no sight), until fog ro
   C1 `chooseEscape @176`.
 
 **The wave of class X in C3 (#349, slice 5 of #303).** The first step, by the owner's decision 2 on #453,
-was to trace C3 as shipped: main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
+was to trace C3 in the local match (the page as `npm run trace` plays it, under fog since F9): main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
 --arena arena03`, `CLAUDELINE_PORT=5454`, Chromium 153.0.8010.12, fog on (the runner's default), 3 runs,
 one after the other, the 1-minute load average 22.6, 14.2 and 12.4 at the start (`uptime`; 6 cores).
 Every run: rounds begin at 29, 209, 1349 and 2489, warm-up end 2489, match end 3599, "Drops after the
 warm-up end: none", and no line of `chooseEscape`, `enemyInReach` or `nearerThanEnemies` at all. The
 wave is not in that trace because the match ends before it can happen, not because the bots play it away:
-it began at 9749 in the full-vision match of #318 (match end 12 539), and a shipped C3 match, with the
-bots on their team's sight, is over at 3599. Its cause is not a matter of sight (see below: it happens
-on the team's sight too, in a match that reaches a ring), so the slice went on.
+it began at 9749 in the full-vision match of #318 (match end 12 539), and the local C3 match, with the
+bots on their team's sight, is over at 3599. (Online rooms still give their bots full vision until fog row F7
+(`room.ts:417`); the traces here measure the local match only.) Its cause is not a matter of sight (see below: it happens
+on the team's sight too, in a match that reaches a ring), so the slice went on. #354 (the heal cap, a153e35)
+merged while this was open and changes what a match plays; the trace was run again on it, as were the traces and
+the checksums below, on the rebased head: fog on, main a153e35, 3 runs, load average 13.5, 20.0 and 15.6 at the
+start, the same rounds, warm-up end 2489, match end 3599, no drop after the warm-up end and no line of
+`chooseEscape`, `enemyInReach` or `nearerThanEnemies` in any. Every figure below is from a153e35 and the head on
+it unless it names b631c85, the first set, which read the same.
 
 *What the wave is.* The first health in a match that is not a whole number. A champion's `health` was
 made by `createMatch` from the kit's whole `maxHealth`, so V8 gave the field the Smi representation;
 the first value that is not a Smi, a fraction, generalizes it to double, and V8 then marks the
 optimized code of every function that loads from a champion for deoptimization at once (the reason it
-prints is `dependent prototype chain changed`; 58 marks in the headless run below, 62 to 85 lines in the raw
+prints is `dependent prototype chain changed`; 58 marks in the headless run below, 47 to 85 lines in the raw
 Chromium logs of the fog-off traces). In practice the one thing that takes a fraction of a point is the ring
 (`damagePerSecond / TICK_RATE` a tick), so the wave is the ring's first damage in the match: a round that
 reaches sudden death, and round 3 of C3 at 9749 was one. 12 headless matches of 6 kits (2v2 on arena03, seeds
@@ -1986,42 +1993,49 @@ fix in 4 of 4 (1 of the whole file, 3 alone). It has to be the first test of the
 the first that thinks: the champion map is the process's, and a scene that had a fractional health first
 would have made the field a double already. What a bot decides is unchanged: the per-step checksums of
 the 96 seeded matches of PR #417's digest (the 8 pairings of the nine kits, both modes, seeds 1 and 2,
-the three arenas) are the same on main and on the head, on the team's sight, 560 726 steps,
-`1069ecc3f5e163661ed4b1f57a310c8119a596f0c6b64a7ced11a09711d37dff`, and on the whole state, 501 698 steps,
-`6410a738f8d2f5058aecbcd6d36fd7f0366b6d2f68b689708565bc86e81d1a15`. 14 of the 96 matches on the team's sight reach a ring
-(24 403 ring steps), so the first one is in the digest; six more matches with every champion's input zeroed from tick 400
-or 1500 (quillon against skerrow, the three arenas, 21 297 to 22 188 steps, 4783 to 5448 of them in a ring) have the
-same digest on both. `packages/bots/test/determinism.test.ts` is green.
+the three arenas) are the same on a153e35 and on the head, 96 per-match lines equal: on the team's sight 543 302 steps,
+`9098dc696249d7669d664aa2f81cae76ba83e853e3ec716028d87ab591aea10e`, and on the whole state 517 723 steps,
+`50d2adb7f8f057cc325f43ac3326b293920ce1173ac21a43887c07d920e35713` (before #354, on b631c85, the same comparison read 560 726 steps,
+`1069ecc3f5e163661ed4b1f57a310c8119a596f0c6b64a7ced11a09711d37dff`, and 501 698 steps,
+`6410a738f8d2f5058aecbcd6d36fd7f0366b6d2f68b689708565bc86e81d1a15`, equal on both). 14 of the 96 matches on the team's sight
+reach a ring (22 976 ring steps) and 1 on the whole state (454), so the first fractional health is in the digest; six more
+matches with every champion's input zeroed from tick 400 or 1500 (quillon against skerrow, the three arenas, 21 297 to
+22 188 steps, 4783 to 5448 of them in a ring) have the same digest on both. `packages/bots/test/determinism.test.ts` is green.
 
 *Fog off, as #318 played C3* (a scratch copy of `tools/trace/run.ts` that differs only in `&fog=off`
-on the URL, not committed; secondary reference). Main b631c85, 3 runs, load average 11.1, 19.2 and 10.0 at
-the start: warm-up end 2639, match end 12 419, round 4 at 11 009, and the wave at 9779 in 3 of 3 (29 to
-31 lines of `drop 9779`). `chooseEscape` is marked at 9779 and has no compile line to the match end
+on the URL, not committed; secondary reference). Main a153e35, 3 runs, load average 15.0, 15.9 and 16.3 at
+the start: warm-up end 2639, match end 12 419, round 4 at 11 009 (the same match as on b631c85, 3 runs there too), and the wave
+at 9779 in 3 of 3 (28 or 29 lines of `drop 9779`). `chooseEscape` is marked at 9779 and has no compile line to the match end
 (2640 ticks), 3 of 3; `enemyInReach` and `nearerThanEnemies` are marked at 9779 and back at 12 029 (2250
-ticks), 3 of 3; `computeCues` is back at 9989, `dodgeInto` at 10 139 (in run 3 its TurboFan code with
-`wrong map @52`, as #429's note says) and `cellIndexAt` at 11 219. In the raw log the line before the first mark of the
-wave is a deopt of `stepSuddenDeathAndDecision @278` (the sim's ring step: the first ring damage, 3 of 3), and 53 to
-73 `dependent prototype chain changed` lines of the 62 to 85 of a run follow it. With the fix (3 runs, load average
-23.0, 9.0 and 7.4 at the start; the same match, with the same round starts and the same match end): the wave is gone
-in 3 of 3, no line of `drop 9779`, no line of `chooseEscape`, `enemyInReach` or `nearerThanEnemies`, and 0 marks follow
-the ring step's deopt, which each run still has once (it is the first run of that branch, a type-feedback
-miss with nothing after it). The other drops after the warm-up end are before the ring and alike in both sets: `sweep @882` at 3179 and
-`think @724` at 5129 in 6 of 6 runs, `chooseCast` and `hasStatus` at 2819 to 2909 in 1 to 2 of 3 runs of each set, and
-`nearestSightCellIn @0` at 11 009 (round 4's start) in one before-run.
+ticks), 3 of 3. In the raw log the line before the first mark of the wave is a deopt of `stepSuddenDeathAndDecision
+@278` (the sim's ring step: the first ring damage, 3 of 3), and 41 to 54 of the 47 to 64 `dependent prototype chain changed`
+lines of a run follow it (on b631c85: 53 to 73 of 62 to 85). With the fix, on the head of this branch (3 runs, load average 16.7, 15.9 and 16.3 at the start; the
+same match, the same round starts and match end): the wave is gone in 3 of 3, no line of `drop 9779`, no line of `chooseEscape`,
+`enemyInReach` or `nearerThanEnemies`, and 0 marks follow the ring step's deopt, which each run still has once (the first run
+of that branch, a type-feedback miss with nothing after it); the same on b631c85 with the first version of the fix (3 of 3).
+The other drops after the warm-up end are before the ring and alike in both sets: `sweep* @882` at 3179 and `think* @724` at 5129
+in every run (a starred name may be a function of the sim or the client, as the table's note says), and in some runs `chooseCast`,
+`hasStatus*` and `chooseTarget` at 2819 to 2909.
 
-*Fog on after the fix* (the shipped match, 6 runs, load average 2.9 to 5.5 at the start; the head of this change): the same round starts, warm-up end 2489 and match end 3599 in 6 of 6; no drop after the warm-up
-end in 5 of 6, and in the sixth `hasStatus` at 2699 to 2879 (`embedded weak objects cleared`, class G, back at once: a collection,
-which the 3 runs on main did not have and is not this change's mechanism); no line of `chooseEscape`, `enemyInReach` or
-`nearerThanEnemies` in any.
+*Fog on after the fix* (the local match, the head on a153e35, 6 runs, load average 7.3 to 11.8 at the start; a seventh run was
+cut short by a reload of the page when a file of the tree was edited during it, and is not counted): the same round starts, warm-up end
+2489 and match end 3599 in 6 of 6, no drop after the warm-up end in 6 of 6, and no line of `chooseEscape`, `enemyInReach` or
+`nearerThanEnemies` in any. (On b631c85 with the first version of the fix: 5 of 6 clean, the sixth with `hasStatus*` at
+2699 to 2879, `embedded weak objects cleared`, class G, back at once: a collection.)
 
 *What stays.* The table's rows of this wave are done; the 8579 `computeCues @0` drop is before the ring (the first
-ring damage is at 9779) and so not this wave's; it was seen once in 7 and is not attributed. A shipped match
+ring damage is at 9779) and so not this wave's; it was seen once in 7 and is not attributed. A match
 that reaches a ring (a stalled round; 14 of the 96 matches of the digest do, on the team's sight) has no wave since the fix:
 measured headless on the team's sight and in the fog-off Chromium match, not in a fog-on Chromium match that reaches one. The round start at
 209 has its own mark of `dependent prototype chain changed` in every trace (3 to 7 lines in the fog-on runs): other
 champion fields that start as whole numbers (the positions and `facing`, which become fractions at the first step) are the
 likely cause, by the same mechanism, and it is a warm-up row (class W, accepted by step 2), not measured here. The
 client's online path (states built from snapshots) was not looked at.
+The `recoverable` field that #354 added (a Smi, 0, from `createMatch`) has the same mechanism: the pin's scene with
+`recoverable = 0.5` in place of the health reads the same 2432 B on a153e35 with this fix. The kits' caps are whole
+(40 percent of 120, 130 and 160) and 14 headless matches of 7 kits (2v2 on arena03, seeds 1 and 2) never have a
+fractional `recoverable` or health, so it comes only with a heal that a wound cuts to a fraction, if at all; it is not changed
+here and not measured in a match.
 
 **The owner's question: the default match.** No drop of a bots function begins after tick 3029 in
 the default match (2 of 2 hook-free runs; 2 hook-free runs and 1 traced instrumented run in the

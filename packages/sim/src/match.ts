@@ -90,7 +90,7 @@ export function createMatch(
     // Smi, and the first health that is not whole (the ring takes `damagePerSecond / TICK_RATE` a tick,
     // the one thing that does in the matches measured) changes it to a double, which marks the optimized
     // code of every function that loads from a champion, in the bots, the sim and the client, for
-    // deoptimization at once (62 to 85 marks in a Chromium trace; #349, bots.md, "The drops of #303").
+    // deoptimization at once (47 to 85 marks in a Chromium trace; #349, bots.md, "The drops of #303").
     // The literal above makes the field a double from the start, and this store gives it its value.
     // The value is the same: no checksum, state or snapshot reads a representation.
     built.health = maxHealth;
