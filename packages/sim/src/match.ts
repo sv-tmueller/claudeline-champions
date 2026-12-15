@@ -120,7 +120,7 @@ export function createMatch(
   // Smi range; Node's goes to 2^31) makes a field that was a Smi a double, and with it the map of the state
   // that every function taking `(state, ...)` checks (`stepCounters`, `teamSight`, `isReferenced`: the 65
   // marks of tick 5489, 4289 + `ORB_COLLECTIBLE_TICKS`, the first orb contest of round 3, in the fog-on
-  // Durnhal 3v3 arena03 trace; bots.md, "One wave stays"). The seed is stored after the literal, as for the
+  // Durnhal 3v3 arena03 trace; bots.md, "The wave of class X in C3 (#349, slice 5 of #303)"). The seed is stored after the literal, as for the
   // champions above. Nothing resets `rng` later: only `nextRandom` writes it. The value is the seed, so the
   // sequence is the same, and the 0.5 is never read.
   state.rng = seed >>> 0;
