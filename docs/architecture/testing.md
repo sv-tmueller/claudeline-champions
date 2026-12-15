@@ -1215,8 +1215,8 @@ the follow update on a zoomed camera.
   11.7 min) and 152108743887 (`walk`), and each timeout is 3.7 to 9.5 times them: `scene` 21.7 s (90 s, 4.1 times;
   the old 30 s was past half), `walk` 19.8 s (90 s, 4.5), `fuse` 16.3 s (150 s, 9.2), `preview` 21.0 s (180 s, 8.6),
   `self-cast` 15.8 s (150 s, 9.5), `camera` 41.0 s for its first case (150 s, 3.7; the old 60 s was past half), `orb`
-  58.1 s (360 s, 6.2; the old 120 s was past half) and `combat` 2.0 min (600 s, 5.0; the old 240 s was past half). No
-  `GITHUB_ACTIONS` split of the values is needed: the slow runner already read past half of the old values, so keeping
+  58.1 s (360 s, 6.2; the old 120 s was past half) and `combat` 2.0 min (600 s, 5.0; the old 240 s was at half). No
+  `GITHUB_ACTIONS` split of the values is needed: the slow runner already read past (or, for `combat`, at) half of the old values, so keeping
   them there would break the rule on the runner too, and the new ones hold it on both hosts. A single hang still fails
   by name inside the 20 min e2e job (600 s is its largest, next to a suite of 6 to 12 min), and `combat`'s waits after
   the page load are tick budgets.
