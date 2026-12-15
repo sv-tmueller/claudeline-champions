@@ -33,7 +33,11 @@ CI is split by cost:
   two yes coins and a bolt that has hit a champion, and since #439 the first place the search drops,
   0 B on Node 26.7.0; a file of its own because
   V8 shares the type feedback of a function between all bots of a process, so a scene of
-  `allocation.test.ts` that reaches a case warms it for every pin after it). Both projects also run
+  `allocation.test.ts` that reaches a case warms it for every pin after it). It also runs
+  `packages/bots/test/cold-branch-feedback.test.ts` (#351: the first bot of slot 2 and of team B to reach
+  `ownSpawnInto`, 32 B a think before the change and 0 after, and the first path from a cell to itself in
+  `findPath`, read as the tier of the function with `%GetOptimizationStatus`, for which the project has the fifth flag
+  `--allow-natives-syntax`), in a file of its own for the same reason. Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
   scenes, 15 since #409 added the memory and the search, 18 since #439 added the drop and the dodge of
   the search, 19 since #427 added the search's obstacle fallback, in a file of its own so that the

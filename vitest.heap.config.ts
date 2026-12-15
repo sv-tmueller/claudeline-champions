@@ -32,12 +32,20 @@ import { defineConfig } from 'vitest/config';
 // Maglev-only check of `teamSight` and the line-of-sight port, in its own file so that the pins of
 // the bots' file do not move (#290). CI runs it on Node 26.7.0 only.
 //
+// The project also has `--allow-natives-syntax`, for the one pin that reads a function's tier
+// (`%GetOptimizationStatus`) in packages/bots/test/cold-branch-feedback.test.ts (#351): the flag only
+// lets the parser read `%Name(...)` calls, and no source of the bots or the sim has one.
+//
 // It also runs packages/bots/test/dodge-feedback.test.ts (#346), the first time `dodgeInto` meets a
 // case (two yes coins, a bolt that has hit a champion; and, #439, the first place the search drops),
 // in a file of its own: V8 keeps the type
 // feedback of a function per function and shares it between all bots of a process, so a scene of
 // allocation.test.ts that reaches a case warms it for every pin after it, and each pin there would
 // read green against the code before the change. Maglev alone, like the file above; Node 26.7.0 only.
+//
+// And packages/bots/test/cold-branch-feedback.test.ts (#351), for the same reason: the first bot of
+// slot 2 and of team B to reach `ownSpawnInto`, and the first path from a cell to itself in
+// `findPath`.
 //
 // Both projects also run packages/bots/test/fog-allocation.test.ts (#397), the check of a think with
 // a sight record (`think(state, sight)`), in a file of its own for the same reason: a new case in
@@ -69,10 +77,11 @@ export default defineConfig({
             'packages/bots/test/allocation.test.ts',
             'packages/bots/test/fog-allocation.test.ts',
             'packages/bots/test/dodge-feedback.test.ts',
+            'packages/bots/test/cold-branch-feedback.test.ts',
             'packages/sim/test/vision-allocation-maglev.test.ts',
           ],
           pool: 'forks',
-          execArgv: ['--maglev', '--no-turbofan', '--no-concurrent-recompilation', '--no-use-osr'],
+          execArgv: ['--maglev', '--no-turbofan', '--no-concurrent-recompilation', '--no-use-osr', '--allow-natives-syntax'],
           env: { BOTS_HEAP_TIER: 'maglev' },
         },
       },

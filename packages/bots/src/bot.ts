@@ -196,14 +196,24 @@ function enemyInReach(
 /**
  * The spawn point of the bot's slot, written into `out`: its rank among its teammates by id, as
  * createMatch places them. False, with `out` untouched, when the arena has no such spawn.
+ *
+ * Every operation runs on every call: the count adds 0 or 1 on each turn (`slot++` behind an `if`
+ * never ran for a champion of slot 0), and both teams' spawn lists are loaded before one is chosen
+ * (the load of the other team's list never ran for the first bot to call, whichever team it is on).
+ * V8 compiles the function in Maglev after calls of one kind, and an operation that has not run has
+ * no type feedback: the first bot of the other kind to reach it deoptimized the function, and it
+ * stayed in baseline code for 1100 to 1600 ticks of a match (#351, bots.md).
  */
 function ownSpawnInto(out: Vec2, state: GameState, me: ChampionState): boolean {
   let slot = 0;
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
-    if (c.team === me.team && c.id < me.id) slot++;
+    slot += c.team === me.team && c.id < me.id ? 1 : 0;
   }
-  const spawn = (me.team === 'A' ? state.arena.spawns.teamA : state.arena.spawns.teamB)[slot];
+  const spawns = state.arena.spawns;
+  const teamA = spawns.teamA;
+  const teamB = spawns.teamB;
+  const spawn = (me.team === 'A' ? teamA : teamB)[slot];
   if (spawn === undefined) return false;
   out.x = spawn[0];
   out.y = spawn[1];

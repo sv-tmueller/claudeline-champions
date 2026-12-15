@@ -301,17 +301,27 @@ function pullString(s: SearchScratch, grid: NavGrid): void {
  * Waypoints from the start cell centre to the goal cell centre, or `[]` when the start or
  * goal is outside the grid, non-finite or blocked, or the goal is unreachable. The search runs on
  * shared scratch: what a call allocates is the waypoints it returns.
+ *
+ * Every call ends in the one loop that makes the waypoints, and the path from a cell to itself is
+ * the answer the scratch already holds (the goal, one point) when the search is left out: no
+ * branch has an operation of its own that a plan has not run. A `[cellCenter(grid, goal)]` literal
+ * in that branch had no feedback (an array literal has none until it has run twice), and the first
+ * plan to its own cell after V8 compiled the function deoptimized it in a match, where `plan` calls
+ * it so seldom that it stayed in baseline code to the match end (#351, bots.md).
  */
 export function findPath(grid: NavGrid, from: Vec2, to: Vec2): Vec2[] {
+  const path: Vec2[] = [];
   const start = cellIndexAt(grid, from);
   const goal = cellIndexAt(grid, to);
-  if (start < 0 || goal < 0) return [];
-  if (grid.blocked[start] !== false || grid.blocked[goal] !== false) return [];
-  if (start === goal) return [cellCenter(grid, goal)];
+  if (start < 0 || goal < 0) return path;
+  if (grid.blocked[start] !== false || grid.blocked[goal] !== false) return path;
   const s = scratchFor(grid.cols * grid.rows);
-  searchCells(s, grid, start, goal);
-  pullString(s, grid);
-  const path: Vec2[] = [];
+  s.pulled[0] = goal;
+  s.pulledLength = 1;
+  if (start !== goal) {
+    searchCells(s, grid, start, goal);
+    pullString(s, grid);
+  }
   for (let i = 0; i < s.pulledLength; i++) path.push(cellCenter(grid, s.pulled[i] as number));
   return path;
 }
