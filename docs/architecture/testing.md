@@ -580,7 +580,7 @@ timeouts stand.
   room once at the error and sends no exit (it passed on the old router, and pins the branch).
   A failed spawn (no pid) is the case `create` already refuses with `roomFull` before it
   registers a room, which no test fakes. `socket.test.ts` checks `alive(pid)` right after
-  `roomClosed`, as on main, which the router now guarantees. Beside it:
+  `roomClosed`, which the router now guarantees. Beside it:
   `room-code.test.ts`, `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
   loopback). The file takes about 10 s locally.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
@@ -1217,8 +1217,11 @@ the follow update on a zoomed camera.
   the old 30 s was past half), `walk` 19.8 s (90 s, 4.5; the old 30 s was past half), `fuse` 16.3 s (150 s, 9.2), `preview` 21.0 s (180 s, 8.6),
   `self-cast` 15.8 s (150 s, 9.5), `camera` 41.0 s for its first case (150 s, 3.7; the old 60 s was past half), `orb`
   58.1 s (360 s, 6.2; the old 120 s was just under half) and `combat` 2.0 min (600 s, 5.0; the old 240 s was at half). No
-  `GITHUB_ACTIONS` split of the values is needed: the slow runner already read past half of the old values (`scene`, `walk`, `camera`), at half
-  (`combat`) or just under it (`orb`), so keeping them there would break the rule on the runner too, and the new ones hold it on both hosts. A single hang still fails
+  `GITHUB_ACTIONS` split of the values is needed. The slow runner already read past half of the old values of `scene`, `walk` and `camera`
+  and at half of the old value of `combat`, so keeping those there would break the rule on the runner too. `orb` is the exception: its old 120 s
+  still holds the rule on the runner (twice 58.1 s is 116.2 s, and 58.1 s is under half of 120 s). It gets 360 s there too for another reason:
+  #451 sizes one value per case from the slowest local reading under load, and a larger value on the runner costs nothing unless a case
+  hangs. The new values hold the rule on both hosts. A single hang still fails
   by name inside the 20 min e2e job (600 s is its largest, next to a suite of 6 to 12 min), and `combat`'s waits after
   the page load are tick budgets.
   - `scene.spec.ts` (the render test, which had the 30 s default) to 90 s: 5.9 s / 11.2 s / 16.4 to 29.0 s, one cut at
