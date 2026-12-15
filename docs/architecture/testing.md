@@ -550,7 +550,8 @@ timeouts stand.
   must play in seconds: a clock ten times the wall clock, one round to win, and
   seeded entropy for the checksum row; the production entry where it does not).
   A host and a guest who joined by code play a 2v2 to `matchEnd` against two
-  bots with inputs, and the child's pid is gone after they leave. A seeded match
+  bots with inputs, and the child's pid is gone after they leave (the test waits for it,
+  see below). A seeded match
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
   Rows for each refusal and close of the router (the congested close through
@@ -559,7 +560,20 @@ timeouts stand.
   that says `empty` and stays alive, so the cap `roomFull` row counts a running
   child and not a code in the table), a start on a taken port (`EADDRINUSE`), and an `afterEach` that closes the clients,
   waits at most 30 s for every room to end, and fails any test whose room does not
-  or leaves a child alive. Beside it: `room-code.test.ts`,
+  or leaves a child alive. The router drops a room when its child exits and also when
+  the child's channel errors (a write that finds the pipe shut, EPIPE: a `close` that
+  reaches the child while it disconnects), and that error comes before the exit, so the
+  `closed` event can name a child that is still alive for a few milliseconds. On a
+  loaded host that read as a failure of `expect(alive(pid)).toBe(false)` right after
+  `roomClosed` (run 49426526756 on the runner; under load 1 run in 50 on a six-core
+  host at load average 45, with an EPIPE on that pid in the log, #451). The test and the
+  `afterEach` now call `exited(pid)` before that unchanged assertion: it polls the pid
+  every 10 ms for at most the 30 s of `ROOM_END_MS`, so a child that never exits still
+  fails (a router that closes the room on `empty` and a child that outlives its channel by
+  45 s fail it at the assertion). `router.ts` is unchanged: dropping the room on the
+  error is right (the channel is shut, the child's own `disconnect` handler ends it), and
+  the event reports the room, not the process. After the change 150 of 150 runs passed
+  at that load, with 8 EPIPE errors among them. Beside it: `room-code.test.ts`,
   `ipc.test.ts` and `congestion.test.ts` (the Room's `congested` flag on the
   loopback). The file takes about 10 s locally.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
@@ -675,6 +689,15 @@ reads 0.7 to 2.3 s on a host at load 25 and up to 6.1 s beside two e2e loops (lo
 default. It runs on the CI
 unit job, on Linux x86, which is the cross-platform proof of the tool. The
 record is in the header of `roster-fixtures.test.ts`.
+
+`tools/fixtures/run.test.ts` spawns the CLI in each of its three cases (one search, a search that
+fails, and seven bad calls in a row) and has a 20 s timeout on each since #451, up from the 5 s default.
+Measured on a six-core Linux host with two e2e loops beside it (load average 36 to 41) the cases read up
+to 2.9 s, 1.3 s and 4.9 s in 25 runs, and with three more copies of the file (load average 33 to 54) up
+to 4.9 s, 2.0 s and 7.4 s in 30 runs, where the seven calls went red on the default in 18 of them (30 of 30
+runs were green with the timeout, the slowest case 6.1 s at load 48 to 54). The rule of the check suite gives
+15 s (twice 7.4 s is 14.9 s); 7.4 s is within 0.1 s of its half, so 20 s, as `tools/balance/run.test.ts`
+has. The bodies are synchronous, so the timeout stops no hang (above).
 
 A change to a kit file that turns the coverage red is met by rebuilding its
 fixture with the tool in the same commit ([balance.md](../design/balance.md),
@@ -1169,11 +1192,42 @@ the follow update on a zoomed camera.
   49249095845 to 49362098342): the live probe read 1.0 to 2.5 min (2.5 min twice, 150 s), the fog-on probe
   49.7 s to 1.6 min (96 s), and 360 s is 2.4 times 150 s, 240 s is 2.5 times 96 s. A hung probe fails on the
   runner with its name, and the slowdown it tolerates there is 2.4 to 2.5 times the slowest reading of main.
-  The load figures above are the development host's. They do not make the whole suite load-proof (a
+  The load figures above are the development host's. They did not make the whole suite load-proof (a
   non-goal of #426): at that load three `npm run check` runs passed the five cases every time, but one
   failed on `scene.spec.ts` (its 30 s default) and one on `combat.spec.ts` (4.1 min against its 240 s), and
   the loops also saw `fuse.spec.ts`, `preview.spec.ts`, `walk.spec.ts`, `self-cast.spec.ts` and
-  `camera.spec.ts:103` time out.
+  `camera.spec.ts:103` time out. #451 gave those, and `orb.spec.ts:127`, timeouts by the same rule.
+  The cases play time on the paused page clock (`combat`, `fuse`, `preview`, `self-cast`, `camera`, `orb`) or
+  follow the real one a tick at a time (`walk`), and `scene` is page round trips, so no clock moves the wait and
+  the timeout is the fix. The readings are from two `npm run e2e` loops (three workers each, a copy of main) on a six-core
+  Linux host at a load average of 33 to 62: 12 runs of the full suite in the loops, and the case alone in one worker
+  beside them, three runs before and three after. A cut run has no reading, so it counts as its timeout. Times are alone /
+  on the runner (job 152065770376, the ready CI run of #448) / in the 12 runs of the loops / alone beside the loops
+  before, after:
+  - `scene.spec.ts` (the render test, which had the 30 s default) to 90 s: 5.9 s / 11.2 s / 16.4 to 29.0 s, one cut at
+    30 s / 21.8 to 24.4 s, 15.2 to 30.1 s.
+  - `walk.spec.ts` (its three cases, 30 s default) to 90 s: 5.0 to 6.1 s / 6.2 to 8.1 s / 9.9 to 26.4 s, one cut at 30 s /
+    up to 27.3 s, up to 25.9 s.
+  - `fuse.spec.ts` 45 s to 150 s: 4.0 s / 8.3 s / 20.8 to 31.2 s, two cut at 45 s / 21.6 to 24.3 s, 17.6 to 34.4 s.
+  - `preview.spec.ts` 60 s to 180 s: 5.2 and 5.9 s / 10.7 s (the first case) / 19.0 to 47.8 s / 22.4 to 31.6 s, 25.5 to 37.9 s.
+  - `self-cast.spec.ts` 45 s to 150 s: 4.2 s / 8.7 s / 18.4 to 42.7 s / 19.5 to 28.2 s, 21.4 to 26.3 s.
+  - `camera.spec.ts` (its nine cases share the constant) 60 s to 150 s: 11.0 s for the view-moves case alone / 16.6 s for it / the
+    three slowest cases 24.9 to 49.9 s, one cut at 60 s / 20.2 to 27.1 s, 24.6 to 34.4 s.
+  - `orb.spec.ts` (the first case, about 1440 frames at the time scale 1) 120 s to 360 s: 18.4 s / 34.5 s (the second case
+    4.6 s) / 96 to 108 s in 4 runs and 6 of 10 cut at 120 s / 3 of 3 cut at 120 s; with a long timeout 108 to 138 s, and
+    132 to 138 s with 360 s.
+  - `combat.spec.ts` (shared with the hold-V case) 240 s to 600 s: 21 s / 1.1 min / 2.5 to 3.4 min, two cut at 240 s
+    (4.1 min in the loops of #426) / 2.6 to 3.5 min, 1.7 to 2.9 min; the hold-V case read 59 to 138 s.
+
+  The slowest runs came when more processes ran beside the loops (the fixture CLI test three times at once, load average
+  38 to 54): `fuse` 51.4 s, `preview` 66 s and `self-cast` 59.2 s. Each timeout is more than twice the slowest
+  reading, or twice the old timeout for a case that was cut, and no reading is past half of it. They apply on the
+  runner too, where the largest, 600 s, is half of the e2e job's 20 minutes (the probes' runner values above are
+  unchanged). Each case still fails on what it checks, from a mutation under the same load: Hargrim's health 160 to
+  161 (`scene`), her move speed 5.5 to 6 (`walk`), the damage of the Shift+F4 area 30 to 20 (`fuse`) and of the F4 shot
+  (`combat`), the `data-preview` count written as 0 (`preview`), the self-cast key read as another key (`self-cast`), the
+  camera that stops following her after 0.5 m (`camera`), the orb colour changed (`orb`). Left as it is: the
+  floor rows of `fog.spec.ts` (line 371, 240 s) read up to 132 s in the loops, past half, and no run was cut.
 - Global retries are 0 in `playwright.config.ts`. A flaky spec is a bug.
 - No spec has retries. `combat.spec.ts` had two, because 1 runner attempt in 6
   on 791b232 (job 111860976393) failed the probe with a first-window spike of
