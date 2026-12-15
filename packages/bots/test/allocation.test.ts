@@ -217,6 +217,9 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  */
 const THINK_MAGLEV_LIMIT_BYTES = 8;
 
+/** A generator word (`state.rng`, a uint32) past the Smi range of both Chromium (2^30) and Node (2^31). */
+const RNG_PAST_SMI = 3_000_000_000;
+
 /**
  * The least the baseline sim step must read, as in the sim's own allocation test: it proves the
  * counter moves. A measuring call alone reads 160 to 256 B, a real baseline step 2,272 to 4,048 B.
@@ -980,7 +983,8 @@ describe('think allocation', () => {
         put(state, 2, 4, -3);
         ch(state, 1).cooldowns.fill(100);
       });
-      const wholeBefore = s.state.champions.every((c) => Number.isInteger(c.health) && Number.isInteger(c.recoverable));
+      const wholeBefore =
+        Number.isInteger(s.state.rng) && s.state.champions.every((c) => Number.isInteger(c.health) && Number.isInteger(c.recoverable));
       const { figures, hits: presses } = windowsAfter(
         s,
         (state) => {
@@ -988,6 +992,10 @@ describe('think allocation', () => {
             ch(state, id).health -= 0.5;
             ch(state, id).recoverable += 0.5;
           }
+          // The state's third first value, the generator word: seed 1 is a Smi, and the first draw of a
+          // match (an orb contest) stores a word that is not one in Chromium (past 2^30; Node's Smis go to
+          // 2^31, so this word is above that): 3 000 000 000 is one a draw can leave (the word is a uint32).
+          state.rng = RNG_PAST_SMI;
         },
         (input) => input.buttons !== 0,
       );
