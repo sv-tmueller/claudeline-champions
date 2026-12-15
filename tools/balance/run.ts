@@ -10,13 +10,14 @@ import {
   sameModeReport,
   sameReport,
   seedSchedule,
+  VISIONS,
   withReport,
   withoutHead,
 } from './harness.ts';
-import type { Mode, SeedSchedule } from './harness.ts';
+import type { Mode, SeedSchedule, Vision } from './harness.ts';
 import { loadInputs } from './inputs.ts';
 
-// The balance CLI: `npm run balance [-- --seeds N] [--mode 2v2|3v3] [--out <file>] [--check]`.
+// The balance CLI: `npm run balance [-- --seeds N] [--mode 2v2|3v3] [--vision sight|full] [--out <file>] [--check]`.
 //   (no flag)  plays every cell and writes the block of docs/design/balance.md.
 //   --out FILE writes the block to FILE instead and touches no doc (for explorations).
 //   --check    regenerates the block in memory and compares it with the committed one, except for
@@ -26,6 +27,10 @@ import { loadInputs } from './inputs.ts';
 //   --mode M   plays the cells of one mode only (2v2 or 3v3). With --check it compares that mode's
 //              cell rows and budget-hit lines only; without it, it needs --out, so a single mode
 //              never writes the doc.
+//   --vision V what the bots read: `sight` (the default) is their team's sight with a memory of 5 s, as
+//              the local game plays them (fog of war F6); `full` is the whole state, the play of the
+//              reports before the fog. The block text names the sight and says nothing for `full`, so
+//              `--check --vision full` fails on a block written with the sight, and the reverse.
 // The wall time goes to stdout only; nothing time- or platform-dependent goes into a file.
 
 const ROOT = new URL('../../', import.meta.url);
@@ -39,6 +44,7 @@ interface Options {
   mode: Mode | null;
   out: string | null;
   check: boolean;
+  vision: Vision;
 }
 
 function fail(problem: string): never {
@@ -46,7 +52,7 @@ function fail(problem: string): never {
 }
 
 function parseArgs(args: readonly string[]): Options {
-  const options: Options = { seeds: null, mode: null, out: null, check: false };
+  const options: Options = { seeds: null, mode: null, out: null, check: false, vision: 'sight' };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--check') {
@@ -60,12 +66,17 @@ function parseArgs(args: readonly string[]): Options {
       const mode = MODES.find((m) => m === value);
       if (mode === undefined) fail(`--mode needs one of ${MODES.join(', ')}`);
       options.mode = mode;
+    } else if (arg === '--vision') {
+      const value = args[++i];
+      const vision = VISIONS.find((v) => v === value);
+      if (vision === undefined) fail(`--vision needs one of ${VISIONS.join(', ')}`);
+      options.vision = vision;
     } else if (arg === '--out') {
       const file = args[++i];
       if (file === undefined || file.startsWith('--')) fail('--out needs a file');
       options.out = file;
     } else {
-      fail(`unknown argument ${String(arg)}; usage: [--seeds N] [--mode 2v2|3v3] [--out <file>] [--check]`);
+      fail(`unknown argument ${String(arg)}; usage: [--seeds N] [--mode 2v2|3v3] [--vision sight|full] [--out <file>] [--check]`);
     }
   }
   if (options.check && options.out !== null) fail('--check and --out do not go together');
@@ -99,10 +110,11 @@ function main(): void {
     if (options.mode !== null && options.mode !== mode) continue;
     schedule[mode] = options.seeds ?? planned[mode];
   }
-  const cells = playCells(inputs, schedule);
+  const cells = playCells(inputs, schedule, undefined, options.vision);
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
   const report = renderReport({
     head: git('rev-parse', '--short', 'HEAD'),
+    vision: options.vision,
     seeds: schedule,
     kitIds: inputs.kits.map((kit) => kit.id),
     cells,

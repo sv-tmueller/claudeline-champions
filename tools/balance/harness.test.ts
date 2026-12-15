@@ -1,5 +1,13 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROUNDS_TO_WIN, RING_SOURCE_ID, createMatch, step } from '@claudeline/sim';
+import {
+  DEFAULT_ROUNDS_TO_WIN,
+  RING_SOURCE_ID,
+  createMatch,
+  createTeamSight,
+  step,
+  teamSight,
+} from '@claudeline/sim';
 import type { ArenaDef, MatchConfig, PlayerInput, TeamId } from '@claudeline/sim';
 import { createBot } from '@claudeline/bots';
 import {
@@ -27,7 +35,7 @@ import {
   summarizeChampions,
   withReport,
 } from './harness.ts';
-import type { Cell, Config, MatchRecord } from './harness.ts';
+import type { Cell, Config, MatchRecord, Vision } from './harness.ts';
 import { loadInputs } from './inputs.ts';
 
 const DATA = loadInputs(new URL('../../', import.meta.url));
@@ -243,16 +251,22 @@ describe('the cell plan', () => {
 });
 
 /** What the reference loop reads off a match, in the harness's own record shape. */
-function referenceRecord(match: MatchConfig, arena: ArenaDef, seed: number): MatchRecord {
+function referenceRecord(match: MatchConfig, arena: ArenaDef, seed: number, vision: Vision): MatchRecord {
   const state = createMatch({ ...match, roundsToWin: DEFAULT_ROUNDS_TO_WIN }, arena, seed, DATA.kits);
   const bots = state.champions.map((c) => createBot(c.id, 'normal', seed * 100 + c.id));
+  // With sight: one record a team, written for the state before every think, and each bot reads its own team's.
+  const sights = { A: createTeamSight(), B: createTeamSight() };
   const rounds: MatchRecord['rounds'] = [];
   let startedAt = 0;
   let sudden = false;
   let firstHit: number | null = null;
   let winner: TeamId | null = null;
   for (let t = 0; t < 60_000 && state.match?.phase !== 'matchEnd'; t++) {
-    const inputs: PlayerInput[] = bots.map((bot) => ({ ...bot.think(state) }));
+    teamSight(state, 'A', sights.A);
+    teamSight(state, 'B', sights.B);
+    const inputs: PlayerInput[] = bots.map((bot, i) => ({
+      ...(vision === 'full' ? bot.think(state) : bot.think(state, sights[state.champions[i]!.team])),
+    }));
     step(state, inputs);
     for (const e of state.events) {
       if (e.type === 'roundStarted') {
@@ -292,7 +306,7 @@ describe('playMatch', () => {
   });
 
   // X on team A (odd seed): the match config is written out here, not taken from matchConfig.
-  it('equals a reference loop in a 2v2 on arena01, both with the arena orb', { timeout: 30_000 }, () => {
+  it('equals a reference loop in a 2v2 on arena01 with full vision, both with the arena orb', { timeout: 30_000 }, () => {
     const config: Config = { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] };
     const orb = DATA.orbs.get('arena01');
     const match: MatchConfig = {
@@ -305,14 +319,14 @@ describe('playMatch', () => {
       ],
       energyOrb: orb,
     };
-    const record = playMatch(config, arenaOf('arena01'), DATA.kits, 3, MATCH_BUDGET_TICKS, orb);
-    expect(record).toEqual(referenceRecord(match, arenaOf('arena01'), 3));
+    const record = playMatch(config, arenaOf('arena01'), DATA.kits, 3, MATCH_BUDGET_TICKS, orb, 'full');
+    expect(record).toEqual(referenceRecord(match, arenaOf('arena01'), 3, 'full'));
     expect(record.winner).not.toBeNull();
     expect(record.rounds.length).toBeGreaterThanOrEqual(3);
   });
 
   // X on team B (even seed), three a side.
-  it('equals a reference loop in a 3v3 on arena02, both with the arena orb', { timeout: 30_000 }, () => {
+  it('equals a reference loop in a 3v3 on arena02 with full vision, both with the arena orb', { timeout: 30_000 }, () => {
     const config: Config = { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] };
     const orb = DATA.orbs.get('arena02');
     const match: MatchConfig = {
@@ -327,9 +341,60 @@ describe('playMatch', () => {
       ],
       energyOrb: orb,
     };
-    const record = playMatch(config, arenaOf('arena02'), DATA.kits, 4, MATCH_BUDGET_TICKS, orb);
-    expect(record).toEqual(referenceRecord(match, arenaOf('arena02'), 4));
+    const record = playMatch(config, arenaOf('arena02'), DATA.kits, 4, MATCH_BUDGET_TICKS, orb, 'full');
+    expect(record).toEqual(referenceRecord(match, arenaOf('arena02'), 4, 'full'));
     expect(record.winner).not.toBeNull();
+  });
+
+  // The same two matches with each bot reading its own team's sight: the reference loop writes `teamSight` for
+  // both teams before every think and hands each bot its own team's record (the F9 pattern of bot-driver.ts).
+  it('equals a reference loop in a 2v2 on arena01 with the sight of each bot\'s team', { timeout: 30_000 }, () => {
+    const config: Config = { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] };
+    const orb = DATA.orbs.get('arena01');
+    const match = matchConfig(config, 3, orb);
+    const record = playMatch(config, arenaOf('arena01'), DATA.kits, 3, MATCH_BUDGET_TICKS, orb, 'sight');
+    expect(record).toEqual(referenceRecord(match, arenaOf('arena01'), 3, 'sight'));
+    expect(record.winner).not.toBeNull();
+  });
+
+  it('equals a reference loop in a 3v3 on arena02 with the sight of each bot\'s team', { timeout: 30_000 }, () => {
+    const config: Config = { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] };
+    const orb = DATA.orbs.get('arena02');
+    const match = matchConfig(config, 4, orb);
+    const record = playMatch(config, arenaOf('arena02'), DATA.kits, 4, MATCH_BUDGET_TICKS, orb, 'sight');
+    expect(record).toEqual(referenceRecord(match, arenaOf('arena02'), 4, 'sight'));
+    expect(record.winner).not.toBeNull();
+  });
+
+  // The must-not-break of #454: a full-vision match decides exactly as the harness did before the sight, whose
+  // records these digests were taken from on origin/main (7171030), `sha256(JSON.stringify(record))`, 16 hex digits.
+  // They move when a bot or the sim changes, as the end ticks pinned below do.
+  const DIGESTS = [
+    { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'a99b09de342e81f9' },
+    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: 'ad2c571f368c3974' },
+    { name: 'a 2v2 on arena03, seed 2', config: { mode: '2v2', x: 'ysmeer', y: 'brimwick', fill: ['wrenna'] }, arena: 'arena03', seed: 2, full: '150dad83f05a8edf' },
+  ] as const;
+  const digestOf = (record: MatchRecord): string =>
+    createHash('sha256').update(JSON.stringify(record)).digest('hex').slice(0, 16);
+  const played = (d: (typeof DIGESTS)[number], vision: Vision): MatchRecord =>
+    playMatch(d.config as Config, arenaOf(d.arena), DATA.kits, d.seed, MATCH_BUDGET_TICKS, DATA.orbs.get(d.arena), vision);
+
+  it.each(DIGESTS)('plays $name with full vision to the digest of main', { timeout: 30_000 }, (d) => {
+    expect(digestOf(played(d, 'full'))).toBe(d.full);
+  });
+
+  // A bot that reads only what its team sees plays another match: the digest differs from the full-vision one
+  // through the sight and nothing else (same config, seeds and arena), and twice the same sight match is the same.
+  it.each(DIGESTS)('plays $name with sight to another digest than with full vision, the same twice', { timeout: 30_000 }, (d) => {
+    const sight = digestOf(played(d, 'sight'));
+    expect(sight).not.toBe(d.full);
+    expect(digestOf(played(d, 'sight'))).toBe(sight);
+  });
+
+  it('plays with the sight of each bot\'s team by default, as the CLI does', { timeout: 30_000 }, () => {
+    const d = DIGESTS[0];
+    const record = playMatch(d.config as Config, arenaOf(d.arena), DATA.kits, d.seed, MATCH_BUDGET_TICKS, DATA.orbs.get(d.arena));
+    expect(digestOf(record)).toBe(digestOf(played(d, 'sight')));
   });
 
   it('stops at the tick budget with a budget hit and no winner', () => {
@@ -397,6 +462,7 @@ describe('playMatch', () => {
       botSeeds: [101, 102, 103, 104, 105, 106],
       kits: DATA.kits,
       maxTicks: MATCH_BUDGET_TICKS,
+      vision: 'full',
     });
     expect(record.budgetHit).toBe(false);
     expect(record.endTick).toBe(endTick);
@@ -485,7 +551,7 @@ describe('the aggregation', () => {
 });
 
 describe('the report', () => {
-  const report = renderReport({ head: 'abc1234', seeds: TWO, kitIds: ['a', 'b', 'c'], cells: [SYNTHETIC] });
+  const report = renderReport({ vision: 'full', head: 'abc1234', seeds: TWO, kitIds: ['a', 'b', 'c'], cells: [SYNTHETIC] });
   const lines = report.split('\n');
 
   it('opens with the marker and the short head, and closes with the end marker', () => {
@@ -512,14 +578,27 @@ describe('the report', () => {
     expect(report).toContain('| c | - | n/a |');
   });
 
+  // `--vision full` renders the text the report had before the sight, so a full-vision run reproduces main's block
+  // line for line; a sight run says what its bots saw.
+  it('says nothing of vision for full vision, and names the sight and its memory for sight', () => {
+    const sight = renderReport({ vision: 'sight', head: 'abc1234', seeds: TWO, kitIds: ['a', 'b', 'c'], cells: [SYNTHETIC] });
+    expect(lines[3]).toBe("Seeds 1 to 2 for each config, every bot at the normal tier. X's rate");
+    expect(report).not.toMatch(/sight/);
+    expect(sight.split('\n')[3]).toBe(
+      "Seeds 1 to 2 for each config, every bot at the normal tier with its team's sight and a memory of 5 s. X's rate",
+    );
+    // Only that line differs.
+    expect(sight.split('\n').filter((line, i) => line !== lines[i])).toHaveLength(1);
+  });
+
   it('says "for each config" when the modes share a seed count, and each count when they differ', () => {
-    const same = renderReport({ head: 'abc1234', seeds: { '2v2': 100, '3v3': 100 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+    const same = renderReport({ vision: 'full', head: 'abc1234', seeds: { '2v2': 100, '3v3': 100 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
     expect(same).toContain("Seeds 1 to 100 for each config, every bot at the normal tier. X's rate");
-    const differ = renderReport({ head: 'abc1234', seeds: { '2v2': 50, '3v3': 16 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+    const differ = renderReport({ vision: 'full', head: 'abc1234', seeds: { '2v2': 50, '3v3': 16 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
     expect(differ).toContain('Seeds 1 to 50 for each 2v2 config and 1 to 16 for each 3v3 config, every bot at');
     expect(differ).not.toContain('for each config');
     // One mode played: its count alone, for each config.
-    const one = renderReport({ head: 'abc1234', seeds: { '3v3': 16 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+    const one = renderReport({ vision: 'full', head: 'abc1234', seeds: { '3v3': 16 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
     expect(one).toContain('Seeds 1 to 16 for each config, every bot');
   });
 
@@ -531,13 +610,14 @@ describe('the report', () => {
         { fill: 'c', seed: 2, record: record('A', [round(1000, 300)]) },
       ],
     };
-    const text = renderReport({ head: 'abc1234', seeds: TWO, kitIds: ['a', 'b'], cells: [even] });
+    const text = renderReport({ vision: 'full', head: 'abc1234', seeds: TWO, kitIds: ['a', 'b'], cells: [even] });
     expect(text).toContain('| 50.0 | 1/1 | 0/1 | in band |');
     expect(text).toContain('Cells in band: 1 of 1.');
   });
 
   it('says so when no match hit the budget', () => {
     const none = renderReport({
+      vision: 'full',
       head: 'abc1234',
       seeds: TWO,
       kitIds: ['a', 'b'],
@@ -554,8 +634,9 @@ describe('a run', () => {
   // matches measure about 3 to 5 minutes wall, so the timeout is 600 s (testing.md, Check suite).
   it('plays 36 cells over the shipped data, and two 2-seed runs render the same bytes', { timeout: 600_000 }, () => {
     const run = () => {
-      const cells = playCells(V1, TWO);
-      return { cells, text: renderReport({ head: 'abc1234', seeds: TWO, kitIds: V1_IDS, cells }) };
+      // The play and the render name the same vision: the default of the run, the sight.
+      const cells = playCells(V1, TWO, undefined, 'sight');
+      return { cells, text: renderReport({ vision: 'sight', head: 'abc1234', seeds: TWO, kitIds: V1_IDS, cells }) };
     };
     const first = run();
     const second = run();
@@ -603,7 +684,7 @@ describe('a run of the 3v3 mode alone', () => {
     // 6 pairings on 3 arenas; 2 ordered fills and one seed each.
     expect(cells).toHaveLength(18);
     expect(cells.every((c) => c.mode === '3v3' && c.played.length === 2)).toBe(true);
-    const lines = renderReport({ head: 'abc1234', seeds, kitIds: V1_IDS, cells }).split('\n');
+    const lines = renderReport({ vision: 'full', head: 'abc1234', seeds, kitIds: V1_IDS, cells }).split('\n');
     expect(lines.filter((line) => /^\| 3v3 \|/.test(line))).toHaveLength(18);
     expect(lines.filter((line) => /^\| 2v2 \|/.test(line))).toHaveLength(0);
   });
@@ -636,7 +717,7 @@ describe('a run over too few kits', () => {
 });
 
 describe('the committed block and --check', () => {
-  const report = renderReport({ head: 'abc1234', seeds: TWO, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+  const report = renderReport({ vision: 'full', head: 'abc1234', seeds: TWO, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
   const doc = `# Balance\n\nBefore.\n\n${report}\n\nAfter.\n`;
 
   it('finds the block between its markers, and null when there is none', () => {
@@ -651,7 +732,7 @@ describe('the committed block and --check', () => {
   });
 
   it('ignores the head line and nothing else', () => {
-    const other = renderReport({ head: 'fff0000', seeds: TWO, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+    const other = renderReport({ vision: 'full', head: 'fff0000', seeds: TWO, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
     expect(other).not.toBe(report);
     expect(sameReport(other, report)).toBe(true);
     expect(sameReport(report.replace('66.7', '66.8'), report)).toBe(false);
@@ -660,7 +741,7 @@ describe('the committed block and --check', () => {
     // A block that continues the other one is not the same.
     expect(sameReport(report, `${report}\nmore`)).toBe(false);
     expect(sameReport(`${report}\nmore`, report)).toBe(false);
-    const moreSeeds = renderReport({ head: 'abc1234', seeds: { '2v2': 3, '3v3': 3 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+    const moreSeeds = renderReport({ vision: 'full', head: 'abc1234', seeds: { '2v2': 3, '3v3': 3 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
     expect(sameReport(moreSeeds, report)).toBe(false);
     expect(sameReport(report.replace('| outside |', '| in band |'), report)).toBe(false);
   });
@@ -672,7 +753,7 @@ describe('--check of one mode', () => {
     { ...SYNTHETIC, mode: '3v3', x: 'a', y: 'c', played: [{ fill: 'b+d', seed: 1, record: record('A', [round(1000, 300)]) }] },
     { ...SYNTHETIC, mode: '3v3', arena: 'arena02', played: [{ fill: 'c+d', seed: 1, record: record(null, [], true) }] },
   ];
-  const block = renderReport({ head: 'abc1234', seeds: TWO, kitIds: ['a', 'b', 'c', 'd'], cells });
+  const block = renderReport({ vision: 'full', head: 'abc1234', seeds: TWO, kitIds: ['a', 'b', 'c', 'd'], cells });
 
   it('reads the cell rows and the budget-hit lines of one mode', () => {
     expect(modeLines(block, '2v2')).toEqual([
@@ -708,20 +789,20 @@ describe('--check of one mode', () => {
   });
 
   it('passes on the other lines of the block, the head and the rows of the other mode', () => {
-    const other = renderReport({ head: 'fff0000', seeds: TWO, kitIds: ['a', 'b', 'c', 'd'], cells });
+    const other = renderReport({ vision: 'full', head: 'fff0000', seeds: TWO, kitIds: ['a', 'b', 'c', 'd'], cells });
     expect(sameModeReport(block, other.replace('Cells in band: 0 of 3.', 'Cells in band: 1 of 3.'), '2v2')).toBe(true);
     expect(sameModeReport(block, other, '2v2')).toBe(true);
   });
 
   it('compares a block of one mode with the committed block of both', () => {
-    const only2v2 = renderReport({ head: 'abc1234', seeds: { '2v2': 2 }, kitIds: ['a', 'b', 'c', 'd'], cells: [SYNTHETIC] });
+    const only2v2 = renderReport({ vision: 'full', head: 'abc1234', seeds: { '2v2': 2 }, kitIds: ['a', 'b', 'c', 'd'], cells: [SYNTHETIC] });
     expect(sameModeReport(block, only2v2, '2v2')).toBe(true);
     // The fresh run of 2v2 has no 3v3 row, so it cannot stand for the 3v3 rows of the committed block.
     expect(sameModeReport(block, only2v2, '3v3')).toBe(false);
   });
 
   it('fails when neither block has a row of the mode, so an empty comparison never passes', () => {
-    const only2v2 = renderReport({ head: 'abc1234', seeds: { '2v2': 2 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
+    const only2v2 = renderReport({ vision: 'full', head: 'abc1234', seeds: { '2v2': 2 }, kitIds: ['a', 'b'], cells: [SYNTHETIC] });
     expect(sameModeReport(only2v2, only2v2, '3v3')).toBe(false);
   });
 });

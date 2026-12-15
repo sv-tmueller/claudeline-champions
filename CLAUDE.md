@@ -34,12 +34,21 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # preview.png
                                  # in test-results/*/
 npm run balance                  # bot-versus-bot win-rate report: plays 39312
-                                 # matches (nine kits, the energy orb on) and
-                                 # writes the block of docs/design/balance.md,
-                                 # which took 7511.9 s on a shared 6-core Linux
-                                 # host under load (measured). The committed
-                                 # block is the nine-kit one. Flags
-                                 # after `--`: --check compares a fresh run with
+                                 # matches (nine kits, the energy orb on, each
+                                 # bot with its team's sight) and writes the
+                                 # block of docs/design/balance.md, which took
+                                 # 11789.5 s (196 min) on a shared 6-core Linux
+                                 # host at a 1-minute load average of 1 to 55,
+                                 # mean 30 (measured; the load is most of
+                                 # it: --vision full took 11232.6 s in the same
+                                 # window, the sight costs 9.2 percent more CPU,
+                                 # and 7511.9 s was the full-vision run before
+                                 # on a quieter host). The committed block is
+                                 # the nine-kit one played with the sight. Flags
+                                 # after `--`: --vision sight|full (sight is
+                                 # the default; full plays the bots on the
+                                 # whole state, the play before the fog),
+                                 # --check compares a fresh run with
                                  # the committed block, --out <file> writes
                                  # there instead, --seeds N plays the seeds 1 to
                                  # N in every mode, --mode 2v2|3v3 plays one mode
