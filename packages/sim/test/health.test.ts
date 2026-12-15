@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_MAGNITUDE, MAX_STATUS_TICKS, createMatch, step } from '../src/index';
+import {
+  MAX_MAGNITUDE,
+  MAX_STATUS_TICKS,
+  RECOVERABLE_PERCENT,
+  RING_SOURCE_ID,
+  checksum,
+  createMatch,
+  step,
+} from '../src/index';
 import type { Effect, GameState } from '../src/index';
 import { applyDamage, applyEffects, applyHeal, copyEffects } from '../src/health';
 import { applyShield, applyStatus } from '../src/status';
-import { champion, config2v2, input, openArena, place } from './helpers';
+import { champion, hurt, config2v2, input, openArena, place } from './helpers';
 
 function open(): GameState {
   return createMatch(config2v2(), openArena(), 1);
@@ -78,7 +86,7 @@ describe('applyDamage', () => {
 
   it('emits nothing when the amount is too small to change the health', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     expect(applyDamage(state, 2, 1e-20, 0)).toBe(0);
     expect(champion(state, 2).health).toBe(50);
     expect(state.events).toEqual([]);
@@ -88,7 +96,7 @@ describe('applyDamage', () => {
 describe('applyHeal', () => {
   it('clamps at max health and reports the health actually restored', () => {
     const state = open();
-    champion(state, 2).health = 100;
+    hurt(state, 2, 100);
     expect(applyHeal(state, 2, 50, 0)).toBe(20);
     expect(champion(state, 2).health).toBe(120);
     expect(state.events).toEqual([
@@ -104,7 +112,7 @@ describe('applyHeal', () => {
 
   it('emits nothing when the amount is too small to change the health', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     expect(applyHeal(state, 2, 1e-20, 0)).toBe(0);
     expect(champion(state, 2).health).toBe(50);
     expect(state.events).toEqual([]);
@@ -121,7 +129,7 @@ describe('applyHeal', () => {
 
   it('is a no-op for an amount of 0', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     expect(applyHeal(state, 2, 0, 0)).toBe(0);
     expect(state.events).toEqual([]);
   });
@@ -146,7 +154,7 @@ describe('wound and healing', () => {
   it('cuts a heal by 10 percent per stack: amount * (100 - 10 * stacks) / 100', () => {
     for (const stacks of [1, 2, 3]) {
       const state = open();
-      champion(state, 2).health = 10;
+      hurt(state, 2, 10);
       wound(state, stacks);
       const restored = applyHeal(state, 2, 20, 0);
       expect(restored, `stacks ${stacks}`).toBe((20 * (100 - 10 * stacks)) / 100);
@@ -156,7 +164,7 @@ describe('wound and healing', () => {
 
   it('multiplies by the integer factor first and then divides by 100', () => {
     const state = open();
-    champion(state, 2).health = 0;
+    hurt(state, 2, 0);
     wound(state, 2);
     // 7 * 80 / 100 is 5.6; 7 * 0.8 is 5.6000000000000005.
     expect(applyHeal(state, 2, 7, 0)).toBe((7 * 80) / 100);
@@ -165,7 +173,7 @@ describe('wound and healing', () => {
 
   it('carries the cut amount in the heal event', () => {
     const state = open();
-    champion(state, 2).health = 10;
+    hurt(state, 2, 10);
     wound(state, 3);
     applyHeal(state, 2, 20, 1);
     expect(state.events).toEqual([{ type: 'heal', targetId: 2, sourceId: 1, amount: 14, health: 24 }]);
@@ -173,18 +181,18 @@ describe('wound and healing', () => {
 
   it('cuts before the max-health clamp', () => {
     const near = open();
-    champion(near, 2).health = 115;
+    hurt(near, 2, 115);
     wound(near, 3);
     expect(applyHeal(near, 2, 20, 0)).toBe(5);
     const far = open();
-    champion(far, 2).health = 100;
+    hurt(far, 2, 100);
     wound(far, 3);
     expect(applyHeal(far, 2, 20, 0)).toBe(14);
   });
 
   it('cuts a heal effect that lands in a hit, and returns the cut amount', () => {
     const state = open();
-    champion(state, 2).health = 10;
+    hurt(state, 2, 10);
     wound(state, 2);
     const restored = applyEffects(state, 0, 2, [{ type: 'heal', amount: 10 }], { x: 0, y: 0 });
     expect(restored).toBe(8);
@@ -192,13 +200,13 @@ describe('wound and healing', () => {
 
   it('gives back an amount untouched when there is no wound', () => {
     const state = open();
-    champion(state, 2).health = 0;
+    hurt(state, 2, 0);
     expect(applyHeal(state, 2, 0.007, 0)).toBe(0.007);
   });
 
   it('cuts a heal over time pulse from its next pulse when the wound comes later', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     applyStatus(state, 2, { type: 'hot', perPulse: 10, ticks: 100 }, { sourceId: 3, slot: 'R' });
     run(state, 10);
     wound(state, 1);
@@ -207,7 +215,7 @@ describe('wound and healing', () => {
 
   it('cuts the pulse due on the wound last tick, and not the pulse after the wound ends', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     applyStatus(state, 2, { type: 'hot', perPulse: 10, ticks: 100 }, { sourceId: 3, slot: 'R' });
     wound(state, 1, 30);
     expect(run(state, 90)).toEqual([9, 10, 10]);
@@ -215,7 +223,7 @@ describe('wound and healing', () => {
 
   it('reads the stack count again at every pulse', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     applyStatus(state, 2, { type: 'hot', perPulse: 10, ticks: 100 }, { sourceId: 3, slot: 'R' });
     wound(state, 1, 200);
     const first = run(state, 30);
@@ -235,10 +243,192 @@ describe('wound and healing', () => {
 
   it('keeps cutting while invulnerable', () => {
     const state = open();
-    champion(state, 2).health = 10;
+    hurt(state, 2, 10);
     wound(state, 1);
     applyStatus(state, 2, { type: 'invulnerable', ticks: 60 }, Q0);
     expect(applyHeal(state, 2, 20, 0)).toBe(18);
+  });
+});
+
+describe('the recoverable band', () => {
+  // A 120 health champion: the band holds 40 percent, 48.
+  const Q0 = { sourceId: 0, slot: 'Q' } as const;
+
+  it('is 40 percent of max health, and empty at the start', () => {
+    expect(RECOVERABLE_PERCENT).toBe(40);
+    const state = open();
+    for (const c of state.champions) expect(c.recoverable).toBe(0);
+  });
+
+  it('is filled by the damage a champion takes', () => {
+    const state = open();
+    applyDamage(state, 2, 30, 0);
+    expect(champion(state, 2).recoverable).toBe(30);
+    applyDamage(state, 2, 10, 1);
+    expect(champion(state, 2).recoverable).toBe(40);
+  });
+
+  it('is filled up to the cap and no further: the rest of the damage is permanent', () => {
+    const state = open();
+    applyDamage(state, 2, 30, 0);
+    applyDamage(state, 2, 30, 0);
+    expect(champion(state, 2).recoverable).toBe(48);
+    applyDamage(state, 2, 20, 0);
+    expect(champion(state, 2).recoverable).toBe(48);
+    expect(champion(state, 2).health).toBe(40);
+  });
+
+  it('takes the cap from the max health of the kit: 64 of 160', () => {
+    const state = open();
+    champion(state, 0).maxHealth = 160;
+    champion(state, 0).health = 160;
+    applyDamage(state, 0, 100, 1);
+    expect(champion(state, 0).recoverable).toBe(64);
+  });
+
+  it('is filled only by the health removed, not by what a shield absorbs', () => {
+    const state = open();
+    applyShield(state, 2, { absorb: 20, ticks: 200 }, Q0);
+    applyDamage(state, 2, 25, 0);
+    expect(champion(state, 2).health).toBe(115);
+    expect(champion(state, 2).recoverable).toBe(5);
+  });
+
+  it('is filled by damage over time pulses', () => {
+    const state = open();
+    applyStatus(state, 2, { type: 'dot', perPulse: 6, ticks: 60 }, Q0);
+    for (let i = 0; i < 60; i++) step(state, []);
+    expect(champion(state, 2).health).toBe(108);
+    expect(champion(state, 2).recoverable).toBe(12);
+  });
+
+  it('is not filled by ring damage, and ring damage leaves what is in it', () => {
+    const state = open();
+    applyDamage(state, 2, 20, RING_SOURCE_ID, true);
+    expect(champion(state, 2).health).toBe(100);
+    expect(champion(state, 2).recoverable).toBe(0);
+    applyDamage(state, 2, 20, 0);
+    applyDamage(state, 2, 10, RING_SOURCE_ID, true);
+    expect(champion(state, 2).health).toBe(70);
+    expect(champion(state, 2).recoverable).toBe(20);
+  });
+
+  it('is not filled by damage that the invulnerable status blocks', () => {
+    const state = open();
+    applyStatus(state, 2, { type: 'invulnerable', ticks: 60 }, Q0);
+    applyDamage(state, 2, 20, 0);
+    expect(champion(state, 2).recoverable).toBe(0);
+  });
+
+  it('limits a heal to the band and empties it by what the heal restored', () => {
+    const state = open();
+    applyDamage(state, 2, 30, 0);
+    state.events.length = 0;
+    expect(applyHeal(state, 2, 12, 1)).toBe(12);
+    expect(champion(state, 2).recoverable).toBe(18);
+    expect(champion(state, 2).health).toBe(102);
+    expect(state.events).toEqual([{ type: 'heal', targetId: 2, sourceId: 1, amount: 12, health: 102 }]);
+  });
+
+  it('wastes the part of a heal beyond the band, and the event carries what was restored', () => {
+    const state = open();
+    applyDamage(state, 2, 60, 0);
+    state.events.length = 0;
+    // 60 lost, 48 of it recoverable.
+    expect(applyHeal(state, 2, 100, 1)).toBe(48);
+    expect(champion(state, 2).health).toBe(108);
+    expect(champion(state, 2).recoverable).toBe(0);
+    expect(state.events).toEqual([{ type: 'heal', targetId: 2, sourceId: 1, amount: 48, health: 108 }]);
+  });
+
+  it('restores nothing and emits nothing once the band is empty, with health still missing', () => {
+    const state = open();
+    applyDamage(state, 2, 60, 0);
+    applyHeal(state, 2, 100, 1);
+    state.events.length = 0;
+    expect(applyHeal(state, 2, 10, 1)).toBe(0);
+    expect(champion(state, 2).health).toBe(108);
+    expect(state.events).toEqual([]);
+  });
+
+  it('restores nothing for ring damage alone, however much is missing', () => {
+    const state = open();
+    applyDamage(state, 2, 50, RING_SOURCE_ID, true);
+    expect(applyHeal(state, 2, 30, 1)).toBe(0);
+    expect(champion(state, 2).health).toBe(70);
+    expect(state.events.filter((e) => e.type === 'heal')).toEqual([]);
+  });
+
+  it('limits heal over time pulses to the band as well', () => {
+    const state = open();
+    applyDamage(state, 2, 20, 0);
+    applyDamage(state, 2, 20, RING_SOURCE_ID, true);
+    applyStatus(state, 2, { type: 'hot', perPulse: 15, ticks: 120 }, { sourceId: 3, slot: 'R' });
+    const amounts: number[] = [];
+    for (let i = 0; i < 120; i++) {
+      step(state, []);
+      for (const e of state.events) if (e.type === 'heal') amounts.push(e.amount);
+    }
+    // 20 recoverable: the pulses give 15, then 5, then nothing.
+    expect(amounts).toEqual([15, 5]);
+    expect(champion(state, 2).health).toBe(100);
+    expect(champion(state, 2).recoverable).toBe(0);
+  });
+
+  it('keeps health and band consistent: the band never goes above what is missing', () => {
+    const state = open();
+    applyDamage(state, 2, 7, 0);
+    applyDamage(state, 2, 9, RING_SOURCE_ID, true);
+    applyHeal(state, 2, 3, 1);
+    const c = champion(state, 2);
+    expect(c.recoverable).toBeLessThanOrEqual(c.maxHealth - c.health);
+    expect(c.recoverable).toBe(4);
+  });
+
+  it('can be filled again after a heal emptied it', () => {
+    const state = open();
+    applyDamage(state, 2, 50, 0);
+    applyHeal(state, 2, 100, 1);
+    expect(champion(state, 2).recoverable).toBe(0);
+    applyDamage(state, 2, 10, 0);
+    expect(champion(state, 2).recoverable).toBe(10);
+    expect(applyHeal(state, 2, 100, 1)).toBe(10);
+  });
+
+  it('cuts a heal by the wound before the band clamps it', () => {
+    // At 3 stacks a heal of 100 is cut to 70, and the band of 48 clamps that: 48. Clamping first
+    // and cutting after would give 48 * 70 / 100, 33.6.
+    const state = open();
+    applyDamage(state, 2, 60, 0);
+    applyStatus(state, 2, { type: 'wound', ticks: 120, stacks: 3 }, Q0);
+    state.events.length = 0;
+    expect(applyHeal(state, 2, 100, 1)).toBe(48);
+    expect(champion(state, 2).recoverable).toBe(0);
+  });
+
+  it('drains the band by the cut amount only', () => {
+    const state = open();
+    applyDamage(state, 2, 40, 0);
+    applyStatus(state, 2, { type: 'wound', ticks: 120, stacks: 2 }, Q0);
+    expect(applyHeal(state, 2, 25, 1)).toBe(20);
+    expect(champion(state, 2).recoverable).toBe(20);
+  });
+
+  it('still heals a dead champion nothing, and leaves its band alone', () => {
+    const state = open();
+    applyDamage(state, 2, 40, 0);
+    applyDamage(state, 2, 1000, 0);
+    const band = champion(state, 2).recoverable;
+    expect(applyHeal(state, 2, 10, 1)).toBe(0);
+    expect(champion(state, 2).recoverable).toBe(band);
+  });
+
+  it('is part of the checksum', () => {
+    const a = open();
+    const b = open();
+    expect(checksum(a)).toBe(checksum(b));
+    champion(b, 2).recoverable = 1;
+    expect(checksum(a)).not.toBe(checksum(b));
   });
 });
 
@@ -465,7 +655,7 @@ describe('invulnerable', () => {
 
   it('still takes a heal', () => {
     const state = open();
-    champion(state, 2).health = 50;
+    hurt(state, 2, 50);
     applyStatus(state, 2, { type: 'invulnerable', ticks: 60 }, SRC(2));
     expect(applyHeal(state, 2, 20, 0)).toBe(20);
   });
@@ -486,7 +676,7 @@ describe('death', () => {
     champion(state, 2).dash = {
       dirX: 1, dirY: 0, stepLength: 0.1, ticksLeft: 4, castId: null, then: [],
     };
-    champion(state, 2).health = 10;
+    hurt(state, 2, 10);
     state.events.length = 0;
     applyDamage(state, 2, 100, 0);
     expect(state.events).toEqual([
@@ -674,7 +864,7 @@ describe('applyEffects slot and return value', () => {
 
   it('returns the health its heals restored, and 0 without one', () => {
     const state = open();
-    champion(state, 2).health = 100;
+    hurt(state, 2, 100);
     const heals: Effect[] = [{ type: 'heal', amount: 8 }, { type: 'damage', amount: 3 }, { type: 'heal', amount: 20 }];
     // 8, then 3 lost, then 20 capped at the 15 missing.
     expect(applyEffects(state, 0, 2, heals, hit)).toBe(23);

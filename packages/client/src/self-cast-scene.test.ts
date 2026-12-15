@@ -41,6 +41,8 @@ function scene(): Scene {
   const lumeth = state.champions[HUMAN];
   if (!lumeth) throw new Error('no human');
   lumeth.health = 40;
+  // 80 of 120 missing, and the band holds 48 (40 percent): the heals below land in full.
+  lumeth.recoverable = 48;
   const core = createInputCore();
   const inputs: (PlayerInput | undefined)[] = state.champions.map(() => undefined);
   const tick = (): readonly SimEvent[] => {

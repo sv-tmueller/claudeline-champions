@@ -1,4 +1,13 @@
-import { Button, ORB_COLLECTIBLE_TICKS, SLOTS, cloneState, createMatch, debug, step } from '@claudeline/sim';
+import {
+  Button,
+  ORB_COLLECTIBLE_TICKS,
+  RECOVERABLE_PERCENT,
+  SLOTS,
+  cloneState,
+  createMatch,
+  debug,
+  step,
+} from '@claudeline/sim';
 import type {
   ArenaDef,
   ChampionState,
@@ -107,6 +116,8 @@ export function sceneOf(championId: string, distance: number, options: Options =
     ally.x = options.ally[0];
     ally.y = options.ally[1];
     ally.health = ally.maxHealth - (options.allyMissing ?? 0);
+    // The health missing is recoverable up to the band's cap, so a heal that lands restores it.
+    ally.recoverable = Math.min(options.allyMissing ?? 0, (ally.maxHealth * RECOVERABLE_PERCENT) / 100);
   }
   const me = state.champions[0] as ChampionState;
   const enemy = state.champions[2] as ChampionState;

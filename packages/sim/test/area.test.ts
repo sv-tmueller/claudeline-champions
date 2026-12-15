@@ -5,7 +5,7 @@ import { spawnArea } from '../src/area';
 import type { AreaSpec } from '../src/area';
 import { applyDamage } from '../src/health';
 import { spawnProjectile } from '../src/projectile';
-import { arena01, champion, config2v2, openArena, place } from './helpers';
+import { arena01, champion, hurt, config2v2, openArena, place } from './helpers';
 
 function spec(over: Partial<AreaSpec> = {}): AreaSpec {
   return {
@@ -218,7 +218,7 @@ describe('who an area affects', () => {
 
   it('heals allies up to max health and emits nothing for a champion at full health', () => {
     const state = crowd();
-    champion(state, 1).health = 100;
+    hurt(state, 1, 100);
     spawnArea(state, spec({
       radius: 10, durationTicks: 1, intervalTicks: 1, targets: 'allies',
       effects: [{ type: 'heal', amount: 50 }],

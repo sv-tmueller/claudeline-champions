@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Button, SLOTS, createMatch, step } from '@claudeline/sim';
+import { Button, RECOVERABLE_PERCENT, SLOTS, createMatch, step } from '@claudeline/sim';
 import type { ChampionState, GameState, KitDef, PlayerInput } from '@claudeline/sim';
 import { leadPoint, rotateByHalfTangent, roundAim } from '../src/aim';
 import { createBot } from '../src/bot';
@@ -135,6 +135,8 @@ function trio(
     c.x = x;
     c.y = y;
     c.health = c.maxHealth - missing;
+    // What is missing is recoverable up to the band's cap, so a heal that lands restores it.
+    c.recoverable = Math.min(missing, (c.maxHealth * RECOVERABLE_PERCENT) / 100);
   };
   at(1, first);
   at(2, second);

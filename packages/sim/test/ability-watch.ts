@@ -3,7 +3,7 @@
 // deliberately do not import `src/cast.ts` or `src/energy.ts`: every expectation is written out
 // again here, so a rule that drifts in the source cannot also drift in its own oracle.
 import { expect } from 'vitest';
-import { checksum } from '../src/index';
+import { RECOVERABLE_PERCENT, checksum } from '../src/index';
 import type { ChampionState, GameState, KitDef, PlayerInput, SimEvent, Slot } from '../src/index';
 import { checkAbilityInvariants, checkInvariants, checkStatusInvariants, findNegativeZero } from './helpers';
 
@@ -414,6 +414,13 @@ export class AbilityWatcher {
     for (const c of state.champions) {
       this.check(c.health === running[c.id], `champion ${c.id} health is not conserved`, state);
       this.health[c.id] = c.health;
+      // The band (rules.md section 5) is never negative, never above its cap, and never above what is missing.
+      const cap = (c.maxHealth * RECOVERABLE_PERCENT) / 100;
+      this.check(
+        c.recoverable >= 0 && c.recoverable <= cap && c.recoverable <= c.maxHealth - c.health + 1e-9,
+        `champion ${c.id} recoverable ${c.recoverable} is outside its band`,
+        state,
+      );
       for (const type of ['stun', 'root', 'slow', 'haste', 'silence', 'invulnerable', 'shield', 'dot', 'hot', 'wound', 'knockback']) {
         const count = c.statuses.filter((s) => s.type === type).length;
         this.check(count === (this.statusOpen.get(`${c.id}/${type}`) ?? 0), `champion ${c.id} ${type} events do not match`, state);

@@ -192,7 +192,7 @@ function leaks(
   for (const id of hidden) {
     const truth = champion(state, id);
     const seen = champion(redacted, id);
-    for (const key of ['x', 'y', 'vx', 'vy', 'health', 'energy'] as const) {
+    for (const key of ['x', 'y', 'vx', 'vy', 'health', 'recoverable', 'energy'] as const) {
       if (seen[key] !== 0) problems.push(`champion ${id} ${key} is ${seen[key]} in the state`);
     }
     // The exact position, searched for in the text of everything sent (the arena and the kits

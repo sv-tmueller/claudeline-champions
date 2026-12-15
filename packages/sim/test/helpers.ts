@@ -1,5 +1,5 @@
 import arena01Json from '../../../data/arenas/arena01.json';
-import { CHAMPION_RADIUS, cloneState, parseArenaDef } from '../src/index';
+import { CHAMPION_RADIUS, RECOVERABLE_PERCENT, cloneState, parseArenaDef } from '../src/index';
 import type {
   ArenaDef,
   ChampionState,
@@ -45,6 +45,18 @@ export function champion(state: GameState, id: number): ChampionState {
   const c = state.champions[id];
   if (!c) throw new Error(`no champion ${id}`);
   return c;
+}
+
+/**
+ * Sets a champion's health as a setup for a heal test: the health missing is recoverable up to the
+ * band's cap, as if the damage came before and filled it. The state is one play could reach, with
+ * the band never above its cap or above what is missing; a test of the band itself takes damage
+ * through `applyDamage`.
+ */
+export function hurt(state: GameState, id: number, health: number): void {
+  const c = champion(state, id);
+  c.health = health;
+  c.recoverable = Math.min(c.maxHealth - health, (c.maxHealth * RECOVERABLE_PERCENT) / 100);
 }
 
 export function place(state: GameState, id: number, x: number, y: number): void {

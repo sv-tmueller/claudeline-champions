@@ -17,7 +17,7 @@ const CELLS = [
   cellOf('ondrel', 'quillon', 'arena01', 5126, 1470),
   cellOf('ondrel', 'quillon', 'arena02', 4610, 1103),
   cellOf('ondrel', 'lumeth', 'arena01', 4924, 1607),
-  cellOf('ondrel', 'lumeth', 'arena02', 5757, 1645),
+  cellOf('ondrel', 'lumeth', 'arena02', 7051, 1860),
   cellOf('ondrel', 'skerrow', 'arena01', 3281, 1105),
   cellOf('ondrel', 'skerrow', 'arena02', 5468, 1204),
   cellOf('ondrel', 'brimwick', 'arena01', 3944, 1379),

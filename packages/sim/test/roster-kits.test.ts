@@ -23,7 +23,7 @@ import type { AbilityEffect, AbilitySpec, Effect, GameState, KitDef, PlayerInput
 import { validateKit } from '../src/kit';
 import { applyStatus } from '../src/status';
 import { AbilityWatcher } from './ability-watch';
-import { champion, findNegativeZero, input, openArena, place } from './helpers';
+import { champion, hurt, findNegativeZero, input, openArena, place } from './helpers';
 
 const KITS = [
   { stem: 'hargrim', json: hargrimJson },
@@ -744,7 +744,7 @@ class Rig {
     });
     champion(this.state, 0).energy = energy;
     for (const [id, value] of Object.entries(health)) {
-      if (value !== undefined) champion(this.state, Number(id)).health = value;
+      if (value !== undefined) hurt(this.state, Number(id), value);
     }
     this.watcher = new AbilityWatcher(this.state);
   }
@@ -2543,9 +2543,9 @@ describe('Lumeth', () => {
       [1, 5, 85],
       [1, 5, 90],
       [1, 5, 95],
-      [1, 5, 100],
-      [1, 5, 105],
-      [1, 5, 110],
+      // The ally is at 50 of 120 and the band holds 48: the heal and three pulses take 45, the
+      // fourth pulse the last 3, and the pulses after it restore nothing (rules.md section 5).
+      [1, 3, 98],
     ]);
     expect(rig.applied()).toEqual([[0, 'hot', 180], [1, 'hot', 180], [2, 'slow', 120]]);
     expect(gains(rig)).toEqual([[0, 1, 15]]);

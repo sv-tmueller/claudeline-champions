@@ -58,7 +58,10 @@ npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # cell's fills (28 in 2v2, 4 in 3v3). Needs
                                  # Node 22.15. The manual workflow
                                  # .github/workflows/balance.yml runs --check
-                                 # --mode on a runner, one job per mode.
+                                 # --mode on a runner, one job per mode. The
+                                 # committed block predates the recoverable
+                                 # health band (#354, rules.md section 5), so
+                                 # --check fails until #356 regenerates it.
 npm run server                   # the online router on ws://127.0.0.1:8787 (PORT and HOST override):
                                  # one ws port, one forked child process per room; Node 22.15+
 npm run fixtures:search -- <kit>   # rebuild a kit's scripted roster fixture; Node 22.15+

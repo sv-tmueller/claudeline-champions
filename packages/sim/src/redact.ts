@@ -242,6 +242,7 @@ function redactedChampion(c: ChampionState): ChampionState {
     aimY: 0,
     health: 0,
     maxHealth: c.maxHealth,
+    recoverable: 0,
     energy: 0,
     alive: c.alive,
     statuses: [],
@@ -267,7 +268,7 @@ function redactedChampion(c: ChampionState): ChampionState {
  * counts the projectiles and casts of both teams.
  *
  * - The champions array keeps its length and order. An unseen enemy keeps `id`, `team`,
- *   `championId`, `alive` and `maxHealth`; its position, velocity, aim, facing, health, energy,
+ *   `championId`, `alive` and `maxHealth`; its position, velocity, aim, facing, health, recoverable band, energy,
  *   statuses, cooldowns, dash, cast and counter are zeroed or empty. A seen enemy, and every ally,
  *   is whole (design 6.2).
  * - `hidden` holds the ids of the redacted champions, in id order.

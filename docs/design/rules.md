@@ -43,14 +43,14 @@ Notes on the flow:
 - A champion outside the ring takes 10 damage per second `[spec]`. The sim applies this every tick as 10 / 60 damage.
 - "Outside" means the centre of the champion circle is farther from the ring centre than the current radius `[tuned]`. The champion radius is 0.5 m `[spec]`.
 - After 30 s the ring holds at 3 m until the round is decided `[spec]`. There is no further time limit.
-- Ring damage ignores shields and gives no energy to anyone `[tuned]`. The invulnerable status blocks it.
+- Ring damage ignores shields and gives no energy to anyone `[tuned]`. The invulnerable status blocks it. It never fills the recoverable band, so what it takes cannot be healed back (section 5).
 - The ring values (`startRadius`, `endRadius`, `damagePerSecond`) are stored per arena in the arena definition. The v1 values are 18, 3 and 10.
 
 ### 1.2 What resets between rounds
 
 At the end of the round end pause, before the next round starts, the sim does this `[spec]`:
 
-- Every champion is fully healed to its max health.
+- Every champion is fully healed to its max health, and its recoverable band (section 5) is emptied.
 - Every cooldown is reset to 0.
 - Energy is set to 0.
 - Every champion respawns at its team's spawn point.
@@ -233,7 +233,7 @@ Detail rules:
 - One cast gives energy at most once per target, however many of its effects or area pulses touch that target.
 - A hit counts when it lands. A hit that a shield fully absorbs still gives energy.
 - A hit on an invulnerable champion gives no energy.
-- A heal gives energy only if it restores at least some health. Healing a full-health ally or healing yourself gives nothing.
+- A heal gives energy only if it restores at least some health. Healing a full-health ally or healing yourself gives nothing. A heal that restores nothing because the ally's recoverable band is empty (section 5) gives nothing as well, however much health the ally is missing; a heal that the band cuts short restores what is left in it and gives the table value `[tuned]`.
 - Damage over time and heal over time ticks give no energy. The cast that applied them gives energy once, when it lands.
 - Ring damage gives no energy.
 - Energy spent on an EX variant or the ultimate comes out of the same pool.
@@ -321,6 +321,10 @@ Per-status details:
 - Max health is 120 for ranged and support kits and 160 for melee kits `[spec]`. A kit that mixes roles may use a value between the two, in steps of 10 `[tuned]`. The roster document decides.
 - Health does not regenerate during a round. Only healing effects restore it `[spec]`.
 - Healing cannot raise health above max health `[tuned]`.
+- Only part of the damage a champion takes can be healed back, the recoverable band, as in Bloodline Champions (#215, decided 2026-12-15, option A) `[tuned]`. Each champion has a `recoverable` amount of health, 0 at the start of a round. Damage that removes health from a champion adds what it removed to the band, up to 40 percent of the champion's max health (48 of 120, 64 of 160); damage past the cap is permanent for the round. The cap percent is the sim constant `RECOVERABLE_PERCENT`, and the balance pass may move it to 40 to 50.
+- What fills the band: damage that removes health, from abilities and damage over time alike. What a shield absorbs removes no health and adds nothing. Ring damage (section 1.1) never adds to the band, so what the ring takes is permanent.
+- What drains the band: healing. A heal, or a heal over time pulse, restores at most what the band holds, and the health restored comes out of the band. The wound status (section 4.1) cuts the heal first, then the clamps come: the cut amount, the band and max health decide what is restored. A heal that restores nothing because the band is empty emits no heal event and pays no energy (section 3.1), as for a champion at full health. Heals that exceed the band are wasted.
+- The band is empty at the start of every round (section 1.2). The recoverable amount is part of the champion's state: the checksum covers it, a snapshot carries it, and a champion the receiver cannot see has it hidden with its health (section 1.4). The HUD does not draw it yet.
 - Health is a number with a fraction. A champion dies when health is 0 or lower. The HUD shows health rounded up `[tuned]`.
 - Ability damage is 8 to 30 per hit, and ultimates go up to 60 `[spec]`.
 

@@ -140,7 +140,9 @@ and the same input stream, `checksum` after N ticks is identical on every run.
 ## Entities
 
 - Champion: team, champion id, position, velocity (the walk velocity), facing
-  (aim angle), health, max health, energy 0..100, `statuses` (a list of
+  (aim angle), health, max health, `recoverable` (the health a heal can still
+  restore, see [The recoverable band](#the-recoverable-band)), energy 0..100,
+  `statuses` (a list of
   `StatusInstance` records in application order, see [Statuses](#statuses)),
   `dash` (`null` or a record, see [Forced motion](#forced-motion)), `cooldowns`
   (seven integers in `SLOTS` order, the ticks until each slot may cast), `cast`
@@ -487,7 +489,7 @@ builds a batch every step and the filter needs the sight of the state after it.
   champions array keeps its length and order, because a champion's id is its
   index. An unseen enemy (not of `team`, mark not 1; a dead one too) keeps `id`,
   `team`, `championId`, `alive` and `maxHealth`; its position, velocity, aim,
-  facing, health and energy are 0, `statuses` is empty, `dash` and `cast` are
+  facing, health, `recoverable` and energy are 0, `statuses` is empty, `dash` and `cast` are
   null, `cooldowns` is as long as before and all 0, and `counter` is
   `{ count: 0, lastHitTick: 0 }` when the kit declares one (the key is absent
   when it does not). A seen enemy and every ally are whole (design 6.2).
@@ -606,11 +608,13 @@ and a teleport with one seen end, and a melee arc through a wall).
 - An invulnerable target takes no damage: `applyDamage` returns 0, emits
   nothing and leaves shields and health alone. Invulnerable does not stop a
   heal.
-- Healing restores up to `maxHealth`, emits `heal` with the amount actually
-  restored (health after minus health before), and emits nothing when that
-  amount is 0, also when the amount is too small to change the health. A dead
+- Healing restores up to `maxHealth` and no more than the champion's
+  `recoverable` band holds (see [The recoverable band](#the-recoverable-band)),
+  emits `heal` with the amount actually restored (health after minus health
+  before), and emits nothing when that amount is 0, also when the band is empty
+  or the amount is too small to change the health. A dead
   champion is not revived. A wound on the target cuts the amount first, then
-  the clamp applies; see [Wound](#wound). Every heal goes through `applyHeal`:
+  the clamps apply; see [Wound](#wound). Every heal goes through `applyHeal`:
   the `heal` hit effect, each heal-over-time pulse and the caster-level `heal`
   ability effect.
 - A non-finite or negative amount throws; 0 does nothing. An unknown target id
@@ -794,6 +798,31 @@ the source's id. While the holder is invulnerable a damage pulse does nothing
 because the damage is blocked, and the timer keeps running. A damage pulse that
 kills the holder ends its upkeep.
 
+### The recoverable band
+
+Only part of the damage a champion takes can be healed back (rules.md section
+5, #215 option A, #354). `ChampionState.recoverable` is the health a heal can
+still restore, a number from 0 up to `RECOVERABLE_PERCENT` (40) percent of
+`maxHealth`, never above `maxHealth - health`. It is 0 at `createMatch` and at
+the round reset, and it is part of the state, so `checksum` covers it (the
+checksum serializes every key), a snapshot carries it, and `redactFor` zeroes
+it for an unseen enemy with its health.
+
+- `applyDamage` adds the health it removed to `recoverable`, capped at
+  `maxHealth * RECOVERABLE_PERCENT / 100`, for every source but the ring
+  (`RING_SOURCE_ID`): ring damage never fills it. What a shield absorbs removes
+  no health and adds nothing. A hit that the invulnerable status blocks adds
+  nothing.
+- `applyHeal` cuts the amount by the wound first, then restores
+  `min(cut amount, recoverable, maxHealth - health)` and takes that from
+  `recoverable`. A band that the heal used up is set to exactly 0, so a rounding
+  residue never stays. The `heal` event and the return value carry what was
+  restored; a heal that restores 0 emits nothing and, through `landHit`, pays no
+  energy.
+- The ring does not drain the band either: only a heal does.
+- The bots read health, not the band, so under the cap a bot can heal into an
+  empty band (#463).
+
 ### Wound
 
 A wound cuts the healing its holder receives: 10 percent per stack, up to 3
@@ -813,7 +842,7 @@ are `statusExpired` (`replaced`) then `statusApplied` with the merged timer. The
 timer counts down like any status, and all stacks fall together as one
 `expired`.
 
-The cut is in `applyHeal`, when each heal lands, before the max-health clamp, so
+The cut is in `applyHeal`, when each heal lands, before the band and max-health clamps, so
 a hot pulse reads the stacks again on every pulse. The restored amount is
 `amount * (100 - 10 * stacks) / 100`: the multiplication, then the division,
 each a correctly rounded double operation, and not rounded to an integer, as
@@ -1325,7 +1354,7 @@ runs in the last locked step of the warmup or the pause: leftover projectiles an
 areas end with `projectileExpired` (`roundEnd`) or `areaExpired` (only a dev
 tool spawn made between steps in a locked phase can leave one), each champion
 goes back to its spawn in the team slot order of `createMatch` with velocity
-`+0`, `health = maxHealth` and `alive = true`, `resetAbilityState` runs (energy
+`+0`, `health = maxHealth`, `recoverable = 0` and `alive = true`, `resetAbilityState` runs (energy
 0, cooldowns 0, no status, dash or cast, `casts` empty, an on-hit counter at
 `{ 0, 0 }`), the ring is dropped,
 the orb, when there is one, is untaken again, `round` counts up, the phase is `round`, and `roundStarted` is emitted last. The

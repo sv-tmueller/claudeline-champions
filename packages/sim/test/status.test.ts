@@ -3,7 +3,7 @@ import { DT, MAX_MAGNITUDE, MAX_STATUS_TICKS, createMatch, step } from '../src/i
 import type { GameState, SimEvent, StatusInstance, StatusSpec, StatusType } from '../src/index';
 import { applyDamage } from '../src/health';
 import { applyKnockback, applyShield, applyStatus, copyStatusSpec } from '../src/status';
-import { champion, config2v2, input, openArena } from './helpers';
+import { champion, hurt, config2v2, input, openArena } from './helpers';
 
 function open(): GameState {
   return createMatch(config2v2(), openArena(), 1);
@@ -868,7 +868,7 @@ describe('status upkeep', () => {
   describe('heal over time', () => {
     it('pulses every 30 ticks with the source as heal source', () => {
       const state = open();
-      champion(state, 2).health = 50;
+      hurt(state, 2, 50);
       applyStatus(state, 2, { type: 'hot', perPulse: 4, ticks: 100 }, { sourceId: 3, slot: 'R' });
       const heals = repeat(state, 100).filter((e) => e.type === 'heal');
       expect(heals).toEqual([
@@ -880,7 +880,7 @@ describe('status upkeep', () => {
 
     it('works through invulnerable', () => {
       const state = open();
-      champion(state, 2).health = 50;
+      hurt(state, 2, 50);
       applyStatus(state, 2, { type: 'invulnerable', ticks: 60 }, NONE);
       applyStatus(state, 2, { type: 'hot', perPulse: 4, ticks: 30 }, NONE);
       repeat(state, 30);

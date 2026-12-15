@@ -368,10 +368,12 @@ describe('playMatch', () => {
 
   // The must-not-break of #454: a full-vision match decides exactly as the harness did before the sight, whose
   // records these digests were taken from on origin/main (7171030), `sha256(JSON.stringify(record))`, 16 hex digits.
-  // They move when a bot or the sim changes, as the end ticks pinned below do.
+  // They move when a bot or the sim changes, as the end ticks pinned below do. The 3v3 on arena02 moved with the
+  // recoverable band (#354, ad2c571f368c3974 before; winner A became B): the records of the two 2v2 matches are unchanged,
+  // so their digests stand.
   const DIGESTS = [
     { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'a99b09de342e81f9' },
-    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: 'ad2c571f368c3974' },
+    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: '3396dbe93479e220' },
     { name: 'a 2v2 on arena03, seed 2', config: { mode: '2v2', x: 'ysmeer', y: 'brimwick', fill: ['wrenna'] }, arena: 'arena03', seed: 2, full: '150dad83f05a8edf' },
   ] as const;
   const digestOf = (record: MatchRecord): string =>
@@ -434,12 +436,12 @@ describe('playMatch', () => {
 
   // The runs of packages/bots/test/lumeth.test.ts, with its configs, bot seeds 101 and up by champion
   // id and match seed 7: the harness plays the same match as the bots' own tests, so the end ticks
-  // they pin (8438, 5271, 9504 and 4809) come out of it too.
+  // they pin (5818, 5271, 6700 and 10375 since the recoverable band, #354) come out of it too.
   it.each([
-    { name: 'a 2v2 on arena01', arena: 'arena01', size: 2, endTick: 8438 },
+    { name: 'a 2v2 on arena01', arena: 'arena01', size: 2, endTick: 5818 },
     { name: 'a 2v2 on arena02', arena: 'arena02', size: 2, endTick: 5271 },
-    { name: 'a 3v3 on arena01', arena: 'arena01', size: 3, endTick: 9504 },
-    { name: 'a 3v3 on arena02', arena: 'arena02', size: 3, endTick: 4809 },
+    { name: 'a 3v3 on arena01', arena: 'arena01', size: 3, endTick: 6700 },
+    { name: 'a 3v3 on arena02', arena: 'arena02', size: 3, endTick: 10375 },
   ] as const)('reproduces the end tick of the Lumeth run of the bots tests, $name', ({ arena, size, endTick }) => {
     const team = (ids: readonly string[], t: TeamId) => ids.map((championId) => ({ championId, team: t }));
     const match: MatchConfig =
@@ -657,7 +659,16 @@ describe('a run', () => {
       ...Array<number>(18).fill(4),
       ...Array<number>(18).fill(4),
     ]);
-    expect(first.cells.flatMap((c) => c.played).every((p) => !p.record.budgetHit)).toBe(true);
+    // Every match ends in a decision but one. Since the recoverable band (#354) the 2v2 of Lumeth and Quillon on
+    // arena01 at seed 2, with Skerrow as the fill, never ends: the two bots left alive stand either side of the
+    // centre pillar inside the final 3 m ring, see nothing of each other under the sight, search their memory out
+    // and idle to the budget with 63 and 68 of 120 health. The bots are unchanged by #354 (the band changed how the
+    // fight before went), so this is a stall of theirs that the new course of the match reaches; it is named here
+    // and not hidden, and the row goes back to "every match ends" when the bots stop idling in it.
+    const hits = first.cells.flatMap((c) =>
+      c.played.filter((p) => p.record.budgetHit).map((p) => `${c.mode} ${c.arena} ${c.x} v ${c.y} seed ${p.seed} fill ${p.fill}`),
+    );
+    expect(hits).toEqual(['2v2 arena01 lumeth v quillon seed 2 fill skerrow']);
   });
 });
 

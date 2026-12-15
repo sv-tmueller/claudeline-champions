@@ -70,6 +70,7 @@ function startRound(state: GameState, match: MatchState): void {
     champion.vx = 0;
     champion.vy = 0;
     champion.health = champion.maxHealth;
+    champion.recoverable = 0;
     champion.alive = true;
   }
   resetAbilityState(state);

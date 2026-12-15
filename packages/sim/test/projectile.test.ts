@@ -4,7 +4,7 @@ import type { GameState, Obstacle, SimEvent } from '../src/index';
 import { applyDamage } from '../src/health';
 import { spawnProjectile } from '../src/projectile';
 import type { ProjectileSpec } from '../src/projectile';
-import { arena01, champion, config2v2, input, openArena, place } from './helpers';
+import { arena01, champion, hurt, config2v2, input, openArena, place } from './helpers';
 
 function spec(over: Partial<ProjectileSpec> = {}): ProjectileSpec {
   return {
@@ -578,7 +578,7 @@ describe('a projectile with allyEffects', () => {
     const state = line();
     place(state, 1, -2, 0);
     place(state, 2, 3, 0);
-    champion(state, 1).health = 100;
+    hurt(state, 1, 100);
     spawnProjectile(state, bolt());
     state.events.length = 0;
     const events = runOut(state);
@@ -603,8 +603,8 @@ describe('a projectile with allyEffects', () => {
   it('never hits its owner, even when it spawns on the owner (T3)', () => {
     const state = line();
     place(state, 1, -2, 0);
-    champion(state, 0).health = 100;
-    champion(state, 1).health = 100;
+    hurt(state, 0, 100);
+    hurt(state, 1, 100);
     spawnProjectile(state, bolt());
     const events = runOut(state);
     expect(ofType(events, 'projectileHit').map((h) => h.targetId)).toEqual([1]);
@@ -628,7 +628,7 @@ describe('a projectile with allyEffects', () => {
     const enemyFirst = line();
     place(enemyFirst, 2, -2, 0);
     place(enemyFirst, 1, 3, 0);
-    champion(enemyFirst, 1).health = 100;
+    hurt(enemyFirst, 1, 100);
     spawnProjectile(enemyFirst, bolt());
     const b = runOut(enemyFirst);
     expect(ofType(b, 'projectileHit').map((h) => h.targetId)).toEqual([2]);
@@ -655,7 +655,7 @@ describe('a projectile with allyEffects', () => {
     const enemyFirst = line();
     place(enemyFirst, 2, -3.8, 0);
     place(enemyFirst, 1, -2.6, 0);
-    champion(enemyFirst, 1).health = 100;
+    hurt(enemyFirst, 1, 100);
     spawnProjectile(enemyFirst, bolt({ speed: 120 }));
     step(enemyFirst, []);
     expect(enemyFirst.projectiles).toHaveLength(0);
@@ -669,7 +669,7 @@ describe('a projectile with allyEffects', () => {
     const allyThenEnemy = line();
     place(allyThenEnemy, 1, -2, 0);
     place(allyThenEnemy, 2, 3, 0);
-    champion(allyThenEnemy, 1).health = 100;
+    hurt(allyThenEnemy, 1, 100);
     spawnProjectile(allyThenEnemy, bolt({ pierce: true }));
     allyThenEnemy.events.length = 0;
     const a: SimEvent[] = [];
@@ -689,7 +689,7 @@ describe('a projectile with allyEffects', () => {
     const enemyThenAlly = line();
     place(enemyThenAlly, 2, -2, 0);
     place(enemyThenAlly, 1, 3, 0);
-    champion(enemyThenAlly, 1).health = 100;
+    hurt(enemyThenAlly, 1, 100);
     spawnProjectile(enemyThenAlly, bolt({ pierce: true }));
     enemyThenAlly.events.length = 0;
     const events: SimEvent[] = [];
@@ -710,7 +710,7 @@ describe('a projectile with allyEffects', () => {
   it('heals an ally only once while a piercing bolt flies on past it (T5)', () => {
     const state = line();
     place(state, 1, -2, 0);
-    champion(state, 1).health = 50;
+    hurt(state, 1, 50);
     spawnProjectile(state, bolt({ pierce: true }));
     const events = runOut(state);
     expect(ofType(events, 'heal')).toHaveLength(1);
@@ -721,7 +721,7 @@ describe('a projectile with allyEffects', () => {
     const state = line();
     place(state, 2, -2, 0);
     place(state, 1, 3, 0);
-    champion(state, 1).health = 100;
+    hurt(state, 1, 100);
     spawnProjectile(state, bolt({ effects: [] }));
     state.events.length = 0;
     const events = runOut(state);

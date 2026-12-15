@@ -593,7 +593,7 @@ mode (every kit presses it in both; the random mode shows none, as it shows no p
 asserts the floor. The mutation of PR #400 review round 2, a read in `computeCues` that sets `fOk`
 false when any other enemy, seen or not, is within 3 m of the target, was green before the energy
 blocks and is red after them. What the scramble replaces: of a champion, everything but `id` and
-`team` (`championId`, position, velocity, facing, aim, health, maximum health, energy, `alive`,
+`team` (`championId`, position, velocity, facing, aim, health, maximum health, the recoverable band, energy, `alive`,
 statuses, dash, cooldowns, cast and counter); of a projectile, `id`, position, velocity, `radius`,
 `remainingTicks`, `pierce`, `hitIds`, `effects` and `ownerId`, and it keeps `team`, `allyEffects`,
 `endArea`, `bonusDamage` and `castId` (`dodgeInto` reads `allyEffects` of a bolt of the other team, and only after the mark test
@@ -3326,7 +3326,16 @@ longest round that did not go to sudden death, rounded up to 100 (2500, 1700,
 longest for the same roster, 2801), and one of 7000, rounded up to 1000 (21000,
 16000, 22000 and 18000; 20000, 18000, 23000 and 20000 before #222; 16000, 18000,
 20000 and 24000 before #213, the first 18000 before #186); a run whose longest
-round passes its term fails. Every run has a Lumeth heal an ally; across the
+round passes its term fails. Since the recoverable band (#354) the four runs end
+at ticks 5818, 5271, 6700 and 10375, with longest rounds of 1494, 1685, 2348 and
+2078: terms 1500, 1700, 2400 and 2100 and budgets 16000, 16000, 19000 and 22000.
+The bots heal into an empty band, so the matches play out differently (#463 makes
+them read it), and the cell of Ondrel against Lumeth on arena02 moved to 7051
+and 1860 (term 1900, budget 18000). One harness match no longer ends: the 2v2 of
+Lumeth and Quillon with Skerrow as the fill on arena01 at seed 2, played with the
+sight, leaves one bot of each team standing either side of the centre pillar inside
+the final ring, out of each other's sight, and both idle to the budget;
+`tools/balance/harness.test.ts` names it. Every run has a Lumeth heal an ally; across the
 four, Soothing Surge heals an ally, Aegis Veil is cast, Mend Bolt hits an enemy,
 and Lantern Burst and Glide are pressed (both in the 3v3 on arena02). The two
 start-edit runs of headless-kits.test.ts stay as their declared fallback (a miss

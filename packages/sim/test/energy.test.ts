@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, debug, step } from '../src/index';
+import { RING_SOURCE_ID, createMatch, debug, step } from '../src/index';
 import type { Effect, GameState, MatchConfig, Slot } from '../src/index';
 import { spawnArea } from '../src/area';
 import { landHit } from '../src/energy';
@@ -8,7 +8,7 @@ import { meleeArc } from '../src/melee';
 import { spawnProjectile } from '../src/projectile';
 import { nextId } from '../src/state';
 import { applyShield, applyStatus } from '../src/status';
-import { champion, openArena, place } from './helpers';
+import { champion, hurt, openArena, place } from './helpers';
 import { kitWith } from './kits';
 
 // Champion 0 is a damage dealer and 1 a support, both team A; 2 and 3 are the damage dealers of
@@ -190,7 +190,7 @@ describe('landHit support heals', () => {
     const table: [Slot, number][] = [['M1', 5], ['E', 10], ['F', 15]];
     for (const [slot, amount] of table) {
       const state = setup();
-      champion(state, 0).health = 100;
+      hurt(state, 0, 100);
       const castId = newCast(state, 1, slot);
       hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
       expect(champion(state, 1).energy, slot).toBe(amount);
@@ -202,7 +202,7 @@ describe('landHit support heals', () => {
 
   it('still gives the table value for a heal a wound cut, when it restores health', () => {
     const state = setup();
-    champion(state, 0).health = 100;
+    hurt(state, 0, 100);
     applyStatus(state, 0, { type: 'wound', ticks: 120, stacks: 3 }, { sourceId: 2, slot: 'Q' });
     const castId = newCast(state, 1, 'E');
     hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
@@ -219,14 +219,40 @@ describe('landHit support heals', () => {
     hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
     expect(champion(state, 1).energy).toBe(0);
     expect(state.casts[0]?.credited).toEqual([]);
-    champion(state, 0).health = 100;
+    hurt(state, 0, 100);
     hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
+    expect(champion(state, 1).energy).toBe(5);
+  });
+
+  it('gives nothing when the band is empty, however much health is missing, and the cast stays open', () => {
+    const state = setup();
+    // 60 missing, all of it from the ring: nothing to heal.
+    applyDamage(state, 0, 60, RING_SOURCE_ID, true);
+    const castId = newCast(state, 1, 'E');
+    hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
+    expect(champion(state, 0).health).toBe(60);
+    expect(champion(state, 1).energy).toBe(0);
+    expect(gained(state)).toEqual([]);
+    expect(state.casts[0]?.credited).toEqual([]);
+  });
+
+  it('gives energy for the part of a heal the band allows, and nothing once it is used up', () => {
+    const state = setup();
+    applyDamage(state, 0, 5, 2);
+    const castId = newCast(state, 1, 'M1');
+    // The heal of 8 meets a band of 5: it restores 5, which is something.
+    hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
+    expect(champion(state, 0).health).toBe(120);
+    expect(champion(state, 1).energy).toBe(5);
+    const second = newCast(state, 1, 'M1');
+    applyDamage(state, 0, 8, RING_SOURCE_ID, true);
+    hit(state, second, 0, [{ type: 'heal', amount: 8 }], 1);
     expect(champion(state, 1).energy).toBe(5);
   });
 
   it('gives nothing for healing itself', () => {
     const state = setup();
-    champion(state, 1).health = 100;
+    hurt(state, 1, 100);
     hit(state, newCast(state, 1, 'M1'), 1, [{ type: 'heal', amount: 8 }], 1);
     expect(champion(state, 1).health).toBe(108);
     expect(champion(state, 1).energy).toBe(0);
@@ -234,7 +260,7 @@ describe('landHit support heals', () => {
 
   it('gives a kit that is not a support nothing for healing an ally', () => {
     const state = setup();
-    champion(state, 1).health = 100;
+    hurt(state, 1, 100);
     hit(state, newCast(state, 0, 'M1'), 1, [{ type: 'heal', amount: 8 }]);
     expect(champion(state, 1).health).toBe(108);
     expect(champion(state, 0).energy).toBe(0);
@@ -242,7 +268,7 @@ describe('landHit support heals', () => {
 
   it('gives a support one gain per ally healed, however often', () => {
     const state = setup();
-    champion(state, 0).health = 50;
+    hurt(state, 0, 50);
     const castId = newCast(state, 1, 'F');
     hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
     hit(state, castId, 0, [{ type: 'heal', amount: 8 }], 1);
