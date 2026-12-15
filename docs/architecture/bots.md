@@ -1944,6 +1944,15 @@ full vision, in Node (`packages/server/src/room.ts:417`, no sight), until fog ro
   function is not called". Fix: an investigation (#303 slice 6), which also decides
   C1 `chooseEscape @176`.
 
+**The wave of class X in C3 (#349, slice 5 of #303).** The first step, by the owner's decision 2 on #453,
+was to trace C3 as shipped: main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
+--arena arena03`, `CLAUDELINE_PORT=5454`, Chromium 153.0.8010.12, fog on (the runner's default), 3 runs,
+one after the other, the 1-minute load average 22.6, 14.2 and 12.4 at the start (`uptime`; 6 cores).
+Every run: rounds begin at 29, 209, 1349 and 2489, warm-up end 2489, match end 3599, "Drops after the
+warm-up end: none", and no line of `chooseEscape`, `enemyInReach` or `nearerThanEnemies` at all. The
+wave is not in the trace because the match ends 6000 ticks before it could: it began at 9749 in the
+full-vision match of #318 (match end 12 539), and a shipped C3 match ends at 3599.
+
 **The owner's question: the default match.** No drop of a bots function begins after tick 3029 in
 the default match (2 of 2 hook-free runs; 2 hook-free runs and 1 traced instrumented run in the
 second measurement), but two stints that began in the warm-up reach past it, and the rule gives such
