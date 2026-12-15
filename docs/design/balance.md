@@ -1987,6 +1987,12 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   #437). It was not measured on the runner: the 150 and 250 minute timeouts of
   `balance.yml` were sized on the 47.9 and 97.8 minutes of #327, and 9.2 percent
   more CPU is inside their 25 percent margin, an estimate and not a measurement.
+  The block was reproduced in 2v2 after its commit (`0a3d937`): `npm run balance
+  -- --check --mode 2v2` printed `played 21168 matches in 2943.9 s` and
+  `reproduces in 2v2` (49 min 4 s wall, from 10:39 UTC; `sar -q` read 23.3 at
+  10:50 while the check suite of the package ran, then 1.6, 1.0 and 1.2 to
+  11:20). The 3v3 half was not repeated locally: the head line names the run
+  that wrote the block, and the manual workflow is the owner's to dispatch.
   **Local time, measured (the generating run of #327, full vision):** `played 39312 matches
   in 7511.9 s`, which is 125 minutes, run on a 6-core Linux host with Node
   24.22.3, one process, from 11:11 to 13:16 UTC on 2026-11-24 (`time -v`: 2 h
