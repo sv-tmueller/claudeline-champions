@@ -2047,8 +2047,8 @@ which prints the SFI of a function in the same log as its drop lines, so a drop 
 instruction at its offset): `sweep* @882` is the sim's projectile `sweep` (`packages/sim/src/projectile.ts:297`), SFI `0x2f6401388121` in that run,
 1276 bytes of bytecode, with the compare `TestGreaterThan` at 882 against the module's `contactT` (projectile.ts:232), at 3179; there is no
 other function of that name (`dodge.ts:143`'s `sweep` is a local number), so it is not the bots'. `think* @724` is the bots' `think`
-(`packages/bots/src/bot.ts:590`), SFI `0x14401b17ec1`, 1608 bytes, with the `CallUndefinedReceiver1` of the orb goal's point
-(`bot.ts:669`) at 724 (`wrong call target`) at 5129; the client's `think` (`bot-driver.ts:59`) is another SFI of 96 bytes. `hasStatus* @7`
+(`packages/bots/src/bot.ts:590`), SFI `0x14401b17ec1`, 1608 bytes, with the `CallUndefinedReceiver1` of `navGrid(state)` in the
+orb branch (`bot.ts:669`) at 724 (`wrong call target`) at 5129; the client's `think` (`bot-driver.ts:59`) is another SFI of 96 bytes. `hasStatus* @7`
 (2819) and `@27` (2909) are the bots' `hasStatus` (`packages/bots/src/casting.ts:500`), 52 bytes, whose loop has a named load of `length` at 7
 and of `type` at 27 (and the same SFI in both lines, next to `chooseCast`'s in the same script); the sim's `hasStatus`
 (`status.ts:105`, 30 bytes, `.some`) has no instruction at 27, and its `@14`, a `wrong map` at 419, is before the warm-up end. The
