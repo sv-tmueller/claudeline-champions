@@ -3297,7 +3297,11 @@ at ticks 5818, 5271, 6700 and 10375, with longest rounds of 1494, 1685, 2348 and
 2078: terms 1500, 1700, 2400 and 2100 and budgets 16000, 16000, 19000 and 22000.
 The bots heal into an empty band, so the matches play out differently (#463 makes
 them read it), and the cell of Ondrel against Lumeth on arena02 moved to 7051
-and 1860 (term 1900, budget 18000). Every run has a Lumeth heal an ally; across the
+and 1860 (term 1900, budget 18000). One harness match no longer ends: the 2v2 of
+Lumeth and Quillon with Skerrow as the fill on arena01 at seed 2, played with the
+sight, leaves one bot of each team standing either side of the centre pillar inside
+the final ring, out of each other's sight, and both idle to the budget;
+`tools/balance/harness.test.ts` names it. Every run has a Lumeth heal an ally; across the
 four, Soothing Surge heals an ally, Aegis Veil is cast, Mend Bolt hits an enemy,
 and Lantern Burst and Glide are pressed (both in the 3v3 on arena02). The two
 start-edit runs of headless-kits.test.ts stay as their declared fallback (a miss
