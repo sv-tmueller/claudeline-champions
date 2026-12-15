@@ -193,6 +193,22 @@ describe('summarizeFuse', () => {
     expect(summary.leadGainModel).toBe(75);
   });
 
+  it('counts the damage a straight lead would lose: the moving casts that hit now and that it would miss', () => {
+    const summary = summarizeFuse(
+      [
+        made({ hit: true, leadHit: false }),
+        made({ hit: true, leadHit: true }),
+        made({ hit: false, leadHit: true }),
+        made({ slot: 'F', damage: 55, hit: true, leadHit: false }),
+        made({ hit: true, leadHit: false, speed: 0 }),
+      ],
+      1000,
+    );
+    // The two moving hits it would miss, 20 and 55; the standing one is not a moving cast.
+    expect(summary.leadLossModel).toBe(75);
+    expect(summary.leadGainModel).toBe(20);
+  });
+
   it('renders a markdown table with the counts and the rate in percent with one decimal', () => {
     const text = renderFuse(summarizeFuse(casts, 1000));
     expect(text).toContain('| Falling Star | moving | 3 | 1 | 33.3 | 2 | 66.7 |');

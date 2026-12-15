@@ -922,11 +922,12 @@ Never pressed: an ability with no band that no rule presses (an ally ability no
 rule lists: Hargrim Q, and the EX variants of Lumeth's M2 and R), and any slot
 of a champion without a kit. The rules press three kinds of slot that have no
 band: the base dash opener (Hargrim SPACE, Skerrow SPACE: its band is derived
-from the dash), the escape slots (Hargrim R, Quillon SPACE and R, Skerrow R,
+from the dash), the escape slots (Hargrim R, Quillon SPACE and R, Skerrow R and SPACE,
 Lumeth E and SPACE, Ondrel SPACE and R, Brimwick SPACE and R, Durnhal SPACE and R, Wrenna
 SPACE and R, Ysmeer SPACE and R, on an escape think only), and the ally slots (Lumeth M2, R and F, at an ally that needs them). On
-an escape think the dash openers are not pressed either (see the dash hold under
-Openers and escapes). Not every escape slot is without a band: Lumeth's E,
+an escape think a dash opener is not pressed as an opener (see the dash hold under
+Openers and escapes), but Skerrow's SPACE is pressed there by the escape choice
+(`chooseEscape` marks the slot tried before any gate, `escape.ts:187`; see Lunge away). Not every escape slot is without a band: Lumeth's E,
 Ondrel's SPACE and R and Brimwick's R reach an enemy with an area around them
 (Reed Step's 1 m, Reed Screen's 2.5 m and Smoke Pot's 3 m, each the kit band less
 the margin), so the walk presses them on that band too, and on an escape think

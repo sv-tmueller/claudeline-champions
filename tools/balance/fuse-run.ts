@@ -123,7 +123,7 @@ function main(): void {
       '',
       `Damage dealt by Ysmeer to the other team: ${damage}.`,
       `Nominal damage of the misses on moving targets: ${summary.lostMoving} (${(summary.lostShare * 100).toFixed(1)}% of her damage plus it); on every target: ${summary.lostAll} (${(summary.lostAllShare * 100).toFixed(1)}%).`,
-      `A moving cast at the stationary hit rate of its ability would add ${summary.leadGain.toFixed(0)} damage; a straight lead would add ${summary.leadGainModel} (the moving misses it would have hit).`,
+      `A moving cast at the stationary hit rate of its ability would add ${summary.leadGain.toFixed(0)} damage; a straight lead would add ${summary.leadGainModel} (the moving misses it would have hit) and lose ${summary.leadLossModel} (the moving hits it would have missed).`,
     ].join('\n'),
   );
   if (options.casts !== null) writeFileSync(options.casts, `${JSON.stringify(records)}\n`);

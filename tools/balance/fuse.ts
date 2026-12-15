@@ -278,6 +278,8 @@ export interface FuseSummary {
   leadGain: number;
   /** The damage the moving casts a straight lead would have hit and the cast missed. */
   leadGainModel: number;
+  /** The damage of the moving casts that hit and that a straight lead would have missed. */
+  leadLossModel: number;
 }
 
 /** Counts the casts by ability and speed class; `damage` is what the champions dealt in the sample. */
@@ -292,6 +294,7 @@ export function summarizeFuse(casts: readonly FuseCast[], damage: number): FuseS
   let lostMoving = 0;
   let lostAll = 0;
   let leadGainModel = 0;
+  let leadLossModel = 0;
   for (const cast of casts) {
     if (!cast.targetAlive) {
       dead++;
@@ -313,6 +316,7 @@ export function summarizeFuse(casts: readonly FuseCast[], damage: number): FuseS
       if (speed === 'moving') lostMoving += cast.damage;
     }
     if (speed === 'moving' && cast.leadHit && !cast.hit) leadGainModel += cast.damage;
+    if (speed === 'moving' && !cast.leadHit && cast.hit) leadLossModel += cast.damage;
   }
   let leadGain = 0;
   for (const label of LABELS) {
@@ -334,6 +338,7 @@ export function summarizeFuse(casts: readonly FuseCast[], damage: number): FuseS
     lostAllShare: lostAll / (damage + lostAll),
     leadGain,
     leadGainModel,
+    leadLossModel,
   };
 }
 
