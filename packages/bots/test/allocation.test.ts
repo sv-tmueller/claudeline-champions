@@ -217,6 +217,9 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  */
 const THINK_MAGLEV_LIMIT_BYTES = 8;
 
+/** A generator word (`state.rng`, a uint32) past the Smi range of both Chromium (2^30) and Node (2^31). */
+const RNG_PAST_SMI = 3_000_000_000;
+
 /**
  * The least the baseline sim step must read, as in the sim's own allocation test: it proves the
  * counter moves. A measuring call alone reads 160 to 256 B, a real baseline step 2,272 to 4,048 B.
@@ -945,6 +948,80 @@ describe('think allocation', () => {
       Math.min(...figures),
       `${s.name}: lowest of the two windows after the change, median bytes per think: ${figures.map(Math.round).join(', ')}`,
     ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+
+  // The first health, recoverable band or generator word that a Smi cannot hold (#349, slice 5 of #303; bots.md,
+  // "The wave of class X in C3 (#349, slice 5 of #303)"). Every health and every `recoverable` a match has is a
+  // whole number until the first thing that takes a fraction of a point, and two things do: the ring, which
+  // takes `damagePerSecond / 60` a tick, so the first ring damage of a round that reaches sudden death (C3
+  // with full vision, at tick 9749), and a heal that a wound cuts (`applyHeal`), which changes `health` and
+  // `recoverable` in the same tick (101 of the 294 seeded 2v2 matches with a fractional health get their first
+  // that way, as early as tick 360). The two fields were Smis, made so by `createMatch`, and the first
+  // non-whole value generalized the representation of the field to double: V8 then marked the optimized code
+  // of every function that loads from a champion for deoptimization at once ("dependent prototype chain
+  // changed": the bots' `think`, `chooseEscape`, `enemyInReach` and `nearerThanEnemies` among them, and the
+  // sim's `step`), and they ran in baseline code for 30 to 2640 ticks of the trace (126 B a think over the
+  // 600 after it; `chooseEscape` to the match end). `createMatch` now makes both fields doubles from the
+  // start. The third is `state.rng`: a Smi at the seed, and the first draw (an orb contest, the 65 marks at
+  // 5489 of the fog-on Durnhal 3v3 arena03 trace) stores a word of up to 2^32, past Chromium's Smi range
+  // (2^30; Node's goes to 2^31, so the pin stores a word above that), which changes the map of the state
+  // that `think` and every function taking `(state, ...)` check. It starts as a double too. The scene stands
+  // still with every slot cooling down, so the think reads each champion's health and nothing else changes at the
+  // flip. Both champions lose half a point of health and gain half a point of band, and the generator word
+  // jumps past the Smi range, which are states the sim can reach. The pin is red when any one of the three is
+  // left a Smi, since each flip marks the same code (2432 B for a champion field, 80 B for the word), and it is
+  // red when all are. A field made mutable and still a Smi is as red as main, so it is the representation that
+  // the pin reads, not the constness of a field that nothing writes. It is a describe of its own, and its pin has
+  // to be the first test of the file that changes a health, a band or the generator word: the maps are the
+  // process's, and a scene that had made one of them a double first would leave the field a double already, and
+  // the pin could no longer fail.
+  // Counts, Node 26.7.0, Maglev alone, on the head of fix round 2 (e18d6c7 merged in; `packages/` is a153e35's plus
+  // this change), 5 of 5 runs each (3 of the whole file, 2 alone), with one of `createMatch`'s three starts undone
+  // at a time: 2464 B a think in both windows with main's `createMatch`, 2432 B with `health` alone left a Smi
+  // and with `recoverable` alone left a Smi, 80 B with `rng` alone left a Smi; 0 B with all three, 5 of 5. These
+  // are the only counts of this pin on one base; earlier versions of it (on `health` alone, then on `health` and
+  // `recoverable`) read 2432 B on the bases of the earlier rounds and are replaced.
+  describe('the first fractional health (#349)', () => {
+    it.runIf(MAGLEV)('keeps the think optimised when a health, a band or the generator word first leaves the Smi range', () => {
+      const s = scene('first fractional health', 1, 'engage', false, false, (state) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 4, -3);
+        ch(state, 1).cooldowns.fill(100);
+      });
+      const wholeBefore =
+        Number.isInteger(s.state.rng) && s.state.champions.every((c) => Number.isInteger(c.health) && Number.isInteger(c.recoverable));
+      const { figures, hits: presses } = windowsAfter(
+        s,
+        (state) => {
+          for (const id of [1, 2]) {
+            ch(state, id).health -= 0.5;
+            ch(state, id).recoverable += 0.5;
+          }
+          // The third first value, the generator word: the seed is a Smi, and the first draw of a match (an orb
+          // contest) stores a word that is not one in Chromium (past 2^30; Node's Smis go to 2^31, so this
+          // word is above that): 3 000 000 000 is one a draw can leave (the word is a uint32).
+          state.rng = RNG_PAST_SMI;
+        },
+        (input) => input.buttons !== 0,
+      );
+      console.log(
+        `think allocation after the first fractional health, ${s.name}: ${figures.map((f) => Math.round(f)).join(', ')} B per think, ${presses} presses`,
+      );
+      // The scene reaches the case it is for: the generator word and every health were whole numbers before
+      // the change, the bot acts on the engage intent and presses nothing, and the change left both a half point short.
+      expect(wholeBefore, `${s.name}: the generator word, every health and every recoverable band were whole numbers before the change`).toBe(true);
+      expect(s.state.rng, `${s.name}: the generator word after the change, past the Smi range of Node and of Chromium`).toBe(RNG_PAST_SMI);
+      expect(s.bot.inspect().intent, `${s.name}: the intent the bot acts on`).toBe(s.intent);
+      expect(presses, `${s.name}: thinks that pressed a button`).toBe(0);
+      expect(
+        [ch(s.state, 1).health % 1, ch(s.state, 2).health % 1, ch(s.state, 1).recoverable % 1, ch(s.state, 2).recoverable % 1],
+        `${s.name}: the fractions of the two healths and of the two recoverable bands after the change`,
+      ).toEqual([0.5, 0.5, 0.5, 0.5]);
+      expect(
+        Math.min(...figures),
+        `${s.name}: lowest of the two windows after the change, median bytes per think: ${figures.map(Math.round).join(', ')}`,
+      ).toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+    });
   });
 
   // Runner (ubuntu-latest, Node 22): 2.9 and 3.9 s green, 5.9, 5.9 and 5.7 s red on 5820f16

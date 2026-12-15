@@ -1651,14 +1651,14 @@ The first column of the table is the configuration, with its warm-up end and mat
 | C2 | `kiteDirectionInto @213`, `orbUpInto @51` | 1859, 2729 | 4170 (back at 5999); open, 4410 | -4.6 to 2.0 over 6089 to 6809 (8.1 for bot 2 in the second measurement, class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: not reproduced in the local match (fog on, 0 of 3 each; warm-up end 2939), see the same paragraph below |
 | C3 (2639, 12 539) | `move @678` (wrong call target, 3 of 3), `splitPath @34`, `decide @116` | 2609 to 2669 | 330 to 450 (420 after the warm-up end) | 23.3 (24 B on 87% of the thinks) | 16.3 | the figures of 02dc630 (full vision): fix. Closed by #347 without a fix: not reproduced in the local match (fog on, 0 of 3); with fog off it is there, 3 of 3; no source change, see "`move @678` in C3 after fog (#347)" below |
 | C3 | `computeCues @267` (type feedback, 3 of 3) | 3119 to 3149 | 90 to 150 (tier reads 120) | 163.5 (168 or 204 B on 105 of 120 thinks) | 41 | fix: done, #345 ("`computeCues @267`, fixed" below) |
-| C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): #349, whose wave drops the same TurboFan code with the same deopt at 9779 |
+| C3 | `computeCues @0` (TurboFan code, `wrong map`; after the warm-up end; 1 of 7 full-vision runs of the head: 1 of 6 of the change's traces, not in the review's rerun; not reachable on fog-on matches, which end at 3599) | 8579 | 210 (back in Maglev at 8789) | not measured | - | undetermined (step 3, E not measured; no slice): not #349's wave (8579 is before the ring's first damage), which dropped the same TurboFan code with the same deopt at 9779 and no longer does |
 | C3 | `dodgeInto @123` (keyed access, 3 of 3) | 3359 | 330 to 420 (tier reads 360) | 30.7 against the 5 after, which hold class U (24 B reads); 37.9 against zero | 21.5; 26.5 | fix either way; fixed by #346 (see below) |
 | C3 | `dodgeInto @52` (wrong map, 3 of 3) | 3929 to 3959 | 300 to 330 | 33.6 (264 B) | 18.5 | fix: done, #429 (the sim's `endEntities`, "`dodgeInto @52` in C3 after #429" below); the drop at the first projectile (359) is not at a round start and stays |
-| C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix (class X) |
-| C3 | the same wave, 10349 to 11069 | | 720 | 1.1 | 1.1 | accept (the functions still down are not called) |
+| C3 | wave of `dependent prototype chain changed` (3 of 3; about 43 marks and wrong-map deopts in 25 functions) | 9749 | 30 to 630 for the hot functions | 126 over 9749 to 10349 (bot 3: 120 B on 76% of its thinks, plan thinks 32% against 1%; all thinks 704 B against 7 B) | 126 (T 630, over 600) | fix: done, #349 (the first fractional health, `recoverable` band or generator word `rng`, which `createMatch` now makes doubles; "The wave of class X in C3 (#349)" below): gone in 3 of 3 fog-off traces, and not in the local match (fog on), which ends at 3599 |
+| C3 | the same wave, 10349 to 11069 | | 720 | 1.1 | 1.1 | accept (the functions still down are not called); gone with the wave (#349) |
 | C3 | `dodgeInto @806` (compare, 3 of 3) | 11189 | 150 to 180 | 101 (bot 1: 168 or 264 B; second measurement 78.4 on a strict tier-read stint and 107.7 over 11129 to 11339) | 30 | fix; fixed by #346 (see below) |
-| C3 | `chooseEscape` after the wave (marked at 9749, never recompiled in 3 of 3 hook-free traces; Sparkplug from 11099) | 9749 | open, 1440 (tier reads) | 11.4 (bots 1 and 3 read 168 and 192 B in 11099 to 11129); 8.8 without the windows of `dodgeInto @806`, 11159 to 11339 (joint row; second measurement 10.1 to 10.3 and 6.7 to 6.8) | 11.4; 8.8 (6.8) | fix (class X; whole-stint E is 8 B or more in both measurements) |
-| C3 | `enemyInReach` (private), `nearerThanEnemies` (exported, status 1 from 9749 to 12179): the wave leaves them without code | 9749 | over 1800 (compiled again at 12179 to 12239); not called | 0.4 over 28 windows | - | fix: persistent (class X); accepted when a hook-free trace shows the wave not marking either at 9749 (the unfixed code marks both in 4 of 4 traced runs) |
+| C3 | `chooseEscape` after the wave (marked at 9749, never recompiled in 3 of 3 hook-free traces; Sparkplug from 11099) | 9749 | open, 1440 (tier reads) | 11.4 (bots 1 and 3 read 168 and 192 B in 11099 to 11129); 8.8 without the windows of `dodgeInto @806`, 11159 to 11339 (joint row; second measurement 10.1 to 10.3 and 6.7 to 6.8) | 11.4; 8.8 (6.8) | fix (class X; whole-stint E is 8 B or more in both measurements): done, #349: the wave no longer marks it (0 of 3 fog-off traces, 3 of 3 before) |
+| C3 | `enemyInReach` (private), `nearerThanEnemies` (exported, status 1 from 9749 to 12179): the wave leaves them without code | 9749 | over 1800 (compiled again at 12179 to 12239); not called | 0.4 over 28 windows | - | fix: persistent (class X): done, #349: a hook-free trace of C3 (fog off, 3 runs) has no line of either, the wave not marking them at 9749 (main marks both in 3 of 3, and #318's code in 4 of 4) |
 | C3 | `think @691` (wrong call target, 3 of 3) | 12239 to 12269 | 90 to 180 | 0.0 | 0.0 | accept (3) |
 | C3 | `hasStatus`, `chooseCast` (`embedded weak objects cleared`) | 5279 instrumented; hook-free 1469 (2 of 3, before the warm-up end, none after; 0 of 4 in the second measurement: 3 hook-free runs and 1 traced instrumented run) | 120 | 0.5 | 0.1 | accept (class G) |
 | C3 | `hasStatus @7` and `@27` (at 11159 and 11249) | instrumented runs only | 60 to 90 | - | - | artifact (step 1, no decision, no slice): no `hasStatus` deopt after 9749 in any hook-free run (0 of 3 and 0 of 3); the tier reads disagree (Sparkplug at 11129 and 11219 in the first measurement's runs, Maglev throughout in the second's) |
@@ -2054,7 +2054,7 @@ trace covers that path.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
   its `@52` at a round start done in #429), `findPath @79` (C5) and `ownSpawnInto` (C1 and C2; done in #351; C5's is accepted by step 2, before and after the change).
   Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
-  measured): C3 `computeCues @0`, which points at #349. Accepted with figures:
+  measured): C3 `computeCues @0`, which pointed at #349 and is not that wave's (8579 is before the ring). Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2
   `hasStatus @7` and `@27`, and in the local match (fog on) C3 `move @678`, `splitPath` and `decide` (closed by
@@ -2066,13 +2066,22 @@ trace covers that path.
 - **G, `embedded weak objects cleared`.** Accept: E 0.5 B, S 0.1 (C3). Hook-free it happened only
   before the warm-up end (C3 2 of 3, C5 1 of 3; 0 of 4 and 0 of 4 in the second measurement); after
   it only in instrumented runs, which use `gc()` and heap flags. It depends on collection timing.
-- **X, prototype chain.** Fix, one investigation (#303 slice 5), whose exit may be "no source fix":
-  the wave of C3 at 9749, `chooseEscape` (joint with `dodgeInto @806` where the stints overlap) and
-  `enemyInReach` with `nearerThanEnemies`. `move` is back in the same window after the wave, so the
-  Node-only rows (Wrenna's scene as its own test, bots that think before the scene list) are
+- **X, prototype chain.** Fix, one investigation (#303 slice 5, #349), done for the flip it found: the wave of C3
+  at 9749 is the ring's first damage, the first health in a match that is not a whole number (a heal on a wounded target
+  is the other first fraction, and flips `recoverable` with it), and `createMatch` now makes both fields doubles
+  from the start, and the generator word `state.rng` too, the third field that a Smi cannot hold ("The wave of
+  class X in C3 (#349)" above); `chooseEscape` and `enemyInReach`
+  with `nearerThanEnemies` were the wave's and are no longer marked by it. The local C3 match (fog on, as
+  `npm run trace` plays it) ends before a ring and never had the wave; online rooms still give their bots full
+  vision until fog row F7, and a stalled round there would have had it. `move` is back in the same window
+  after the wave, so the Node-only rows (Wrenna's scene as its own test, bots that think before the scene list) are
   accepted as test constraints (#302's figures stand). The default match's `think` drop at 3269 is
   not reproduced: its only `think` deopt is at tick 599 (2 hook-free runs and 1 traced instrumented
-  run), so the 3269 one was the instrument.
+  run), so the 3269 one was the instrument. The local fog-on match of Durnhal 3v3 on arena03 had a second wave at 5489,
+  the first draw of `state.rng` (round 3's orb contest: a word past 2^30), gone with the fix of that field ("The wave
+  of class X in C3 (#349)", the paragraph "The wave at 5489"). The state scan of that section names the other fields
+  that cross from Smi during a match and are not fixed here (class W's positions and velocities, and the records that
+  a spawn builds): open, for a follow-up.
 - **U, the unattributed 24 to 48 B.** After the warm-up of C0 it is 9.6% of the thinks (255 of
   2670), nearly all in the windows 3059 to 3239 (8 to 72% of a window) and 0 to 6% after 3269, where
   `needsPlan`'s Maglev code is back (a match in time only, not an attribution). Elsewhere it is 9.7%
@@ -2082,6 +2091,175 @@ trace covers that path.
   otherwise) and `kiteStepInto` and `chooseEscape` in C4 (41% against 10%), not separable from "the
   function is not called". Fix: an investigation (#303 slice 6), which also decides
   C1 `chooseEscape @176`.
+
+**The wave of class X in C3 (#349, slice 5 of #303).** The first step, by the owner's decision 2 on #453,
+was to trace C3 in the local match (the page as `npm run trace` plays it, under fog since F9): main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
+--arena arena03`, `CLAUDELINE_PORT=5454`, Chromium 153.0.8010.12, fog on (the runner's default), 3 runs,
+one after the other, the 1-minute load average 22.6, 14.2 and 12.4 at the start (`uptime`; 6 cores).
+Every run: rounds begin at 29, 209, 1349 and 2489, warm-up end 2489, match end 3599, "Drops after the
+warm-up end: none", and no line of `chooseEscape`, `enemyInReach` or `nearerThanEnemies` at all. The
+wave is not in that trace because the match ends before it can happen, not because the bots play it away:
+it began at 9749 in the full-vision match of #318 (match end 12 539), and the local C3 match, with the
+bots on their team's sight, is over at 3599. (Online rooms still give their bots full vision until fog row F7
+(`room.ts:417`); the traces here measure the local match only.) Its cause is not a matter of sight (see below: it happens
+on the team's sight too, in a match that reaches a ring), so the slice went on. #354 (the heal cap, a153e35)
+merged while this was open and changes what a match plays; the trace was run again on it, as were the traces and
+the checksums below, on the rebased head: fog on, main a153e35, 3 runs, load average 13.5, 20.0 and 15.6 at the
+start, the same rounds, warm-up end 2489, match end 3599, no drop after the warm-up end and no line of
+`chooseEscape`, `enemyInReach` or `nearerThanEnemies` in any. Every figure below is from a153e35 and the head on
+it unless it names b631c85, the first set, which read the same, or the fix round of review round 1, which names its
+base (ab7bf2a, whose `packages/` equal a153e35's) and its head, or fix round 2, whose base is e18d6c7 (docs only since ab7bf2a, so its `packages/`
+are a153e35's as well).
+
+*What the wave is.* The first health in a match that is not a whole number. A champion's `health` was
+made by `createMatch` from the kit's whole `maxHealth`, so V8 gave the field the Smi representation;
+the first value that is not a Smi, a fraction, generalizes it to double, and V8 then marks the
+optimized code of every function that loads from a champion for deoptimization at once (the reason it
+prints is `dependent prototype chain changed`; 58 marks in the headless run below, 47 to 85 lines in the raw
+Chromium logs of the fog-off traces). Two things in the sim take a fraction of a point. One is the ring
+(`damagePerSecond / TICK_RATE` a tick), so the wave of C3 is the ring's first damage in the match: a round that
+reaches sudden death, and round 3 of C3 at 9749 was one. The other is a heal on a target that carries a wound:
+`applyHeal` cuts the amount by `amount * (100 - 10 * stacks) / 100`, so the health it restores and the
+`recoverable` band it drains are fractions in the same tick, and the first such heal is a wave of its own. Over the
+1512 seeded 2v2 matches of the balance harness's configs (all 252, three arenas, seeds 1 and 2, the team's sight,
+the orb on; a scratch scan of every numeric field of a champion that the bots read, not committed, which read
+the same on 3494c9d and on the head of the fix round; fix round 2 scanned the whole state, "The state scan" below): 294 get a fractional health, 193 first by the ring and 101
+first by a wound-cut heal, as early as tick 360 in round 1 (durnhal against lumeth, arena03, seeds 1 and 2). 103 get
+a fractional `recoverable`: 101 in the same tick as that first fractional health (the heal on the wounded target),
+one by a kill in the ring (ondrel against quillon with lumeth, arena03, seed 1, tick 14 016: the damage that kills a champion
+whose health the ring has made fractional removes a fraction, and `applyDamage` adds what it removed to the band) and one by a later heal (durnhal against ysmeer with lumeth, arena01,
+seed 2, tick 8272, after a first fractional health from the ring at 6343). Never fractional in any of the 1512: energy,
+`maxHealth`, aim, cooldowns, the counter, the status durations, `absorb` and `perPulse`, the cast and dash timers (the kit
+data and the constants are whole). `knockback` `distance` is fractional in 55 matches (Ysmeer's 2.5), and a pin scene that
+makes it a fraction at a press reads 0 B (review round 1), so it is not covered here. The positions and velocities flip at the first
+move (the marks at 209, class W) and `facing` inside the first `createMatch`. 12 headless matches of 6 kits (2v2 on arena03, seeds
+1 and 2, `think(state, sight)`) that end before a ring have no fractional health at any step; none of them had a heal on a
+wounded target. How it was shown, in Node 24.22.3 (V8 13.6, Maglev on) on the bots and the sim alone,
+scratch scripts not committed: with every champion's input zeroed from tick 400 a round runs to the ring,
+and the wave is 58 marks at 6510, the first ring damage (sudden death starts at 5581), with none at the rings of
+rounds 2 and 3 and none elsewhere after tick 180 (the bots on `think(state, sight)`); a `console.log` between the statements of `applyDamage` puts the marks
+between the `hasStatus` test and the store `champion.health = before - Math.min(before, rest)`; the same
+run with `health -= 0.5` on one champion at tick 1200 has the marks (51) at 1200 and none at the ring; and a
+`createMatch` that makes the field a double from the start has none at the ring (8 or 9 marks at tick 180, the
+round start's, with and without). A third variant, the field made mutable and still a Smi, is as red as main in
+the pin below (2432 B a think), so it is the representation and not the constness of a field that is
+never written.
+
+*The fix.* `createMatch` (`packages/sim/src/match.ts`) builds the champion with `health: 0.5` and
+`recoverable: 0.5` and stores `maxHealth` and 0 right after, before the champion leaves the function: both fields are doubles from
+the start, the values are the same, and no checksum, snapshot or state reads a representation. Fix round 2 does the same for the
+state's `rng` (decision 15 on #462, "The wave at 5489" below): the literal holds `rng: 0.5` and `state.rng = seed >>> 0` is the
+next statement, before anything else reads the state or the state leaves the function, so the 0.5 is not seen by a checksum, an
+event, JSON or a clone; the seed is the same, so the sequence of words is the same. Nothing else writes the field: `nextRandom`
+(`rng.ts:4`) is the only writer in `packages/*/src` (the two other mentions are copies: `redact.ts:314` and `online-start.ts:123`), and no round
+reset or match reset reseeds it, so no later store of a Smi undoes the start. (The first version
+of the fix, on `health` alone, left `recoverable` a Smi, and a match whose first fraction is a wound-cut heal flips both
+in one tick, so it kept the wave: review round 1.) Pin, Maglev alone, Node 26.7.0, a describe of its own
+in `packages/bots/test/allocation.test.ts` ("the first fractional health (#349)"): a bot stands in a frozen
+scene, the first think of the window follows `health -= 0.5` and `recoverable += 0.5` on both champions and a generator word of
+3 000 000 000 (past the Smi range of Chromium, 2^30, and of Node, 2^31; a word the sim can reach, since `rng` is a uint32), and the median think
+of the two windows reads, Node 26.7.0, Maglev alone, on the head of fix round 2 (e18d6c7 merged in) with one of `createMatch`'s three starts undone at a time, 5 of 5 runs each (3 of the whole file, 2 alone):
+2464 B in both windows with main's `createMatch`, 2432 B with `health` alone left a Smi and with `recoverable` alone left a Smi,
+80 B with `rng` alone left a Smi (in the whole file, with main's `createMatch` and with `rng` alone left a Smi, the scene test after the pin fails as well, at 32 B a think in every scene;
+not attributed, and a consequence of a red pin only), and 0 B with all three fixed, 5 of 5 (3 of the whole file, 2 alone). The first
+versions of the pin read 2432 B in 8 of 8 runs without the fix on `health` alone (5 on b631c85, before the rebase, and 3 on a153e35) and 0 B in 7 of 7 with it, and
+2432 B in 5 of 5 runs of each of the two single starts left undone on the head of fix round 1; those counts belong to pins that were replaced, and the counts above are
+the only ones of the pin as it stands. It has to be the first test of the file that changes
+a health or a band, as the pin of #345 has to be the first that thinks: the champion map is the process's, and a scene that had
+a fractional one first would have made the field a double already. What a bot decides is unchanged: the per-step checksums of
+the 96 seeded matches of PR #417's digest (the 8 pairings of the nine kits, both modes, seeds 1 and 2,
+the three arenas) are the same on a153e35 and on the head (and in the fix round on ab7bf2a and on 4ec8820, the same two digests, 96 lines equal on each sight), 96 per-match lines equal: on the team's sight 543 302 steps,
+`9098dc696249d7669d664aa2f81cae76ba83e853e3ec716028d87ab591aea10e`, and on the whole state 517 723 steps,
+`50d2adb7f8f057cc325f43ac3326b293920ce1173ac21a43887c07d920e35713` (before #354, on b631c85, the same comparison read 560 726 steps,
+`1069ecc3f5e163661ed4b1f57a310c8119a596f0c6b64a7ced11a09711d37dff`, and 501 698 steps,
+`6410a738f8d2f5058aecbcd6d36fd7f0366b6d2f68b689708565bc86e81d1a15`, equal on both). 14 of the 96 matches on the team's sight
+reach a ring (22 976 ring steps) and 1 on the whole state (454), so the first fractional health is in the digest; six more
+matches with every champion's input zeroed from tick 400 or 1500 (quillon against skerrow, the three arenas, 21 297 to
+22 188 steps, 4783 to 5448 of them in a ring) have the same digest on both. `packages/bots/test/determinism.test.ts` is green.
+
+*Fog off, as #318 played C3* (a scratch copy of `tools/trace/run.ts` that differs only in `&fog=off`
+on the URL, not committed; secondary reference). Main a153e35, 3 runs, load average 15.0, 15.9 and 16.3 at
+the start: warm-up end 2639, match end 12 419, round 4 at 11 009 (the same match as on b631c85, 3 runs there too), and the wave
+at 9779 in 3 of 3 (28 or 29 lines of `drop 9779`). `chooseEscape` is marked at 9779 and has no compile line to the match end
+(2640 ticks), 3 of 3; `enemyInReach` and `nearerThanEnemies` are marked at 9779 and back at 12 029 (2250
+ticks), 3 of 3. In the raw log the line before the first mark of the wave is a deopt of `stepSuddenDeathAndDecision
+@278` (the sim's ring step: the first ring damage, 3 of 3), and 41 to 54 of the 47 to 64 `dependent prototype chain changed`
+lines of a run follow it (on b631c85: 53 to 73 of 62 to 85). With the fix, on the head of this branch (3 runs, load average 16.7, 15.9 and 16.3 at the start; the
+same match, the same round starts and match end): the wave is gone in 3 of 3, no line of `drop 9779`, no line of `chooseEscape`,
+`enemyInReach` or `nearerThanEnemies`, and 0 marks follow the ring step's deopt, which each run still has once (the first run
+of that branch, a type-feedback miss with nothing after it); the same on b631c85 with the first version of the fix (3 of 3). On the head of the
+fix round (4ec8820, the three runs of the starred names below, with `--print-bytecode` on; load average 10.9, 10.3 and 22.6 at the start; the same rounds and
+match end): marks only at 29, 59 and 209, no drop of any function at 9779 or after, and no line of `chooseEscape`, `enemyInReach` or
+`nearerThanEnemies` after their compiles at 1319, 3 of 3.
+The other drops after the warm-up end are before the ring and alike in both sets: `sweep* @882` at 3179 and `think* @724` at 5129
+in every run, and in some runs `chooseCast`, `hasStatus*` and `chooseTarget` at 2819 to 2909. The starred names, each
+checked in the raw logs of the head (the fix round: three more fog-off runs with V8's `--print-bytecode` for one name each,
+which prints the SFI of a function in the same log as its drop lines, so a drop is matched to a function by its SFI, its size and the
+instruction at its offset): `sweep* @882` is the sim's projectile `sweep` (`packages/sim/src/projectile.ts:297`), SFI `0x2f6401388121` in that run,
+1276 bytes of bytecode, with the compare `TestGreaterThan` at 882 (`k > 0` of the insertion loop, projectile.ts:356-357, `k` loaded from `contactCount`, context slot 13; `contactT`, slot 11, is read by the next statement, :358), at 3179; there is no
+other function of that name (`dodge.ts:143`'s `sweep` is a local number), so it is not the bots'. `think* @724` is the bots' `think`
+(`packages/bots/src/bot.ts:590`), SFI `0x14401b17ec1`, 1608 bytes, with the `CallUndefinedReceiver1` of `navGrid(state)` in the
+orb branch (`bot.ts:669`) at 724 (`wrong call target`) at 5129; the client's `think` (`bot-driver.ts:59`) is another SFI of 96 bytes. `hasStatus* @7`
+(2819) and `@27` (2909) are the bots' `hasStatus` (`packages/bots/src/casting.ts:500`), 52 bytes, whose loop has a named load of `length` at 7
+and of `type` at 27 (and the same SFI in both lines, next to `chooseCast`'s in the same script); the sim's `hasStatus`
+(`status.ts:105`, 30 bytes, `.some`) has no instruction at 27, and its `@14`, a `wrong map` at 419, is before the warm-up end. The
+`hasStatus*` lines at 12 059 and 12 299 of the run with the bytecode printed are `embedded weak objects cleared`, a
+collection (class G), not a drop: at 12 059 on both `hasStatus` functions at once (the bots', 52 bytes, and the sim's, 30 bytes), at 12 299 on the bots' alone. So of the starred names `sweep*` is the sim's and `think*` and the `hasStatus*` after the warm-up end are the bots'; none is a
+flip of the first fraction, and none is this change's (the same lines, ticks and offsets are in the sets of a153e35 and of the head).
+
+*Fog on after the fix* (the local match, the head on a153e35, 6 runs, load average 7.3 to 11.8 at the start; a seventh run was
+cut short by a reload of the page when a file of the tree was edited during it, and is not counted): the same round starts, warm-up end
+2489 and match end 3599 in 6 of 6, no drop after the warm-up end in 6 of 6, and no line of `chooseEscape`, `enemyInReach` or
+`nearerThanEnemies` in any. (On b631c85 with the first version of the fix: 5 of 6 clean, the sixth with `hasStatus*` at
+2699 to 2879, `embedded weak objects cleared`, class G, back at once: a collection.)
+
+*What stays.* The table's rows of this wave are done; the 8579 `computeCues @0` drop is before the ring (the first
+ring damage is at 9779) and so not this wave's; it was seen once in 7 and is not attributed. A match
+that reaches a ring (a stalled round; 14 of the 96 matches of the digest do, on the team's sight) or a wound-cut heal has no wave from either
+since the fix, and a fix of `health` alone would have kept the second: measured headless on the team's sight, where the first fractional
+health and `recoverable` of three configs of the scan (durnhal against ondrel with lumeth on arena03 at 3224, durnhal against lumeth with hargrim
+at 360, durnhal against hargrim with lumeth and quillon at 366; seed 1, Node 24, `--trace-deopt`) have no mark on the head (the round start's 8 or 9 at 209, and 1 at 329 in the first, nothing after), where the review's runs of 3494c9d had 51 marks at 3239 for the first and 27 at 389 for a
+3v3 one; in the fog-off Chromium match; and in the fog-on Chromium match of Durnhal 3v3 below, where the wave at 6659 is gone. The round start at
+209 has its own mark of `dependent prototype chain changed` in every trace (3 to 7 lines in the fog-on runs): the other
+champion fields that start as whole numbers (the positions and velocities, which become fractions at the first step, and `facing`, which does in
+the first `createMatch`) are the likely cause, by the same mechanism, and it is a warm-up row (class W, accepted by step 2), not measured here.
+The online client draws the champions that `JSON.parse` builds from a snapshot (`packages/protocol/src/codec.ts:214`, drawn by `packages/client/src/online-start.ts`): a separate
+map tree, whose `health` and `recoverable` stay Smis until the first fractional snapshot, so the online client's own code keeps one flip of
+that class, but no bot reads those records. Only `createMatch` builds the champions that the bots read (`match.ts:67`; called by the client's `match-setup.ts:82` and `:96`, `fog-scene.ts:35` and
+`online-start.ts:83`, and by the server's `room.ts:348`); the other builders are JSON copies: `redactedChampion` (`redact.ts:231`, a transient literal;
+`redact.ts:328` the copy; no shipped caller before F7), `cloneState` (`state.ts:525`, tests only) and the snapshot decode above.
+
+*The state scan (fix round 2).* Review round 2 asked for a scan of every numeric field of the whole state, not only the champion record, for fractions and for whole numbers past 2^30 (Chromium's Smi range; Node's goes to 2^31). A scratch scan, not committed, on the head of the fix round: the 1512 seeded 2v2 matches of the harness's configs (all 252, three arenas, seeds 1 and 2, normal bots on the team's sight, the orb on, as in the scan above) and 108 3v3 matches (the first fill of each of the 36 pairings, three arenas, seed 1). After every step it walks `tick`, `rng`, `nextEntityId`, `champions` (with their statuses, `dash`, `cast` and `counter`), `projectiles`, `areas`, `casts`, `events` and `match`; the arena and the kits are constant data and are not walked. Every number is filed under its path (array indexes as `[]`, a record with a string `type` adds it), and a path *crosses* when a value that a Smi cannot hold (a fraction, `-0`, NaN or a whole number outside -2^30 to 2^30 - 1) is seen at it after a Smi was seen at it in the same match.
+
+Whole numbers: one path only. `rng` crosses in 88 of the 1512 matches and 21 of the 108, at the first draw of the match (1 831 565 814 for seed 1; tick 1381 to 14 931, median 2626). `tick`, `nextEntityId`, every id, count and timer stay under 2^30, and no `-0`, NaN or infinity appears anywhere. Fractions, in three groups (matches of 1512 | of 108 that cross; "first" is the earliest first-crossing tick in the 1512):
+
+1. *The fields `createMatch` starts as Smis that the bots read, fixed by this change:* `champions[].health` (294 | 45; first 360), `champions[].recoverable` (103 | 33; first 360) and `rng` (88 | 21; first 1381). The same cause and the same idiom (a double in the literal, the value stored before the record leaves `createMatch`); each has a term in the pin.
+2. *Champion fields that cross in the warm-up, in every match: not fixed, class W.* `facing` (tick 1, inside the first `createMatch` of a process: team A's 0, then team B's pi), and `x`, `y`, `vx` and `vy` (tick 181, the first step in which a champion moves by a fraction; `x` at tick 1 in a 3v3 match where a spawn is a fraction). They are the likely cause (not measured here) of the marks at 209 in every trace, before the warm-up end of every configuration (2219 to 2909), class W, a row the owner accepted at step 2; the idiom would apply, five more fields and a pin for them, and it is left to the lead, who may file them.
+3. *Records that a spawn or a step builds in the middle of the match: not fixed, open.* Each is a record whose earlier instances held whole numbers (a kit's whole radius, a position on a whole place) and whose first fractional value (a kit's 1.5 or 2.75, a position, a damage) was stored later; a different cause from group 1 (the value is copied from kit data or computed at the creation site, so no start value in `createMatch` applies, and each site would need its own double start), and no trace of the head shows a wave from any of them. In the 1512 matches (| the 108): `areas[]` of kind circle: `radius` 871 | 45 (first 301), `x` 156 | 6 (358; 56 of them after tick 2500), `y` 101 | 5 (378); `champions[].statuses[]` of kind knockback: `distance` 54 | 1 (329; 20 after 2500, Ysmeer's 2.5, a pin scene of review round 1 read 0 B for it); `champions[].dash`: `dirX` and `dirY`, 1 | 0 (11 279); `match.ring`: `radius` 214 | 16 (5582, the first shrink after the ring starts at 5581); `projectiles[]`: `vx` and `vy` 2 | 1 (503), `y` 1 | 0 (1719); and the events of one tick, which are fresh records and mirror those and the health: `areaSpawned` (`radius` 1415 | 108, `x` 213 | 19, `y` 159 | 14), `dashStarted` (`distance` 388 | 24, `y` 2 | 0, `dirX` and `dirY` 1 | 0), `dashEnded` (`x` 20 | 1, `y` 15 | 0), `meleeArc` (`radius` 454 | 23, `cosHalfAngle` 52 | 0, `dirX` and `dirY` 11 | 0, `x` 12 | 2, `y` 8 | 2), `projectileSpawned` (`x` 39 | 2, `y` 35 | 4, `vx` and `vy` 2 | 1), `projectileExpired` (`x` 244 | 15, `y` 87 | 4), `projectileHit` (`x` and `y` 1 | 0), `teleport` (`toX` 20 | 4, `toY` 5 | 2, `fromX` 1 | 0), `damage` (`amount` 247 | 41, `health` 285 | 45; the first of them after 2500 in 210 and 201 of the 2v2 matches, from the ring and the wound-cut heals) and `heal` (`amount` and `health` 101 | 33). A flip of one of these happens once in a process, at the first fractional value stored at its site. Most come early: the median first-crossing tick of the 1512 is under 2500 for every field of the list except `damage` (`amount` 7630, `health` 6907: the first ring or wound-cut fraction), `match.ring.radius` (7114), `teleport.toY` (4811) and the single `dash` directions; and 210 of the 247 `damage.amount`, 101 of the 244 `projectileExpired.x`, 84 of the 213 `areaSpawned.x` and 56 of the 156 `areas[]` `x` first crossings fall after tick 2500. The open items are the lead's to file: their cause differs from group 1, and so does the fix.
+
+*Fog on, Durnhal 3v3 on arena03* (`CLAUDELINE_PORT=5454 npm run trace -- --champion durnhal --teamsize 3 --arena arena03`; team A is Durnhal, driven by the trace's
+walk with M1 held, with quillon and lumeth, team B hargrim, quillon and lumeth; rounds begin at 29, 209, 2219, 4289, 5819 and 9239, warm-up end 2219,
+match end 11 819, no ring). Review round 1 found two waves after the warm-up end on 3494c9d: 65 marks at 5489 and 54 at 6659. On the head of the fix
+round (4ec8820): the wave at 6659 is gone in 5 of 5 runs, the only line at 6659 being `sweep* @882` (the 5 runs are 2 hook-free, load average 7.0 and
+10.2 at the start, and 3 of a scratch copy of the tree with a state hook, 28.1, 12.9 and 10.4, which differ only in the page
+code that reads the state: once a window in two of them and once a tick in the third); the marks of the runs are at 29, 209 and 5489 and nowhere else (5489 is "The wave at 5489" below, found in review round 2). In the copy the first
+fractional `health` and `recoverable` of the match are 66.2 and 20.8 at tick 6643, read at the window of 6659 (a heal of 11.2 on a wounded
+target, a wound-cut heal), so the wave at 6659 was the flip of `recoverable`, which this fix round removes, as it removed the 51 marks of the headless copy.
+
+*The wave at 5489 is `state.rng`'s* (review round 2, and decision 15 on #462). It stayed in 5 of 5 runs on 4ec8820 (65, 57, 65, 65 and 66 marks, the same tick and the same
+functions as on 3494c9d), and the fix round 1 text called it open, "not a flip of a number or of a field's type in the state". That was wrong. `state.rng` starts as a Smi
+(`seed >>> 0`, `LOCAL_SEED` 1 in the local match), and its first `nextRandom` (`orb.ts:111`, which runs only when two or more champions touch the orb together) stores 1 831 565 814,
+which is past Chromium's Smi range (2^30 = 1 073 741 824): the same Smi-to-double flip as `health`'s, in a field of the state itself, whose map every function that takes
+`(state, ...)` depends on. 5489 is 4289 + 1200 (`ORB_COLLECTIBLE_TICKS`), the tick at which round 3's orb becomes collectible and a contest draws (the first orb that two champions
+touch at once; round 1's orb was taken at 2005 and the draw is not made for a single toucher); the deopts at `wrong map @0` in that window are in `stepCounters`, `teamSight` and `isReferenced`, which all take
+`(state, ...)`. It marks the code of the bots (`target`, `delivered`, `think`, `move`, `enemyInReach`, `nearerThanEnemies`, `chooseEscape`, `computeCues @0` among them), the sim's (`step`, `stepLocked`,
+`stepSuddenDeathAndDecision`, `sweep`, `findCast`, `startCast`, `spawnProjectile`) and the client's (`stepSim`, `routeEvents`, `readRingView`, `update`), which have the reason line of the wave of C3. The
+fix round 1 walk of the state could not see it: its kind treated every whole number as an integer, and a whole number past 2^30 is not a Smi (the scan of this round flags both). Node's Smis go to 2^31 (no
+pointer compression), so a headless Node run does not show the flip at the first draw (1 831 565 814 is under 2^31), only at a later word past 2^31; the pin stores one. A scratch copy of the head of the fix round 1 with
+only this change, the review's (`rng` a double from the start): the same rounds, warm-up end 2219 and match end 11 819, marks only at 29, 59 and 209 and none at 5489, 2 of 2 runs. Fix round 2, the head
+of this branch with the change (ae5d18c, and the one comment of the pin changed after it, which is the only uncommitted change under `packages/` of the runs; 3 hook-free runs, `CLAUDELINE_PORT=5454`, load average 1.3, 4.8 and 6.6 at the start; the digests of main and of the
+head ran next to the second and the third, and the unit tests next to the third): the same rounds, warm-up end 2219 and match end 11 819 in 3 of 3, **no line of `drop 5489` in the summary of any run, where the two runs of 4ec8820 that I read back had 20 each**, and the `marked dependent`
+lines of the runs are only at 209 (22 lines in each run: 15 of `field type constness changed` and 7 of `prototype chain changed`), none at 5489 or 6659. The drops after the warm-up end that remain are the same as on 4ec8820's runs without the 20 of 5489 (`seekShot @107` at 2729, `ownSpawnInto @78` at 4049, `sweep* @895` at 4829, `chooseEscape @176` at 6059 and 7529, `plan* @185` and `splitPath @133` at 6209, `findPath @79`, `finisher @116`, `decide`, `sweep* @882` at 6659, `kiteDirectionInto @213` at 6899; run 3 adds `enemyAlive @49` at 3539): other rows of #303, not waves. Fog-on C3 (`--champion hargrim --teamsize 2 --arena arena03`, one run, load average 6.5 at the start, the same head): rounds begin at 29, 209, 1349 and 2489, warm-up end 2489, match end 3599, "Drops after the warm-up end: none", no line of `chooseEscape`, `enemyInReach` or `nearerThanEnemies`, as before the change.
 
 **The owner's question: the default match.** No drop of a bots function begins after tick 3029 in
 the default match (2 of 2 hook-free runs; 2 hook-free runs and 1 traced instrumented run in the

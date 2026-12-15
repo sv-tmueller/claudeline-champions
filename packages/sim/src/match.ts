@@ -75,9 +75,10 @@ export function createMatch(
       facing: player.team === 'A' ? 0 : Math.PI,
       aimX: Math.round(x * 100) + ahead,
       aimY: Math.round(y * 100) + 0,
-      health: maxHealth,
+      // A double at first, set to the whole `maxHealth` below, like `recoverable`: see there.
+      health: 0.5,
       maxHealth,
-      recoverable: 0,
+      recoverable: 0.5,
       energy: 0,
       alive: true,
       statuses: [],
@@ -85,6 +86,18 @@ export function createMatch(
       cooldowns: SLOTS.map(() => 0),
       cast: null,
     };
+    // V8 gives a field the representation of the first value stored in it: a whole number makes it a
+    // Smi, and the first value that is not whole changes it to a double, which marks the optimized code
+    // of every function that loads from a champion, in the bots, the sim and the client, for
+    // deoptimization at once (47 to 85 marks in a Chromium trace). Two things take a fraction of a point:
+    // the ring (`damagePerSecond / TICK_RATE` a tick) and a heal that a wound cuts (`applyHeal`: `amount *
+    // (100 - 10 * stacks) / 100`), which changes `health` and `recoverable` in the same tick. Of 1512
+    // seeded 2v2 matches 294 get a fractional health: 193 first by the ring, 101 first by a wound-cut heal,
+    // as early as tick 360 in round 1. The literals above make both fields doubles from the start, and these
+    // stores give them their values. The values are the same: no checksum, state or snapshot reads a
+    // representation (#349; bots.md, "The wave of class X in C3 (#349, slice 5 of #303)").
+    built.health = maxHealth;
+    built.recoverable = 0;
     // The key is left out, never undefined, for a kit with no counter (`checksum` throws on it).
     if (kit?.counter !== undefined) built.counter = { count: 0, lastHitTick: 0 };
     return built;
@@ -92,7 +105,8 @@ export function createMatch(
 
   const state: GameState = {
     tick: 0,
-    rng: seed >>> 0,
+    // A double at first, set to the seed below: the first draw stores a word past the Smi range (see below).
+    rng: 0.5,
     arena: JSON.parse(JSON.stringify(arena)) as ArenaDef,
     champions,
     nextEntityId: champions.length,
@@ -102,6 +116,14 @@ export function createMatch(
     casts: [],
     events: [],
   };
+  // The third first value that is not a Smi: `nextRandom` stores a uint32 word, and one past 2^30 (Chromium's
+  // Smi range; Node's goes to 2^31) makes a field that was a Smi a double, and with it the map of the state
+  // that every function taking `(state, ...)` checks (`stepCounters`, `teamSight`, `isReferenced`: the 65
+  // marks of tick 5489, 4289 + `ORB_COLLECTIBLE_TICKS`, the first orb contest of round 3, in the fog-on
+  // Durnhal 3v3 arena03 trace; bots.md, "The wave of class X in C3 (#349, slice 5 of #303)"). The seed is stored after the literal, as for the
+  // champions above. Nothing resets `rng` later: only `nextRandom` writes it. The value is the seed, so the
+  // sequence is the same, and the 0.5 is never read.
+  state.rng = seed >>> 0;
   // A key that is missing, not undefined, marks free play: checksum and JSON both see the difference.
   if (roundsToWin !== undefined) {
     state.match = {
