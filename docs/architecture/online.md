@@ -222,7 +222,11 @@ it open:
   closes its IPC channel, which ends the process; the router drops the code at
   the message and tells the test hook (`RouterOptions.onRoom`) when the process
   has exited. A child whose router is gone ends too, and a child that dies
-  closes its sockets (code 1011).
+  closes its sockets (code 1011). An `error` of the child (a write that finds the
+  channel shut, EPIPE) only drops the code, as `empty` does: the process may still
+  be alive, so the sockets, `closed` and the end of `close()` wait for `exit`. A
+  child with no process left at the error (an exit code or a signal already set)
+  ends there, since `exit` may not follow it.
 - **Backpressure.** The router reads each socket's `bufferedAmount` when it
   relays and every 100 ms, and sends the child `congested` when it crosses
   64 KB or falls back. `Room.congested(conn, on)` sets a flag: a congested

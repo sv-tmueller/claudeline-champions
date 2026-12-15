@@ -42,7 +42,7 @@ const MATCH_BUDGET_TICKS = 10_000;
 // The first test runs about 1440 frames at the time scale 1 (the second about 140 at 10). Locally it took
 // 15 to 31 s alone (18.4 s in #451), 52 s beside live-probe at a load of 20 and 1.0 to 1.8 min inside the full suite
 // at a load of 35 to 49 (the second test 2.3 to 13 s); before #437 it took 5.5 s on the runner at 10, and since
-// then 34.5 s (job 152065770376, the ready CI run of #448; the second test 4.6 s). The 120 s timeout was more than
+// then 34.5 s (job 152065770376, the ready CI run 49403246817 of #446; the second test 4.6 s). The 120 s timeout was more than
 // three times that, but not on a loaded host: beside two other `npm run e2e` loops (three workers each) on a six-core
 // Linux host (load average 33 to 62) 6 of 10 runs of the full suite and 3 of 3 runs of the case alone in one worker
 // beside them were cut at 120 s (the other 4 read 96 to 108 s), and PR #448 (load 36 to 44) and PR #449 (load about
