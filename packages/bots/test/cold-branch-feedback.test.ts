@@ -166,7 +166,7 @@ function expectClean(name: string, figure: number, moves: number): void {
 
 describe('ownSpawnInto, the first bot above slot 0', () => {
   // Warmed with champions 0 and 1 (dead) on team B, so no teammate of the bot has a lower id: it is slot 0,
-  // `slot++` never runs and the spawn is (-11, 2). Then they join team A, the bot is slot 2, and the
+  // `slot++` never runs and the spawn is (-12.5, 0). Then they join team A, the bot is slot 2, and the
   // count runs, for the spawn with the double in it.
   it.runIf(MAGLEV)('keeps ownSpawnInto optimised at the first count above slot 0', () => {
     const scene = fleeScene();
