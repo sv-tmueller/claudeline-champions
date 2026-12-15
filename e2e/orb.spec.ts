@@ -40,10 +40,15 @@ const WARNING_BUDGET_TICKS = WARMUP_TICKS + 3 * ORB_WARNING_TICKS;
 // The orb is gone by the end of the round it warned in: 5400 ticks of round and the sudden death.
 const MATCH_BUDGET_TICKS = 10_000;
 // The first test runs about 1440 frames at the time scale 1 (the second about 140 at 10). Locally it took
-// 15 to 31 s alone, 52 s beside live-probe at a load of 20 and 1.0 to 1.8 min inside the full suite at a load of 35 to 49 (the second test
-// 2.3 to 13 s); before #437 it took 5.5 s on the runner at 10. The runner's time for it is read from the
-// ready CI run: the timeout is derived again (at least twice the runner's time) if the runner passes 60 s.
-const TEST_TIMEOUT_MS = 120_000;
+// 15 to 31 s alone (18.4 s in #451), 52 s beside live-probe at a load of 20 and 1.0 to 1.8 min inside the full suite
+// at a load of 35 to 49 (the second test 2.3 to 13 s); before #437 it took 5.5 s on the runner at 10, and since
+// then 34.5 s (job 152065770376, the ready CI run of #448; the second test 4.6 s). The 120 s timeout was more than
+// three times that, but not on a loaded host: beside two other `npm run e2e` loops (three workers each) on a six-core
+// Linux host (load average 33 to 62) 6 of 10 runs of the full suite and 3 of 3 runs of the case alone in one worker
+// beside them were cut at 120 s (the other 4 read 96 to 108 s), and PR #448 (load 36 to 44) and PR #449 (load about
+// 50) hit it too. With a long timeout the case alone read 108 to 138 s, and 132 to 138 s with the new one (#451). The
+// timeout is 360 s: more than twice 138 s (276 s), and no reading is past half of it (180 s).
+const TEST_TIMEOUT_MS = 360_000;
 // The orb colour (orb-view.ts, ORB_COLOUR #2f4bff): the box has a tolerance of 24 a channel. No
 // other colour of the client is in it (the blue of the ally projectile is #5cd6ff).
 const ORB_BOX = colourNear([0x2f, 0x4b, 0xff], 24);

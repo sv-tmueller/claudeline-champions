@@ -13,6 +13,14 @@ const START_X = -1200;
 const START_Y = 200;
 // 5.5 m/s at 60 ticks per second, in centimeters per tick.
 const CM_PER_TICK = 550 / 60;
+// The cases follow the sim on the real clock, a tick at a time, so on a loaded host the wall time is the cost of their
+// frames and their page round trips. Alone they take 5.0 to 6.1 s, on the runner 6.2 to 8.1 s (job 152065770376).
+// Beside two other `npm run e2e` loops (three workers each) on a six-core Linux host (load average 33 to 62) the first
+// read 15.2 to 26.4 s in 12 runs of the full suite (one cut at the 30 s default), the second 10.8 to 15.7 s and the
+// third 9.9 to 14.1 s; alone in one worker beside them the three read up to 27.3 s, and up to 25.9 s with the new
+// timeout (#451). The timeout is 90 s: more than twice the 30 s of the cut run, which has no reading of its own, and no
+// reading is past half of it.
+const TEST_TIMEOUT_MS = 90_000;
 
 async function readSim(page: Page): Promise<Sim> {
   return page.evaluate(() => {
@@ -56,6 +64,7 @@ async function openMatch(page: Page, failed: Problems['failed']): Promise<Sim> {
 }
 
 test('walks east at 5.5 m/s while D is held and stops on release', async ({ page }, testInfo) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
     await openMatch(page, failed);
@@ -135,6 +144,7 @@ test('walks east at 5.5 m/s while D is held and stops on release', async ({ page
 });
 
 test('stops against the north wall at y = 9.5 m', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
     await openMatch(page, failed);
@@ -154,6 +164,7 @@ test('stops against the north wall at y = 9.5 m', async ({ page }) => {
 });
 
 test('faces the mouse cursor', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
     await openMatch(page, failed);
