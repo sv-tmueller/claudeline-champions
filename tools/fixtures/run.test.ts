@@ -12,6 +12,17 @@ import { fixtureUrl } from './files.ts';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
 const HAS_HOOKS = major > 22 || (major === 22 && minor >= 15);
+// Every case spawns the CLI (a Node start, the type stripping and the hook each, one to seven times in a row),
+// which is wall time the default 5 s did not cover on a loaded host (#451). Measured on a six-core Linux host
+// (Node 24) with the other packages and two `npm run e2e` loops running (load average 36 to 41): in 25 runs the
+// Hargrim search read 1.3 to 2.9 s, Quillon's three attempts 0.5 to 1.3 s and the seven error rows 1.9 to 4.9 s.
+// With three more copies of the file running beside it (load average 33 to 54) 30 runs read up to 4.9 s, 2.0 s and
+// 7.4 s, and the error rows went red on the 5 s default in 18 of them. The timeout is the smallest of 10, 15 or
+// 20 s that is at least twice the slowest time seen (testing.md, Check suite): twice 7.4 s is 14.9 s, which 15 s
+// covers by 0.1 s, and 7.4 s is within 0.1 s of half of 15 s, so 20 s, as `tools/balance/run.test.ts` has. The
+// bodies are synchronous (`spawnSync`), so the timeout is checked when a body returns and stops no hang; the unit
+// job's `timeout-minutes` does that.
+const CLI_TIMEOUT_MS = 20_000;
 
 function search(...args: string[]) {
   return spawnSync(
@@ -22,7 +33,7 @@ function search(...args: string[]) {
 }
 
 describe.skipIf(!HAS_HOOKS)('the fixture search CLI', () => {
-  it('writes the committed Hargrim fixture to --out and prints the attempt and the wall time to stdout', () => {
+  it('writes the committed Hargrim fixture to --out and prints the attempt and the wall time to stdout', { timeout: CLI_TIMEOUT_MS }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'fixtures-'));
     try {
       const file = join(dir, 'hargrim.json');
@@ -37,7 +48,7 @@ describe.skipIf(!HAS_HOOKS)('the fixture search CLI', () => {
     }
   });
 
-  it('exits 1 with a message and writes nothing when no attempt within --max-attempts covers', () => {
+  it('exits 1 with a message and writes nothing when no attempt within --max-attempts covers', { timeout: CLI_TIMEOUT_MS }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'fixtures-'));
     try {
       const file = join(dir, 'quillon.json');
@@ -51,7 +62,7 @@ describe.skipIf(!HAS_HOOKS)('the fixture search CLI', () => {
     }
   });
 
-  it('exits 1 with a message and an empty stdout on a missing kit, an unknown kit and bad arguments', () => {
+  it('exits 1 with a message and an empty stdout on a missing kit, an unknown kit and bad arguments', { timeout: CLI_TIMEOUT_MS }, () => {
     for (const args of [
       [],
       ['nobody'],
