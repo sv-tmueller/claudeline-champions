@@ -27,7 +27,9 @@ CI is split by cost:
   area, a Gravity Well press and a dodge over an end-area bolt) are list entries too, and
   read 0 B in both tiers, as do Skerrow's two EX Lunge away scenes (#475, 28 scenes since: `skerrow ex lunge away`,
   the EX press aimed 8 m off, and `skerrow ex lunge away, no 8 m landing`, a pillar on each 8 m end so that the
-  press falls back to the base Lunge after a second landing search). The Maglev project also runs
+  press falls back to the base Lunge after a second landing search) and `orb left to an ally` (#476, the last of
+  the 29 scenes: the orb contest scene with the bot's ally alive and nearer the orb, the only scene with a living
+  ally in a match with the orb on, so that `nearestOfAllies` runs its comparison and its early return). The Maglev project also runs
   `packages/sim/test/vision-allocation-maglev.test.ts` (#382: `teamSight` and the
   line-of-sight port, 0 B on Node 26.7.0; Node 24's Maglev boxes `Math.sqrt`, so
   the project is Node 26 only). The Maglev project also runs

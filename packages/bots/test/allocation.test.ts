@@ -169,8 +169,9 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  * between the two.
  *
  * Each fix of the Maglev boxing sites, reverted alone (a mutation), on Node 26.7 in Maglev alone,
- * red in 3 of 3 runs. The clean tree reads, in every run: 0 B a think in all 27 scenes (the three of
- * Ysmeer's, read 0 B on Node 26.7.0 in 3 of 3 runs, #307, and the last, the orb left to an ally, #476), the plan
+ * red in 3 of 3 runs. The clean tree reads, in every run: 0 B a think in all 29 scenes (the three of
+ * Ysmeer's, read 0 B on Node 26.7.0 in 3 of 3 runs, #307, the two of Skerrow's EX Lunge away, #475, and the
+ * last, the orb left to an ally, #476), the plan
  * step 2784 B clear and 2400 to 2416 B fallback, the draw block and the dodge block 0 B, both -0
  * pins and both computeCues pins 0 B.
  *

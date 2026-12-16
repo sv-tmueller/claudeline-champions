@@ -372,7 +372,9 @@ describe('playMatch', () => {
   // recoverable band (#354, ad2c571f368c3974 before; winner A became B) and again with the heal on the band
   // (#463, 3396dbe93479e220 before): the records of the two 2v2 matches are unchanged by both, so their digests stand.
   // It moved once more with the EX Lunge away (#475, 973b51cd7f85087f before): it is the one of the three with a
-  // Skerrow, and the two 2v2 digests, without one, stand.
+  // Skerrow, and the two 2v2 digests, without one, stand. The nearer ally alone walking to the orb (#476) moved it
+  // too (973b51cd7f85087f to 31b30dd852a22a64 on a100f5f, without the EX Lunge away), but on top of #475 it does
+  // not: the head with both plays cfce4144fa7d8160, the digest #475 recorded.
   const DIGESTS = [
     { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'a99b09de342e81f9' },
     { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: 'cfce4144fa7d8160' },

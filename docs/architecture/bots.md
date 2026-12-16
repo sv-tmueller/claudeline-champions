@@ -532,7 +532,7 @@ the Lumeth mirror in place.
 The arena02 cell was re-recorded by #437 (it read 9611, 2609, 4 rounds, 4 taken, A 3 and B 1, stall 15 before
 the walk from the warning; 10029, 3596, 3 rounds, 3 taken, A 1 and B 2, stall 21 after it) and again by #476 (only
 the nearer ally walks to the orb: the table above). The table is the `console.log` line of the test, read on the
-head of #476 after #478 merged. On main at that merge (8ac846d) the line reads 9167, 1854, 4 rounds, 4 taken, A 2
+head of #476 after #478 merged. On main at that merge (8ac846d, and the same on main with #475, 6608425) the line reads 9167, 1854, 4 rounds, 4 taken, A 2
 and B 2, stall 25 on arena02 and 8486, 2687, 3 rounds, 2 taken, A 0 and B 2, stall 41 on arena01, which is the
 arena01 row above and was not the row before (11085, 3658, 4, 3, A 1 and B 2, 15, the figures the cell's budget
 was set from: `cellOf` takes the end tick and the longest round only for the budget, the test asserts neither). The
@@ -2712,7 +2712,7 @@ before #302 read 14.3 to 14.6 s there). The clean tree read 0 B in all 17 scenes
 one settle window each, in every run without a delay, and on Node 26.7 the
 Maglev project read 0 B in all 17 and its kite scene 16 B against 8 B with
 `bestDistance` of the sight scan made a local; after #302 the clean tree reads
-0 B in all 23 scenes, after #307 in all 26 and after #476 in all 27 (Node 26.7.0, Maglev alone). The measured
+0 B in all 23 scenes, after #307 in all 26, after #475 in all 28 and after #476 in all 29 (Node 26.7.0, Maglev alone). The measured
 loop is written out twice, word for word (the settle's and the rounds'),
 because one copy in a loop over both read 80 B a think in 3 to 12 of the 17
 scenes of #184 on the clean tree (a record, like the figures above): the loop
@@ -3274,7 +3274,9 @@ own (`skerrow ex lunge away, no 8 m landing`: a pillar on each of the five 8 m e
 tiers; with the slot skipped instead of the fall back it reads no press and the scene is red).
 What moved: of the full-vision digests of `tools/balance/harness.test.ts` the one with a Skerrow (the 3v3 on
 arena02, seed 4) goes from 973b51cd7f85087f to cfce4144fa7d8160 (full vision, so #478 leaves it as it
-is: the merged head plays cfce4144fa7d8160), and the two 2v2 digests without one stand.
+is: the merged head plays cfce4144fa7d8160), and the two 2v2 digests without one stand. The nearer ally rule
+of #476 does not move it again on top of that: the head with both plays cfce4144fa7d8160 (it had moved it alone, from
+973b51cd7f85087f to 31b30dd852a22a64, on the head of #476 before #475).
 Over 96 seeded matches (both modes, the 8 pairings of kit i against kit i+1 of the nine harness
 kits, the three arenas, seeds 1 and 2; the digest script of #417), the 72 without a Skerrow have the
 same per-step checksums on main and on this change (426 462 steps, digest fd5373903fd2...f0e8d40)
@@ -3289,8 +3291,11 @@ before the merge, against ab67ac5acc11...7132e on main (510 313 steps against 51
 case under sight (3v3 Skerrow v Wrenna, arena01, seed 2) with #478 in still presses the base Lunge at
 tick 501.
 Brimwick against Skerrow on arena02 (`brimwick.test.ts`) is re-recorded from the code on the merged head
-(#478 in), 2907 and 760 (the end tick and the longest ordinary round; 3056 and 836 before). Round 0 of this
-change had recorded 4282 and 1265 for it (a longest round of 1265 ticks against 900), a figure the code of the
+(#478 in), 2907 and 760 (the end tick and the longest ordinary round; 3056 and 836 before). That is #475 refreshing a
+stale record on main, not a move of #475: main before it (8ac846d) already plays 2907 and 760, so the
+record of 3056 and 836 had gone stale before, and the term follows the code, 800 where it was 900. The nearer
+ally rule of #476 leaves the cell as it is (the head with #476 merged in plays 2907 and 760 as well, in rounds of
+727, 703 and 760). Round 0 of this change had recorded 4282 and 1265 for it (a longest round of 1265 ticks against 900), a figure the code of the
 head before the merge (14daaeb) no longer plays (when it was written the code was round 0's, before the
 fall back of decision 9): the cell plays 2907 and 760 on that head, on the merged head and on main (8ac846d)
 alike, and its neighbour, Brimwick against Skerrow on arena01, plays 3415 and 1271 on all three (inside its
@@ -3769,7 +3774,8 @@ harness rows of `tools/balance/harness.test.ts`;
 the cells of `brimwick.test.ts` and `ondrel.test.ts` that passed their term (6 of
 the 18; the others pass and stand as records of when each budget was set) are
 re-recorded (Brimwick against Quillon on arena01 6303 and 1266, on arena02 4499 and
-999, against Skerrow on arena02 3056 and 836 (2907 and 760 since #475); Ondrel against Hargrim on arena01
+999, against Skerrow on arena02 3056 and 836 (a stale record: the code played 2907 and 760 before #475 as well, and
+#475 refreshes it); Ondrel against Hargrim on arena01
 3403 and 1305, against Skerrow on arena02 5468 and 1204, against Brimwick on arena02
 4124 and 1329); Ondrel against Quillon on arena02 has no dash escape any more
 (`glides` 0) and leaves the pin of the glides of the other seven cells; the
@@ -4130,7 +4136,7 @@ budgets: Ondrel against Hargrim 4292 and 1009 (arena01), 5573 and 1444, Quillon
 and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
 Lumeth 6719 and 2100, 6568 and 1628, Skerrow 4057 and 1226, 2323 and 552 (the figures #165 set the budgets with; the later re-records,
-2907 and 760 since #475, are in the re-record paragraphs of #213 and #475). Across
+2907 and 760 from the refresh of a stale record that #475 made, are in the re-record paragraphs of #213 and #475). Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
 dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
 #438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
@@ -4414,7 +4420,7 @@ run does, as Durnhal's Last Bastion does: free play with no round start, Ysmeer 
 Supernova fires once, at tick 99. No pinned hash and no end tick of another kit moved.
 
 The heap check got three Ysmeer scenes as list entries after Wrenna's (the 24th to 26th of the scene
-test, which has 26 scenes after #307 and 27 after #476), each made through `scene()` with `configYsmeer()` and no think in its arrange: a star windup
+test, which has 26 scenes after #307, 28 after #475 and 29 after #476 on top of it), each made through `scene()` with `configYsmeer()` and no think in its arrange: a star windup
 (a Falling Star frozen 12 ticks into its windup, the target strafing at 9 m: `aim` takes the capped
 branch over a fused area spec), a well press (Gravity Well pressed on every think at 8.5 m: `aim` reads
 the speed of a projectile spec that has an `endArea` key) and a dodge over an end-area bolt (the dodge
