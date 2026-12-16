@@ -103,7 +103,7 @@ function pipRows(group: { children: readonly unknown[] }, caps: readonly number[
 describe('health bars', () => {
   it('makes a back and a fill sprite per champion', () => {
     const bars = createHealthBars(four(), 'A');
-    expect(sprites(bars.group)).toHaveLength(8);
+    expect(sprites(bars.group)).toHaveLength(8 + 4);
     expect(hex(backOf(bars.group, 0))).toBe(BAR_BACK_COLOUR);
     expect(backOf(bars.group, 0).renderOrder).toBe(3);
     expect(fillOf(bars.group, 0).renderOrder).toBe(4);
@@ -225,7 +225,7 @@ describe('health bars', () => {
 
 describe('health bars of a 3v3', () => {
   it('makes a back and a fill sprite for each of the six champions', () => {
-    expect(sprites(createHealthBars(six(), 'A').group)).toHaveLength(12);
+    expect(sprites(createHealthBars(six(), 'A').group)).toHaveLength(12 + 6);
   });
 
   it('colours ids 0 to 2 green and 3 to 5 red for team A, and the other way round for team B', () => {
@@ -287,7 +287,7 @@ describe('world counter pips', () => {
     const champions = fourWithCounters();
     const bars = createHealthBars(champions, 'A', CAPS_2V2);
     // 8 bar sprites and 3 pips for champion 0 alone.
-    expect(sprites(bars.group)).toHaveLength(11);
+    expect(sprites(bars.group)).toHaveLength(11 + 4);
     expect(pipRows(bars.group, CAPS_2V2).map((row) => row.length)).toEqual([3, 0, 0, 0]);
   });
 
@@ -309,7 +309,7 @@ describe('world counter pips', () => {
     // Running the frame adds nothing to the group.
     bars.update(champions, poses(champions));
     bars.update(champions, poses(champions));
-    expect(sprites(bars.group)).toHaveLength(11);
+    expect(sprites(bars.group)).toHaveLength(11 + 4);
   });
 
   it('uses the team material in the team colour of an enemy row', () => {
@@ -467,7 +467,7 @@ describe('world counter pips', () => {
       bars.update(champions, poses(champions));
       expect(bars.counterCount(0)).toBe(count);
     }
-    expect(sprites(bars.group)).toHaveLength(8 + 5);
+    expect(sprites(bars.group)).toHaveLength(8 + 5 + 4);
   });
 
   it('returns true from update on the frame a pip row first appears or changes', () => {

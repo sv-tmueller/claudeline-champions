@@ -230,3 +230,52 @@ test('shows the shield, the scoreboard on Tab and the silence flag', async ({ pa
     expect(problems).toEqual([]);
   }
 });
+
+// The recoverable band's segment (#355) as the page builds and styles it. No champion of the sandbox hurts the
+// local one, so the band is empty here: the case writes the three values a frame writes for 100 of 160 health
+// and a band of 40 (the HUD's own unit tests hold the writer, and combat.spec.ts the world bars), and reads the
+// layout back. The clock is paused as in the case above, so no frame runs after the writes and the HUD cannot undo them.
+test('builds the band segment hidden, under the shield, in the light green of the HUD palette', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+
+  try {
+    await page.clock.install({ time: 0 });
+    await page.goto('/?scene=sandbox');
+    await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    await page.clock.pauseAt(PAUSE_AT_MS);
+    const built = await page.evaluate(() => {
+      const track = document.querySelector('[data-hud="health-bar"] [data-part="track"]');
+      const names = [...(track?.children ?? [])].map((child) => child.getAttribute('data-part'));
+      const band = document.querySelector('[data-part="band"]');
+      return {
+        names,
+        visible: band?.getAttribute('data-visible') ?? null,
+        recoverable: band?.getAttribute('data-recoverable') ?? null,
+        fill: band?.querySelector('[data-part="band-fill"]') !== null,
+        shown: band instanceof HTMLElement && band.offsetParent !== null,
+      };
+    });
+    // The band is a layer of the track before the shield, so the shield draws over it.
+    expect(built.names).toEqual(['fill', 'band', 'shield']);
+    expect(built).toMatchObject({ visible: 'false', recoverable: '0', fill: true, shown: false });
+
+    await page.evaluate(() => {
+      const band = document.querySelector('[data-part="band"]') as HTMLElement;
+      band.setAttribute('data-visible', 'true');
+      band.style.transform = 'translateX(62.5%)';
+      (band.querySelector('[data-part="band-fill"]') as HTMLElement).style.transform = 'scaleX(0.25)';
+    });
+    const track = await box(page, '[data-hud="health-bar"] [data-part="track"]');
+    const segment = await box(page, '[data-part="band-fill"]');
+    expect(segment.width / track.width, 'the width of 40 on 160').toBeCloseTo(40 / MAX_HEALTH, 2);
+    expect((segment.x - track.x) / track.width, 'the start at 100 of 160').toBeCloseTo(100 / MAX_HEALTH, 2);
+    const colours = await page.evaluate(() => ({
+      band: getComputedStyle(document.querySelector('[data-part="band-fill"]') as Element).backgroundColor,
+      health: getComputedStyle(document.querySelector('[data-hud="health-bar"] [data-part="fill"]') as Element).backgroundColor,
+    }));
+    expect(colours.band, 'the band colour is --hud-band, #8cffbe').toBe('rgb(140, 255, 190)');
+    expect(colours.band).not.toBe(colours.health);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
