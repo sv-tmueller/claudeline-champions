@@ -837,10 +837,10 @@ is older than the heal cap of #354, so the other 36 end another way on main); wi
 alone 2 do (the tangent stall above); with the exploration and the retreat hold none does, and the
 longest ends at tick 18 344 (Brimwick v Ondrel with Wrenna, 2v2 arena01, seed 3). `playCells` of
 `harness.test.ts` asserts that every match of its 36 cells ends; the exception it named for #466 is
-gone. The per-step checksums of the 96 seeded matches of PR #417's digest (the 8 pairings of the nine
+gone. The per-step checksums of the 96 seeded matches of PR #417's digest (every kit against the next of the nine
 kits, both modes, seeds 1 and 2, the three arenas) are the same on main f00754c and on the head with
-no record (full vision: @@FULLSTEPS@@ steps, `@@FULLDIGEST@@`, the 96 per-match lines equal); with
-each team's sight record the digest moves, as it must (@@SIGHTMAIN@@ steps on main, @@SIGHTHEAD@@ on
+no record (full vision: 517 723 steps, `50d2adb7…`, the 96 per-match lines equal); with
+each team's sight record the digest moves, as it must (543 302 steps on main, 520 117 on
 the head; the bots now explore and hold). The balance block is not regenerated here (the behaviour
 batch's regeneration does that); it still lists the 253.
 
