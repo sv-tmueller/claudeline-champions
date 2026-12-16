@@ -3097,10 +3097,10 @@ same first-of-five search), and fails a base press on an escape think with 25 to
 with an EX twin (the variant was due), unless the oracle's own search finds no 8 m landing: then
 the base press, with its own landing, is the valid one. Mutations, each applied alone to `escape.ts` or `casting.ts`
 and run against `escapes.test.ts`: `choice.ex = false` (3 red: the EX press, the held-energy test and the
-landing test), `exFor` not read (4), the reserve left out of `exFor` (1, the held-energy test), the EX
+landing test), `exFor` not read (3), the reserve left out of `exFor` (1, the held-energy test), the EX
 choice searched with the base range (4), the fall back dropped, the slot skipped when the EX landing fails (1, the fall back test),
 the fall back pressed without the base landing check (3, the no press test among them), the fall
-back kept as the EX press (1), and the energy test dropped from `exFor` (11, the 24 and 0
+back kept as the EX press (1), and the energy test dropped from `exFor` (10, the 24 and 0
 energy test among them). The EX path is new on a think, so the heap check has a scene for it
 (`skerrow ex lunge away`, 0 B a think on Node 24 and Node 26.7.0, both projects; a 26-element
 array built in the EX branch of `chooseEscape` reads 256 B in that scene and 0 B in the 26 others
@@ -4242,7 +4242,7 @@ the capped branch of `aim`'s area loop reads 88 B in the star windup scene (and 
 scene, which takes the same branch): red in Maglev alone, under the 128 B of the default tiers.
 
 A heap check, `packages/bots/test/allocation.test.ts`, pins the Allocation
-section. It builds twenty-seven frozen scenes (after #475; 26 after #307; 23 after #302) on arena 1 with the nine shipped kits (a
+section. It builds twenty-eight frozen scenes (after #475, decision 9 on #474; 27 when #475 first built it; 26 after #307; 23 after #302) on arena 1 with the nine shipped kits (a
 press, an engage stand, a path follow past the age of the segment test, a kite
 with no clear shot, a kite step, a retreat, the deadlock rule's advance, flee
 and latched stand, an opener press, an escape press with its landing search, a

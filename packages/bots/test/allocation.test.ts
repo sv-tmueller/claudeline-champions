@@ -70,13 +70,14 @@ import { spawnBolt } from './scenes';
  *   ondrel escape        (new scene)     (new scene)     0              (not run)
  *   brimwick escape      (new scene)     (new scene)     0              (not run)
  *   skerrow ex lunge away (new scene)    (new scene)     (not run)      (not run)
+ *   skerrow ex lunge away, no 8 m landing (new scene) (new scene) (not run)  (not run)
  *   dodge                (new scene)     (new scene)     0              (not run)
  *
- * The last eleven scenes have no main figure: they test paths main does not have. The unit job of
+ * The last twelve scenes have no main figure: they test paths main does not have. The unit job of
  * the draft pull request (#86) read 0 for each of the first three in both of its runs; the
  * skerrow wait scene (#98) reads 0 on macOS on Node 22 and Node 26, and its runner figure is the
  * unit job of that pull request. The lumeth escape scene (#106) reads 0 in every round on macOS on
- * Node 22 and Node 26. The skerrow ex lunge away scene (#475) was read on Linux only (Node 24.22.3
+ * Node 22 and Node 26. The two skerrow ex lunge away scenes (#475) were read on Linux only (Node 24.22.3
  * and 26.7.0, 0 in every round on both); neither a macOS nor a runner figure was taken.
  *
  * The branch reads 0 in the lowest round of every scene, and 256 in one round of the press scene
