@@ -3818,7 +3818,11 @@ ended at 5818, 5271, 6700 and 10375, with 1494, 1685, 2348 and 2078 (budgets
 4123 and 1220 (term 1300, budget 14000; 7051 and 1860 on the band alone). Every
 harness match ends, and the stall itself stays #460's: the 2v2 of Lumeth and
 Quillon with Skerrow as the fill on arena01 at seed 2, which the band alone left
-idle to the budget, is no longer reached, and the idle bots are not fixed. Every
+idle to the budget, is no longer reached, and the idle bots are not fixed. With only
+the nearer ally walking to the orb (#476) the stall is reached by another match, the 3v3 of Lumeth and
+Quillon with Skerrow and Hargrim as the fills on arena01 at seed 1 (the 36-cell run of harness.test.ts on the four v1 kits, with the sight): Lumeth
+and Quillon alone are alive in its third round and idle either side of the centre pillar to the budget, and
+`tools/balance/harness.test.ts` names that one hit until #460 lands. Every
 run has a Lumeth heal an ally; across the four, Soothing Surge heals an ally,
 Aegis Veil is cast, Mend Bolt hits an enemy, and Lantern Burst and Glide are
 pressed (both in the 3v3 on arena02). The two start-edit runs of
