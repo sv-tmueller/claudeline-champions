@@ -76,6 +76,7 @@ function fakeHudDom(): FakeMatchDom['hud'] {
     exMark: fake(),
     ultimateMark: fake(),
     shield: { root: fake(), fill: fake() },
+    band: { root: fake(), fill: fake() },
     pips: { root: fake(), slots: [] },
     slots,
     score,

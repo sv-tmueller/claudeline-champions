@@ -42,6 +42,12 @@ const PAUSE_AT_MS = 60_000;
 const WHITE = colourNear([255, 255, 255], 5);
 // The impact ring colour #ffd23f.
 const RING = colourNear([0xff, 0xd2, 0x3f], 8);
+// The recoverable band of an enemy's world bar, ENEMY_BAND_COLOUR #ff7d7d (health-bars.ts), the lighter shade of the
+// enemy bar beside the damage taken (#355).
+const ENEMY_BAND = colourNear([0xff, 0x7d, 0x7d], 10);
+// The least pixels of that band in the picture of the first hit: a quarter of a bar of 1.3 m on the whole arena at
+// 1280x720 is a segment of about 11 by 6 pixels, 50 of them in the box (measured), and 0 before the hit.
+const BAND_PIXELS_MIN = 20;
 // Champion 2 is the first enemy and the target of the F4 shots.
 const TARGET = 2;
 const SHOTS = 8;
@@ -196,8 +202,8 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     await page.setViewportSize(SCREENSHOT_VIEWPORT);
 
     // 2. The baseline picture has no flash and no ring.
-    const baseline = await countPixels(page, await page.screenshot(), [WHITE, RING]);
-    const [baselineWhite = NaN, baselineRing = NaN] = baseline.matches;
+    const baseline = await countPixels(page, await page.screenshot(), [WHITE, RING, ENEMY_BAND]);
+    const [baselineWhite = NaN, baselineRing = NaN, baselineBand = NaN] = baseline.matches;
     let hooks = await readHooks(page);
     expect(hooks.projectiles).toBe(0);
     expect(hooks.hits).toBe(0);
@@ -234,11 +240,15 @@ test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind',
     // 4. The first hit: the picture shows a white champion and a yellow ring.
     hooks = await runUntil(page, 'the first hit', 200, (h) => h.hits >= 1);
     const combat = await page.screenshot({ path: test.info().outputPath('combat.png') });
-    const picture = await countPixels(page, combat, [WHITE, RING]);
-    const [white = NaN, ring = NaN] = picture.matches;
+    const picture = await countPixels(page, combat, [WHITE, RING, ENEMY_BAND]);
+    const [white = NaN, ring = NaN, band = NaN] = picture.matches;
     expect(picture.distinctColours).toBeGreaterThan(16);
     expect(white - baselineWhite).toBeGreaterThanOrEqual(150);
     expect(ring - baselineRing).toBeGreaterThanOrEqual(50);
+    // The hit took 25 percent of the target's health, so its band shows as a lighter segment after the fill. No bar
+    // has one in the baseline, and the three other champions lose nothing in this scene.
+    expect(baselineBand, 'no band before the first hit').toBe(0);
+    expect(band - baselineBand, 'the band of the hit shows on the enemy bar').toBeGreaterThanOrEqual(BAND_PIXELS_MIN);
     expect(hooks.flashing).toContain(String(TARGET));
     expect(hooks.bars[TARGET]).toBe(String(100 - 25 * hooks.hits));
     expect(hooks.rings, 'a ring shows right after the hit').toBeGreaterThanOrEqual(1);

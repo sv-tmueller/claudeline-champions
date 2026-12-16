@@ -27,6 +27,7 @@ interface Scene {
   board: Scoreboard;
   feedback: CombatFeedback;
   shield: { root: Fake; fill: Fake };
+  band: { root: Fake; fill: Fake };
   slots: { icon: Fake; seconds: Fake; key: Fake }[];
   boardRoot: Fake;
   rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
@@ -51,6 +52,7 @@ function scene(): Scene {
     [HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT],
   );
   const shield = { root: fake(), fill: fake() };
+  const band = { root: fake(), fill: fake() };
   const slots = SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake(), tipKey: null, exKey: null }));
   const elements = {
     healthText: fake(),
@@ -59,6 +61,7 @@ function scene(): Scene {
     exMark: fake(),
     ultimateMark: fake(),
     shield,
+    band,
     pips: { root: fake(), slots: [] },
     slots,
     score: fake(),
@@ -82,6 +85,7 @@ function scene(): Scene {
     board,
     feedback,
     shield,
+    band,
     slots,
     boardRoot,
     rows,
@@ -134,6 +138,27 @@ describe('the shield, the silence and the scoreboard in a scripted scene', () =>
     // The dart did no damage to the health: the shield took all 8.
     expect(s.state.champions[HUMAN]?.health).toBe(160);
     expect(entries(s.shield.fill, 'transform').at(-1)).toBe(`transform=scaleX(${32 / 160})`);
+  });
+
+  it('shows the band of the damage a dart does, and writes it once', () => {
+    const s = scene();
+    startRound(s);
+    expect(entries(s.band.root, 'data-recoverable')).toEqual([]);
+    for (let i = 0; i < 60 && (s.state.champions[HUMAN]?.health ?? 0) === 160; i++) {
+      s.tick(0, i === 0 ? Button.Q : 0);
+    }
+    const human = s.state.champions[HUMAN];
+    // Without a shield the dart takes health, and the band holds what it took, rounded up.
+    expect(human?.health).toBeLessThan(160);
+    expect(human?.recoverable).toBeGreaterThan(0);
+    const band = Math.ceil(human?.recoverable ?? 0);
+    expect(entries(s.band.root, 'data-recoverable')).toEqual([`data-recoverable=${band}`]);
+    expect(entries(s.band.root, 'data-visible')).toEqual(['data-visible=true']);
+    expect(entries(s.band.fill, 'transform')).toEqual([`transform=scaleX(${band / 160})`]);
+    const writes = s.band.root.log.length + s.band.fill.log.length;
+    s.tick();
+    s.tick();
+    expect(s.band.root.log.length + s.band.fill.log.length).toBe(writes);
   });
 
   it('silences all seven slots for the 90 ticks of the dart, then lifts it', () => {

@@ -66,7 +66,9 @@ function buildTooltip(root: HTMLElement, model: TooltipModel): TooltipKeys {
  * the same for all seven), `data-ready` on an energy mark,
  * `data-visible` and `data-kind` (death or orb) on a kill-feed line and `data-team` on its names.
  * The shield segment sits inside the health track: `data-part="shield"` carries
- * `data-visible` and `data-absorb`, and its `shield-fill` child the width.
+ * `data-visible` and `data-absorb`, and its `shield-fill` child the width. The recoverable band
+ * (rules.md section 5) sits in the same track, before the shield: `data-part="band"` carries `data-visible`
+ * and `data-recoverable`, and its `band-fill` child the width.
  * The timer also carries `data-sudden`, true while it shows the sudden death
  * text. The ring warning carries `data-visible`, `data-counting` (the countdown
  * before the ring) and `data-outside` (the red edge). The counter pips sit under
@@ -97,6 +99,10 @@ export function buildHud(
   const health = make(root, 'div', { 'data-hud': 'health-bar' });
   const healthTrack = make(health, 'div', { 'data-part': 'track' });
   const healthFill = make(healthTrack, 'div', { 'data-part': 'fill' });
+  // The recoverable band comes before the shield, so that the shield draws over it. Built hidden at 0, which
+  // `Hud` starts from, so the first update writes nothing for it.
+  const band = make(healthTrack, 'div', { 'data-part': 'band', 'data-visible': 'false', 'data-recoverable': '0' });
+  const bandFill = make(band, 'div', { 'data-part': 'band-fill' });
   // Built hidden at 0 absorb, which `Hud` starts from, so the first update writes nothing for it.
   const shield = make(healthTrack, 'div', { 'data-part': 'shield', 'data-visible': 'false', 'data-absorb': '0' });
   const shieldFill = make(shield, 'div', { 'data-part': 'shield-fill' });
@@ -189,6 +195,7 @@ export function buildHud(
     exMark,
     ultimateMark,
     shield: { root: shield as HudElement, fill: shieldFill as HudElement },
+    band: { root: band as HudElement, fill: bandFill as HudElement },
     pips: { root: pips as HudElement, slots: pipSlots },
     slots,
     score: scoreText,
