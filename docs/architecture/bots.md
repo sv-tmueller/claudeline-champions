@@ -3070,8 +3070,8 @@ Durnhal against Skerrow cell on arena02 is measured again (2674 ticks, a longest
 round of 857; the cell figures of the Skerrow cells are records and stand unless a cell fails
 its term, see #475 below). Mutations that turn each red: Lunge before Vanish Step, the path of a
 dash read as a line of sight, the landing not required, Lunge no escape, and the root ignored
-(a seventh then, "the escape press an EX variant with the energy for it", is the behaviour
-since #475).
+(a mutation of #438, "the escape press an EX variant with the energy for it", is the behaviour
+since #475 and is no mutation any more).
 
 The rules of #475 (EX Lunge away): `escapes.test.ts` pins the EX Lunge with 50 energy and at
 exactly 25 (aimed 8 m straight away, with SHIFT) and the base Lunge at 24 and at 0 energy (6 m,
@@ -3093,6 +3093,14 @@ own fails (1, the no-fall-back test), and the energy test dropped from `exFor` (
 energy test among them). The EX path is new on a think, so the heap check has a scene for it
 (`skerrow ex lunge away`, 0 B a think on Node 24 and Node 26.7.0, both projects; a 26-element
 array built in the EX branch of `chooseEscape` reads 256 B in that scene and 0 B in the 26 others).
+What moved: of the full-vision digests of `tools/balance/harness.test.ts` the one with a Skerrow (the 3v3 on
+arena02, seed 4) goes from 973b51cd7f85087f to cfce4144fa7d8160, and the two 2v2 digests without one
+stand. Over 96 seeded matches (both modes, the 8 pairings of kit i against kit i+1 of the nine harness
+kits, the three arenas, seeds 1 and 2; the digest script of #417), the 72 without a Skerrow have the
+same per-step checksums on main and on this change (426 462 steps, digest fd5373903fd2...f0e8d40)
+and 5 of the 24 with one move; the first diff is the 3v3 Quillon against Skerrow on arena03, seed 1, at
+tick 433, where champion 3 (Skerrow, 22 health, 45 energy, retreating) presses SPACE with SHIFT aimed
+8 m off, (2.18, -6.54), and main presses the base Lunge aimed 6 m off, (8.71, 4.65).
 Brimwick against Skerrow on arena02 (`brimwick.test.ts`) is re-recorded,
 the only Skerrow cell that failed its term (a longest round of 1265 ticks against 900; the end tick
 4282 against 3056); the five other Skerrow cells of `brimwick.test.ts`, `ondrel.test.ts` and
@@ -3569,7 +3577,7 @@ harness rows of `tools/balance/harness.test.ts`;
 the cells of `brimwick.test.ts` and `ondrel.test.ts` that passed their term (6 of
 the 18; the others pass and stand as records of when each budget was set) are
 re-recorded (Brimwick against Quillon on arena01 6303 and 1266, on arena02 4499 and
-999, against Skerrow on arena02 3056 and 836; Ondrel against Hargrim on arena01
+999, against Skerrow on arena02 3056 and 836 (4282 and 1265 since #475); Ondrel against Hargrim on arena01
 3403 and 1305, against Skerrow on arena02 5468 and 1204, against Brimwick on arena02
 4124 and 1329); Ondrel against Quillon on arena02 has no dash escape any more
 (`glides` 0) and leaves the pin of the glides of the other seven cells; the
