@@ -347,11 +347,12 @@ describe('Lunge away, the dash escape of Skerrow', () => {
     expect(firstPress(free)).toEqual({ label: 'SPACE+SHIFT', aimX: -1400, aimY: 0 });
   });
 
-  it('does not fall back to the base Lunge when no direction passes for the EX variant', () => {
+  it('falls back to the base Lunge, with its own 6 m landing check, when no direction passes for the EX variant', () => {
     // Skerrow at the origin, the target 3 m east: the five EX ends are 8 m off (west, 45 degrees either
     // side of it, north and south), each in a 2 m pillar. The base ends are 6 m off and free, so the
-    // base Lunge presses (west, 6 m); with the energy for the EX variant nothing is pressed, as for
-    // a dash with an EX variant that would be cast (the dash hold's policy), and the walk goes on.
+    // base Lunge presses (west, 6 m); with the energy for the EX variant it is the same press: the EX
+    // variant has no landing, so what would be cast is the base Lunge (decision 9 on #474), and it
+    // is checked as on main, with its 6 m.
     const pillars: Obstacle[] = [
       [-8, 0],
       [-8 * C, 8 * C],
@@ -370,6 +371,31 @@ describe('Lunge away, the dash escape of Skerrow', () => {
     const state = (energy: number) =>
       lunge(3, { arena: arenaWith(...pillars), me: [0, 0], enemy: [3, 0], energy });
     expect(firstPress(state(0))).toEqual({ label: 'SPACE', aimX: -600, aimY: 0 });
+    expect(firstPress(state(50))).toEqual({ label: 'SPACE', aimX: -600, aimY: 0 });
+  });
+
+  it('presses nothing when neither the EX landing nor the base landing passes', () => {
+    // The pillars of the fallback test, and one more on each of the five 6 m ends: the fallback has its own
+    // landing check and is skipped as a slot with no landing (the walk goes on, and SPACE is marked tried).
+    const ends = [8, 6].flatMap((m) => [
+      [-m, 0],
+      [-m * C, m * C],
+      [-m * C, -m * C],
+      [0, m],
+      [0, -m],
+    ]);
+    const pillars: Obstacle[] = ends.map(([px, py]) => ({
+      type: 'rect',
+      x: (px as number) - 0.5,
+      y: (py as number) - 0.5,
+      w: 2,
+      h: 2,
+      height: 1.5,
+      blocksProjectiles: true,
+    }));
+    const state = (energy: number) =>
+      lunge(3, { arena: arenaWith(...pillars), me: [0, 0], enemy: [3, 0], energy });
+    expect(pressOf(state(0))).toBeNull();
     expect(pressOf(state(50))).toBeNull();
   });
 
