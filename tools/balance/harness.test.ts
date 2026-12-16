@@ -664,14 +664,16 @@ describe('a run', () => {
     // Every match ends in a decision. Since the recoverable band (#354) the 2v2 of Lumeth and Quillon on arena01
     // at seed 2, with Skerrow as the fill, never ended: the two bots left alive stood either side of the centre
     // pillar inside the final 3 m ring, saw nothing of each other under the sight, searched their memory out and
-    // idled to the budget. With the heals read on the band (#463) the fight before it goes another way, and the
-    // match ends in a decision; the stall of the idle bots is not fixed, only no longer reached by this cell.
-    // With only the nearer ally walking to the orb (#476) a 3v3 on arena01 reaches the same stall (#460, PR #478):
-    // in its third round Lumeth and Quillon stand either side of the centre pillar and idle to the budget.
+    // idled to the budget with 63 and 68 of 120 health. It is the stall of #460, which the 253 budget hits of the
+    // committed block share. With the heals read on the band (#463) the fight before it goes another way, so
+    // this cell is no longer reached by the stall; the stall itself is fixed by the explore branch of #460 (a bot
+    // with nothing to search explores, bots.md, Fog of war: the exploration), which ends all 254 replayed configs.
+    // With only the nearer ally walking to the orb (#476) the 3v3 of Lumeth and Quillon on arena01 at seed 1, with
+    // Skerrow and Hargrim as the fills, reached the same stall before the exploration; with it the match ends (tick 5361).
     const hits = first.cells.flatMap((c) =>
       c.played.filter((p) => p.record.budgetHit).map((p) => `${c.mode} ${c.arena} ${c.x} v ${c.y} seed ${p.seed} fill ${p.fill}`),
     );
-    expect(hits).toEqual(['3v3 arena01 lumeth v quillon seed 1 fill skerrow+hargrim']);
+    expect(hits).toEqual([]);
   });
 });
 
