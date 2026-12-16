@@ -3268,10 +3268,12 @@ case under sight (3v3 Skerrow v Wrenna, arena01, seed 2) with #478 in still pres
 tick 501.
 Brimwick against Skerrow on arena02 (`brimwick.test.ts`) is re-recorded from the code on the merged head
 (#478 in), 2907 and 760 (the end tick and the longest ordinary round; 3056 and 836 before). Round 0 of this
-change had recorded 4282 and 1265 for it (a longest round of 1265 ticks against 900), a figure the code of
-the head before the merge (14daaeb) no longer plays: since the fall back of decision 9 the cell plays 2907
-and 760 there, on the merged head and on main (8ac846d) alike, and its neighbour, Brimwick against Skerrow
-on arena01, plays 3415 and 1271 on all three (inside its term of 1300, so it stands as a record). The
+change had recorded 4282 and 1265 for it (a longest round of 1265 ticks against 900), a figure the code of the
+head before the merge (14daaeb) no longer plays (when it was written the code was round 0's, before the
+fall back of decision 9): the cell plays 2907 and 760 on that head, on the merged head and on main (8ac846d)
+alike, and its neighbour, Brimwick against Skerrow on arena01, plays 3415 and 1271 on all three (inside its
+term of 1300, so it stands as a record). The press of the EX Lunge away never changes either cell: switching
+the EX choice off in `chooseEscape` plays the same 2907 and 760 and 3415 and 1271. The
 four other Skerrow cells of `ondrel.test.ts` and `durnhal.test.ts` stand within their terms.
 
 The rules of #106 (the trigger field, Binding Sigil and Glide):
