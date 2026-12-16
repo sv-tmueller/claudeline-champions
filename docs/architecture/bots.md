@@ -2747,8 +2747,9 @@ since a killing pulse is a hit and loses nothing, and a lead loses more than bef
 the damage it could recover is at most 2.6% of hers, and a straight lead loses more than it wins; the predictor it needs is,
 by this estimate, larger than size M (a model of the other bot's movement or a probe of it, a new aim path with its own
 allocation and determinism tests, and a nine-kit block of 39 312 matches that took 7511.9 s to play on
-a loaded host); and Ysmeer already wins 70.5% of her matches in the committed block (the third kit, above
-the band of 40 to 60), so a stronger Falling Star moves her the wrong way. What would reopen it: Ysmeer
+a loaded host with full vision for #327, and 11789.5 s with the sight for the committed block of #454);
+and Ysmeer already wins 72.9% of her matches in the committed block, played with the sight (70.5% in the
+full-vision block of #327; the third kit, above the band of 40 to 60), so a stronger Falling Star moves her the wrong way. What would reopen it: Ysmeer
 falling below the band after a kit change (a balance batch would then tune the kit first), or a
 measurement with the sight of F6, which changes whom a bot aims at and how often it sees the target it
 casts at, and may show a different moving-target rate: make the tool pass each team's `teamSight` to
@@ -2841,8 +2842,8 @@ match replays exactly from its input stream.
   lead that hit as often as on a standing target would add at most 2.6%, and a straight lead on the
   velocity of the last 10 ticks loses more than it wins (see Fused areas on moving targets, under Aim).
   A better predictor of the target's path would be a later package, larger than size M, with a bot
-  behaviour change and so a new nine-kit balance block, and it is not planned: she already wins 70.5% in
-  the committed block. Run the measurement again under the sight of F6 (#454), since it changes
+  behaviour change and so a new nine-kit balance block, and it is not planned: she already wins 72.9% in
+  the committed block (played with the sight, #454; 70.5% in the full-vision block of #327). Run the measurement again under the sight of F6 (#454), since it changes
   whom a bot aims at; the tool plays full vision whatever the harness does, so it needs to pass each team's
   `teamSight` to `think` first. The bigger gap #307 found, that in every match with flow it measured her
   bot never reached 100 energy (the most was 80), was measured again with the energy orb on for #317,

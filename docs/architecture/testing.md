@@ -598,20 +598,30 @@ timeouts stand.
 ## Balance reproduction
 
 `npm run balance` plays all 39 312 matches of the nine listed kits for the report in
-[balance.md](../design/balance.md) and writes its block; `-- --check`
+[balance.md](../design/balance.md) and writes its block, each bot with its team's
+sight; `-- --check`
 regenerates the block in memory and exits 1 when it differs from the committed
 one (the head line is not compared), `-- --out <file>` writes the block to a
 file and `-- --seeds N` plays the seeds 1 to N in every mode played, instead of
 the schedule (about 200 matches a cell: seeds 1 to the largest even number at or
 under 200 over the cell's fills, per mode). `-- --mode 2v2|3v3` plays one mode;
 it needs `--out` or `--check`, and with `--check` compares that mode's cell rows
-and budget-hit lines only. It needs Node 22.15 or later, for
+and budget-hit lines only. `-- --vision sight|full` says what the bots read:
+`sight`, the default, is their team's sight with a memory of 5 s; `full` is the
+whole state, the play before the fog of war (#454), for a comparison with
+`--out`. The text of the block names the sight, so `--check` needs the vision the
+block was written with (a `--check --mode` compares cell rows only). It needs Node 22.15 or later, for
 `module.registerHooks` (see `tools/balance/register.ts`), which is why the
 `engines` field of `package.json` reads `^22.15.0 || >=24`. It is not in
 `npm run check`: the full run of the nine kits now listed plays 39 312 matches
-(216 cells, at 28 seeds a 2v2 config and 4 a 3v3 config), which took 7511.9 s
-(125 minutes) on a shared 6-core Linux host under load, measured for #327
-(balance.md section 7 has the host and the load). It plays every kit of `HARNESS_KITS` in
+(216 cells, at 28 seeds a 2v2 config and 4 a 3v3 config). The committed block
+is the one played with the sight (#454); that run took 11789.5 s (196 minutes)
+on a shared 6-core Linux host at a 1-minute load average of 1 to 55 (mean 30,
+measured; the load is most of it: `--vision full` took 11232.6 s in the same
+window, and the sight costs 9.2 percent more CPU). The nine-kit report of #327
+(full vision, the block of `b6978fa`) took 7511.9 s (125 minutes) on the same 6-core host,
+also under load, a dated figure and not what the default run takes now (balance.md
+section 7 has the hosts and the loads). It plays every kit of `HARNESS_KITS` in
 `tools/balance/inputs.ts` (the kits it lists, so a kit file added to the
 directory joins the report by being listed there; Durnhal joined them at his
 step 1.3, #244, Wrenna at her step 3.4, #281, and Ysmeer at her step 4.3, #307,
@@ -639,19 +649,28 @@ estimate by match count, not a measurement: the six-kit three-arena 8.0 and
 on a runner was about 55 to 58 (2v2) and 82 to 87 (3v3). The measurement fell
 outside both ranges (2v2 below, 3v3 above), so the factor of 2.9 to 3.1 does
 not hold at nine kits (2.55 and 3.48 against the local estimates). The local
-run of the block took 7511.9 s on a shared host and is in balance.md section 7.
+run of #327's block (full vision) took 7511.9 s on a shared host and is in balance.md
+section 7, with the later run of the block played with the sight.
 
-The jobs have `timeout-minutes` of 150 (2v2) and 250 (3v3). The sizing rule is
+The jobs have `timeout-minutes` of 150 (2v2) and 290 (3v3). The sizing rule is
 twice the measured check time (the failure step plays the mode again), plus a
 margin of at least 25 percent, rounded up to the next multiple of 10 minutes,
-under the 6 hours GitHub allows a hosted job: 3v3 is 97.8 x 2 x 1.25 = 244.5, so
-250 (up from 220, which was sized from the estimate: 175 x 1.25 is 218.75 before
-rounding, and the measurement broke it), and 2v2 is 47.9 x 2 x 1.25 = 119.8, so
-the rule gives 120 and 150 stays, above the rule. A timeout value does not
-change what the run computes, so the run stays valid for the block.
-The committed block is the
-nine-kit report (#327), so `npm run balance -- --check` and the manual workflow
-compare a fresh run of the nine kits with it. The
+under the 6 hours GitHub allows a hosted job: on #327's runner times 3v3 was
+97.8 x 2 x 1.25 = 244.5, so 250 (up from 220, which was sized from the estimate:
+175 x 1.25 is 218.75 before rounding, and the measurement broke it), and 2v2 is
+47.9 x 2 x 1.25 = 119.8, so the rule gives 120 and 150 stays, above the rule.
+Those times are of the full-vision block of #327. The committed block is played with the
+sight, which costs 9.2 percent more CPU, and has not run on the runner, so the 3v3
+timeout was raised to 290 (#461) as an estimate and not a measurement:
+97.8 x 1.158 x 2 x 1.25 = 283, so 290, with 1.158 the CPU of the sight run
+over that of #327's run (balance.md section 7); 2v2 holds at 150 (47.9 x 1.092 x 2 x 1.25
+is 131, so 140). The runner run of #356 will measure the real times, and the timeout is
+resized from them. A timeout value does not change what the run computes, so the run
+stays valid for the block.
+The committed block is the one played with the sight (#454), which replaced the nine-kit
+report of #327 (full vision), so `npm run balance -- --check` and the manual workflow
+compare a fresh run of the nine kits with it. It predates the recoverable health band
+(#354, rules.md section 5), so `--check` fails until #356 regenerates the block. The
 seeds are never lowered to fit the runner. The runs on record are in
 [balance.md](../design/balance.md#7-how-to-regenerate).
 
