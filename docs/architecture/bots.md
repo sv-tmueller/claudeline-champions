@@ -838,7 +838,8 @@ choice already tried. A slot listed in `kit.ex` casts its EX variant
 is not holding the energy back; otherwise it casts its base ability without
 SHIFT. The escape choice reads the same rule (`exFor`, exported for it, #475): an escape slot
 with an EX variant is pressed as one under the same energy and reserve conditions, with the
-variant's own landing (Skerrow's EX Lunge away, 8 m), and as the base ability otherwise; the
+variant's own landing (Skerrow's EX Lunge away, 8 m), and as the base ability otherwise (also
+where the variant finds no landing: the base's own landing is then checked); the
 slot is still skipped by this walk. F always casts its base ability and is never sent with SHIFT. A slot on the `spendBase`
 list of the rule (Wrenna's E, Heartseeker) casts its EX variant only with no counter stacks:
 while `counter.count` is above 0 it is pressed as the base shot, which spends the stacks (4
@@ -942,7 +943,7 @@ Lumeth E and SPACE, Ondrel SPACE and R, Brimwick SPACE and R, Durnhal SPACE and 
 SPACE and R, Ysmeer SPACE and R, on an escape think only), and the ally slots (Lumeth M2, R and F, at an ally that needs them). On
 an escape think a dash opener is not pressed as an opener (see the dash hold under
 Openers and escapes), but Skerrow's SPACE is pressed there by the escape choice
-(`chooseEscape` marks the slot tried before any gate, `escape.ts:187`; see Lunge away). Not every escape slot is without a band: Lumeth's E,
+(`chooseEscape` marks the slot tried before any gate, the `scratch.tried` mark at the top of its loop; see Lunge away). Not every escape slot is without a band: Lumeth's E,
 Ondrel's SPACE and R and Brimwick's R reach an enemy with an area around them
 (Reed Step's 1 m, Reed Screen's 2.5 m and Smoke Pot's 3 m, each the kit band less
 the margin), so the walk presses them on that band too, and on an escape think
@@ -1106,8 +1107,13 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   is the variant's: `findLanding` searches the five directions with the EX range (the cache holds
   `escapeExRange`, `escapeExFixed` and `escapeExDash` beside the base ones), so with 8 m the end of
   the dash may leave the free cells where 6 m would not, and the next direction is taken. When none
-  of the five passes for an EX choice the slot is skipped and the walk goes on; it is not replaced
-  by the base Lunge (the policy of the dash hold). `chooseEscape` still marks the slot tried before
+  of the five passes for an EX choice, the press falls back to the base Lunge with its own 6 m
+  landing check, as on main (decision 9 on #474): an EX Lunge with no landing cannot be cast, so the
+  base is what would be cast, and on an escape think a skipped escape can cost the champion (the dash
+  hold of the walk skips an opener instead, where waiting costs only tempo). Measured under sight on
+  3v3 Skerrow v Wrenna, arena01, seed 2: for 88 thinks every 8 m end was blocked and a 6 m end free,
+  and she pressed nothing and died; with the fallback she Lunges at tick 501. The slot is skipped only
+  when the base Lunge has no landing either. `chooseEscape` still marks the slot tried before
   any gate, so the walk never presses her SPACE on an escape think. The only escape row of a shipped
   kit with an EX variant is this one, so no other kit's press changes. Boxed in (no direction
   passes), it is skipped and the walk goes on. The slot is not
@@ -2974,7 +2980,7 @@ ally, unless a cast in progress fires on that tick. The EX variants of M2 and R
 have no row and fail the run. The ultimates of Skerrow and Brimwick pass only
 for a target at 40 or 55 health or less (the damage F does, written from each
 kit file), or one the oracle finds cornered by its own walk of the five points.
-The dash rows (Rush, EX Rush, Hargrim's ultimate, EX Lunge) fail a press on an
+The dash rows (Rush, EX Rush, Hargrim's ultimate) fail a press on an
 escape think (the dash escapes, Lunge and, since #475, the EX Lunge among them, have a row
 with a landing instead), and Quiet Dart's row fails a press at a target the oracle finds with
 no escape ready (its own table of escape slots, a cooldown of at most 1, no stun
@@ -3079,20 +3085,28 @@ no SHIFT); the base Lunge while Reaper's Dance holds the energy back (100 energy
 target low and in reach: the reserve of `exFor`) and the EX Lunge with the same energy and F
 cooling down; the landing search with the EX range (at (-7, 0) with the target 3 m east the base
 Lunge ends at (-13, 0), the EX one 8 m straight away would end outside the arena, so the +45
-degree direction is taken: aim (-1266, -566)); and no fall back to the base Lunge when the five EX
-ends are blocked by pillars and the base end is free (nothing is pressed, the walk goes on). All
-but the 24 and 0 energy test fail on main (`chooseEscape` wrote `choice.ex = false`: 4 red, run
-against main's `packages/bots/src`); the 24 and 0 energy test passes there and pins the gate. The
+degree direction is taken: aim (-1266, -566)); the fall back to the base Lunge, with its own 6 m landing
+check, when the five EX ends are blocked by pillars and the base ends are free (at 50 energy the press
+is the base one, aimed 6 m west; red on 0272ee7, which skipped the slot), and no press when the
+five 6 m ends are blocked as well. Three fail on main (`chooseEscape` wrote `choice.ex = false`: the EX
+press, the free half of the reserve test and the 8 m landing search, run against main's
+`packages/bots/src`); the 24 and 0 energy test, the fall back and the no press pass there (main presses
+the base Lunge and checks its landing) and pin the gate and the fall back. The
 press oracle has the EX row (`skerrow:SPACE:ex`, a dash of 8 with Vanish Step before it, found by the
 same first-of-five search), and fails a base press on an escape think with 25 to 74 energy for a row
-with an EX twin (the variant was due). Mutations, each applied alone to `escape.ts` or `casting.ts`
+with an EX twin (the variant was due), unless the oracle's own search finds no 8 m landing: then
+the base press, with its own landing, is the valid one. Mutations, each applied alone to `escape.ts` or `casting.ts`
 and run against `escapes.test.ts`: `choice.ex = false` (3 red: the EX press, the held-energy test and the
 landing test), `exFor` not read (4), the reserve left out of `exFor` (1, the held-energy test), the EX
-choice searched with the base range (4), the EX choice falling back to the base landing when its
-own fails (1, the no-fall-back test), and the energy test dropped from `exFor` (11, the 24 and 0
+choice searched with the base range (4), the fall back dropped, the slot skipped when the EX landing fails (1, the fall back test),
+the fall back pressed without the base landing check (3, the no press test among them), the fall
+back kept as the EX press (1), and the energy test dropped from `exFor` (11, the 24 and 0
 energy test among them). The EX path is new on a think, so the heap check has a scene for it
 (`skerrow ex lunge away`, 0 B a think on Node 24 and Node 26.7.0, both projects; a 26-element
-array built in the EX branch of `chooseEscape` reads 256 B in that scene and 0 B in the 26 others).
+array built in the EX branch of `chooseEscape` reads 256 B in that scene and 0 B in the 26 others
+that were there then), and the fall back, a second landing search in the same think, has one of its
+own (`skerrow ex lunge away, no 8 m landing`: a pillar on each of the five 8 m ends, 0 B on both
+tiers; with the slot skipped instead of the fall back it reads no press and the scene is red).
 What moved: of the full-vision digests of `tools/balance/harness.test.ts` the one with a Skerrow (the 3v3 on
 arena02, seed 4) goes from 973b51cd7f85087f to cfce4144fa7d8160, and the two 2v2 digests without one
 stand. Over 96 seeded matches (both modes, the 8 pairings of kit i against kit i+1 of the nine harness
@@ -3930,8 +3944,8 @@ budgets: Ondrel against Hargrim 4292 and 1009 (arena01), 5573 and 1444, Quillon
 5126 and 1470, 5533 and 1023, Lumeth 5273 and 2086, 4123 and 1220, Skerrow 3281
 and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
-Lumeth 6719 and 2100, 6568 and 1628, Skerrow 4057 and 1226, 4282 and 1265 (3056 and 836 until the EX Lunge away, #475; 2323 and 552 when #165 set
-the budgets). Across
+Lumeth 6719 and 2100, 6568 and 1628, Skerrow 4057 and 1226, 2323 and 552 (the figures #165 set the budgets with; the later re-records,
+4282 and 1265 since #475, are in the re-record paragraphs of #213 and #475). Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
 dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
 #438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
@@ -4244,7 +4258,9 @@ m with Flare Step ready, the landing search for a teleport that is not fixed
 and the aim override on every think, a Skerrow escape with the EX Lunge away (#475): a retreat at
 20 percent health with the target at 2 m, Lunge ready and 50 energy, so the EX rule of `exFor`
 read per escape slot and the landing search with the 8 m of the EX variant run on every think
-and the EX press (SHIFT, aimed 8 m off) is made on each, a dodge: a Quillon standing with two
+and the EX press (SHIFT, aimed 8 m off) is made on each, the same with a pillar on each of the five 8 m ends
+(#475, decision 9 on #474), so the EX landing search fails on every think and the fall back
+presses the base Lunge after a second search, a dodge: a Quillon standing with two
 bolts at her, one along an axis and one on a diagonal, so the threat scan of
 both and the sidestep run on every think, an orb contest: a Hargrim 7 m from the
 orb with the orb up and the enemy far out of reach, so the nearer scan, the reach
