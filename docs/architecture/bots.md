@@ -847,17 +847,20 @@ tier.
 Verified. The 253 budget-hit configs of the committed block of balance.md section 4, and the one PR
 #466 added (2v2 Lumeth v Quillon, fill Skerrow, arena01, seed 2), were listed from the block's
 "Budget hits" list and played with the sight through `playMatch` of `tools/balance/harness.ts` (a
-scratch loop, not committed). On main (f00754c) 218 of the 254 reach the 60 000-tick budget (the block
-is older than the heal cap of #354, so the other 36 end another way on main); with the exploration
-alone 2 do (the tangent stall above); with the exploration and the retreat hold none does, and the
-longest ends at tick 18 344 (Brimwick v Ondrel with Wrenna, 2v2 arena01, seed 3). `playCells` of
-`harness.test.ts` asserts that every match of its 36 cells ends; the exception it named for #466 is
-gone. The per-step checksums of the 96 seeded matches of PR #417's digest (every kit against the next of the nine
-kits, both modes, seeds 1 and 2, the three arenas) are the same on main f00754c and on the head with
-no record (full vision: 517 723 steps, `50d2adb7…`, the 96 per-match lines equal); with
-each team's sight record the digest moves, as it must (543 302 steps on main, 520 117 on
-the head; the bots now explore and hold). The balance block is not regenerated here (the behaviour
-batch's regeneration does that); it still lists the 253.
+scratch loop, not committed). On main (91ae11a, with the heals on the band of #463) 210 of the 254
+reach the 60 000-tick budget (218 on f00754c, before #463; the block is older than the heal cap of #354,
+so the others end another way on main); with the exploration alone, measured on f00754c, 2 do (the
+tangent stall above); with the exploration and the retreat hold none does, on f00754c and on the head
+merged with main (the 254 played again after the merge), and the longest ends at tick 18 344 (Brimwick
+v Ondrel with Wrenna, 2v2 arena01, seed 3), the same on both. `playCells` of `harness.test.ts` asserts
+that every match of its 36 cells ends; the exception it named for #466 is gone. The per-step checksums
+of the 96 seeded matches of PR #417's digest (every kit against the next of the nine kits, both modes,
+seeds 1 and 2, the three arenas) are the same on main 91ae11a and on the merged head with no record
+(full vision: 510 338 steps, `ab67ac5a…`, the 96 per-match lines equal; it was 517 723 steps,
+`50d2adb7…`, on f00754c, before #463 moved the Lumeth matches); with each team's sight record the
+digest moves, as it must (536 339 steps, `a0b47de8…` on main; 511 017, `fd56962b…` on the head; the
+bots now explore and hold). The balance block is not regenerated here (the behaviour batch's
+regeneration does that); it still lists the 253.
 
 ## Clear shot
 
@@ -3937,9 +3940,10 @@ and 15000. On the band alone, with the bots healing into an empty one, they
 ended at 5818, 5271, 6700 and 10375, with 1494, 1685, 2348 and 2078 (budgets
 16000, 16000, 19000 and 22000). The cell of Ondrel against Lumeth on arena02 is
 4123 and 1220 (term 1300, budget 14000; 7051 and 1860 on the band alone). Every
-harness match ends, and the stall itself stays #460's: the 2v2 of Lumeth and
-Quillon with Skerrow as the fill on arena01 at seed 2, which the band alone left
-idle to the budget, is no longer reached, and the idle bots are not fixed. Every
+harness match ends, and the stall itself is fixed by the exploration of #460: the 2v2
+of Lumeth and Quillon with Skerrow as the fill on arena01 at seed 2, which the band
+alone left idle to the budget, is no longer reached by the heals on the band, and
+the idle bots no longer stall (Fog of war: the exploration). Every
 run has a Lumeth heal an ally; across the four, Soothing Surge heals an ally,
 Aegis Veil is cast, Mend Bolt hits an enemy, and Lantern Burst and Glide are
 pressed (both in the 3v3 on arena02). The two start-edit runs of
