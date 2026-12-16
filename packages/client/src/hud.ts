@@ -165,6 +165,10 @@ export class Hud {
   // The band is built hidden at 0, like the shield. `bandStart` and `bandWidth` are whole health and the
   // transforms come from the same tables as the shield's.
   private bandWidth = 0;
+  // The last band read, with the health key and the maximum it was read at: -1 until the first update.
+  private bandTaken = -1;
+  private bandKey = -1;
+  private bandSeenMax = -1;
   private bandVisible = 0;
   private bandStart = -1;
   private bandFill = -1;
@@ -299,16 +303,28 @@ export class Hud {
    * `recoverable` wide, rounded up and cut at the end of the track. A dead champion shows none; a redacted
    * one holds 0 with its health, which is the same as none. Hidden at 0, it keeps its last transforms, and
    * every value is written only when it changes, from the tables of the health and the shield.
-   * Run after `updateHealth`, which sets the key. Allocates nothing.
+   * Run after `updateHealth`, which sets the key. This is the part that runs in every frame, and it is
+   * kept as small as `updateHealth`: it only reads the band and compares it with the last one, the writes
+   * are in `writeBand`. A function with all of it tiered up after about 1000 frames, and in the lower tiers
+   * every double load is boxed: the fog probe's hide windows (tick 931 to 1051) read 312 to 432 B in it.
+   * Allocates nothing.
    */
   private updateBand(champion: { alive: boolean; recoverable: number }): void {
+    BAND_TAKEN[0] = champion.alive ? Math.ceil(champion.recoverable) : 0;
+    const taken = BAND_TAKEN[0] as number;
+    if (taken === this.bandTaken && this.healthKey === this.bandKey && this.maxHealth === this.bandSeenMax) return;
+    this.bandTaken = taken;
+    this.bandKey = this.healthKey;
+    this.bandSeenMax = this.maxHealth;
+    this.writeBand(taken);
+  }
+
+  /** Writes what a change of the band, the health key or the maximum changes. Event code of a frame. */
+  private writeBand(taken: number): void {
     const band = this.handles.band;
     const max = this.maxHealth;
     const start = Math.max(0, Math.min(this.healthKey, max));
-    const room = max - start;
-    BAND_TAKEN[0] = champion.alive ? Math.ceil(champion.recoverable) : 0;
-    const taken = BAND_TAKEN[0] as number;
-    const width = taken > 0 ? Math.min(taken, room) : 0;
+    const width = taken > 0 ? Math.min(taken, max - start) : 0;
     if (width !== this.bandWidth) {
       this.bandWidth = width;
       band.root.setAttribute('data-recoverable', intText(width));

@@ -1030,7 +1030,12 @@ eighth, under the same root.
   (`hud-palette.test.ts` pins both). The start is the shield's `translateX` table and the width the
   health fill's text, so a frame builds no string; the rounded-up width is read through an
   `Int32Array` slot, like the shield's sum, since `Math.ceil(x) | 0` of a double read 64 B in a live
-  window. `data-visible` and `data-recoverable` (whole health) say what it shows.
+  window. The frame part (`updateBand`) only reads the band and compares it with the last one, with the
+  health key and the maximum; the writes are in `writeBand`. With both in one function the engine
+  tiered it up only after about 1000 frames, and the fog probe's hide windows (tick 931 to 1051)
+  read 312 to 432 B in it, in the lower tier where every double load boxes; the small function tiers
+  up like `updateHealth` and reads 0 B (fog.spec.ts, 3 runs: 312 to 480 B counted, limit 580).
+  `data-visible` and `data-recoverable` (whole health) say what it shows.
 - Energy bar: a fill with marks at 25 (EX ready) and 100 (ultimate ready). A local
   champion whose kit declares an on-hit counter (`counterCap(kits, championId)` in
   `hud-views.ts`, read once from `state.kits` in `main.ts`) shows it as pips under
