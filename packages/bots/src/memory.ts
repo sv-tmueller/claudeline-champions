@@ -1,6 +1,7 @@
 import { CHAMPION_RADIUS, TICK_RATE } from '@claudeline/sim';
 import type { ChampionState, GameState, TeamSight } from '@claudeline/sim';
 import { segmentClear } from './geometry';
+import { cellCenterInto } from './grid';
 import type { NavGrid, Vec2 } from './grid';
 import { lineOfSight } from './sight';
 import type { SightScratch } from './sight';
@@ -130,6 +131,18 @@ export function isRemembered(memory: Memory, state: GameState, id: number): bool
 }
 
 /**
+ * Whether the memory holds any enemy of `team` (see `isRemembered`): the bot has seen one lately and has
+ * not seen it die or its place empty. A champion of `team` is never counted.
+ */
+export function remembersEnemy(memory: Memory, state: GameState, team: ChampionState['team']): boolean {
+  for (let i = 0; i < state.champions.length; i++) {
+    const c = state.champions[i] as ChampionState;
+    if (c.team !== team && isRemembered(memory, state, c.id)) return true;
+  }
+  return false;
+}
+
+/**
  * Whether a living champion of `team` has a clear line to `place`, the sight of the team's record: the
  * test of `teamSight` (vision.ts), a centre to centre segment through the obstacles that block
  * projectiles, with no range limit, from any living champion of the team. A champion standing on the
@@ -213,5 +226,92 @@ export function searchPointInto(
   if (!found) return false;
   out.x = bestX;
   out.y = bestY;
+  return true;
+}
+
+/**
+ * How far inside the ring's edge the exploration keeps its goal, in metres: a quarter of a champion's
+ * radius, so that the cell it walks to is one a champion's centre may stand on inside the circle.
+ */
+export const EXPLORE_MARGIN = 0.25;
+
+/**
+ * The place a bot walks to when it sees no enemy, remembers no place and has nothing to search (#460), written
+ * into `out`: it walks round the arena's centre, the ring's centre when there is one, at the radius it is
+ * at. Team A turns counter-clockwise and team B clockwise, so two bots of different teams that an obstacle
+ * of the end circle hides from each other come head on, and see each other within a half turn, whatever
+ * side of the obstacle each starts on. The goal is the free cell of the navigation grid, inside the ring
+ * (a cell whose centre is `EXPLORE_MARGIN` or more inside its edge: the end circle is 3 m wide and 10
+ * damage a second wait outside it), that is nearest to the bot's own position turned 45 degrees about the
+ * centre in its team's direction. A tie goes to the lower index, the scan running in index order. False,
+ * with `out` untouched, when the scan finds no free cell (the ring has closed on a blocked centre, or the
+ * grid has none).
+ *
+ * What the walk is not: it does not look for where the enemy is, and it does not stop being asked for
+ * on a seen cell. It is the move of a bot that has nothing to go on, and it ends when the bot sees an
+ * enemy (the bot then has a target) or remembers one (the search comes first). The goal is not the nearest
+ * place the team does not see: that goal moves with the bot, since a step round an obstacle's side
+ * shows the cells behind it and hides the others (the first build of #460 did that, and two bots on
+ * either end of the wall of arena03 stepped back and forth for the budget), and the two bots circle the
+ * same way and chase each other for good, half a circle apart. Turning about the centre is the one
+ * rule that gives each team its own direction, and it needs no memory.
+ *
+ * It reads the arena, the ring, the grid and the bot's own position and team, and nothing of an enemy,
+ * so the metamorphic test holds, and it writes nothing of the memory: a walk is no sighting.
+ *
+ * `sight` is the bot's own scratch: `from` takes the turned position and `bestDistance` the smallest
+ * squared distance found, in fields, as `nearestSightCellIn` keeps them (a double in a local of a
+ * scan was boxed by Maglev, 16 B, there).
+ */
+export function explorePointInto(
+  out: Vec2,
+  state: GameState,
+  me: ChampionState,
+  grid: NavGrid,
+  sight: SightScratch,
+): boolean {
+  const match = state.match;
+  const ring = match === undefined ? null : match.ring;
+  let centreX = grid.originX + grid.width / 2;
+  let centreY = grid.originY + grid.height / 2;
+  let reach = Infinity;
+  let colMin = 0;
+  let colMax = grid.cols - 1;
+  let rowMin = 0;
+  let rowMax = grid.rows - 1;
+  if (ring !== null) {
+    centreX = ring.x;
+    centreY = ring.y;
+    const inner = ring.radius - EXPLORE_MARGIN;
+    reach = inner > 0 ? inner * inner : 0;
+    colMin = Math.max(0, Math.floor((centreX - ring.radius - grid.originX) / grid.cellSize));
+    colMax = Math.min(grid.cols - 1, Math.floor((centreX + ring.radius - grid.originX) / grid.cellSize));
+    rowMin = Math.max(0, Math.floor((centreY - ring.radius - grid.originY) / grid.cellSize));
+    rowMax = Math.min(grid.rows - 1, Math.floor((centreY + ring.radius - grid.originY) / grid.cellSize));
+  }
+  // The bot's position about the centre, turned by 45 degrees (cos and sin are both 1/sqrt 2).
+  const vx = me.x - centreX;
+  const vy = me.y - centreY;
+  const sin = me.team === 'A' ? Math.SQRT1_2 : -Math.SQRT1_2;
+  sight.from.x = centreX + vx * Math.SQRT1_2 - vy * sin;
+  sight.from.y = centreY + vx * sin + vy * Math.SQRT1_2;
+  let best = -1;
+  sight.bestDistance = Infinity;
+  for (let row = rowMin; row <= rowMax; row++) {
+    for (let col = colMin; col <= colMax; col++) {
+      const index = row * grid.cols + col;
+      if (grid.blocked[index] !== false) continue;
+      const cx = grid.originX + (col + 0.5) * grid.cellSize;
+      const cy = grid.originY + (row + 0.5) * grid.cellSize;
+      if ((cx - centreX) * (cx - centreX) + (cy - centreY) * (cy - centreY) > reach) continue;
+      const distance = (cx - sight.from.x) * (cx - sight.from.x) + (cy - sight.from.y) * (cy - sight.from.y);
+      // Strict, and the scan runs in index order, so a tie keeps the lower index.
+      if (distance >= sight.bestDistance) continue;
+      best = index;
+      sight.bestDistance = distance;
+    }
+  }
+  if (best < 0) return false;
+  cellCenterInto(out, grid, best);
   return true;
 }

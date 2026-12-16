@@ -680,6 +680,13 @@ describe('a bot with a record that marks no enemy', () => {
           match.orb = { x: 0, y: 2.5, taken: false };
         }
       }
+      // A ring of no size leaves the exploration (#460, explore.test.ts) no cell to walk to, so this pins the idle of
+      // Decisions that a bot with nothing to search falls back on when there is no place to explore.
+      for (const s of [alive, dead]) {
+        const match = s.match;
+        if (match === undefined) throw new Error('no match flow');
+        match.ring = { x: 0, y: 0, radius: 0, damagePerTick: 0 };
+      }
       const record = createTeamSight();
       markAll(record, alive, true, 0);
       // The team's own are marked, as `teamSight` writes them.

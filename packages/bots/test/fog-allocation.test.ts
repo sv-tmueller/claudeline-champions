@@ -251,16 +251,41 @@ function buildScenes(): Scene[] {
       },
       { seen: [2] },
     ),
-    // Nothing is marked and nothing is remembered: the bot has no target and stands. The unmarked
+    // Nothing is marked and nothing is remembered: the bot has no target. The unmarked
     // enemy is next to it, in reach, with a bolt at it: all of it unread. The first think of a bot in a
     // round remembers where the enemies spawn, so the bot thinks twice at tick 0, nothing marked, and
-    // the state is then 400 ticks on: the memory of 300 has run out.
+    // the state is then 400 ticks on: the memory of 300 has run out. A ring of no size leaves the
+    // exploration (#460) no cell to walk to, so the bot stands, the idle of Decisions.
     scene(
-      'nothing marked, nothing remembered',
+      'nothing marked, nothing remembered, no place to explore',
       1,
       'idle',
       false,
       false,
+      (state, bot, record) => {
+        put(state, 1, -4, -3);
+        put(state, 2, -1, -3);
+        spawnBolt(state, { from: [3, -3], dir: [-1, 0] });
+        if (state.match === undefined) throw new Error('no match flow');
+        state.match.ring = { x: 0, y: 0, radius: 0, damagePerTick: 0 };
+        for (let i = 0; i < 2; i++) {
+          teamSight(state, 'A', record);
+          record.champions[2] = 0;
+          bot.think(state, record);
+        }
+        state.tick = 400;
+      },
+      { hidden: [2], hiddenProjectiles: [0] },
+    ),
+    // The same with a place to explore (#460, bots.md, Fog of war: the exploration): no ring, so the goal is
+    // the free cell of the whole arena nearest to the bot's position turned 45 degrees about the centre. The
+    // bot walks, a path follow toward it, with the scan of the grid read for the goal on every think.
+    scene(
+      'explore, nothing marked, nothing remembered',
+      1,
+      'idle',
+      false,
+      true,
       (state, bot, record) => {
         put(state, 1, -4, -3);
         put(state, 2, -1, -3);
@@ -273,6 +298,28 @@ function buildScenes(): Scene[] {
         state.tick = 400;
       },
       { hidden: [2], hiddenProjectiles: [0] },
+    ),
+    // The stall of #460: the 3 m end circle, the bot west of the pillar and the enemy, hidden by it, east of it.
+    // The scan reads the ring's bounding box, and the goal is a cell on the band round the pillar.
+    scene(
+      'explore, end circle with the pillar between',
+      1,
+      'idle',
+      false,
+      true,
+      (state, bot, record) => {
+        put(state, 1, -2.5, 0);
+        put(state, 2, 2.5, 0);
+        if (state.match === undefined) throw new Error('no match flow');
+        state.match.ring = { x: 0, y: 0, radius: 3, damagePerTick: 10 / 60 };
+        for (let i = 0; i < 2; i++) {
+          teamSight(state, 'A', record);
+          record.champions[2] = 0;
+          bot.think(state, record);
+        }
+        state.tick = 400;
+      },
+      { hidden: [2] },
     ),
     // The bot saw the enemy, lost it (it is out of sight, 8 m off, behind the pillar at the centre) and
     // remembers where it was: it searches, a path follow toward the last seen place, with the memory read

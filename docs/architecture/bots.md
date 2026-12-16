@@ -40,9 +40,10 @@ difficulty tiers, not hidden information.
   remembered it walks to the place it was last seen (or to where it would be a few tenths of a second
   on), and drops a place a living champion of its team sees with no enemy at it (#439), going on to
   the next remembered place; the orb contest counts a remembered enemy as near; the dodge reads only
-  projectiles the record marks, and a searching bot dodges. When the memory has run out a bot that sees no enemy stands idle, as it does when no
-  enemy is alive (Decisions, Idle), keeps its aim and still walks to an orb that is up. With no
-  record, or with `fog` off, none of it exists and a bot decides what it decided before.
+  projectiles the record marks, and a searching bot dodges. When the memory has run out a bot that sees no enemy explores (#460,
+  Fog of war: the exploration): it walks round the arena's centre, and keeps its aim, presses nothing and dodges as a searching bot does;
+  it stands idle, as it does when no enemy is alive (Decisions, Idle), only when no enemy is unseen or no cell is left to walk to, and it still walks to an orb
+  that is up. With no record, or with `fog` off, none of it exists and a bot decides what it decided before.
 - `think` returns the bot's own `PlayerInput` record and the bot's next `think`
   overwrites every field of it (the dead and idle paths too). A caller that keeps
   an input past the next think copies it; `step` already does, since it reads the
@@ -127,7 +128,8 @@ the bot stands and keeps its aim. With a sight record (see API, and Fog of war b
 that the record does not mark does not count as alive for this: idle means no enemy is seen. A bot
 that is idle for that reason and remembers an enemy searches for it instead of standing (see
 Fog of war: the memory and the search); a searching bot drops a place its team sees empty and dodges
-the projectiles the record marks; once the memory has run out it stands.
+the projectiles the record marks; once the memory has run out it explores (Fog of war: the
+exploration, #460) and stands only with no cell to walk to.
 
 Target: the bot keeps its current target while it is alive, unless another
 alive enemy is more than 1 m nearer. Otherwise the target is the nearest alive
@@ -685,8 +687,9 @@ decides what it decided before.
   the entry of a place that is seen: that enemy is forgotten until it is seen again. The search then
   goes to the nearest place left, which is the next remembered place. A bot that stands on the place
   sees it from there, so arriving is the same test, and the bot no longer stands at the place until
-  the memory has run out: with no place left it does what it does with no enemy alive, the idle of
-  Decisions, the walk to a collectible orb included. Every remembered place is tested and not only
+  the memory has run out: with no place left it explores (#460, the next section), and what it did
+  before that, the idle of Decisions with the walk to a collectible orb, is what it falls back on when
+  there is nothing to explore. Every remembered place is tested and not only
   the nearest, so a place that is seen empty goes whether or not it was the one the bot walked to.
   Nothing of an enemy is read for this, only the memory, the arena and the positions of the bot's side,
   which is why the metamorphic test holds. The store is made on every candidate, with the entry's own
@@ -710,7 +713,8 @@ decides what it decided before.
   the bot's own generator (the idle path drew none before) and, when it steps aside, rewrites the move
   alone: the follower, the goal kind and `inspect()` (idle, target -1) stay as they were, and the aim
   and the buttons too. A bot that does not search, with no record, with `fog` off or with nothing
-  remembered, returns before the dodge as an idle bot always did, so with no record the code of the
+  remembered and nothing to explore (#460: an exploring bot dodges as a searching one does), returns
+  before the dodge as an idle bot always did, so with no record the code of the
   idle path is what it was (the per-step checksum digest of PR #417's script over 96 matches with no
   record is the same on main and with #439).
 - The team sums (`teamAhead`), the finisher and the reach tests do not read the memory either: a
@@ -734,6 +738,90 @@ the projected place is the one tested, and not the last seen one; a dropped plac
 bot that has dropped every place stands; and a searching bot steps aside from a bolt the record marks
 (the sidestep is the bolt's perpendicular), does not from one it does not mark, and a bot with no record
 or with nothing remembered does not dodge. The heap check has more scenes (below, Allocation).
+(Since #460 a bot with nothing remembered explores, and dodges; the last clause and the bot that
+"stands" above are as they were before it, see the next section.)
+
+### Fog of war: the exploration (#460)
+
+The stall it ends. Under fog, after the energy orb is taken and the ring has closed to its 3 m end
+circle, an obstacle inside the circle can block the sight between the two sides: the pillar of
+arena01 (1.5 m) and the wall of arena03 (1 by 4 m); arena02's end circle is open. The 5 s memory runs
+out, nothing is left to search (a place that the team sees empty is dropped), and every living bot
+idled for good. No rule ends such a round (the ring holds at 3 m, there is no win by the timer,
+rules.md 1.1 and 1.3), and in a local game with only bots left alive it never ended: 253 of the 39 312
+matches of the sight block of balance.md section 4 hit the budget of 60 000 ticks, all the same state
+(207 on arena01, 46 on arena03).
+
+The branch (`explorePointInto`, memory.ts, and the third arm of the move in `think`). The order on a
+think of a bot with a record whose `fog` is on is now: the orb contest; the retreat hold (below); the
+search of a remembered place; the exploration; the move of the acted decision. The exploration runs
+when this think's decision is idle (no enemy is seen), no place is remembered that the team does not
+see empty, and the orb is no contest. It is the search's own shape: the goal kind is `explore`
+(a fresh follower on the change of kind), the move is the path follower's, the aim and the buttons
+stay as an idle bot's, `inspect()` says idle and target -1 while it walks, and it dodges the bolts the
+record marks as a searching bot does (`searching` is true: the same store of the move on every
+such think, #346).
+
+- The goal. The bot walks round the centre of the arena, the ring's centre when there is a ring, at
+  the radius it is at: the goal is the free cell of the navigation grid, inside the ring (a cell
+  centre `EXPLORE_MARGIN`, a quarter metre, or more inside the edge, so the walk does not leave the
+  circle where 10 damage a second wait), nearest to the bot's own position turned 45 degrees about the
+  centre. Team A turns counter-clockwise and team B clockwise (cos and sin of 45 degrees are
+  `Math.SQRT1_2`: no trigonometry), so two bots of different teams that an obstacle hides from each
+  other come head on and see each other within half a turn, from whatever side each starts. A tie goes
+  to the lower cell index (the scan runs in index order); no free cell inside the ring (a ring of
+  under `EXPLORE_MARGIN`) is no goal, and the bot stands. It scans the ring's bounding box of cells, 12
+  by 12 in the end circle, or the whole grid with no ring (before the sudden death), with no line of
+  sight test: a sum of squares and a comparison per cell, which is why the cost is not a concern
+  although the branch can run on every think of a bot.
+- What it reads. The arena, the ring, the grid, and the bot's own position and team. Nothing of an
+  enemy, so the metamorphic test of `fog.test.ts` holds, and it writes nothing of the memory: a walk
+  is no sighting. It runs only for a bot with a record whose `fog` is on, so a bot with no record
+  decides what it decided before, byte for byte (the digests below).
+- Why not the nearest place the team does not see. That was the first build, and it fails twice. The
+  nearest unseen place moves with the bot, since a step round an obstacle's side shows the cells behind
+  it and hides the others: two bots at the ends of arena03's wall stepped back and forth for the
+  budget. And on a pillar both bots turn the same way round, half a circle apart, at the same speed, and
+  chase each other for good. A turn about the centre, one way for each team, needs no memory and has
+  neither.
+- What it is not: a search for the enemy. It does not know where the enemy is, drops no place and
+  keeps no state; it ends when the bot sees an enemy (a target, the decisions of Decisions) or remembers
+  one (the search comes first).
+
+The retreat hold. The exploration, once it moved the bots, showed a second stall in 2 of the 254
+replays (below): two bots at low health meet at the edge of the pillar's shadow (the tangent), each
+sees the other for one think, retreats a step, loses it, searches or explores a step back and sees it
+again. The memory is refreshed on every sighting, so the search never ran out either. The bot that
+was acting a retreat from an enemy it saw and has lost sight of it now goes on to its own spawn for
+`RETREAT_HOLD_TICKS` (60 thinks, 1 s), and neither searches nor explores in them (`retreatHold`, an
+integer, set to 60 on each think with a seen target whose acted intent is retreat and cleared on a
+seen target of another intent, on death and when the fog is off; it counts down on the thinks it
+walks, and only under a record with fog on). Outside the end circle's ring a retreat to the spawn
+leaves the ring, which damages the bot for the seconds it walks: the cycle of retreat, hold and
+exploration costs health each time round, so the round ends in the sim's own way, as it does with full
+vision. The walk is the follower's, goal kind `spawn`, and a bot that holds dodges the bolts it sees
+(`searching`).
+
+Tests. `packages/bots/test/explore.test.ts`: the scenes of the stall (two bots in the 3 m end circle
+with the pillar of arena01 or the wall of arena03 between them, the memory out, must see each other within
+600 ticks; four placements; red on main, where they idle, and green with the branch); the tangent
+scene (arena01, Ondrel at 18 and Brimwick at 7 health at the pillar's tangent, the round must be decided
+within 3000 ticks, with the sim's ring taking health: red without the hold, green with it); the goal
+(turn direction of each team, a free cell inside the ring from seven positions, the same whatever
+the enemy does, the whole arena with no ring, none for a ring under the margin, the state unchanged); and
+the hold (a retreating bot at 24 health walks west to its spawn for exactly `RETREAT_HOLD_TICKS` thinks
+after the enemy is hidden, where a search would walk east; a seen enemy of another intent clears it; a
+bot with no record is not held). `fog-allocation.test.ts` has the scenes `explore, nothing remembered`
+and `retreat hold, enemy hidden` (below, Allocation).
+
+Verified with the harness. The 253 budget-hit configs of the committed block of balance.md section 4,
+and the one PR #466 added (2v2 Lumeth v Quillon, fill Skerrow, arena01, seed 2), were played with the
+sight through `playMatch` of `tools/balance/harness.ts` (a scratch loop, not committed): on main 218 of the
+254 reach the 60 000-tick budget (the block is older than the heal cap of #354, so the others end
+another way on main); with the exploration alone 2 do; with the exploration and the retreat hold none
+does, and the longest ends at tick 18 344. The harness test names no budget hit any more and asserts that every
+match ends (`tools/balance/harness.test.ts`). The balance block is not regenerated here (the behaviour
+batch's regeneration does that); it still lists the 253.
 
 ## Clear shot
 
