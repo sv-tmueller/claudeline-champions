@@ -524,12 +524,17 @@ the Lumeth mirror in place.
 
 | Arena   | Ended | Longest ordinary round | Orb rounds | Taken | Taker team | Worst stall |
 | ------- | ----- | ---------------------- | ---------- | ----- | ---------- | ----------- |
-| arena01 | 11085 | 3658                   | 4          | 3     | A 1, B 2   | 15          |
+| arena01 | 8486  | 2687                   | 3          | 2     | A 0, B 2   | 41          |
 | arena02 | 12736 | 4471                   | 4          | 4     | A 3, B 1   | 16          |
 
 The arena02 cell was re-recorded by #437 (it read 9611, 2609, 4 rounds, 4 taken, A 3 and B 1, stall 15 before
 the walk from the warning; 10029, 3596, 3 rounds, 3 taken, A 1 and B 2, stall 21 after it) and again by #476 (only
-the nearer ally walks to the orb: the table above); the arena01 cell reads what it read.
+the nearer ally walks to the orb: the table above). The table is the `console.log` line of the test, read on the
+head of #476 after #478 merged. On main at that merge (8ac846d) the line reads 9167, 1854, 4 rounds, 4 taken, A 2
+and B 2, stall 25 on arena02 and 8486, 2687, 3 rounds, 2 taken, A 0 and B 2, stall 41 on arena01, which is the
+arena01 row above and was not the row before (11085, 3658, 4, 3, A 1 and B 2, 15, the figures the cell's budget
+was set from: `cellOf` takes the end tick and the longest round only for the budget, the test asserts neither). The
+ally rule leaves the arena01 match as it was.
 
 The mirror of the product's match (Hargrim and Quillon a side) is not that pair: its
 rounds end before tick 1200 but for one of its 6, so it has 0 and 1 orb rounds on the two arenas. A cell
@@ -4358,7 +4363,9 @@ its cast in progress, so the ally is held through the windup on every think,
 an Ondrel escape: a kite inside 5 m with Reed Step ready, the dash landing
 search and the aim override on every think, a Brimwick escape: a kite inside 7
 m with Flare Step ready, the landing search for a teleport that is not fixed
-and the aim override on every think, a dodge: a Quillon standing with two
+and the aim override on every think, a Brimwick windup: Firecracker's 24-tick
+cast frozen part-way, so the capped branch of `aim`'s area loop runs on every
+think, a dodge: a Quillon standing with two
 bolts at her, one along an axis and one on a diagonal, so the threat scan of
 both and the sidestep run on every think, an orb contest: a Hargrim 7 m from the
 orb with the orb up and the enemy far out of reach, so the nearer scan, the reach
