@@ -11,8 +11,9 @@ import { FOG_OFF, colourNear, countPixels, orFail, watchProblems } from './suppo
 // change, and the line of kind orb names whoever took it.
 //
 // The bots contest the orb since #225 and walk to it from the warning since #437 (a bot walks from
-// tick 1020 when no enemy is in its reach and it is nearer than every enemy, after its reaction delay:
-// 30 ticks on easy), so a bot stands on the orb at tick 1200 and takes it on the first step that can:
+// tick 1020 when no enemy is in its reach, it is nearer than every enemy and no living ally is nearer
+// (a tie to the lower index, #476), after its reaction delay: 30 ticks on easy), so a bot stands on the
+// orb at tick 1200 and takes it on the first step that can:
 // the orb is up for the one state that reads tick 1200. The first test therefore runs at the time scale 1
 // (`?timescale=1`, packages/client/src/dev-launch.ts), where a frame of 16 ms is a tick and a read after
 // every frame sees that state, and takes `orb.png` in it with no frame after it; the time scale 10 of

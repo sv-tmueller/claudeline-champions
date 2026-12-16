@@ -347,6 +347,11 @@ control without deciding the round.
   nearer test and the remembered enemy of fog of war F5b are evaluated from tick 1020
   as they were from 1200, and there is no ally test (see
   [bots](../../architecture/bots.md), The energy orb).
+  Amended 2026-12-16 by #476 (batch #474, decision 13 (a) of #432): the contest has an ally
+  test after all. Of the living allies of a team only the one nearest the orb contests it, a
+  tie to the lower champion index, so that two allies do not walk to it together; the others
+  keep their normal think. An ally is always seen by its own team, so the test is the same with
+  the fog on. The threat range, the nearer test and the walk from the warning are unchanged.
 - **The client** draws the warning marker, the orb, and a line in the kill
   feed when it is taken.
 

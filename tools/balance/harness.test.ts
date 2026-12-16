@@ -372,7 +372,9 @@ describe('playMatch', () => {
   // recoverable band (#354, ad2c571f368c3974 before; winner A became B) and again with the heal on the band
   // (#463, 3396dbe93479e220 before): the records of the two 2v2 matches are unchanged by both, so their digests stand.
   // It moved once more with the EX Lunge away (#475, 973b51cd7f85087f before): it is the one of the three with a
-  // Skerrow, and the two 2v2 digests, without one, stand.
+  // Skerrow, and the two 2v2 digests, without one, stand. The nearer ally alone walking to the orb (#476) moved it
+  // too (973b51cd7f85087f to 31b30dd852a22a64 on a100f5f, without the EX Lunge away), but on top of #475 it does
+  // not: the head with both plays cfce4144fa7d8160, the digest #475 recorded.
   const DIGESTS = [
     { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'a99b09de342e81f9' },
     { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: 'cfce4144fa7d8160' },
@@ -669,6 +671,8 @@ describe('a run', () => {
     // committed block share. With the heals read on the band (#463) the fight before it goes another way, so
     // this cell is no longer reached by the stall; the stall itself is fixed by the explore branch of #460 (a bot
     // with nothing to search explores, bots.md, Fog of war: the exploration), which ends all 254 replayed configs.
+    // With only the nearer ally walking to the orb (#476) the 3v3 of Lumeth and Quillon on arena01 at seed 1, with
+    // Skerrow and Hargrim as the fills, reached the same stall before the exploration; with it the match ends (tick 5361).
     const hits = first.cells.flatMap((c) =>
       c.played.filter((p) => p.record.budgetHit).map((p) => `${c.mode} ${c.arena} ${c.x} v ${c.y} seed ${p.seed} fill ${p.fill}`),
     );

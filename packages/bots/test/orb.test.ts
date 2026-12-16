@@ -13,7 +13,8 @@ import { OPEN, sceneOf } from './scenes';
 // bot contests the orb when it is up (warned or collectible, #437: round phase, not taken, phaseTicks
 // at least 1020, the tick of the warning; the sim lets a champion take it from 1200, which the bot
 // never reads), no enemy is within the bot's own reach (alive, within rangeMax inclusive, clear shot of
-// 0.5 m: `enemyInReach`), and it is strictly nearer the orb than every alive enemy. The contest is
+// 0.5 m: `enemyInReach`), it is strictly nearer the orb than every alive enemy, and no living ally is nearer
+// (a tie to the lower champion index, #476). The contest is
 // observed with a twin: the same state but for `orb.taken = true`, thought on by a bot of the same
 // seed. The contest is the first think on which the two streams differ; the rule changes the move
 // only, so the aim and the buttons never differ.
@@ -63,12 +64,23 @@ function diffOf(a: readonly Row[], b: readonly Row[]): Diff {
 /** Thinks past the delay on which a contest has shown. */
 const WINDOW = 25;
 
-/** A fresh bot of champion 0 on the state against its twin, over the delay of the tier and a window. */
-function contest(state: GameState, tier: Difficulty = 'hard', seed = 1): Diff {
+/** A fresh bot of champion `id` (default 0) on the state against its twin, over the delay of the tier and a window. */
+function contest(state: GameState, tier: Difficulty = 'hard', seed = 1, id = 0): Diff {
   const thinks = TIERS[tier].delay + WINDOW;
-  const a = thinkRows(createBot(0, tier, seed), state, thinks);
-  const b = thinkRows(createBot(0, tier, seed), twinOf(state), thinks);
+  const a = thinkRows(createBot(id, tier, seed), state, thinks);
+  const b = thinkRows(createBot(id, tier, seed), twinOf(state), thinks);
   return diffOf(a, b);
+}
+
+/** Team A's record with the fog on: its own champions are marked, and of the enemies those listed. */
+function recordOf(state: GameState, seen: readonly number[]): TeamSight {
+  const record = createTeamSight();
+  record.fog = true;
+  record.champions = new Uint8Array(state.champions.length);
+  record.projectiles = new Uint8Array(state.projectiles.length);
+  record.areas = new Uint8Array(state.areas.length);
+  for (const c of state.champions) record.champions[c.id] = c.team === 'A' || seen.includes(c.id) ? 1 : 0;
+  return record;
 }
 
 const hargrim = (options: Parameters<typeof sceneOf>[2]) => sceneOf('hargrim', 4, options);
@@ -188,9 +200,59 @@ describe('the bot must be strictly nearer the orb than every alive enemy', () =>
     expect(contest(s).first).toBe(TIERS.hard.delay);
   });
 
-  it('contests when an ally is nearer', () => {
-    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: [-1, 2.5], orb: {} });
-    expect(contest(s).first).toBe(TIERS.hard.delay);
+});
+
+// The ally rule (#476, decision 13 (a) of #432): of the allies that are alive, only the one nearest the
+// orb contests it, and on a tie the lower champion index. The others keep their normal think. Champion 0
+// is Hargrim, champion 1 its dummy ally, which contests as a bot with no kit does (the default profile
+// reaches 8 m, and the enemy is 8.25 m or more from either).
+describe('only the ally nearest the orb contests it, a tie to the lower champion index', () => {
+  const NEARER: readonly [number, number] = [-1, 2.5];
+  const MIRROR: readonly [number, number] = [3, 2.5];
+  const delay = TIERS.hard.delay;
+
+  it('leaves the orb to an ally that is nearer, and the nearer ally contests it', () => {
+    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: NEARER, orb: {} });
+    // Both are nearer than the enemy; champion 0 is 3 m from the orb, champion 1 is 1 m.
+    expect(contest(s, 'hard', 1, 0).first).toBe(-1);
+    expect(contest(s, 'hard', 1, 1).first).toBe(delay);
+  });
+
+  it('contests as the nearer of the two when the ally is the farther one', () => {
+    const s = hargrim({ me: [-1, 2.5], enemy: [-3, -6.5], ally: [-3, 2.5], orb: {} });
+    expect(contest(s, 'hard', 1, 0).first).toBe(delay);
+    expect(contest(s, 'hard', 1, 1).first).toBe(-1);
+  });
+
+  it('gives a tie to the lower champion index: champion 0 contests, champion 1 does not', () => {
+    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: MIRROR, orb: {} });
+    expect(contest(s, 'hard', 1, 0).first).toBe(delay);
+    expect(contest(s, 'hard', 1, 1).first).toBe(-1);
+  });
+
+  it('counts only a living ally: a dead one that is nearer leaves the orb to the bot', () => {
+    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: NEARER, orb: {} });
+    (s.champions[1] as ChampionState).alive = false;
+    expect(contest(s, 'hard', 1, 0).first).toBe(delay);
+  });
+
+  it('applies from the warning, at tick 1100, as it does to the collectible orb', () => {
+    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: NEARER, orb: { phaseTicks: 1100 } });
+    expect(contest(s, 'hard', 1, 0).first).toBe(-1);
+    expect(contest(s, 'hard', 1, 1).first).toBe(delay);
+  });
+
+  it('is the same with the fog on: an ally is always in the record of its team', () => {
+    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: NEARER, orb: {} });
+    const thinks = delay + WINDOW;
+    const under = (id: number, state: GameState): Row[] => {
+      const bot = createBot(id, 'hard', 1);
+      const rows: Row[] = [];
+      for (let i = 0; i < thinks; i++) rows.push(rowOf(bot.think(state, recordOf(state, []))));
+      return rows;
+    };
+    expect(diffOf(under(0, s), under(0, twinOf(s))).first).toBe(-1);
+    expect(diffOf(under(1, s), under(1, twinOf(s))).first).toBe(delay);
   });
 });
 
@@ -327,11 +389,6 @@ describe('the pre-walk is the contest rule of #225 from tick 1020: the same thre
     expect(contest(s).first).toBe(-1);
   });
 
-  it('walks when an ally is nearer the orb: the rule has no ally test (bots.md, The energy orb)', () => {
-    const s = hargrim({ me: ME, enemy: FAR_ENEMY, ally: [-1, 2.5], orb: { phaseTicks: WARNED } });
-    expect(contest(s).first).toBe(TIERS.hard.delay);
-  });
-
   it('does not walk in any phase but the round, or to an orb that is taken, at tick 1100', () => {
     for (const phase of ['warmup', 'roundEnd', 'matchEnd'] as const) {
       expect(contest(hargrim({ me: ME, enemy: FAR_ENEMY, orb: { phase, phaseTicks: WARNED } })).first, phase).toBe(-1);
@@ -379,17 +436,6 @@ describe('a bot that starts at the warning is on the orb when the sim lets it ta
 });
 
 describe('the pre-walk reads a remembered enemy under fog (#409)', () => {
-  /** Team A's record with the fog on: its own champions are marked, and of the enemies those listed. */
-  function recordOf(state: GameState, seen: readonly number[]): TeamSight {
-    const record = createTeamSight();
-    record.fog = true;
-    record.champions = new Uint8Array(state.champions.length);
-    record.projectiles = new Uint8Array(state.projectiles.length);
-    record.areas = new Uint8Array(state.areas.length);
-    for (const c of state.champions) record.champions[c.id] = c.team === 'A' || seen.includes(c.id) ? 1 : 0;
-    return record;
-  }
-
   /**
    * The bot at (-3.75, 0.25) saw champion 2 at `seenAt` for 20 thinks at tick 1100, then lost sight of
    * it, and champion 2 went to `wentTo`. The orb is at (0, -5.75), 7.1 m from the bot; `seenAt` is 3.75

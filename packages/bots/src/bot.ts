@@ -27,7 +27,7 @@ import { chooseIntent, scoreIntentsInto } from './intent';
 import type { Intent, ScoredIntent, Scores } from './intent';
 import { KITE_STEP, createKiteScratch, kiteStepInto } from './kite';
 import { createMemory, explorePointInto, observe, remembersEnemy, searchPointInto } from './memory';
-import { nearerThanEnemies, orbUpInto } from './orb';
+import { nearerThanEnemies, nearestOfAllies, orbUpInto } from './orb';
 import type { BotProfile } from './profile';
 import {
   SIGHT_CLEARANCE,
@@ -79,7 +79,7 @@ type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search' | 'explore';
 interface Decision {
   intent: Intent;
   targetId: number;
-  /** The bot contests the energy orb: it is up, no enemy is in reach and the bot is nearer. */
+  /** The bot contests the energy orb: it is up, no enemy is in reach and the bot is nearer than every enemy and every living ally. */
   orb: boolean;
 }
 
@@ -327,11 +327,13 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     profile: BotProfile,
     view: TeamSight | undefined,
   ): void {
-    // The orb contest: it is up, no enemy is in the bot's reach and the bot is nearer than every
-    // enemy. Decided here, so it goes through the reaction delay with the intent.
+    // The orb contest: it is up, no enemy is in the bot's reach, the bot is nearer than every enemy
+    // and no living ally is nearer (a tie to the lower index: only one ally walks, #476). Decided
+    // here, so it goes through the reaction delay with the intent.
     decided.orb =
       orbUpInto(orbPoint, state) &&
       nearerThanEnemies(state, me, orbPoint, view, memory) &&
+      nearestOfAllies(state, me, orbPoint) &&
       !enemyInReach(state, me, profile, sight, dist, view);
     const targetId = chooseTarget(state, me, decided.targetId, dist, view);
     const target = state.champions[targetId];
