@@ -46,6 +46,9 @@ function duel(arena: ArenaDef = OPEN): GameState {
   const state = createMatch(config, arena, 1, nineKits());
   while (state.match?.phase !== 'round') step(state, []);
   state.tick = 1000;
+  // A ring of no size leaves the exploration (#460, explore.test.ts) no cell to walk to, so the scenes of this file
+  // pin the memory and the search alone: a bot that has nothing to search stands, as it did before the exploration.
+  (state.match as NonNullable<GameState['match']>).ring = { x: 0, y: 0, radius: 0, damagePerTick: 0 };
   return state;
 }
 

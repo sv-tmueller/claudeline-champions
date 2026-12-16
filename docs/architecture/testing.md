@@ -41,8 +41,11 @@ CI is split by cost:
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
   scenes, 15 since #409 added the memory and the search, 18 since #439 added the drop and the dodge of
   the search, 19 since #427 added the search's obstacle fallback, 21 since #463 added the Lumeth
-  heal on the band, in a file of its own so that the pins of `allocation.test.ts` stay where they
-  are). The unit job runs both files on Node 22
+  heal on the band (`lumeth heal, band full, enemy marked` and `lumeth heal, band empty, enemy
+  marked`), 23 since #460 added the exploration (`explore, nothing marked, nothing remembered` and
+  `explore, end circle with the pillar between`), and a hold test of its own beside them
+  (`retreat hold, enemy remembered`, #460), in a file of its own so that the pins of
+  `allocation.test.ts` stay where they are). The unit job runs both files on Node 22
   (`allocation.test.ts` and `fog-allocation.test.ts`; the `bots` project of
   `vitest.config.ts` includes every file of `packages/bots/test`; 5.7 s for the second in
   job 151169386624). The job has no

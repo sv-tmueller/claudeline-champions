@@ -26,7 +26,7 @@ import type { Measure } from './hypot';
 import { chooseIntent, scoreIntentsInto } from './intent';
 import type { Intent, ScoredIntent, Scores } from './intent';
 import { KITE_STEP, createKiteScratch, kiteStepInto } from './kite';
-import { createMemory, observe, searchPointInto } from './memory';
+import { createMemory, explorePointInto, observe, remembersEnemy, searchPointInto } from './memory';
 import { nearerThanEnemies, orbUpInto } from './orb';
 import type { BotProfile } from './profile';
 import {
@@ -61,14 +61,20 @@ export interface Bot {
 
 /** A target stays the target unless another enemy is more than this much nearer, in metres. */
 export const TARGET_SWITCH_MARGIN = 1;
+/**
+ * Thinks a retreating bot that has lost sight of its target goes on to its spawn under fog, before it
+ * searches or explores again (1 s). See `think`.
+ */
+export const RETREAT_HOLD_TICKS = 60;
 /** Thinks for which one aim error draw is kept. */
 export const AIM_ERROR_HOLD = 15;
 
 /**
  * What the path follower is walking to: the target, the bot's own spawn, a cell that sees the
- * target, the energy orb or the place the bot last saw an enemy it no longer sees.
+ * target, the energy orb, the place the bot last saw an enemy it no longer sees, or, when it remembers none,
+ * the place the exploration walks round the arena's centre to (`explore`, #460).
  */
-type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search';
+type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search' | 'explore';
 
 interface Decision {
   intent: Intent;
@@ -146,6 +152,19 @@ function finisher(
     bestDistance = d;
   }
   return best;
+}
+
+/**
+ * Whether the record leaves an enemy champion unmarked: there is a place to explore. A record that marks every
+ * enemy (the whole state seen, as a bot with no record sees it) leaves nothing to look for, and the bot explores
+ * no more than a bot with no record does. Reads the `team` and the mark of each champion and nothing else.
+ */
+function enemyUnseen(state: GameState, me: ChampionState, view: TeamSight | undefined): boolean {
+  for (let i = 0; i < state.champions.length; i++) {
+    const c = state.champions[i] as ChampionState;
+    if (c.team !== me.team && !seesChampion(view, c)) return true;
+  }
+  return false;
 }
 
 /**
@@ -278,6 +297,8 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
   // retreat, when the acted target is another one, when the team gets ahead and when the bot dies.
   let advancing = false;
   let advanceTargetId = -1;
+  // The thinks left of the retreat hold (see `think`), an integer.
+  let retreatHold = 0;
   let grid: NavGrid | undefined;
   let gridArena: GameState['arena'] | undefined;
   // The aim error of the last draw, in a field: V8's Maglev tier boxed (16 B) every number
@@ -606,6 +627,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       if (me === undefined) return fail(`no champion ${playerId} in the state`);
       if (!me.alive) {
         advancing = false;
+        retreatHold = 0;
         runs.fill(0);
         // Zeroed with the runs. The sim revives a champion only at a round start, where the champions
         // stand over 20 m apart, so no match depends on this line (the first think after the revive
@@ -674,9 +696,29 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       // one, so the bot walks to the place it last saw it (the move of an idle bot is to stand). The
       // acted decision is idle then (its target, if it has one, is out of sight), and it does not wait
       // for the reaction delay: it acts on its own memory, which needs no reaction to a change.
+      //
+      // The retreat hold (#460): a bot that was acting a retreat from an enemy it saw and has just lost sight of
+      // it goes on to its spawn for `RETREAT_HOLD_TICKS`, and neither searches nor explores in them. Without it
+      // a low-health pair that meets at the edge of an obstacle's shadow, each seeing the other for one think,
+      // retreated a step, lost the other, searched or explored a step back and saw it again, for the budget.
+      // A think that remembers no enemy (each one seen dead) clears the hold: a sighting of another enemy,
+      // shorter than the reaction delay, would otherwise resume it and send the bot to its spawn.
       let searching = false;
+      if (target !== undefined) retreatHold = acted.intent === 'retreat' ? RETREAT_HOLD_TICKS : 0;
+      else if (view === undefined || !view.fog || !remembersEnemy(memory, state, me.team)) retreatHold = 0;
       if (acted.orb && orbUpInto(orbPoint, state)) {
         follow('orb', navGrid(state), me, orbPoint);
+      } else if (
+        retreatHold > 0 &&
+        decided.intent === 'idle' &&
+        view !== undefined &&
+        view.fog &&
+        ownSpawnInto(spawnPoint, state, me)
+      ) {
+        retreatHold--;
+        advancing = false;
+        searching = true;
+        follow('spawn', navGrid(state), me, spawnPoint);
       } else if (
         decided.intent === 'idle' &&
         view !== undefined &&
@@ -686,6 +728,19 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         advancing = false;
         searching = true;
         follow('search', navGrid(state), me, searchPoint);
+      } else if (
+        decided.intent === 'idle' &&
+        view !== undefined &&
+        view.fog &&
+        enemyUnseen(state, me, view) &&
+        explorePointInto(searchPoint, state, me, navGrid(state), sight)
+      ) {
+        // The exploration (#460): the memory holds no place that is not seen empty, an enemy is unseen, and
+        // the bot walks round the centre of the arena, team A one way and team B the other (memory.ts,
+        // explorePointInto). Two bots that an obstacle of the end circle hides from each other come head on.
+        advancing = false;
+        searching = true;
+        follow('explore', navGrid(state), me, searchPoint);
       } else {
         move(state, me, profile, view);
       }
