@@ -155,6 +155,15 @@ export interface KitCache {
    */
   escapeDash: Uint8Array;
   /**
+   * The same three for the EX variant of an escape slot that has one (0 for a slot with none): the
+   * range, whether it is fixed and whether it is a dash, read off the variant's first effect. A
+   * variant has a range of its own (Skerrow's EX Lunge goes 8 m, the base 6 m), and
+   * `chooseEscape` searches the landing of the variant that would be cast (see `exFor`).
+   */
+  escapeExRange: Float64Array;
+  escapeExFixed: Uint8Array;
+  escapeExDash: Uint8Array;
+  /**
    * The ally slots (see `ChampionRules.allies`; every array is 0 for a slot not on the list). Per
    * slot, `allyKind` is 1 for a projectile with `allyEffects` (a bolt that never hits its owner),
    * 2 for an area on allies placed on self (it includes the caster), 0 for none. `allyMax` is the
@@ -276,6 +285,9 @@ export function createKitCache(): KitCache {
     escapeRange: new Float64Array(SLOTS.length),
     escapeFixed: new Uint8Array(SLOTS.length),
     escapeDash: new Uint8Array(SLOTS.length),
+    escapeExRange: new Float64Array(SLOTS.length),
+    escapeExFixed: new Uint8Array(SLOTS.length),
+    escapeExDash: new Uint8Array(SLOTS.length),
     allyKind: new Int8Array(SLOTS.length),
     allyMax: new Float64Array(SLOTS.length),
     allyNeed: new Float64Array(SLOTS.length),
@@ -321,6 +333,9 @@ export function refreshKitCache(
     cache.escapeRange[i] = 0;
     cache.escapeFixed[i] = 0;
     cache.escapeDash[i] = 0;
+    cache.escapeExRange[i] = 0;
+    cache.escapeExFixed[i] = 0;
+    cache.escapeExDash[i] = 0;
     cache.allyKind[i] = 0;
     cache.allyMax[i] = 0;
     cache.allyNeed[i] = 0;
@@ -420,6 +435,15 @@ export function refreshKitCache(
       cache.escapeRange[i] = first.distance;
       cache.escapeFixed[i] = 1;
       cache.escapeDash[i] = 1;
+    }
+    const variantFirst = kit.slots[slot].ex?.effects[0];
+    if (variantFirst !== undefined && variantFirst.type === 'teleport') {
+      cache.escapeExRange[i] = variantFirst.range;
+      cache.escapeExFixed[i] = variantFirst.fixed ? 1 : 0;
+    } else if (variantFirst !== undefined && variantFirst.type === 'dash') {
+      cache.escapeExRange[i] = variantFirst.distance;
+      cache.escapeExFixed[i] = 1;
+      cache.escapeExDash[i] = 1;
     }
   }
   return true;
@@ -620,9 +644,12 @@ const STAND_CLEARANCE = SIGHT_CLEARANCE;
  * `kit.ex`, has a variant with a reach band (the cache holds one only then), the champion has
  * the energy, F is not holding the energy back (`cues.reserve`, see `computeCues`), and the slot is
  * not one that spends a built counter on its base ability while the champion holds stacks
- * (`KitCache.spendBase`: Wrenna's Heartseeker). F never has an EX variant.
+ * (`KitCache.spendBase`: Wrenna's Heartseeker). F never has an EX variant. The one EX rule: the
+ * walk of `chooseCast` and the escape choice of `chooseEscape` both read it, so an escape press is
+ * the EX variant exactly when the walk would have pressed it as one. The energy test is the first
+ * clause (the cost of an EX press, `EX_ENERGY_COST`).
  */
-function exFor(cache: KitCache, index: number, me: ChampionState, cues: CastCues): boolean {
+export function exFor(cache: KitCache, index: number, me: ChampionState, cues: CastCues): boolean {
   if (cache.hasEx[index] !== 1 || me.energy < EX_ENERGY_COST) return false;
   if (cache.spendBase[index] === 1 && me.counter !== undefined && me.counter.count > 0) return false;
   return !cues.reserve;

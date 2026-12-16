@@ -224,7 +224,8 @@ Sources:
   variant of Lumeth's M2 and R; no 8 m leash and no M1 finisher for Lumeth; her
   heals count the instant part only; Skerrow's Lunge away only on an escape
   think (#438; before it none, which is how the reports of sections 5 and 6 were
-  played). A kit that is balanced for players may not be for these bots, and the
+  played), as the EX Lunge of 8 m with the energy for it (25) since #475, the base
+  Lunge of 6 m without. A kit that is balanced for players may not be for these bots, and the
   reverse.
 - **Ultimates.** How often the bots play their ultimate (F) was measured for
   #317 on main at `02dc630`, with no code change, and the owner decided on

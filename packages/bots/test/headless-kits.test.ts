@@ -305,6 +305,9 @@ describe('the band and clearance tables of the four shipped kits', () => {
     const exArc = exLunge.then[0];
     if (exArc === undefined || exArc.type !== 'meleeArc') throw new Error('no arc');
     expect(shipped.bands['skerrow:SPACE:ex']).toEqual({ min: 0, max: exLunge.distance + exArc.radius + 0.5 });
+    // Lunge away, base and EX (#475): the oracle's rows carry the two dash distances.
+    expect(ESCAPES['skerrow:SPACE']?.dash).toBe(lunge.distance);
+    expect(ESCAPES['skerrow:SPACE:ex']?.dash).toBe(exLunge.distance);
     // Reaper's Dance: the teleport plus its arc; held for a target at or below the damage it does.
     const [jump, reap] = slotOf('skerrow', 'F').effects;
     if (jump === undefined || jump.type !== 'teleport') throw new Error('no teleport');
