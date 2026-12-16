@@ -314,8 +314,9 @@ describe('Vanish Step, the escape of Skerrow', () => {
 // has no cooldown or distance condition of its own beyond the escape trigger (a retreat with the
 // target within 6 m) and the gates: it is pressed when Vanish Step is refused, aimed at the end of
 // a dash of 6 m in the first of the five directions whose end cell is free and whose straight path
-// is clear. It is always the base Lunge (an escape press is never an EX variant), so it costs no
-// energy, and with no landing it is not pressed at all (`chooseEscape` marks SPACE tried, so the walk skips it).
+// is clear. It is the base Lunge, which costs no energy, or with the energy for it (25) the EX Lunge, a
+// dash of 8 m searched with its own range (#475), and with no landing it is not pressed at all
+// (`chooseEscape` marks SPACE tried, so the walk skips it).
 describe('Lunge away, the dash escape of Skerrow', () => {
   const lunge = (d: number, options: Parameters<typeof sceneOf>[2] = {}) =>
     sceneOf('skerrow', d, { ready: ['SPACE'], health: 0.2, ...options });
@@ -325,8 +326,86 @@ describe('Lunge away, the dash escape of Skerrow', () => {
     expect(firstPress(lunge(4), 'easy', 7)).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
   });
 
-  it('is the base Lunge with energy for the EX variant: no SHIFT, so no energy spent', () => {
-    expect(firstPress(lunge(4, { energy: 50 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+  it('is the EX Lunge with the energy for it, aimed at a landing 8 m straight away', () => {
+    expect(firstPress(lunge(4, { energy: 50 }))).toEqual({ label: 'SPACE+SHIFT', aimX: -1400, aimY: 0 });
+    // The cost is 25 (`EX_ENERGY_COST`), and the gate is `chooseCast`'s own: exactly 25 is enough.
+    expect(firstPress(lunge(4, { energy: 25 }))).toEqual({ label: 'SPACE+SHIFT', aimX: -1400, aimY: 0 });
+  });
+
+  it('is the base Lunge without the energy for the EX variant: 6 m, no SHIFT', () => {
+    expect(firstPress(lunge(4, { energy: 24 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+    expect(firstPress(lunge(4, { energy: 0 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+  });
+
+  it('is the base Lunge while Reaper\'s Dance holds the energy back, as the walk would hold the EX variant', () => {
+    // 100 energy, F ready, the target low (health at or below F's damage) and within F's reach: the
+    // reserve is on (`cues.reserve`), the one EX rule of `exFor` says no, and the escape is the base
+    // Lunge. With F cooling down the same energy is no reserve and the press is the EX Lunge.
+    const held = lunge(4, { energy: 100, ready: ['SPACE', 'F'], enemyHealth: 0.1 });
+    expect(firstPress(held)).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+    const free = lunge(4, { energy: 100, ready: ['SPACE'], enemyHealth: 0.1 });
+    expect(firstPress(free)).toEqual({ label: 'SPACE+SHIFT', aimX: -1400, aimY: 0 });
+  });
+
+  it('falls back to the base Lunge, with its own 6 m landing check, when no direction passes for the EX variant', () => {
+    // Skerrow at the origin, the target 3 m east: the five EX ends are 8 m off (west, 45 degrees either
+    // side of it, north and south), each in a 2 m pillar. The base ends are 6 m off and free, so the
+    // base Lunge presses (west, 6 m); with the energy for the EX variant it is the same press: the EX
+    // variant has no landing, so what would be cast is the base Lunge (decision 9 on #474), and it
+    // is checked as on main, with its 6 m.
+    const pillars: Obstacle[] = [
+      [-8, 0],
+      [-8 * C, 8 * C],
+      [-8 * C, -8 * C],
+      [0, 8],
+      [0, -8],
+    ].map(([px, py]) => ({
+      type: 'rect',
+      x: (px as number) - 0.5,
+      y: (py as number) - 0.5,
+      w: 2,
+      h: 2,
+      height: 1.5,
+      blocksProjectiles: true,
+    }));
+    const state = (energy: number) =>
+      lunge(3, { arena: arenaWith(...pillars), me: [0, 0], enemy: [3, 0], energy });
+    expect(firstPress(state(0))).toEqual({ label: 'SPACE', aimX: -600, aimY: 0 });
+    expect(firstPress(state(50))).toEqual({ label: 'SPACE', aimX: -600, aimY: 0 });
+  });
+
+  it('presses nothing when neither the EX landing nor the base landing passes', () => {
+    // The pillars of the fallback test, and one more on each of the five 6 m ends: the fallback has its own
+    // landing check and is skipped as a slot with no landing (the walk goes on, and SPACE is marked tried).
+    const ends = [8, 6].flatMap((m) => [
+      [-m, 0],
+      [-m * C, m * C],
+      [-m * C, -m * C],
+      [0, m],
+      [0, -m],
+    ]);
+    const pillars: Obstacle[] = ends.map(([px, py]) => ({
+      type: 'rect',
+      x: (px as number) - 0.5,
+      y: (py as number) - 0.5,
+      w: 2,
+      h: 2,
+      height: 1.5,
+      blocksProjectiles: true,
+    }));
+    const state = (energy: number) =>
+      lunge(3, { arena: arenaWith(...pillars), me: [0, 0], enemy: [3, 0], energy });
+    expect(pressOf(state(0))).toBeNull();
+    expect(pressOf(state(50))).toBeNull();
+  });
+
+  it('searches the landing of the EX Lunge with its 8 m: where 8 m straight away leaves the arena, the next direction', () => {
+    // Skerrow at (-7, 0) with the target 3 m east, no obstacles: the base Lunge ends at (-13, 0), inside the arena
+    // 01 edge, and the EX Lunge would end at (-15, 0), outside it, so its first free direction is +45
+    // degrees (-7 - 5.657, 5.657 off the axis) and not the straight one.
+    const state = (energy: number) => lunge(3, { me: [-7, 0], enemy: [-4, 0], energy });
+    expect(firstPress(state(0))).toEqual({ label: 'SPACE', aimX: -1300, aimY: 0 });
+    expect(firstPress(state(50))).toEqual({ label: 'SPACE+SHIFT', aimX: -1266, aimY: -566 });
   });
 
   it('comes after Vanish Step: with both ready, R is pressed', () => {

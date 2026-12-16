@@ -370,11 +370,12 @@ describe('playMatch', () => {
   // records these digests were taken from on origin/main (7171030), `sha256(JSON.stringify(record))`, 16 hex digits.
   // They move when a bot or the sim changes, as the end ticks pinned below do. The 3v3 on arena02 moved with the
   // recoverable band (#354, ad2c571f368c3974 before; winner A became B) and again with the heal on the band
-  // (#463, 3396dbe93479e220 before) and again with the nearer ally alone walking to the orb (#476, 973b51cd7f85087f
-  // before): the records of the two 2v2 matches are unchanged by all three, so their digests stand.
+  // (#463, 3396dbe93479e220 before): the records of the two 2v2 matches are unchanged by both, so their digests stand.
+  // It moved once more with the EX Lunge away (#475, 973b51cd7f85087f before): it is the one of the three with a
+  // Skerrow, and the two 2v2 digests, without one, stand.
   const DIGESTS = [
     { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'a99b09de342e81f9' },
-    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: '31b30dd852a22a64' },
+    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: 'cfce4144fa7d8160' },
     { name: 'a 2v2 on arena03, seed 2', config: { mode: '2v2', x: 'ysmeer', y: 'brimwick', fill: ['wrenna'] }, arena: 'arena03', seed: 2, full: '150dad83f05a8edf' },
   ] as const;
   const digestOf = (record: MatchRecord): string =>

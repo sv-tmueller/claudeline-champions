@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RECOVERABLE_PERCENT, SLOTS, ULTIMATE_ENERGY_COST, checksum, createMatch, step } from '@claudeline/sim';
-import type { ChampionState, GameState, MatchConfig, PlayerInput } from '@claudeline/sim';
+import type { ArenaDef, ChampionState, GameState, MatchConfig, Obstacle, PlayerInput } from '@claudeline/sim';
 import { AIM_ERROR_HOLD, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { computeCues, createCastCues, createKitCache, refreshKitCache } from '../src/casting';
@@ -69,13 +69,16 @@ import { spawnBolt } from './scenes';
  *   lumeth windup        (new scene)     (new scene)     0              (not run)
  *   ondrel escape        (new scene)     (new scene)     0              (not run)
  *   brimwick escape      (new scene)     (new scene)     0              (not run)
+ *   skerrow ex lunge away (new scene)    (new scene)     (not run)      (not run)
+ *   skerrow ex lunge away, no 8 m landing (new scene) (new scene) (not run)  (not run)
  *   dodge                (new scene)     (new scene)     0              (not run)
  *
- * The last ten scenes have no main figure: they test paths main does not have. The unit job of
+ * The last twelve scenes have no main figure: they test paths main does not have. The unit job of
  * the draft pull request (#86) read 0 for each of the first three in both of its runs; the
  * skerrow wait scene (#98) reads 0 on macOS on Node 22 and Node 26, and its runner figure is the
  * unit job of that pull request. The lumeth escape scene (#106) reads 0 in every round on macOS on
- * Node 22 and Node 26.
+ * Node 22 and Node 26. The two skerrow ex lunge away scenes (#475) were read on Linux only (Node 24.22.3
+ * and 26.7.0, 0 in every round on both); neither a macOS nor a runner figure was taken.
  *
  * The branch reads 0 in the lowest round of every scene, and 256 in one round of the press scene
  * while V8 tiers up (the other two read 0). In the default tiers the three rounds come after a
@@ -428,14 +431,29 @@ function scene(
   arrange: (state: GameState, bot: Bot) => void,
   config: MatchConfig = configMirror(),
   seed = 5,
+  arena: ArenaDef = arena01,
 ): Scene {
-  const state = createMatch(config, arena01, 1, nineKits());
+  const state = createMatch(config, arena, 1, nineKits());
   for (const dead of [0, 1, 2, 3]) if (dead !== id && dead !== 2) ch(state, dead).alive = false;
   const bot = createBot(id, 'normal', seed);
   arrange(state, bot);
   const made = { name, state, bot, intent, presses, moves };
   madeScenes.push(made);
   return made;
+}
+
+/** arena01 with a 2 m pillar, taller than a projectile, centred on each of the points. */
+function arenaWithPillars(...points: [number, number][]): ArenaDef {
+  const pillars: Obstacle[] = points.map(([x, y]) => ({
+    type: 'rect',
+    x: x - 1,
+    y: y - 1,
+    w: 2,
+    h: 2,
+    height: 1.5,
+    blocksProjectiles: true,
+  }));
+  return { ...arena01, id: 'pillars', obstacles: [...arena01.obstacles, ...pillars] };
 }
 
 /** Thinks until the reaction delay has passed, so the bot acts on what it decided. */
@@ -659,6 +677,57 @@ function buildScenes(): Scene[] {
         me.cooldowns[SLOTS.indexOf('SPACE')] = 0;
       },
       configBrimwick(),
+    ),
+    // A Skerrow escape with the EX Lunge away (#475): Skerrow at 20 percent health 2 m from a Hargrim,
+    // retreating, with Lunge ready and every other slot cooling down, at 50 energy: the trigger, the
+    // EX rule of `exFor` read per escape slot (the one new call of the escape choice), the dash landing
+    // search over the kite directions with the EX range (8 m, from the `escapeEx*` columns of the kit
+    // cache) and the aim override, on every think.
+    scene(
+      'skerrow ex lunge away',
+      0,
+      'retreat',
+      true,
+      true,
+      (state) => {
+        put(state, 0, -3, 3);
+        put(state, 2, -1, 3);
+        const me = ch(state, 0);
+        me.health = 0.2 * me.maxHealth;
+        me.energy = 50;
+        me.cooldowns.fill(100);
+        me.cooldowns[SLOTS.indexOf('SPACE')] = 0;
+      },
+      configSkerrow(),
+    ),
+    // The same escape with no 8 m landing (#475, decision 9 on #474): a 2 m pillar on each of the five
+    // 8 m ends of the EX Lunge, the six metre ends free, so every think searches the EX landing over all
+    // five directions, finds none and falls back to the base Lunge, with its own landing search. A
+    // new path inside the escape think: the second `findLanding` and the reset of the choice.
+    scene(
+      'skerrow ex lunge away, no 8 m landing',
+      0,
+      'retreat',
+      true,
+      true,
+      (state) => {
+        put(state, 0, -3, 3);
+        put(state, 2, -1, 3);
+        const me = ch(state, 0);
+        me.health = 0.2 * me.maxHealth;
+        me.energy = 50;
+        me.cooldowns.fill(100);
+        me.cooldowns[SLOTS.indexOf('SPACE')] = 0;
+      },
+      configSkerrow(),
+      5,
+      arenaWithPillars(
+        [-11, 3],
+        [-3 - 8 * Math.SQRT1_2, 3 + 8 * Math.SQRT1_2],
+        [-3 - 8 * Math.SQRT1_2, 3 - 8 * Math.SQRT1_2],
+        [-3, 11],
+        [-3, -5],
+      ),
     ),
     // A Brimwick windup: the same as the escape scene, but Brimwick has pressed Firecracker and
     // its 24-tick cast is frozen part-way (its other slots on cooldown): `aim` resolves the cap
