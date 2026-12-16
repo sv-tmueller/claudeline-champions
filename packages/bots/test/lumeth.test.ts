@@ -26,9 +26,11 @@ const SEEDS_3V3 = [101, 102, 103, 104, 105, 106];
  * 3v3 of the same roster (2900; the 3v3 runs here have 2554 at most, with other seeds). The bots dodge
  * since #137, which lengthens the 3v3 rounds (2000 before). A run whose longest
  * round passes its term fails, so the term follows the rounds and not the old figures. Since the
- * recoverable band (#354: a heal restores only what damage filled, and the bots heal into an empty
- * band until #463) the four runs here end on ticks 5818, 5271, 6700 and 10375 with longest rounds of
- * 1494, 1685, 2348 and 2078 (terms 1500, 1700, 2400 and 2100); the figures above are those before it.
+ * recoverable band (#354: a heal restores only what damage filled) and the heals that the bots press on
+ * the band and not on the health missing (#463) the four runs here end on ticks 6390, 5271, 10115 and
+ * 4864 with longest rounds of 1810, 1685, 2138 and 1465 (terms 1900, 1700, 2200 and 1500). On the band
+ * alone, the bots healing into an empty one, they ended on 5818, 5271, 6700 and 10375 with longest rounds
+ * of 1494, 1685, 2348 and 2078; the figures above are those before the band.
  */
 function budgetOf(endTick: number, round: number): number {
   return Math.ceil((endTick + 2 * round + 7000) / 1000) * 1000;
@@ -53,9 +55,9 @@ const ROWS: Row[] = [
     arena: arena01,
     seeds: SEEDS_2V2,
     tiers: NORMAL_2V2,
-    endTick: 5818,
-    round: 1500,
-    budget: 16_000,
+    endTick: 6390,
+    round: 1900,
+    budget: 18_000,
   },
   {
     name: 'a 2v2 on arena02',
@@ -73,9 +75,9 @@ const ROWS: Row[] = [
     arena: arena01,
     seeds: SEEDS_3V3,
     tiers: NORMAL_3V3,
-    endTick: 6700,
-    round: 2400,
-    budget: 19_000,
+    endTick: 10115,
+    round: 2200,
+    budget: 22_000,
   },
   {
     name: 'a 3v3 on arena02',
@@ -83,9 +85,9 @@ const ROWS: Row[] = [
     arena: arena02,
     seeds: SEEDS_3V3,
     tiers: NORMAL_3V3,
-    endTick: 10375,
-    round: 2100,
-    budget: 22_000,
+    endTick: 4864,
+    round: 1500,
+    budget: 15_000,
   },
 ];
 

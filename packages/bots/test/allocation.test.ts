@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SLOTS, ULTIMATE_ENERGY_COST, checksum, createMatch, step } from '@claudeline/sim';
+import { RECOVERABLE_PERCENT, SLOTS, ULTIMATE_ENERGY_COST, checksum, createMatch, step } from '@claudeline/sim';
 import type { ChampionState, GameState, MatchConfig, PlayerInput } from '@claudeline/sim';
 import { AIM_ERROR_HOLD, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
@@ -860,13 +860,15 @@ function arrangeDodge(state: GameState): void {
   spawnBolt(state, { from: [-7, 0], dir: [1, -1] });
 }
 
-/** The Lumeth heal scenes: Lumeth at (-8, -3), her ally Hargrim at (-1, -3) missing 60, M2 ready. */
+/** The Lumeth heal scenes: Lumeth at (-8, -3), her ally Hargrim at (-1, -3) missing 60 with a full band, M2 ready. */
 function arrangeHeal(state: GameState): void {
   put(state, 1, -8, -3);
   put(state, 2, -2, 3);
   ch(state, 0).alive = true;
   put(state, 0, -1, -3);
   ch(state, 0).health = ch(state, 0).maxHealth - 60;
+  // The 60 are recoverable up to the band's cap (48 of 120), which a heal reads (#463).
+  ch(state, 0).recoverable = (ch(state, 0).maxHealth * RECOVERABLE_PERCENT) / 100;
   const me = ch(state, 1);
   me.cooldowns.fill(100);
   me.cooldowns[SLOTS.indexOf('M2')] = 0;

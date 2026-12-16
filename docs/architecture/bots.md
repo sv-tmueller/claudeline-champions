@@ -880,12 +880,12 @@ a reach, a need and a shot width for each slot of the list and for no other, so
 Hargrim's Rally Cry, an area on allies that he places on himself, is no ally
 slot. The numbers come from the kit once, on a rebuild:
 
-| Slot                | Kind            | Reach, less the 1 m margin | Need | Shot width |
-| ------------------- | --------------- | -------------------------- | ---- | ---------- |
-| M1 (Mend Bolt)      | bolt            | 12 - 1 = 11 m              | 10   | 0.35 m     |
-| M2 (Soothing Surge) | bolt            | 10.133 - 1 = 9.133 m       | 14   | 0.5 m      |
-| R (Aegis Veil)      | area on herself | 5.5 - 1 = 4.5 m            | 30   | none       |
-| F (Dawnbloom)       | area on herself | 5.5 - 1 = 4.5 m            | 30   | none       |
+| Slot                | Kind            | Reach, less the 1 m margin | Need | Reads the band | Shot width |
+| ------------------- | --------------- | -------------------------- | ---- | -------------- | ---------- |
+| M1 (Mend Bolt)      | bolt            | 12 - 1 = 11 m              | 10   | yes (a heal)   | 0.35 m     |
+| M2 (Soothing Surge) | bolt            | 10.133 - 1 = 9.133 m       | 14   | yes (a heal)   | 0.5 m      |
+| R (Aegis Veil)      | area on herself | 5.5 - 1 = 4.5 m            | 30   | no (a shield)  | none       |
+| F (Dawnbloom)       | area on herself | 5.5 - 1 = 4.5 m            | 30   | yes (a heal)   | none       |
 
 - Kind 1 is a projectile with `allyEffects`: a bolt, which never hits its owner
   in flight and is never pressed at herself: bots do not self-cast (a bolt aimed
@@ -893,15 +893,27 @@ slot. The numbers come from the kit once, on a rebuild:
   Kind 2 is an area on allies placed on self,
   which includes the caster. The reach is the bolt's speed times its lifetime
   over 60, or the area's radius plus 0.5.
-- Hurt means missing at least what the slot gives (decision 1 of batch #105):
-  the sum of the `heal` amounts of what it does to allies, else its shield's
-  absorb. There is no overheal, and M1 keeps damaging enemies when no ally
-  needs it.
+- Hurt means able to take at least what the slot gives (decision 1 of batch
+  #105): the sum of the `heal` amounts of what it does to allies, else its
+  shield's absorb. There is no overheal, and M1 keeps damaging enemies when no
+  ally needs it. For a heal the room an ally has is the health it is missing
+  and no more than its `recoverable` band (rules.md section 5, #463): a heal
+  restores at most what the band holds, so an ally that is missing 60 with an
+  empty band, or with 13 in it for a slot that heals 14, is not hurt for that
+  slot, and a heal there would spend the cast and the cooldown for nothing (and
+  pay no energy). The cache's `allyBand` is 1 for a slot whose need is a heal
+  (M1, M2 and F) and 0 for a shield (R), which restores no health, so the band
+  does not limit it and the health missing alone decides. The wound status,
+  which cuts a heal, is not read, as before. The band is read from the ally in
+  the bot's own state: an ally is whole under fog (`redactFor` zeroes only an
+  unseen enemy's band, and the scan filters on the team first), so it reads
+  nothing the bot's view does not show. The same scan covers herself for the
+  area slots, so F for herself needs 30 in her own band.
 - A scan per ally slot runs in `updateRuns`, over the champions in id order:
-  alive, on her team, not herself for a bolt, missing at least the need, within
-  the reach less the margin, and for a bolt with a clear shot of the bolt's
-  width (`clearShotWith`, the test of every cast). The lowest health fraction
-  wins, and a tie goes to the lower id, because the comparison is strict. The
+  alive, on her team, not herself for a bolt, with room for at least the need
+  (the bullet above: the band for a heal), within the reach less the margin, and
+  for a bolt with a clear shot of the bolt's width (`clearShotWith`, the test of
+  every cast). The lowest health fraction wins, and a tie goes to the lower id, because the comparison is strict. The
   id is a cue, `allyFor`, an Int32 per slot (-1 for none), so no object is made
   and no double crosses a call.
 - A slot's run counts while some ally qualifies, whoever it is: switching to
@@ -1229,7 +1241,7 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  19 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  21 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
   enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
   and remembers nothing, and one with `fog` off; three of the memory of #409: a search toward
   an enemy the bot remembers (behind the pillar, since a place in view is dropped), one whose
@@ -1238,7 +1250,10 @@ stays outside it:
   (#439): a place seen empty is dropped and the next is searched, a search with three bolts the
   record marks (it steps aside: the move is pinned at (1, 0) where the search walks (1, 1)), and
   the same bolts unmarked (the move is pinned at the search's), pinned so that a scene is red when
-  the drop or the dodge is missing), the same warm-up, windows and limits as allocation.test.ts.
+  the drop or the dodge is missing; and two of the Lumeth heal on the band (#463): `lumeth heal,
+  band full, enemy marked` presses Soothing Surge at an ally missing 60 with 48 in its band, and
+  `lumeth heal, band empty, enemy marked` rejects the same ally with 0 in it, so the bot does not
+  press), the same warm-up, windows and limits as allocation.test.ts.
   The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
   `searchPointInto` read and write them in place, keep every double in a local, pass none to a call
@@ -2937,20 +2952,21 @@ is written from the kit (a reach of the bolt's speed times its lifetime, or an
 area's radius plus 0.5, less the margin of 1 m; a need of 10, 14, 30 and 30; a
 shot width of 0.35 and 0.5), and a table test works every literal out from
 `lumeth.json` again, so a change to the kit fails it. The oracle's own scan
-(alive, on her team, not herself for a bolt, missing at least the need, in
-reach, a clear shot for a bolt) picks the ally with the lowest health fraction,
-the lower id on a tie. A press with no ally that qualifies fails the run, and a
-bolt press must be aimed within 12.1 degrees (the widest tier error, 12, and the
-whole centimetres) of the lead point at that ally, unless a cast in progress
-fires on that tick. The EX variants of M2 and R have no row and fail the run.
-The ultimates of Skerrow and Brimwick pass only for a target at 40 or 55 health
-or less (the damage F does, written from each kit file), or one the oracle finds
-cornered by its own walk of the five points. The dash rows (Rush, EX Rush,
-Hargrim's ultimate, EX Lunge) fail a press on an escape think (the dash escapes,
-Lunge among them, have a row with a landing instead),
-and Quiet Dart's row fails a press at a target the oracle finds with no escape
-ready (its own table of escape slots, a cooldown of at most 1, no stun or
-silence). A tally (`tallyTeleports` in the test helpers) counts the escape
+(alive, on her team, not herself for a bolt, missing at least the need and, for
+a heal row, at least the need in its `recoverable` band (a shield reads the
+health missing alone), in reach, a clear shot for a bolt) picks the ally with
+the lowest health fraction, the lower id on a tie. A press with no ally that
+qualifies fails the run, and a bolt press must be aimed within 12.1 degrees (the
+widest tier error, 12, and the whole centimetres) of the lead point at that
+ally, unless a cast in progress fires on that tick. The EX variants of M2 and R
+have no row and fail the run. The ultimates of Skerrow and Brimwick pass only
+for a target at 40 or 55 health or less (the damage F does, written from each
+kit file), or one the oracle finds cornered by its own walk of the five points.
+The dash rows (Rush, EX Rush, Hargrim's ultimate, EX Lunge) fail a press on an
+escape think (the dash escapes, Lunge among them, have a row with a landing
+instead), and Quiet Dart's row fails a press at a target the oracle finds with
+no escape ready (its own table of escape slots, a cooldown of at most 1, no stun
+or silence). A tally (`tallyTeleports` in the test helpers) counts the escape
 teleports of the runs (a press with a landing) apart from every other teleport
 (Reaper's Dance), each with its blocked count: every escape teleport must be
 reported unblocked, and Reaper's Dance may be blocked legitimately. The run must
@@ -3070,7 +3086,9 @@ empty-effects line of `reach.ts` dropped.
 
 The rules of #112 (the ally slots and the aim at an ally): `ally.test.ts` pins
 them on frozen states of the shipped kits, with `scenes.ts` giving a scene an
-ally and its missing health. Soothing Surge (M2) is pressed at an ally 9 m off
+ally, its missing health and its recoverable band (by default the health missing
+up to the band's cap, as damage leaves it; `allyRecoverable` and `recoverable`
+set it). Soothing Surge (M2) is pressed at an ally 9 m off
 that is missing 14 and not at 13, within 9.133 m and not at 9.2, not behind the
 pillar and pressed where nothing is in the way, never at an enemy or at herself,
 not at a dead ally or one of the other team, and never on an idle think. Of two
@@ -3089,7 +3107,14 @@ progress; a Mend Bolt pressed on the tick Soothing Surge fires aims for the
 Surge and then holds its own ally; and a Glide pressed on that tick still aims
 at its landing. The run of an ally slot goes on when another ally takes over,
 and the cache holds the kind, the reach, the need and the shot width of the four
-slots, no enemy band for F, and no ally slot for the other three kits.
+slots, no enemy band for F, and no ally slot for the other three kits. Since
+#463 the heals read the band (`ally.test.ts`, "heals read the recoverable band,
+not the health missing"): M2 is not pressed at an ally missing 60 with an empty
+band and is with a full one of 48, and is with 14 in the band and not with 13;
+M1 falls through to the enemy when the ally's band is empty; F is not pressed
+for an ally or for herself with an empty band, nor with 29 in an ally's, and is
+with 30; R, a shield, is pressed whatever the band holds; and of two allies the
+one its band covers is healed, not the hurtest one with an empty band.
 `profile.test.ts` pins her `allies` list. Mutations that turn each red (each
 applied alone to the head): the need compared strictly, the margin dropped, the
 clear shot dropped, the highest health fraction chosen, the tie order flipped,
@@ -3767,24 +3792,26 @@ longest round that did not go to sudden death, rounded up to 100 (2500, 1700,
 longest for the same roster, 2801), and one of 7000, rounded up to 1000 (21000,
 16000, 22000 and 18000; 20000, 18000, 23000 and 20000 before #222; 16000, 18000,
 20000 and 24000 before #213, the first 18000 before #186); a run whose longest
-round passes its term fails. Since the recoverable band (#354) the four runs end
-at ticks 5818, 5271, 6700 and 10375, with longest rounds of 1494, 1685, 2348 and
-2078: terms 1500, 1700, 2400 and 2100 and budgets 16000, 16000, 19000 and 22000.
-The bots heal into an empty band, so the matches play out differently (#463 makes
-them read it), and the cell of Ondrel against Lumeth on arena02 moved to 7051
-and 1860 (term 1900, budget 18000). One harness match no longer ends: the 2v2 of
-Lumeth and Quillon with Skerrow as the fill on arena01 at seed 2, played with the
-sight, leaves one bot of each team standing either side of the centre pillar inside
-the final ring, out of each other's sight, and both idle to the budget;
-`tools/balance/harness.test.ts` names it. Every run has a Lumeth heal an ally; across the
-four, Soothing Surge heals an ally, Aegis Veil is cast, Mend Bolt hits an enemy,
-and Lantern Burst and Glide are pressed (both in the 3v3 on arena02). The two
-start-edit runs of headless-kits.test.ts stay as their declared fallback (a miss
-is governed by decision 8.3 of batch #53). The seeds, tiers and budgets are
-pinned. The sim's ability watcher has the matching rows: a projectile hit on the
-owner's team needs `allyEffects` and a target that is not the owner, a hit on an
-enemy a non-empty `effects`, and energy for an ally other than the caster a
-support kit and a heal that restored health in the same step.
+round passes its term fails. Since the recoverable band (#354) and the heals
+that the bots press on the band and not on the health missing (#463) the four
+runs end at ticks 6390, 5271, 10115 and 4864, with longest rounds of 1810, 1685,
+2138 and 1465: terms 1900, 1700, 2200 and 1500 and budgets 18000, 16000, 22000
+and 15000. On the band alone, with the bots healing into an empty one, they
+ended at 5818, 5271, 6700 and 10375, with 1494, 1685, 2348 and 2078 (budgets
+16000, 16000, 19000 and 22000). The cell of Ondrel against Lumeth on arena02 is
+4123 and 1220 (term 1300, budget 14000; 7051 and 1860 on the band alone). Every
+harness match ends, and the stall itself stays #460's: the 2v2 of Lumeth and
+Quillon with Skerrow as the fill on arena01 at seed 2, which the band alone left
+idle to the budget, is no longer reached, and the idle bots are not fixed. Every
+run has a Lumeth heal an ally; across the four, Soothing Surge heals an ally,
+Aegis Veil is cast, Mend Bolt hits an enemy, and Lantern Burst and Glide are
+pressed (both in the 3v3 on arena02). The two start-edit runs of
+headless-kits.test.ts stay as their declared fallback (a miss is governed by
+decision 8.3 of batch #53). The seeds, tiers and budgets are pinned. The sim's
+ability watcher has the matching rows: a projectile hit on the owner's team
+needs `allyEffects` and a target that is not the owner, a hit on an enemy a
+non-empty `effects`, and energy for an ally other than the caster a support kit
+and a heal that restored health in the same step.
 
 The rules of #165 (the Ondrel and Brimwick profiles), pinned on frozen states of
 the six shipped kits (`sixKits()` of the helpers; `rosterKits()` keeps its four,
@@ -3853,10 +3880,10 @@ is 28), each match ends on 3 rounds before its budget, and no round that did not
 go to sudden death runs past its term (the formula of `lumeth.test.ts`, per
 cell). The end ticks and the longest ordinary round of each cell, which set the
 budgets: Ondrel against Hargrim 4292 and 1009 (arena01), 5573 and 1444, Quillon
-5126 and 1470, 5533 and 1023, Lumeth 4924 and 1607, 6725 and 1313, Skerrow 3281
+5126 and 1470, 5533 and 1023, Lumeth 5273 and 2086, 4123 and 1220, Skerrow 3281
 and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
-Lumeth 6551 and 1710, 6159 and 2325, Skerrow 4057 and 1226, 2323 and 552. Across
+Lumeth 6719 and 2100, 6568 and 1628, Skerrow 4057 and 1226, 2323 and 552. Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
 dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
 #438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
