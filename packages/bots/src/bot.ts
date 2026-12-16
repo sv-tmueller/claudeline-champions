@@ -72,7 +72,7 @@ export const AIM_ERROR_HOLD = 15;
 /**
  * What the path follower is walking to: the target, the bot's own spawn, a cell that sees the
  * target, the energy orb, the place the bot last saw an enemy it no longer sees, or, when it remembers none,
- * the nearest place its team does not see (`explore`, #460).
+ * the place the exploration walks round the arena's centre to (`explore`, #460).
  */
 type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search' | 'explore';
 

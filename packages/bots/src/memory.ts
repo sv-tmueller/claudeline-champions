@@ -247,9 +247,9 @@ export const EXPLORE_MARGIN = 0.25;
  * with `out` untouched, when the scan finds no free cell (the ring has closed on a blocked centre, or the
  * grid has none).
  *
- * What the walk is not: it does not look for where the enemy is, and it does not stop being asked for
- * on a seen cell. It is the move of a bot that has nothing to go on, and it ends when the bot sees an
- * enemy (the bot then has a target) or remembers one (the search comes first). The goal is not the nearest
+ * What the walk is not: it does not look for where the enemy is. It is the move of a bot that has nothing
+ * to go on, and it ends when the bot sees an enemy (the bot then has a target) or remembers one (the
+ * search comes first). The goal is not the nearest
  * place the team does not see: that goal moves with the bot, since a step round an obstacle's side
  * shows the cells behind it and hides the others (the first build of #460 did that, and two bots on
  * either end of the wall of arena03 stepped back and forth for the budget), and the two bots circle the
