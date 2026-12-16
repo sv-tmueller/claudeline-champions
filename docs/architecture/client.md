@@ -535,6 +535,18 @@ sim steps first and the views read its state afterwards.
   so no colour is new; `counterCount(i)` and `counterChanged(i)` mirror `percent` and
   `changed`. The pips sit between the bar and the head, so a model must clear
   `BAR_Y`, `BAR_HEIGHT` and the pip row (cf. the `wrenna` roster entry).
+  The recoverable band (rules.md section 5, #354) is one more pooled sprite per champion, the
+  last children of the group, in the lighter shade of the team's bar colour
+  (`ALLY_BAND_COLOUR` `#8cffbe`, `ENEMY_BAND_COLOUR` `#ff7d7d`, two shared materials made with
+  the bars). It starts where the fill ends, is `recoverable / maxHealth` of the bar wide, cut at
+  the bar's end, and is hidden at an empty band, with the bar of a dead or unseen champion, and for
+  a value that is negative or not a number. The server redacts `recoverable` with the health of an
+  unseen enemy (`redact.ts` zeroes both), so a redacted champion reads an empty band and the
+  fog's marks hide its bar anyway; no band is ever drawn from a stale value, because `update` reads
+  the state it is given and keeps no copy. `update` computes it in the same loop body, through the
+  sprite's own fields: a helper that took the fill's width as an argument read 1.1 to 1.3 KB per
+  window of the sandbox probe (a double that crosses a call is a heap number in the lower tiers),
+  and the inline version reads 0 B.
 - `impact-rings.ts`: a fixed pool of rings that grow and fade where a
   projectile ended, aged in sim ticks. A hit on the owner's own team (a heal
   bolt) draws its ring in the owner team's projectile colour.
@@ -838,7 +850,7 @@ same commit.
 
 | File | Constants |
 |------|-----------|
-| `health-bars.ts` | `ALLY_BAR_COLOUR`, `ENEMY_BAR_COLOUR`, `BAR_BACK_COLOUR`, with `BAR_Y`, `BAR_HEIGHT`, the border and the pip row's `PIP_SIZE`, `PIP_GAP` and `PIP_Y` that fix where a model must end |
+| `health-bars.ts` | `ALLY_BAR_COLOUR`, `ENEMY_BAR_COLOUR`, `BAR_BACK_COLOUR`, the recoverable band's `ALLY_BAND_COLOUR` and `ENEMY_BAND_COLOUR` (lighter shades of the two bar colours, at least 80 from every roster body, arena floor and trim; `test_champion_models.py` copies them; `combat.spec.ts` counts the enemy band's pixels in `combat.png`), with `BAR_Y`, `BAR_HEIGHT`, the border and the pip row's `PIP_SIZE`, `PIP_GAP` and `PIP_Y` that fix where a model must end |
 | `impact-rings.ts` | `RING_COLOUR`; a heal bolt's ring reuses the projectile colours below |
 | `champion-look.ts` | `FLASH_COLOUR`, `DEAD_COLOUR` |
 | `entity-views.ts` | `PROJECTILE_ALLY_COLOUR`, `PROJECTILE_ENEMY_COLOUR` |
@@ -1005,6 +1017,20 @@ eighth, under the same root.
   At full health 40 absorb on 160 covers the last quarter. Its colour is
   `var(--hud-text)`, so no colour is new. It is hidden at 0 absorb and keeps
   its last transforms; `data-visible` and `data-absorb` say what it shows.
+  The recoverable band sits in the same track, before the shield, so the shield draws
+  over it (`data-part="band"`, with a `band-fill` child, built hidden at 0). It is the
+  damage the local champion can still heal: it starts at `ceil(health)`, is `ceil(recoverable)` wide
+  and is cut at the end of the track, so it is empty at a full bar, covers all the missing
+  health when the band holds it all, and is at most 0.4 of the track (the cap of 40 percent).
+  It empties as a heal drains it and as a heal moves the health up. It is hidden at 0, for a dead
+  champion and for a redacted one, which holds 0 with its health (the local champion is never
+  redacted, since a team always sees its own). Its colour is `var(--hud-band)`, `#8cffbe`, the one colour
+  the segment adds to the HUD palette: a light green, lighter than the health fill's
+  `var(--hud-ally)` and the same as `ALLY_BAND_COLOUR` of the world bars
+  (`hud-palette.test.ts` pins both). The start is the shield's `translateX` table and the width the
+  health fill's text, so a frame builds no string; the rounded-up width is read through an
+  `Int32Array` slot, like the shield's sum, since `Math.ceil(x) | 0` of a double read 64 B in a live
+  window. `data-visible` and `data-recoverable` (whole health) say what it shows.
 - Energy bar: a fill with marks at 25 (EX ready) and 100 (ultimate ready). A local
   champion whose kit declares an on-hit counter (`counterCap(kits, championId)` in
   `hud-views.ts`, read once from `state.kits` in `main.ts`) shows it as pips under
@@ -1270,12 +1296,13 @@ fill per whole health up to the local champion's maximum, the energy fill per
 whole energy, the shield's start (`translateX`) per whole health, and the score
 per pair up to the rounds to win (`scoreTexts` in `hud-views.ts`, shared with
 the result screen). The shield's width is the health fill's text for that
-width. A value past a table builds its text, so nothing is wrong outside the
+width, and the band takes both of its texts from the same tables. A value past a table builds its text, so nothing is wrong outside the
 range, only slower. The kill feed counts
 its pushes and expiries, and the HUD skips its line loop while that count has
 not moved. The e2e specs read the states from data attributes: `data-ready`,
 `data-windup`, `data-blocked` and `data-silenced` on a slot, `data-ready` on an
-energy mark, `data-visible` and `data-absorb` on the shield segment,
+energy mark, `data-visible` and `data-absorb` on the shield segment, `data-visible` and
+`data-recoverable` on the recoverable band,
 `data-visible` on a kill-feed line, `data-team` on its names, `data-sudden` on
 the timer, and on the scoreboard `data-visible`, and `data-alive` and
 `data-team` on a row.
@@ -1286,7 +1313,8 @@ the timer, and on the scoreboard `data-visible`, and `data-alive` and
 `result.css` follows the same rules with `--result-u` and `#result`, and one
 difference: the visible panel takes pointer events. So do `menu.css`, with
 `--menu-u` and `#menu`, and `select.css`, with `--select-u` and `#select`. The
-colours are hex custom properties on `#hud`. Panels are neutral black with alpha
+colours are hex custom properties on `#hud`: the text, the ally, the enemy and the
+energy colour, the two neutral panels, and `--hud-band`, the light green of the recoverable band. Panels are neutral black with alpha
 and every foreground element sits on one, with one exception: the ring warning's
 red edge, an inset shadow in `var(--hud-enemy)` along the viewport that shows
 while the local champion is outside the ring (rules.md section 8 asks for an

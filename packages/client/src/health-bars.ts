@@ -154,26 +154,18 @@ export class HealthBars {
       back.position.set(pose.x, BAR_Y, -pose.y);
       fill.position.set(pose.x - BAR_WIDTH / 2, BAR_Y, -pose.y);
       fill.scale.x = (BAR_WIDTH * champion.health) / champion.maxHealth;
-      this.updateBand(i, champion, pose, fill.scale.x);
+      // The band, inline and through the sprite's own fields: a double that crosses a call or a branch is a
+      // heap number in V8's lower tiers (client.md, the probe), and the first version with a helper read
+      // 1.1 to 1.3 KB per window in `update`. It starts at the fill's end, is `recoverable` of the maximum
+      // wide, and is cut at the end of the bar. It is hidden at an empty band (a champion the server
+      // redacted holds 0 with its health), at a negative one and at one that is not a number: `width > 0`
+      // is false for each. A visibility is written only when it changes. Allocates nothing.
+      const bandSprite = this.bands[i] as Sprite;
+      bandSprite.scale.x = Math.min((BAR_WIDTH * champion.recoverable) / champion.maxHealth, BAR_WIDTH - fill.scale.x);
+      if (bandSprite.visible !== bandSprite.scale.x > 0) bandSprite.visible = bandSprite.scale.x > 0;
+      if (bandSprite.visible) bandSprite.position.set(pose.x - BAR_WIDTH / 2 + fill.scale.x, BAR_Y, -pose.y);
     }
     return changed;
-  }
-
-  /**
-   * The band of `i`: from the end of the fill, `recoverable` of the maximum wide, cut at the end of
-   * the bar. It is hidden at an empty band (a champion the server redacted holds 0 with its health, and
-   * so does a round's start), for a value that is not a positive number, and, in `update`, with the bar
-   * of a champion that is dead or not seen. A visibility is written only when it changes. Allocates nothing.
-   */
-  private updateBand(i: number, champion: ChampionState, pose: Pose, fillWidth: number): void {
-    const band = this.bands[i] as Sprite;
-    const room = BAR_WIDTH - fillWidth;
-    const width = Math.min((BAR_WIDTH * champion.recoverable) / champion.maxHealth, room);
-    const shown = width > 0;
-    if (band.visible !== shown) band.visible = shown;
-    if (!shown) return;
-    band.position.set(pose.x - BAR_WIDTH / 2 + fillWidth, BAR_Y, -pose.y);
-    band.scale.x = width;
   }
 
   /**

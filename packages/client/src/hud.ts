@@ -118,6 +118,12 @@ function shieldStartText(offset: number, max: number): string {
   return `translateX(${max > 0 ? (offset / max) * 100 : 0}%)`;
 }
 
+// The band's rounded-up width, whole health, in an Int32Array slot, like the absorb sum of `readShieldView`:
+// the number is stored and read back as an integer, so no double crosses a call or a branch, which in V8's
+// lower tiers is a heap number (the live probe read 64 B in `updateBand` with `Math.ceil(x) | 0`). A value
+// that is not a number or is infinite stores 0, a negative one a negative whole number.
+const BAND_TAKEN = new Int32Array(1);
+
 function flag(value: boolean): string {
   return value ? TRUE : FALSE;
 }
@@ -299,9 +305,9 @@ export class Hud {
     const band = this.handles.band;
     const max = this.maxHealth;
     const start = Math.max(0, Math.min(this.healthKey, max));
-    // `| 0` stores a whole number: a value that is not a positive number reads 0, and no double is kept.
     const room = max - start;
-    const taken = champion.alive ? Math.ceil(champion.recoverable) | 0 : 0;
+    BAND_TAKEN[0] = champion.alive ? Math.ceil(champion.recoverable) : 0;
+    const taken = BAND_TAKEN[0] as number;
     const width = taken > 0 ? Math.min(taken, room) : 0;
     if (width !== this.bandWidth) {
       this.bandWidth = width;

@@ -659,6 +659,15 @@ describe('HUD recoverable band', () => {
     expect(elements.healthText.log).toEqual(['text=0 / 160']);
   });
 
+  it('shows no band for a value that is negative or not a number', () => {
+    for (const value of [-5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const { hud, state, elements } = wounded(100, value);
+      hud.update(state);
+      expect(elements.band.root.log, `band ${value}`).toEqual([]);
+      expect(elements.band.fill.log, `band ${value}`).toEqual([]);
+    }
+  });
+
   it('keeps its writes off the health bar and the shield', () => {
     const { hud, state, elements } = rig();
     hud.update(state);
