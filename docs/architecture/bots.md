@@ -880,12 +880,12 @@ a reach, a need and a shot width for each slot of the list and for no other, so
 Hargrim's Rally Cry, an area on allies that he places on himself, is no ally
 slot. The numbers come from the kit once, on a rebuild:
 
-| Slot                | Kind            | Reach, less the 1 m margin | Need | Shot width |
-| ------------------- | --------------- | -------------------------- | ---- | ---------- |
-| M1 (Mend Bolt)      | bolt            | 12 - 1 = 11 m              | 10   | 0.35 m     |
-| M2 (Soothing Surge) | bolt            | 10.133 - 1 = 9.133 m       | 14   | 0.5 m      |
-| R (Aegis Veil)      | area on herself | 5.5 - 1 = 4.5 m            | 30   | none       |
-| F (Dawnbloom)       | area on herself | 5.5 - 1 = 4.5 m            | 30   | none       |
+| Slot                | Kind            | Reach, less the 1 m margin | Need | Reads the band | Shot width |
+| ------------------- | --------------- | -------------------------- | ---- | -------------- | ---------- |
+| M1 (Mend Bolt)      | bolt            | 12 - 1 = 11 m              | 10   | yes (a heal)   | 0.35 m     |
+| M2 (Soothing Surge) | bolt            | 10.133 - 1 = 9.133 m       | 14   | yes (a heal)   | 0.5 m      |
+| R (Aegis Veil)      | area on herself | 5.5 - 1 = 4.5 m            | 30   | no (a shield)  | none       |
+| F (Dawnbloom)       | area on herself | 5.5 - 1 = 4.5 m            | 30   | yes (a heal)   | none       |
 
 - Kind 1 is a projectile with `allyEffects`: a bolt, which never hits its owner
   in flight and is never pressed at herself: bots do not self-cast (a bolt aimed
@@ -893,15 +893,27 @@ slot. The numbers come from the kit once, on a rebuild:
   Kind 2 is an area on allies placed on self,
   which includes the caster. The reach is the bolt's speed times its lifetime
   over 60, or the area's radius plus 0.5.
-- Hurt means missing at least what the slot gives (decision 1 of batch #105):
-  the sum of the `heal` amounts of what it does to allies, else its shield's
-  absorb. There is no overheal, and M1 keeps damaging enemies when no ally
-  needs it.
+- Hurt means able to take at least what the slot gives (decision 1 of batch
+  #105): the sum of the `heal` amounts of what it does to allies, else its
+  shield's absorb. There is no overheal, and M1 keeps damaging enemies when no
+  ally needs it. For a heal the room an ally has is the health it is missing
+  and no more than its `recoverable` band (rules.md section 5, #463): a heal
+  restores at most what the band holds, so an ally that is missing 60 with an
+  empty band, or with 13 in it for a slot that heals 14, is not hurt for that
+  slot, and a heal there would spend the cast and the cooldown for nothing (and
+  pay no energy). The cache's `allyBand` is 1 for a slot whose need is a heal
+  (M1, M2 and F) and 0 for a shield (R), which restores no health, so the band
+  does not limit it and the health missing alone decides. The wound status,
+  which cuts a heal, is not read, as before. The band is read from the ally in
+  the bot's own state: an ally is whole under fog (`redactFor` zeroes only an
+  unseen enemy's band, and the scan filters on the team first), so it reads
+  nothing the bot's view does not show. The same scan covers herself for the
+  area slots, so F for herself needs 30 in her own band.
 - A scan per ally slot runs in `updateRuns`, over the champions in id order:
-  alive, on her team, not herself for a bolt, missing at least the need, within
-  the reach less the margin, and for a bolt with a clear shot of the bolt's
-  width (`clearShotWith`, the test of every cast). The lowest health fraction
-  wins, and a tie goes to the lower id, because the comparison is strict. The
+  alive, on her team, not herself for a bolt, with room for at least the need
+  (the bullet above: the band for a heal), within the reach less the margin, and
+  for a bolt with a clear shot of the bolt's width (`clearShotWith`, the test of
+  every cast). The lowest health fraction wins, and a tie goes to the lower id, because the comparison is strict. The
   id is a cue, `allyFor`, an Int32 per slot (-1 for none), so no object is made
   and no double crosses a call.
 - A slot's run counts while some ally qualifies, whoever it is: switching to

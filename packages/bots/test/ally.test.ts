@@ -378,6 +378,7 @@ describe('the aim at an ally', () => {
     me.cooldowns[SLOTS.indexOf('M1')] = 0;
     const second = state.champions[2] as ChampionState;
     second.health = second.maxHealth - 100;
+    second.recoverable = (second.maxHealth * RECOVERABLE_PERCENT) / 100;
     for (let i = 0; i < 8; i++) expect(bot.think(state).buttons).toBe(0);
     me.cast.windupLeft = 1;
     const fired = bot.think(state);
@@ -454,7 +455,9 @@ describe('the run of an ally slot', () => {
       // Two thinks into the run (the bot acts from think `delay`), ally 1 is healed and ally 2 hurt.
       if (i === delay + 2) {
         ally1.health = ally1.maxHealth;
+        ally1.recoverable = 0;
         ally2.health = ally2.maxHealth - 60;
+        ally2.recoverable = (ally2.maxHealth * RECOVERABLE_PERCENT) / 100;
       }
       if (bot.think(state).buttons !== 0) pressedAt = i;
     }
@@ -481,6 +484,8 @@ describe('the ally arrays of the kit cache', () => {
     expect(cache.allyMax[at('R')]).toBe(5.5);
     expect(cache.allyMax[at('F')]).toBe(5.5);
     expect([...cache.allyNeed]).toEqual([10, 14, 0, 0, 0, 30, 30]);
+    // The heals read the band (M1, M2, F); Aegis Veil (R) is a shield and reads the health missing.
+    expect([...cache.allyBand]).toEqual([1, 1, 0, 0, 0, 0, 1]);
     expect([...cache.allyClearance]).toEqual([0.35, 0.5, 0, 0, 0, 0, 0]);
   });
 

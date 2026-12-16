@@ -389,6 +389,8 @@ describe('the band and clearance tables of the four shipped kits', () => {
         bolt !== undefined ? (bolt.speed * bolt.lifetimeTicks) / 60 : (area?.radius ?? NaN) + 0.5,
       );
       expect(row.need, slot).toBe(given(effects));
+      // A row whose need is a heal reads the ally's recoverable band (#463); a shield's does not.
+      expect(row.heals, slot).toBe(effects.some((e) => e.type === 'heal'));
       expect(row.clearance, slot).toBe(bolt !== undefined ? bolt.radius : 0);
       expect(row.speed, slot).toBe(bolt !== undefined ? bolt.speed : 0);
     }

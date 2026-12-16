@@ -159,14 +159,19 @@ export interface KitCache {
    * slot, `allyKind` is 1 for a projectile with `allyEffects` (a bolt that never hits its owner),
    * 2 for an area on allies placed on self (it includes the caster), 0 for none. `allyMax` is the
    * reach in metres before the margin: speed times lifetime over 60, or the radius plus 0.5.
-   * `allyNeed` is the health an ally must be missing: the sum of the `heal` amounts of what the
-   * slot does to allies, without a heal the shield's absorb (no overheal). `allyClearance` is the
+   * `allyNeed` is the health an ally must be able to take: the sum of the `heal` amounts of what the
+   * slot does to allies, without a heal the shield's absorb (no overheal). `allyBand` is 1 when
+   * `allyNeed` is a heal: the ally's `recoverable` band must then hold it, as a heal restores at most
+   * what the band holds (rules.md section 5, #463), and the health missing alone does not count. For
+   * a shield (`allyBand` 0) the health missing is what counts, as a shield restores no health and
+   * the band does not limit it. `allyClearance` is the
    * width of the shot of a bolt, 0 for an area (no shot test). An area ally slot (kind 2) has no enemy band: `hasBase` is 0 for it, so a support
    * ultimate that reaches allies only reads as one (see `computeCues`); a bolt keeps its band.
    */
   allyKind: Int8Array;
   allyMax: Float64Array;
   allyNeed: Float64Array;
+  allyBand: Uint8Array;
   allyClearance: Float64Array;
   /**
    * True when F is held for a low or cornered target (see `ChampionRules.holdF`), and the health
@@ -274,6 +279,7 @@ export function createKitCache(): KitCache {
     allyKind: new Int8Array(SLOTS.length),
     allyMax: new Float64Array(SLOTS.length),
     allyNeed: new Float64Array(SLOTS.length),
+    allyBand: new Uint8Array(SLOTS.length),
     allyClearance: new Float64Array(SLOTS.length),
     holdF: false,
     lowHealth: 0.5,
@@ -318,6 +324,7 @@ export function refreshKitCache(
     cache.allyKind[i] = 0;
     cache.allyMax[i] = 0;
     cache.allyNeed[i] = 0;
+    cache.allyBand[i] = 0;
     cache.allyClearance[i] = 0;
     if (kit === undefined) continue;
     const slot = SLOTS[i] as Slot;
@@ -352,6 +359,7 @@ export function refreshKitCache(
     cache.allyKind[i] = shape.kind;
     cache.allyMax[i] = shape.max;
     cache.allyNeed[i] = shape.need;
+    cache.allyBand[i] = shape.band ? 1 : 0;
     cache.allyClearance[i] = shape.clearance;
     // An area on allies reaches no enemy: its other effects (Dawnbloom's slow) are no band.
     if (shape.kind === 2) cache.hasBase[i] = 0;
@@ -425,7 +433,7 @@ export function refreshKitCache(
  */
 function allyShape(
   spec: AbilitySpec,
-): { kind: 1 | 2; max: number; need: number; clearance: number } | null {
+): { kind: 1 | 2; max: number; need: number; band: boolean; clearance: number } | null {
   for (const effect of spec.effects) {
     if (effect.type === 'projectile' && effect.allyEffects !== undefined) {
       return {
@@ -433,17 +441,30 @@ function allyShape(
         // Multiplied first, as `effectReach` does: 16 x 38 / 60.
         max: (effect.speed * effect.lifetimeTicks) / TICK_RATE,
         need: healIn(effect.allyEffects),
+        band: healsIn(effect.allyEffects),
         clearance: effect.radius,
       };
     }
     if (effect.type === 'area' && effect.targets === 'allies' && effect.placement.type === 'self') {
-      return { kind: 2, max: effect.radius + CHAMPION_RADIUS, need: healIn(effect.effects), clearance: 0 };
+      return {
+        kind: 2,
+        max: effect.radius + CHAMPION_RADIUS,
+        need: healIn(effect.effects),
+        band: healsIn(effect.effects),
+        clearance: 0,
+      };
     }
   }
   return null;
 }
 
-/** The health an ally must be missing for these effects to land whole: the heals, else the shield. */
+/** Whether these effects heal: then the `recoverable` band bounds what they restore. */
+function healsIn(effects: readonly Effect[]): boolean {
+  for (const effect of effects) if (effect.type === 'heal') return true;
+  return false;
+}
+
+/** The health an ally must be able to take for these effects to land whole: the heals, else the shield. */
 function healIn(effects: readonly Effect[]): number {
   let heal = 0;
   let absorb = 0;
@@ -695,7 +716,7 @@ export function clearanceOf(spec: AbilitySpec): number {
 /**
  * Works out the ally the ally slot `i` would be pressed at and writes its id into `cues.allyFor[i]`
  * (-1 for none): among the champions of the bot's team in id order, alive, not the bot itself for a
- * bolt (kind 1), missing at least `allyNeed` health (no overheal), within `allyMax` less the range
+ * bolt (kind 1), able to take at least `allyNeed` health (no overheal), within `allyMax` less the range
  * margin and, for a bolt, with a clear shot of `allyClearance`, the one with the lowest health
  * fraction; a tie goes to the lower id (the comparison is strict). Returns whether there is one.
  * Overwrites `dist`; allocates nothing.
@@ -717,7 +738,10 @@ function allyForSlot(
     const c = champions[n] as ChampionState;
     if (!c.alive || c.team !== me.team) continue;
     if (kind === 1 && c.id === me.id) continue;
-    if (c.maxHealth - c.health < (cache.allyNeed[i] as number)) continue;
+    // What the effect can restore: the health missing, and for a heal no more than the band holds.
+    let room = c.maxHealth - c.health;
+    if (cache.allyBand[i] === 1 && c.recoverable < room) room = c.recoverable;
+    if (room < (cache.allyNeed[i] as number)) continue;
     const fraction = c.health / c.maxHealth;
     if (!(fraction < lowest)) continue;
     distanceInto(dist, me, c);
