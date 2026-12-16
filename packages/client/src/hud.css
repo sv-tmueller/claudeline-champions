@@ -17,6 +17,7 @@
   --hud-ally: #3ddc84;
   --hud-enemy: #ff4d4f;
   --hud-energy: #ffb000;
+  --hud-band: #8cffbe;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -69,6 +70,29 @@
 
 #hud [data-hud='health-bar'] [data-part='fill'] {
   background: var(--hud-ally);
+}
+
+/*
+ * Recoverable band (rules.md section 5): a layer over the track, under the shield, built like it. Its root
+ * takes the start as a translate and is hidden at an empty band; the fill takes the width as a scale. The
+ * band colour is a lighter green than the health fill, the one colour this segment adds.
+ */
+#hud [data-part='band-fill'] {
+  width: 100%;
+  height: 100%;
+  background: var(--hud-band);
+  border-radius: calc(var(--hud-u) * 0.3);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+#hud [data-part='band'] {
+  position: absolute;
+  inset: 0;
+}
+
+#hud [data-part='band'][data-visible='false'] {
+  display: none;
 }
 
 /*

@@ -49,6 +49,12 @@ export interface HudHandles {
    */
   shield: { root: HudElement; fill: HudElement };
   /**
+   * The recoverable band (rules.md section 5) inside the health track, drawn under the shield and
+   * the same way: the root carries the start (a translate), the visibility and the width in whole
+   * health (`data-recoverable`), the fill carries the width (a scale).
+   */
+  band: { root: HudElement; fill: HudElement };
+  /**
    * The on-hit counter pips under the energy bar: the root carries `data-visible` and each
    * pip `data-filled` (rules.md section 2.6). Empty for a local champion whose kit has no
    * counter, which renders no pips at all.
@@ -79,7 +85,7 @@ export interface HudState {
   tick: number;
   /** Absent in free play, which reads as 0 : 0 and a full round. */
   match?: MatchState;
-  champions: readonly (SlotSource & RingSource & { health: number; maxHealth: number })[];
+  champions: readonly (SlotSource & RingSource & { health: number; maxHealth: number; recoverable: number })[];
 }
 
 const RING_NAME = 'Ring';
@@ -150,6 +156,13 @@ export class Hud {
   private shieldStart = -1;
   private shieldWidth = -1;
   private shieldMax = -1;
+  // The band is built hidden at 0, like the shield. `bandStart` and `bandWidth` are whole health and the
+  // transforms come from the same tables as the shield's.
+  private bandWidth = 0;
+  private bandVisible = 0;
+  private bandStart = -1;
+  private bandFill = -1;
+  private bandMax = -1;
   private energyKey = -1;
   private exReady = -1;
   private ultimateReady = -1;
@@ -250,6 +263,7 @@ export class Hud {
     const champion = state.champions[this.localId];
     if (champion) {
       this.updateHealth(champion);
+      this.updateBand(champion);
       this.updateShield(champion);
       this.updateEnergy(champion.energy);
       this.updateCounter(champion);
@@ -272,6 +286,45 @@ export class Hud {
     this.handles.healthText.textContent = tabled ?? `${key} / ${max}`;
     this.handles.healthFill.style.transform =
       tabled !== undefined ? (this.healthFills[key] as string) : healthFill(key, max);
+  }
+
+  /**
+   * The recoverable band: a segment that starts where the health ends (rounded up, like the text) and is
+   * `recoverable` wide, rounded up and cut at the end of the track. A dead champion shows none; a redacted
+   * one holds 0 with its health, which is the same as none. Hidden at 0, it keeps its last transforms, and
+   * every value is written only when it changes, from the tables of the health and the shield.
+   * Run after `updateHealth`, which sets the key. Allocates nothing.
+   */
+  private updateBand(champion: { alive: boolean; recoverable: number }): void {
+    const band = this.handles.band;
+    const max = this.maxHealth;
+    const start = Math.max(0, Math.min(this.healthKey, max));
+    // `| 0` stores a whole number: a value that is not a positive number reads 0, and no double is kept.
+    const room = max - start;
+    const taken = champion.alive ? Math.ceil(champion.recoverable) | 0 : 0;
+    const width = taken > 0 ? Math.min(taken, room) : 0;
+    if (width !== this.bandWidth) {
+      this.bandWidth = width;
+      band.root.setAttribute('data-recoverable', intText(width));
+    }
+    const visible = width > 0 ? 1 : 0;
+    if (visible !== this.bandVisible) {
+      this.bandVisible = visible;
+      band.root.setAttribute('data-visible', flag(visible === 1));
+    }
+    if (visible === 0) return;
+    // A new maximum rewrites both, since the texts are shares of it.
+    const rewrite = max !== this.bandMax;
+    this.bandMax = max;
+    const tabled = max === this.tableMaxHealth;
+    if (rewrite || start !== this.bandStart) {
+      this.bandStart = start;
+      band.root.style.transform = (tabled ? this.shieldStarts[start] : undefined) ?? shieldStartText(start, max);
+    }
+    if (rewrite || width !== this.bandFill) {
+      this.bandFill = width;
+      band.fill.style.transform = (tabled ? this.healthFills[width] : undefined) ?? healthFill(width, max);
+    }
   }
 
   /**

@@ -27,6 +27,7 @@ interface Rig {
     exMark: Fake;
     ultimateMark: Fake;
     shield: { root: Fake; fill: Fake };
+    band: { root: Fake; fill: Fake };
     pips: { root: Fake; slots: Fake[] };
     slots: { icon: Fake; seconds: Fake; key: Fake; tipKey: Fake; exKey: Fake | null }[];
     score: Fake;
@@ -74,6 +75,7 @@ function rig(threeVThree = false, counterCap = 0): Rig {
     exMark: fake(),
     ultimateMark: fake(),
     shield: { root: fake(), fill: fake() },
+    band: { root: fake(), fill: fake() },
     pips: { root: fake(), slots: Array.from({ length: counterCap }, () => fake()) },
     // The tooltip of every slot has its key; the kit of the rig has an EX line on Q and F.
     slots: SLOTS.map((slot) => ({
@@ -103,6 +105,8 @@ function allElements(elements: Rig['elements']): Fake[] {
     elements.ultimateMark,
     elements.shield.root,
     elements.shield.fill,
+    elements.band.root,
+    elements.band.fill,
     elements.pips.root,
     ...elements.pips.slots,
     ...elements.slots.flatMap((slot) => [slot.icon, slot.seconds, slot.key, slot.tipKey, ...(slot.exKey ? [slot.exKey] : [])]),
@@ -511,6 +515,159 @@ describe('HUD shield', () => {
     hud.update(state);
     expect(elements.healthFill.log).toEqual([]);
     expect(elements.healthText.log).toEqual([]);
+  });
+});
+
+describe('HUD recoverable band', () => {
+  // The band (rules.md section 5, #354) sits just past the health, like the shield: `data-recoverable` and
+  // `data-visible` on the root, the start as a translate on the root and the width as a scale on the fill.
+  function wounded(health: number, recoverable: number) {
+    const r = rig();
+    local(r.state).health = health;
+    local(r.state).recoverable = recoverable;
+    return r;
+  }
+
+  it('is built hidden at 0, so a full-health champion writes nothing for it', () => {
+    const { hud, state, elements } = rig();
+    hud.update(state);
+    expect(elements.band.root.log).toEqual([]);
+    expect(elements.band.fill.log).toEqual([]);
+  });
+
+  it('writes no band at zero: 100 of 160 health with an empty band stays hidden', () => {
+    const { hud, state, elements } = wounded(100, 0);
+    hud.update(state);
+    expect(elements.band.root.log).toEqual([]);
+    expect(elements.band.fill.log).toEqual([]);
+  });
+
+  it('shows a partial band as the share of the track just past the health', () => {
+    const { hud, state, elements } = wounded(100, 40);
+    hud.update(state);
+    expect(elements.band.root.log).toEqual(['data-recoverable=40', 'data-visible=true', 'transform=translateX(62.5%)']);
+    expect(elements.band.fill.log).toEqual(['transform=scaleX(0.25)']);
+  });
+
+  it('shows a full band, all the damage taken, up to the end of the track', () => {
+    const { hud, state, elements } = wounded(100, 60);
+    hud.update(state);
+    expect(elements.band.root.log).toEqual(['data-recoverable=60', 'data-visible=true', 'transform=translateX(62.5%)']);
+    expect(elements.band.fill.log).toEqual(['transform=scaleX(0.375)']);
+  });
+
+  it('shows the cap of the band, 40 percent of the maximum, as 0.4 of the track', () => {
+    const { hud, state, elements } = wounded(40, 64);
+    hud.update(state);
+    expect(elements.band.root.log.at(-1)).toBe('transform=translateX(25%)');
+    expect(elements.band.fill.log).toEqual(['transform=scaleX(0.4)']);
+  });
+
+  it('is cut at the end of the track when it would pass it, and rounds a fraction up like the health', () => {
+    const { hud, state, elements } = wounded(150, 40);
+    hud.update(state);
+    expect(elements.band.root.log).toEqual(['data-recoverable=10', 'data-visible=true', 'transform=translateX(93.75%)']);
+    expect(elements.band.fill.log).toEqual(['transform=scaleX(0.0625)']);
+    const fraction = wounded(100.5, 30.2);
+    fraction.hud.update(fraction.state);
+    // The health shows 101, the band 31 of what is left.
+    expect(fraction.elements.band.root.log[0]).toBe('data-recoverable=31');
+    expect(fraction.elements.band.root.log.at(-1)).toBe(`transform=translateX(${(101 / 160) * 100}%)`);
+  });
+
+  it('empties as a heal drains it: only the width and the number change, then it hides at 0', () => {
+    const { hud, state, elements } = wounded(100, 40);
+    hud.update(state);
+    clearLogs(elements);
+    // A heal of 15 moves the health up and drains the band by the same amount.
+    local(state).health = 115;
+    local(state).recoverable = 25;
+    hud.update(state);
+    expect(elements.band.root.log).toEqual(['data-recoverable=25', `transform=translateX(${(115 / 160) * 100}%)`]);
+    expect(elements.band.fill.log).toEqual([`transform=scaleX(${25 / 160})`]);
+    clearLogs(elements);
+    local(state).health = 140;
+    local(state).recoverable = 0;
+    hud.update(state);
+    expect(elements.band.root.log).toEqual(['data-recoverable=0', 'data-visible=false']);
+    expect(elements.band.fill.log).toEqual([]);
+  });
+
+  it('writes the start only when the health falls and the band stays', () => {
+    const { hud, state, elements } = wounded(100, 40);
+    hud.update(state);
+    clearLogs(elements);
+    local(state).health = 90;
+    hud.update(state);
+    expect(elements.band.root.log).toEqual([`transform=translateX(${(90 / 160) * 100}%)`]);
+    expect(elements.band.fill.log).toEqual([]);
+  });
+
+  it('writes nothing on a second update with the same band', () => {
+    const { hud, state, elements } = wounded(100, 40);
+    hud.update(state);
+    clearLogs(elements);
+    hud.update(state);
+    hud.update(state);
+    expect(writeCount(elements)).toBe(0);
+  });
+
+  it('writes the transforms of every whole health and band the way the template builds them', () => {
+    const { hud, state, elements } = rig();
+    for (const health of [1, 7, 80, 159]) {
+      for (const band of [1, 3, 40, 64, 200]) {
+        local(state).health = health;
+        local(state).recoverable = band;
+        hud.update(state);
+        const width = Math.min(band, 160 - health);
+        expect(lastTransform(elements.band.root), `health ${health} band ${band}`).toBe(
+          `transform=translateX(${(health / 160) * 100}%)`,
+        );
+        expect(lastTransform(elements.band.fill), `health ${health} band ${band}`).toBe(`transform=scaleX(${width / 160})`);
+        local(state).recoverable = 0;
+        hud.update(state);
+      }
+    }
+  });
+
+  it('builds the text for a maximum the tables were not made for', () => {
+    const { hud, state, elements } = rig();
+    local(state).maxHealth = 130;
+    local(state).health = 90;
+    local(state).recoverable = 40;
+    hud.update(state);
+    expect(elements.band.root.log.at(-1)).toBe(`transform=translateX(${(90 / 130) * 100}%)`);
+    expect(elements.band.fill.log.at(-1)).toBe(`transform=scaleX(${40 / 130})`);
+  });
+
+  it('shows no band for a dead champion, whatever the band held', () => {
+    const { hud, state, elements } = wounded(0, 40);
+    local(state).alive = false;
+    hud.update(state);
+    expect(elements.band.root.log).toEqual([]);
+    expect(elements.band.fill.log).toEqual([]);
+  });
+
+  it('shows no band for a redacted champion, which holds health and band as 0', () => {
+    const { hud, state, elements } = wounded(100, 40);
+    hud.update(state);
+    clearLogs(elements);
+    local(state).health = 0;
+    local(state).recoverable = 0;
+    hud.update(state);
+    expect(elements.band.root.log).toEqual(['data-recoverable=0', 'data-visible=false']);
+    expect(elements.healthText.log).toEqual(['text=0 / 160']);
+  });
+
+  it('keeps its writes off the health bar and the shield', () => {
+    const { hud, state, elements } = rig();
+    hud.update(state);
+    clearLogs(elements);
+    local(state).health = 100;
+    local(state).recoverable = 40;
+    hud.update(state);
+    expect(elements.shield.root.log).toEqual([]);
+    expect(elements.shield.fill.log).toEqual([]);
   });
 });
 

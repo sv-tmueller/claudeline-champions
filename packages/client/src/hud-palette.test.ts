@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ALLY_BAR_COLOUR, ENEMY_BAR_COLOUR } from './health-bars';
+import { ALLY_BAND_COLOUR, ALLY_BAR_COLOUR, ENEMY_BAND_COLOUR, ENEMY_BAR_COLOUR } from './health-bars';
 
 // The HUD and the result panel are drawn over the same screenshots that the e2e specs count pixels
 // in: arena.spec counts magenta overlay pixels, combat.spec counts white flash
@@ -206,6 +206,26 @@ describe('HUD colours (hud.css)', () => {
         ?.declarations.find((d) => d.property === 'color')?.value ?? '';
     expect(team('ally')).toBe('var(--hud-ally)');
     expect(team('enemy')).toBe('var(--hud-enemy)');
+  });
+
+  it('adds one colour for the recoverable band, the light ally green of the world bars, lighter than the health fill', () => {
+    expect(colour('--hud-band')).toBe(ALLY_BAND_COLOUR);
+    const lightness = (hex: string): number => {
+      const [r, g, b] = rgbOf(hex);
+      return 0.3 * r + 0.59 * g + 0.11 * b;
+    };
+    expect(lightness(colour('--hud-band'))).toBeGreaterThan(lightness(colour('--hud-ally')) + 25);
+    expect(lightness(ENEMY_BAND_COLOUR)).toBeGreaterThan(lightness(ENEMY_BAR_COLOUR) + 25);
+    expect(colour('--hud-band')).not.toBe(colour('--hud-text'));
+  });
+
+  it('draws the band segment in that colour, under the shield, and hides it at an empty band', () => {
+    const find = (selector: string, property: string): string | undefined =>
+      rules.find((rule) => rule.selector === selector)?.declarations.find((d) => d.property === property)?.value;
+    expect(find("#hud [data-part='band-fill']", 'background')).toBe('var(--hud-band)');
+    expect(find("#hud [data-part='band'][data-visible='false']", 'display')).toBe('none');
+    // The band root is a layer over the track like the shield's, and the two roots are told apart by name only.
+    expect(find("#hud [data-part='band']", 'position')).toBe('absolute');
   });
 
   it('draws the sudden death timer in the enemy colour', () => {
