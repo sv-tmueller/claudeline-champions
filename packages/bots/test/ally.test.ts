@@ -109,8 +109,8 @@ describe('Soothing Surge (M2) at a hurt ally', () => {
 
 /** Lumeth with two allies (champions 1 and 2), an enemy 8 m north (champion 3), champions 4 and 5 dead. */
 function trio(
-  first: readonly [number, number, number],
-  second: readonly [number, number, number],
+  first: readonly [number, number, number, number?],
+  second: readonly [number, number, number, number?],
   options: { ready?: readonly (typeof SLOTS)[number][] } = {},
 ): GameState {
   const state = createMatch(
@@ -130,13 +130,13 @@ function trio(
     kits,
   );
   for (const id of [4, 5]) (state.champions[id] as ChampionState).alive = false;
-  const at = (id: number, [x, y, missing]: readonly [number, number, number]) => {
+  const at = (id: number, [x, y, missing, band]: readonly [number, number, number, number?]) => {
     const c = state.champions[id] as ChampionState;
     c.x = x;
     c.y = y;
     c.health = c.maxHealth - missing;
     // What is missing is recoverable up to the band's cap, so a heal that lands restores it.
-    c.recoverable = Math.min(missing, (c.maxHealth * RECOVERABLE_PERCENT) / 100);
+    c.recoverable = band ?? Math.min(missing, (c.maxHealth * RECOVERABLE_PERCENT) / 100);
   };
   at(1, first);
   at(2, second);
@@ -508,5 +508,59 @@ describe('the buttons of an ally press', () => {
     let buttons = 0;
     for (let i = 0; i < THINKS && buttons === 0; i++) buttons = bot.think(state).buttons;
     expect(buttons).toBe(Button.R);
+  });
+});
+
+// The recoverable band (rules.md section 5, #354): a heal restores at most what the band holds, so an
+// ally with no band left gains nothing from it however much health it is missing (#463). A heal slot
+// qualifies an ally only if the band covers what the slot heals; a shield (R) restores no health and
+// reads the health missing alone. Lumeth heals M1 10, M2 14, F 30. Allies are whole in the bot's view
+// under fog (`redactFor` redacts only enemies), so the band is always there to read.
+describe('heals read the recoverable band, not the health missing (#463)', () => {
+  const near = (x: number, y = 0): readonly [number, number] => [ME.x + x, y];
+  // The band of an ally that is missing 60 of 120, full: 48, the cap of 40 percent.
+  const FULL = 48;
+
+  it('does not press M2 at an ally that is missing 60 with an empty band, and does with a full band', () => {
+    expect(pressOf(scene({ ...M2_ONLY, ally: [3, 0], allyMissing: 60, allyRecoverable: 0 }))).toBeNull();
+    expect(pressOf(scene({ ...M2_ONLY, ally: [3, 0], allyMissing: 60, allyRecoverable: FULL }))).toBe('M2');
+  });
+
+  it('presses M2 when the band holds the 14 it heals, and not when it is one short', () => {
+    expect(pressOf(scene({ ...M2_ONLY, ally: [3, 0], allyMissing: 60, allyRecoverable: 14 }))).toBe('M2');
+    expect(pressOf(scene({ ...M2_ONLY, ally: [3, 0], allyMissing: 60, allyRecoverable: 13 }))).toBeNull();
+  });
+
+  it('does not press M1 at an ally with an empty band: it falls through to the enemy', () => {
+    const empty = pressAt(scene({ ...M1_ONLY, ally: [-6, -5], allyMissing: 60, allyRecoverable: 0 }));
+    expect(degreesOff(empty, { x: -6, y: 8 })).toBeLessThan(6);
+    const full = pressAt(scene({ ...M1_ONLY, ally: [-6, -5], allyMissing: 60, allyRecoverable: FULL }));
+    expect(degreesOff(full, { x: -6, y: -5 })).toBeLessThan(6);
+  });
+
+  it('does not press F, the heal, for an ally with an empty band, and does with 30 in it', () => {
+    expect(pressOf(scene({ ...F_ONLY, ally: near(4.5), allyMissing: 60, allyRecoverable: 0 }))).toBeNull();
+    expect(pressOf(scene({ ...F_ONLY, ally: near(4.5), allyMissing: 60, allyRecoverable: 29 }))).toBeNull();
+    expect(pressOf(scene({ ...F_ONLY, ally: near(4.5), allyMissing: 60, allyRecoverable: 30 }))).toBe('F');
+  });
+
+  it('does not press F for herself with an empty band, and does with a full one', () => {
+    expect(pressOf(scene({ ...F_ONLY, missing: 60, recoverable: 0 }))).toBeNull();
+    expect(pressOf(scene({ ...F_ONLY, missing: 60, recoverable: FULL }))).toBe('F');
+  });
+
+  it('presses R, the shield, at an ally or at herself whatever the band holds', () => {
+    expect(pressOf(scene({ ...R_ONLY, ally: near(4.5), allyMissing: 60, allyRecoverable: 0 }))).toBe('R');
+    expect(pressOf(scene({ ...R_ONLY, missing: 60, recoverable: 0 }))).toBe('R');
+  });
+
+  it('heals the ally that its band covers, not the hurtest one with an empty band', () => {
+    const EAST = { x: 3, y: 0 };
+    const SOUTH = { x: -6, y: -9 };
+    // Ally 1 is the hurtest (missing 100, band 0), ally 2 is missing 50 with its band.
+    expect(degreesOff(pressAt(trio([3, 0, 100, 0], [-6, -9, 50])), SOUTH)).toBeLessThan(6);
+    expect(degreesOff(pressAt(trio([3, 0, 50], [-6, -9, 100, 0])), EAST)).toBeLessThan(6);
+    // Both bands covered: the hurtest still goes first.
+    expect(degreesOff(pressAt(trio([3, 0, 100], [-6, -9, 50])), EAST)).toBeLessThan(6);
   });
 });
