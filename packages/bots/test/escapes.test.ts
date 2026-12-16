@@ -325,8 +325,24 @@ describe('Lunge away, the dash escape of Skerrow', () => {
     expect(firstPress(lunge(4), 'easy', 7)).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
   });
 
-  it('is the base Lunge with energy for the EX variant: no SHIFT, so no energy spent', () => {
-    expect(firstPress(lunge(4, { energy: 50 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+  it('is the EX Lunge with the energy for it, aimed at a landing 8 m straight away', () => {
+    expect(firstPress(lunge(4, { energy: 50 }))).toEqual({ label: 'SPACE+SHIFT', aimX: -1400, aimY: 0 });
+    // The cost is 25 (`EX_ENERGY_COST`), and the gate is `chooseCast`'s own: exactly 25 is enough.
+    expect(firstPress(lunge(4, { energy: 25 }))).toEqual({ label: 'SPACE+SHIFT', aimX: -1400, aimY: 0 });
+  });
+
+  it('is the base Lunge without the energy for the EX variant: 6 m, no SHIFT', () => {
+    expect(firstPress(lunge(4, { energy: 24 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+    expect(firstPress(lunge(4, { energy: 0 }))).toEqual({ label: 'SPACE', aimX: -1200, aimY: 0 });
+  });
+
+  it('searches the landing of the EX Lunge with its 8 m: where 8 m straight away leaves the arena, the next direction', () => {
+    // Skerrow at (-7, 0) with the target 3 m east, no obstacles: the base Lunge ends at (-13, 0), inside the arena
+    // 01 edge, and the EX Lunge would end at (-15, 0), outside it, so its first free direction is +45
+    // degrees (-7 - 5.657, 5.657 off the axis) and not the straight one.
+    const state = (energy: number) => lunge(3, { me: [-7, 0], enemy: [-4, 0], energy });
+    expect(firstPress(state(0))).toEqual({ label: 'SPACE', aimX: -1300, aimY: 0 });
+    expect(firstPress(state(50))).toEqual({ label: 'SPACE+SHIFT', aimX: -1266, aimY: -566 });
   });
 
   it('comes after Vanish Step: with both ready, R is pressed', () => {
