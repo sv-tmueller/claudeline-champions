@@ -1241,8 +1241,8 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   base is what would be cast, and on an escape think a skipped escape can cost the champion (the dash
   hold of the walk skips an opener instead, where waiting costs only tempo). Measured under sight on
   3v3 Skerrow v Wrenna, arena01, seed 2: for 88 thinks every 8 m end was blocked and a 6 m end free,
-  and she pressed nothing and died; with the fallback she Lunges at tick 501 (still so with the exploration of #460 merged: SPACE without SHIFT,
-26 health and 40 energy, aimed at (4.45, -2.24)). The slot is skipped only
+  and she pressed nothing and died; with the fallback she Lunges at tick 501 (still so with the exploration of #460 merged: SPACE without
+  SHIFT, 26 health and 40 energy, aimed at (4.45, -2.24)). The slot is skipped only
   when the base Lunge has no landing either. `chooseEscape` still marks the slot tried before
   any gate, so the walk never presses her SPACE on an escape think. The only escape row of a shipped
   kit with an EX variant is this one, so no other kit's press changes. Boxed in (no direction
