@@ -2142,9 +2142,9 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   #327), and to 290 for the block played with the sight (#461, an estimate from the
   CPU time of the sight run, 97.8 x 1.158 x 2 x 1.25 = 283, so 290, not a runner
   measurement; a failure replay of 227 minutes would keep a margin of 28 percent, and the run
-  of #356 resizes it). It took the measurement of the nine-kit report to size it, and a
-  timeout value does not change what the run computes, so the run above stays
-  valid for the block. Earlier pairs: 45 and 75 for the two-arena four-kit
+  of #356 resizes it). It took the measurement of the nine-kit report to size 250
+  (the 290 is an estimate), and a timeout value does not change what the run
+  computes, so run 45402308044 stays valid for the full-vision block of #327. Earlier pairs: 45 and 75 for the two-arena four-kit
   report, raised by a third for arena03, then 90 and 150 for the seven-kit orb
   block, then 150 and 220 for the nine-kit counts (#307), all estimates by
   match count until the run above. The seeds are

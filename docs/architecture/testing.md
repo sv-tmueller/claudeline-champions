@@ -610,7 +610,7 @@ and budget-hit lines only. `-- --vision sight|full` says what the bots read:
 `sight`, the default, is their team's sight with a memory of 5 s; `full` is the
 whole state, the play before the fog of war (#454), for a comparison with
 `--out`. The text of the block names the sight, so `--check` needs the vision the
-block was written with (a `--check --mode` compares cell rows only). It needs Node 22.15 or later, for
+block was written with (a `--check --mode` compares rows, not the text of the block). It needs Node 22.15 or later, for
 `module.registerHooks` (see `tools/balance/register.ts`), which is why the
 `engines` field of `package.json` reads `^22.15.0 || >=24`. It is not in
 `npm run check`: the full run of the nine kits now listed plays 39 312 matches
