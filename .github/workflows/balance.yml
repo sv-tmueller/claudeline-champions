@@ -41,8 +41,12 @@ jobs:
         include:
           - mode: 2v2
             timeout: 150
+          # 3v3 is 290 as an estimate, not a measurement: balance.md section 7 applies the sizing
+          # rule above to the CPU time of the sight run of #454 (97.8 x 1.158 x 2 x 1.25 is 283, so
+          # 290), against 250 from the full-vision run of #327. The runner run of #356 measures the
+          # real time of the block played with the sight, and this value is resized from it.
           - mode: 3v3
-            timeout: 250
+            timeout: 290
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
