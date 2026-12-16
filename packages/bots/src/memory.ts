@@ -230,7 +230,7 @@ export function searchPointInto(
 }
 
 /**
- * How far inside the ring's edge the exploration keeps its goal, in metres: a quarter of a champion's
+ * How far inside the ring's edge the exploration keeps its goal, in metres: a quarter metre, half a champion's
  * radius, so that the cell it walks to is one a champion's centre may stand on inside the circle.
  */
 export const EXPLORE_MARGIN = 0.25;

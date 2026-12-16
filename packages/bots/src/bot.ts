@@ -701,9 +701,11 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       // it goes on to its spawn for `RETREAT_HOLD_TICKS`, and neither searches nor explores in them. Without it
       // a low-health pair that meets at the edge of an obstacle's shadow, each seeing the other for one think,
       // retreated a step, lost the other, searched or explored a step back and saw it again, for the budget.
+      // A think that remembers no enemy (each one seen dead) clears the hold: a sighting of another enemy,
+      // shorter than the reaction delay, would otherwise resume it and send the bot to its spawn.
       let searching = false;
       if (target !== undefined) retreatHold = acted.intent === 'retreat' ? RETREAT_HOLD_TICKS : 0;
-      else if (view === undefined || !view.fog) retreatHold = 0;
+      else if (view === undefined || !view.fog || !remembersEnemy(memory, state, me.team)) retreatHold = 0;
       if (acted.orb && orbUpInto(orbPoint, state)) {
         follow('orb', navGrid(state), me, orbPoint);
       } else if (
@@ -711,7 +713,6 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         decided.intent === 'idle' &&
         view !== undefined &&
         view.fog &&
-        remembersEnemy(memory, state, me.team) &&
         ownSpawnInto(spawnPoint, state, me)
       ) {
         retreatHold--;

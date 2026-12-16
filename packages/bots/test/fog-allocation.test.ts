@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TICK_RATE, checksum, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
 import type { ChampionState, GameState, MatchConfig, TeamSight } from '@claudeline/sim';
-import { createBot } from '../src/bot';
+import { RETREAT_HOLD_TICKS, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { hypot2 } from '../src/hypot';
 import type { Intent } from '../src/intent';
@@ -571,5 +571,82 @@ describe('think allocation with a sight record', () => {
     // think never mutates the state, and a record is read, never written.
     scenes.forEach((s, i) => expect(checksum(s.state), s.name).toBe(checksums[i]));
     scenes.forEach((s, i) => expect(marksOf(s.record), `${s.name}: the record`).toBe(records[i]));
+  });
+
+  // The retreat hold (#460, bots.md, Fog of war: the exploration) lasts `RETREAT_HOLD_TICKS` (60) thinks after a
+  // retreat, so a scene that is read for 600 thinks a window would measure the search the hold ends in. This
+  // one re-arms it: the bot retreats from the enemy the record marks for 20 thinks (the reaction delay is
+  // 15, so the hold is set), the record then hides the enemy for 60, and only the thinks 10 to 49 of those
+  // are read, after the follower has been made and planned (that think allocates by design, and so does the
+  // first think after a sighting). The enemy is remembered east and the spawn is west, so a think that walks
+  // west is a think of the hold, and a search would walk east. A hold that made a follower on every think
+  // (`follower = createFollower()`) reads far over the limits.
+  it('allocates under the limit per think inside a retreat hold, re-armed every cycle', { timeout: 20_000 }, () => {
+    const thinkLimit = MAGLEV ? THINK_MAGLEV_LIMIT_BYTES : THINK_ALLOCATION_LIMIT_BYTES;
+    const s = scene(
+      'retreat hold, enemy remembered',
+      1,
+      'idle',
+      false,
+      true,
+      (state) => {
+        put(state, 1, -4, -3);
+        put(state, 2, 12, 2);
+        ch(state, 1).health = 0.2 * ch(state, 1).maxHealth;
+      },
+      { hidden: [2] },
+    );
+    const SEEN_THINKS = 20;
+    const HOLD_THINKS = RETREAT_HOLD_TICKS;
+    const READ_FROM = 10;
+    const READ_TO = 50;
+    const checksumBefore = checksum(s.state);
+    let held = 0;
+    let read = 0;
+    /** One cycle: the enemy marked, then hidden for the hold. Reads the thinks READ_FROM to READ_TO of the hold into `deltas` from `at`. */
+    const cycle = (at: number): number => {
+      let n = at;
+      s.record.champions[2] = 1;
+      for (let i = 0; i < SEEN_THINKS; i++) s.bot.think(s.state, s.record);
+      s.record.champions[2] = 0;
+      for (let i = 0; i < HOLD_THINKS; i++) {
+        if (at < 0 || i < READ_FROM || i >= READ_TO) {
+          s.bot.think(s.state, s.record);
+          continue;
+        }
+        const emptyBefore = heap();
+        bases[n] = heap() - emptyBefore;
+        const before = heap();
+        const input = s.bot.think(s.state, s.record);
+        const after = heap();
+        deltas[n] = after - before;
+        n++;
+        read++;
+        if (input.moveX < 0) held++;
+      }
+      return n;
+    };
+    const window = (): number => {
+      let n = 0;
+      while (n + (READ_TO - READ_FROM) <= WINDOW) n = cycle(n);
+      return median(deltas, n) - median(bases, n);
+    };
+    for (let i = 0; i < WARM_UP / (SEEN_THINKS + HOLD_THINKS); i++) cycle(-1);
+    const settleFigures: number[] = [];
+    for (let w = 0; w < (MAGLEV ? 0 : SETTLE_WINDOWS); w++) {
+      const figure = window();
+      settleFigures.push(figure);
+      if (figure < thinkLimit) break;
+    }
+    const figures: number[] = [];
+    for (let round = 0; round < ROUNDS; round++) figures.push(window());
+    const best = Math.min(...figures);
+    const series = settleFigures.length > 0 ? `settle ${roundedList(settleFigures)}; ` : '';
+    console.log(`fog think allocation, ${s.name}: ${series}${roundedList(figures)} B per think`);
+    // The scene is live: every think read walks west, to the spawn, as the hold does.
+    expect(read, 'thinks read').toBeGreaterThan(0);
+    expect(held, 'thinks read that walk to the spawn').toBe(read);
+    expect(best, `the lowest round, ${roundedList(figures)} B per think`).toBeLessThan(thinkLimit);
+    expect(checksum(s.state)).toBe(checksumBefore);
   });
 });
