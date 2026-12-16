@@ -828,7 +828,7 @@ function buildScenes(): Scene[] {
       5,
     ),
     // An orb left to an ally (#476): the orb contest scene with the ally of the bot alive 1.1 m from the
-    // orb, where the bot is 7.1 m: the orb is up and no enemy is in reach, but the nearer ally is the one
+    // orb, where the bot is 7 m: the orb is up and no enemy is in reach, but the nearer ally is the one
     // that contests, so `nearestOfAllies` reads the ally and returns false on every think, and the bot
     // engages the enemy instead. No other scene has a living ally in a match with the orb on (the scenes
     // kill every champion but the bot and the enemy, and the lumeth ones have no orb), so this is the

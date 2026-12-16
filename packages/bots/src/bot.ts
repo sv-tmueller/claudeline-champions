@@ -79,7 +79,7 @@ type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search' | 'explore';
 interface Decision {
   intent: Intent;
   targetId: number;
-  /** The bot contests the energy orb: it is up, no enemy is in reach and the bot is nearer. */
+  /** The bot contests the energy orb: it is up, no enemy is in reach and the bot is nearer than every enemy and every living ally. */
   orb: boolean;
 }
 

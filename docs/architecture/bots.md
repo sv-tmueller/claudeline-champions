@@ -436,7 +436,9 @@ for #225 (batch #223 decision 12), with a dated amendment line under the spec:
   that is nearer, or as near with a lower index, keeps its normal think and does not walk to the
   orb, so two allies no longer walk to it together (before #476 both did, from 1200 and from the
   warning, and whoever stood on it at the sim's step took it). The test reads no sight record: an
-  ally is always seen by its own team, so it is the same with the fog on. A dead ally is not
+  ally is always seen by its own team, so it is the same with the fog on. A human ally counts like
+  a bot ally, since the bot cannot tell them apart: in the local game the player's bot ally does
+  not walk to the orb while the player is nearer or level (champion 0, the player, wins the tie). A dead ally is not
   counted, and the bot is not its own ally; with no ally (a 1v1) it is true, so a 1v1 plays as it
   did. It is one more test beside the two above, in the same condition: the nearest ally walks only
   if it is also nearer than every enemy and none is in its reach, so when that ally is stopped by
@@ -566,8 +568,6 @@ Gated, with where the record comes in:
 - `teamAhead` (bot.ts): the enemy's side of the health sums counts the alive enemies the record
   marks. A team that cannot see an enemy counts it for nothing, so it is ahead more often. The
   memory does not change this: it holds a place and a velocity, not a health.
-- `nearestOfAllies` (orb.ts): the orb contest's "no living ally is nearer" reads the allies of the
-  bot's team from the state, not the record: an ally is always seen by its own team.
 - `nearerThanEnemies` (orb.ts): the orb contest's "nearer than every enemy" skips an unmarked
   enemy that the bot does not remember, and measures one it remembers at the place it last saw it
   (the memory, below).
@@ -577,6 +577,8 @@ Gated, with where the record comes in:
 
 Read and left ungated, and why:
 
+- `nearestOfAllies` (orb.ts): the orb contest's "no living ally is nearer" reads the allies of the
+  bot's team from the state, not the record: an ally is always seen by its own team.
 - Allies, whole: the ally scans of `casting.ts` (`nearAllyOf`, `allyForSlot`, the Lumeth rules), the
   own spawn, the own side of `teamAhead`, the held ally of the aim. The record marks every champion
   of the team, and the promise is about the other team.
@@ -695,7 +697,7 @@ decides what it decided before.
   target that is out of sight is no target, see `enemyAlive`), and `inspect()` says idle, target -1,
   while it walks. It does not wait for the reaction delay: it acts on its own memory, which is not a
   change of the world to react to. The orb contest goes first when both apply: the bot walks to an orb
-  it is nearer to than any enemy it sees or remembers, as an idle bot did before.
+  it is nearer to than any enemy it sees or remembers and than any living ally (#476), as an idle bot did before.
 - A place seen empty is dropped (#439, search v2; in `searchPointInto`). The search runs only on a
   think that sees no enemy, and an enemy standing where a living champion of the bot's team has a
   clear line would be marked: the record marks an enemy when any living champion of the team has a
@@ -1378,8 +1380,8 @@ stays outside it:
   The orb contest (#225) is the same kind: the flag `orb` is a boolean field of
   every decision record (the ring entries, `decided`, `acted` and `lastActed`),
   the orb point is a `Vec2` made in `createBot` that starts as doubles, and
-  `orbUpInto` and `nearerThanEnemies` take objects, keep every double in a local
-  and pass none to a call. Since #437 the walk starts at the warning with the same functions and no
+  `orbUpInto`, `nearerThanEnemies` and `nearestOfAllies` (#476) take objects,
+  keep every double in a local and pass none to a call. Since #437 the walk starts at the warning with the same functions and no
   new field; the 'orb contest' scene of allocation.test.ts runs at tick 1100 (warned, not yet
   collectible) and 'orb ignored' at 1200, so both ticks of the one test are in the heap check and
   no scene was added.
@@ -4653,10 +4655,10 @@ B, red on Node 26.7.0 in Maglev alone (3 of 3 runs).
 `orb-match.test.ts` plays a Lumeth and a Hargrim against a Lumeth and a Hargrim on
 both arenas with the orb on (seeds 101 to 104, match seed 7, normal, 3 rounds to
 win, to matchEnd, `SIX_SET`): the press oracle on every press, `think` leaves the
-checksum alone, no blocked escape, no stall over 120 ticks (15 and 16), inside the
+checksum alone, no blocked escape, no stall over 120 ticks (41 and 16), inside the
 budget, and the bots take the orb in more than half of the rounds in which it is
-collectible (the tally is `Played.orb` of `press-oracle.ts`: 3 of 4 on arena01 and 4 of 4 on
-arena02 since only the nearer ally walks to the orb (#476; 3 of 3 on arena02 since the walk from the warning of #437), 3 of 4 and 4 of 4 since #222, 5 of 5 and 3 of 4 before). With the contest switched off the two
+collectible (the tally is `Played.orb` of `press-oracle.ts`: 2 of 3 on arena01 and 4 of 4 on
+arena02 since only the nearer ally walks to the orb (#476; 3 of 4 and 3 of 3 since the walk from the warning of #437), 3 of 4 and 4 of 4 since #222, 5 of 5 and 3 of 4 before). With the contest switched off the two
 cells are red. The pair was the Quillon v Lumeth mirror of #225 until #187
 capped the one-hit area lead (see "The energy orb").
 
