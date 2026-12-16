@@ -1,7 +1,7 @@
 import { SLOTS } from '@claudeline/sim';
 import type { ChampionState, GameState, KitDef, Slot } from '@claudeline/sim';
-import { hasDash, hasStatus } from './casting';
-import type { CastChoice, KitCache } from './casting';
+import { abilityFor, exFor, hasDash, hasStatus } from './casting';
+import type { CastChoice, CastCues, KitCache } from './casting';
 import type { NavGrid } from './grid';
 import type { Measure } from './hypot';
 import { segmentClear } from './geometry';
@@ -118,12 +118,15 @@ export function createEscapeScratch(kite: KiteScratch): EscapeScratch {
  * end of a dash of the full distance along the aim, the same arithmetic as a fixed teleport's, so
  * `landingInto` gives it with `range` the dash distance. A body stops a dash early and the search
  * ignores champions. The landing is left in `scratch.land`, the point the sim moves to. False when
- * none passes.
+ * none passes. `ex` is the variant the press would be: its range, whether it is fixed and whether
+ * it is a dash are the EX variant's own (`escapeExRange` and its two), the base ability's
+ * otherwise.
  */
 function findLanding(
   scratch: EscapeScratch,
   cache: KitCache,
   index: number,
+  ex: boolean,
   state: GameState,
   grid: NavGrid,
   sight: SightScratch,
@@ -134,9 +137,9 @@ function findLanding(
   const { land, kite } = scratch;
   const { away, dir, point } = kite;
   awayFromInto(away, me, target, dist);
-  land.range = cache.escapeRange[index] as number;
-  land.fixed = cache.escapeFixed[index] === 1;
-  const dash = cache.escapeDash[index] === 1;
+  land.range = (ex ? cache.escapeExRange[index] : cache.escapeRange[index]) as number;
+  land.fixed = (ex ? cache.escapeExFixed[index] : cache.escapeFixed[index]) === 1;
+  const dash = (ex ? cache.escapeExDash[index] : cache.escapeDash[index]) === 1;
   for (let k = 0; k < 5; k++) {
     kiteDirectionInto(dir, away, k);
     land.dirX = dir.x;
@@ -155,13 +158,21 @@ function findLanding(
  * delay run (one run for the whole order, the escape streak of `scratch`: the slot's own run also
  * carries its band run, which would let Reed Screen jump Reed Step), the cooldown at most 1, no
  * windup in progress unless it fires on this tick, no stun or silence, no root for a dash, and for
- * a teleport or a dash a landing. Writes the slot into `choice` (never an EX variant) and returns
- * true; the landing is in `scratch.land` with `scratch.landed` set. Every slot of the order is
- * marked in `scratch.tried`, so the main walk of `chooseCast` skips it: a teleport that found no
- * landing must not be pressed there, and the dash hold of `chooseCast` never reaches Glide.
+ * a teleport or a dash a landing. Writes the slot into `choice` and returns true; the landing is in
+ * `scratch.land` with `scratch.landed` set. Every slot of the order is marked in `scratch.tried`,
+ * so the main walk of `chooseCast` skips it: a teleport that found no landing must not be pressed
+ * there, and the dash hold of `chooseCast` never reaches Glide.
  *
- * There is no energy gate, unlike `chooseCast`: every escape row costs nothing (a base press that
- * is not F), and a row with an EX variant or F would need the cost check added with its test.
+ * The EX variant, and the energy gate (#475): a slot is pressed as its EX variant exactly when
+ * `chooseCast` would cast it as one, which is `exFor` of casting.ts, the one EX rule, with its
+ * energy test (`EX_ENERGY_COST`, 25) and the reserve of F. Without the energy, or while F holds it
+ * back, the press is the base ability, whose cost is nothing. For an EX choice the landing is the
+ * variant's: `findLanding` searches with its range (Skerrow's EX Lunge away goes 8 m, the base 6 m),
+ * and when none of the five directions passes the slot is skipped, as every slot, and not replaced
+ * by its base ability (the policy of the dash hold: a dash with an EX variant that would be cast is
+ * not replaced by its base). Of the shipped escape rows only Skerrow's SPACE has an EX variant; no
+ * other row changes. There is no gate for F as an escape slot (its cost, 100): no kit lists F
+ * there, and one that did would need the cost check added with its test.
  */
 export function chooseEscape(
   choice: CastChoice,
@@ -169,6 +180,7 @@ export function chooseEscape(
   castDelay: number,
   kit: KitDef,
   cache: KitCache,
+  cues: CastCues,
   me: ChampionState,
   target: ChampionState,
   state: GameState,
@@ -188,13 +200,14 @@ export function chooseEscape(
     if (scratch.streak <= castDelay) continue;
     if ((me.cooldowns[i] as number) > 1) continue;
     const slot = SLOTS[i] as Slot;
-    if (rooted && hasDash(kit.slots[slot])) continue;
-    if ((cache.escapeRange[i] as number) > 0) {
-      if (!findLanding(scratch, cache, i, state, grid, sight, me, target, dist)) continue;
+    const ex = exFor(cache, i, me, cues);
+    if (rooted && hasDash(abilityFor(kit, slot, ex))) continue;
+    if (((ex ? cache.escapeExRange[i] : cache.escapeRange[i]) as number) > 0) {
+      if (!findLanding(scratch, cache, i, ex, state, grid, sight, me, target, dist)) continue;
       scratch.landed = true;
     }
     choice.slot = slot;
-    choice.ex = false;
+    choice.ex = ex;
     return true;
   }
   return false;

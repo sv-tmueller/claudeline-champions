@@ -102,8 +102,10 @@ export const ESCAPES: Record<string, EscapeRow> = {
   // Lunge away (#438): a 6 m dash with a landing of its own, pressed only with Vanish Step not
   // ready or without a landing. The slot has the opener band of 5 to 6 m too (below), which passes
   // a press off the trigger; on the trigger the dash hold lets only this row through, and the press
-  // is never the EX Lunge.
+  // is the base Lunge below the energy of an EX press, and the EX Lunge from it (#475, the next row).
   'skerrow:SPACE': { slot: 'SPACE', teleport: null, dash: 6, after: { slot: 'R', teleport: 5 } },
+  // The EX Lunge away (#475): the same escape with the EX dash of 8 m, searched with its own range.
+  'skerrow:SPACE:ex': { slot: 'SPACE', teleport: null, dash: 8, after: { slot: 'R', teleport: 5 } },
   // Lantern Burst: the trigger is Lumeth's own (3 m, any intent but idle), and it costs nothing.
   'lumeth:E': { slot: 'E', teleport: null, after: null },
   // Glide: a 4 m dash with a landing of its own, pressed only with Lantern Burst not ready.
@@ -582,7 +584,7 @@ export function pressProblems(
   const targetId = acted.targetId;
   const target = state.champions[targetId];
   const problems: string[] = [];
-  let escape = pressed.ex ? undefined : ESCAPES[key];
+  let escape = ESCAPES[key];
   // A slot that is an escape and has a band of its own (Reed Step, Reed Screen, Smoke Pot) passes
   // as an escape when the trigger holds, and otherwise as an ordinary press on its band.
   if (
@@ -617,6 +619,11 @@ export function pressProblems(
     problems.push(`target ${targetId} is not an alive enemy`);
   } else if (escape !== undefined) {
     problems.push(...triggerProblems(c, target, acted.intent));
+    // An escape row with an EX twin (Lunge away): below the reserve's 75 energy and from the 25 of
+    // an EX press the variant is due, so the base press is wrong (written from the rule of bots.md).
+    if (!pressed.ex && ESCAPES[`${key}:ex`] !== undefined && c.energy >= EX_COST && c.energy < ULTIMATE_COST - EX_COST) {
+      problems.push(`${key} pressed as the base ability with ${c.energy} energy: its EX variant is due`);
+    }
     if (escape.teleport !== null) {
       landing = oracleLanding(state, c, target, escape.slot, escape.teleport);
       if (landing === null) problems.push('a teleport escape was pressed with no landing');
@@ -850,7 +857,7 @@ export function play(
       presses[id] = (presses[id] ?? 0) + 1;
       const { problems, key, gates, landing } = pressProblems(state, c, pressed, acted, input, set);
       expect(problems, `tick ${t} champion ${id} pressed ${key}: ${gates}`).toEqual([]);
-      const dash = pressed.ex ? null : (ESCAPES[key]?.dash ?? null);
+      const dash = ESCAPES[key]?.dash ?? null;
       pending.push({
         id,
         slot: pressed.slot,

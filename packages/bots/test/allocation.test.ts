@@ -69,9 +69,10 @@ import { spawnBolt } from './scenes';
  *   lumeth windup        (new scene)     (new scene)     0              (not run)
  *   ondrel escape        (new scene)     (new scene)     0              (not run)
  *   brimwick escape      (new scene)     (new scene)     0              (not run)
+ *   skerrow ex lunge away (new scene)    (new scene)     0              (not run)
  *   dodge                (new scene)     (new scene)     0              (not run)
  *
- * The last ten scenes have no main figure: they test paths main does not have. The unit job of
+ * The last eleven scenes have no main figure: they test paths main does not have. The unit job of
  * the draft pull request (#86) read 0 for each of the first three in both of its runs; the
  * skerrow wait scene (#98) reads 0 on macOS on Node 22 and Node 26, and its runner figure is the
  * unit job of that pull request. The lumeth escape scene (#106) reads 0 in every round on macOS on
@@ -659,6 +660,28 @@ function buildScenes(): Scene[] {
         me.cooldowns[SLOTS.indexOf('SPACE')] = 0;
       },
       configBrimwick(),
+    ),
+    // A Skerrow escape with the EX Lunge away (#475): Skerrow at 20 percent health 2 m from a Hargrim,
+    // retreating, with Lunge ready and every other slot cooling down, at 50 energy: the trigger, the
+    // EX rule of `exFor` read per escape slot (the one new call of the escape choice), the dash landing
+    // search over the kite directions with the EX range (8 m, from the `escapeEx*` columns of the kit
+    // cache) and the aim override, on every think.
+    scene(
+      'skerrow ex lunge away',
+      0,
+      'retreat',
+      true,
+      true,
+      (state) => {
+        put(state, 0, -3, 3);
+        put(state, 2, -1, 3);
+        const me = ch(state, 0);
+        me.health = 0.2 * me.maxHealth;
+        me.energy = 50;
+        me.cooldowns.fill(100);
+        me.cooldowns[SLOTS.indexOf('SPACE')] = 0;
+      },
+      configSkerrow(),
     ),
     // A Brimwick windup: the same as the escape scene, but Brimwick has pressed Firecracker and
     // its 24-tick cast is frozen part-way (its other slots on cooldown): `aim` resolves the cap

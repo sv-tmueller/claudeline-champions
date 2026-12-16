@@ -724,6 +724,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
             tier.castDelay,
             kit,
             kitCache,
+            cues,
             me,
             target,
             state,
