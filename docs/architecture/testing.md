@@ -40,7 +40,7 @@ CI is split by cost:
   `--allow-natives-syntax`), in a file of its own for the same reason. Both projects also run
   `packages/bots/test/fog-allocation.test.ts` (#397: a think with a sight record, 13
   scenes, 15 since #409 added the memory and the search, 18 since #439 added the drop and the dodge of
-  the search, 19 since #427 added the search's obstacle fallback, 21 since #460 added the exploration, in a file of its own so that the
+  the search, 19 since #427 added the search's obstacle fallback, 21 since #460 added the exploration, and a hold test of its own beside them, in a file of its own so that the
   pins of `allocation.test.ts` stay where they are). The unit job runs both files on Node 22
   (`allocation.test.ts` and `fog-allocation.test.ts`; the `bots` project of
   `vitest.config.ts` includes every file of `packages/bots/test`; 5.7 s for the second in

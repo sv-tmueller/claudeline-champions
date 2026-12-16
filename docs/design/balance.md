@@ -1805,6 +1805,15 @@ with every enemy dead once the memory has run out"). The bots follow-up is issue
 with the hits on purpose: it measures the game as it ships, and the stall shows in
 the Budget hits column, in the list under the table and in this reading.
 
+Gone since #460 (2026-12-16): a bot with no seen enemy, no remembered place and nothing to search now
+explores, and a bot that retreated from an enemy it has just lost goes on to its spawn for a second
+(bots.md, "Fog of war: the exploration"). The 253 matches of the list under the table and the one of
+#466 (2v2 Lumeth v Quillon, fill Skerrow, arena01, seed 2), 254 configs, were played again with the
+sight: 0 of the 254 reach the budget, and the longest ends at tick 18 344 (Brimwick v Ondrel with
+Wrenna, 2v2, arena01, seed 3). The example above, seed 13, ends at tick 8979. The block itself is as it
+was: it predates the change and still lists the 253, so the reading above is the reading of the
+committed block and not of the bots as they ship; the regeneration (#356) replaces it.
+
 The hits are also a cost, but a small one: the 253 matches play 60 000 ticks each,
 and the 253 configs replay in 52 s with the sight and 30 s with full vision, so
 they account for about 22 s of the 579 s of user CPU time that the sight run used

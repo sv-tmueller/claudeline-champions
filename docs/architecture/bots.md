@@ -605,11 +605,12 @@ of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksT
 `effects`, and it keeps `type`, `ownerId`, `team`, `targets`, `fuseTicks`, `bonusDamage` and
 `castId`. The two bots must give the same input, intent and target on every think, which covers the
 private state too, the memory of F5b included: a bot that read an unseen thing once would drift from
-its twin from then on. The random and sticky modes have the bots search on 1235 and 1584 thinks (a
-bot that stands idle and walks with no orb shown; 3903 and 3243 before search v2 of #439, which drops
+its twin from then on. The random and sticky modes have the bots search on 3818 and 4350 thinks (a
+bot that stands idle and walks with no orb shown, which counts the exploration and the retreat hold of #460 as
+well as the search: 1235 and 1584 before them, and 3903 and 3243 before search v2 of #439, which drops
 the places the team sees empty), the geometry mode on 14, and the test asserts the floor (1000) for the
-first two. Of those searches 1079 and 1375 (12 in geometry) have a bolt of the other team that the
-record marks in the state, so the dodge of a searching bot has something to read, and the test asserts
+first two. Of those walks 3448 and 3891 (10 in geometry) have a bolt of the other team that the
+record marks in the state, so the dodge of a walking bot has something to read, and the test asserts
 more than 500 of them in the same two modes; the clones carry the bolts the record leaves out as random
 ones, so a dodge that read one would drift from its twin. It
 runs in three modes, because each catches reads the others miss: the record of `teamSight`
@@ -773,7 +774,8 @@ true: the same store of the move on every such think, #346).
   other come head on and see each other within half a turn, from whatever side each starts. A tie goes
   to the lower cell index (the scan runs in index order); no free cell inside the ring (a ring under
   `EXPLORE_MARGIN`) is no goal, and the bot stands as it did. The scan reads the ring's bounding box of
-  cells, 12 by 12 in the end circle, or the whole grid with no ring (before the sudden death), and does
+  cells (both bounds are included: 13 by 13 in the end circle of the 30 by 20 m arenas, columns 24 to 36 and
+  rows 14 to 26), or the whole grid with no ring (before the sudden death), and does
   no line-of-sight test: a sum of squares and a comparison per cell, so the cost is no concern
   although the branch can run on every think of a bot. The goal is the free cell nearest to a point
   that moves with the bot, so the follower replans as the search's does (its plan allocates by design,
@@ -804,11 +806,18 @@ retreat from an enemy it saw, and has lost sight of it, goes on to its own spawn
 every enemy seen dead the memory holds none, so a record that marks everything holds nothing), and
 neither searches nor explores in them. `retreatHold` is an integer of the bot: set to 60 on each think
 with a seen acted target whose intent is retreat, cleared on a seen target of another intent, on
-death and on a think with the fog off, and counted down on the thinks that walk. The walk is the
+death, on a think with the fog off and on a think that remembers no enemy, and counted down on the
+thinks that walk. The clearing on a think that remembers no enemy is the guard of the hold: the hold
+branch itself tests no memory, so a target seen dead ends the hold at once, and a later sighting of
+another enemy, shorter than the reaction delay (15 thinks at normal), cannot resume the old hold. The walk is the
 follower's, goal kind `spawn`, and the bot dodges the bolts it sees as a searching one does. A
 retreat to the spawn leaves the end circle, and the ring takes 10 health a second from a champion
 outside it: the cycle of retreat, hold and exploration costs health each time round, so the round ends
-in the sim's own way, as it does with full vision. A flat 60 is a starting value, not a measured one.
+in the sim's own way, as it does with full vision. The value 60 is a flat one, and the 254 replays
+below measured the range round it: with the hold at 0 two of them reach the budget (Brimwick v Lumeth
+with Ondrel, 2v2 arena01, seed 8, and Ondrel v Quillon with Skerrow and Ysmeer, 3v3 arena01, seed 1), and
+with 20, 60 and 120 thinks all 254 end, the longest at tick 17 507, 18 344 and 18 890. So 60 sits inside a
+range that works, and needs no further measurement; it is not tuned within it.
 
 Tests. `packages/bots/test/explore.test.ts`, written before the code: the scenes of the stall (two
 bots in the 3 m end circle with the pillar of arena01 or the wall of arena03 between them, the memory
@@ -821,13 +830,19 @@ with no ring, none for a ring under the margin, the state unchanged); the walk (
 with every enemy dead stands, keeps its aim, presses nothing, dodges a bolt the record marks and not
 one it does not); and the hold (a retreating bot at 24 health walks west to its spawn for exactly
 `RETREAT_HOLD_TICKS` thinks after the enemy is hidden, where a search would walk east; a seen enemy of
-another intent clears it). `memory.test.ts` and the frozen scene of `fog.test.ts` that pin the idle of
+another intent clears it; a target seen dead ends it, and the sighting of another enemy that is
+shorter than the reaction delay does not resume it). `memory.test.ts` and the frozen scene of `fog.test.ts` that pin the idle of
 Decisions give the bot a ring of no size, which leaves the exploration no cell, so they still pin the
 search alone and the idle it falls back on. `fog-allocation.test.ts` has three scenes for it
 (`nothing marked, nothing remembered, no place to explore`, `explore, nothing marked, nothing
-remembered` and `explore, end circle with the pillar between`; Allocation, below). The hold has no
-scene of its own: it runs for at most 60 thinks of a retreat, and the heap check warms a scene for
-20 000 thinks, so it would measure the search it ends in.
+remembered` and `explore, end circle with the pillar between`; Allocation, below). The hold has a
+test of its own there, since a frozen scene read for 600 thinks would measure the search the hold ends in:
+`allocates under the limit per think inside a retreat hold, re-armed every cycle` marks the enemy for 20 thinks
+(the hold is set), hides it for 60 (the hold runs out), warms up for 20 000 thinks of such cycles and
+reads the thinks 10 to 49 of each hold, after the follower is made and planned; every think read must walk
+west, to the spawn, where a search walks east. A hold that made a follower on every think
+(`follower = createFollower()` after `retreatHold--`) reads 2152 B a think there, red in the default
+tier.
 
 Verified. The 253 budget-hit configs of the committed block of balance.md section 4, and the one PR
 #466 added (2v2 Lumeth v Quillon, fill Skerrow, arena01, seed 2), were listed from the block's
@@ -1338,7 +1353,7 @@ stays outside it:
   no double crosses a call, and the marks are `Uint8Array` loads. The heap check of a think with
   a record is `packages/bots/test/fog-allocation.test.ts`, a file of its own (it is in both heap
   projects of `vitest.heap.config.ts`) so that the pins of allocation.test.ts do not move (#290):
-  21 scenes (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
+  21 scenes and a hold test of their own (the press, stand, follow, kite, retreat, deadlock, dodge and orb scenes with the
   enemy marked, a dodge scene with a bolt the record does not mark, a scene that marks nothing
   and remembers nothing and has no cell to explore (it stands), two of the exploration of #460 (the same with the whole arena to
   walk over, and the end circle with the pillar between the bots), and one with `fog` off; three of the memory of #409: a search toward
@@ -1348,7 +1363,9 @@ stays outside it:
   (#439): a place seen empty is dropped and the next is searched, a search with three bolts the
   record marks (it steps aside: the move is pinned at (1, 0) where the search walks (1, 1)), and
   the same bolts unmarked (the move is pinned at the search's), pinned so that a scene is red when
-  the drop or the dodge is missing), the same warm-up, windows and limits as allocation.test.ts.
+  the drop or the dodge is missing), the same warm-up, windows and limits as allocation.test.ts. The hold
+  test (#460) re-arms the retreat hold every 80 thinks and reads 40 of the 60 thinks of each hold, 0 B in the
+  default tier and in Maglev alone.
   The memory (#409) is the same kind again: `createMemory` makes one `Int32Array` and four
   `Float64Array`s of six slots and two integer fields, once; `observe`, `isRemembered` and
   `searchPointInto` read and write them in place, keep every double in a local, pass none to a call
@@ -2983,8 +3000,9 @@ match replays exactly from its input stream.
   walks round the arena's centre, one way for each team, and does not look for the places its team does
   not see (the first build did, and stepped back and forth); it has no memory of where it has been, so
   a pair of equal speed on a layout with two obstacles in the circle is not proved to meet, only
-  replayed on the three arenas' end circles; the retreat hold is a flat 60 thinks, a starting value, not
-  measured; and the balance block of docs/design/balance.md is not regenerated for it (the behaviour
+  replayed on the three arenas' end circles; the retreat hold is a flat 60 thinks, inside a range
+  measured on the 254 replays (0, 20, 60 and 120 thinks: 2 budget hits at 0, none at the others; see Fog of
+  war: the exploration), not tuned within it; and the balance block of docs/design/balance.md is not regenerated for it (the behaviour
   batch's regeneration does that), so it still lists the 253 matches the exploration ends.
 - A dash away from the target for Hargrim (Rush away), and an EX Lunge away for
   Skerrow (the dash of 8 m with its arc): the dash hold leaves Rush unpressed on an
