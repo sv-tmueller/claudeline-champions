@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { TICK_RATE, checksum, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
+import { RECOVERABLE_PERCENT, SLOTS, TICK_RATE, checksum, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
 import type { ChampionState, GameState, MatchConfig, TeamSight } from '@claudeline/sim';
 import { RETREAT_HOLD_TICKS, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { hypot2 } from '../src/hypot';
 import type { Intent } from '../src/intent';
 import { PROJECT_TICKS } from '../src/memory';
-import { arena01, configMirror, nineKits, oracleBlocked } from './helpers';
+import { arena01, configLumeth, configMirror, nineKits, oracleBlocked } from './helpers';
 import { spawnBolt } from './scenes';
 
 /*
@@ -158,6 +158,23 @@ function settleBoth(bot: Bot, state: GameState, record: TeamSight): void {
     record.champions[3] = 1;
     bot.think(state, record);
   }
+}
+
+/**
+ * The Lumeth heal of allocation.test.ts on the fog scene: Lumeth (champion 1) at (-8, -3), her ally (champion 0)
+ * at (-1, -3) missing 60 with `band` in its recoverable band, the enemy (champion 2) at (-2, 3), M2 ready.
+ */
+function arrangeHeal(state: GameState, band: number): void {
+  put(state, 1, -8, -3);
+  put(state, 2, -2, 3);
+  ch(state, 0).alive = true;
+  put(state, 0, -1, -3);
+  ch(state, 0).health = ch(state, 0).maxHealth - 60;
+  expect(band, 'the band is within its cap').toBeLessThanOrEqual((ch(state, 0).maxHealth * RECOVERABLE_PERCENT) / 100);
+  ch(state, 0).recoverable = band;
+  const me = ch(state, 1);
+  me.cooldowns.fill(100);
+  me.cooldowns[SLOTS.indexOf('M2')] = 0;
 }
 
 function buildScenes(): Scene[] {
@@ -446,6 +463,33 @@ function buildScenes(): Scene[] {
         put(state, 2, 5, 6);
       },
       { hidden: [2] },
+    ),
+    // A Lumeth heal under fog (#463): her Hargrim ally, missing 60 with a full band of 48, is 7 m off, the
+    // enemy is marked 8.5 m away, and Soothing Surge is ready: every ally scan reads the ally's `recoverable`
+    // (an ally is whole under fog; an unseen enemy's is zeroed and a scan never reaches it, since it
+    // filters on the team first), and M2 is pressed on every think. The same scene with the band empty
+    // reads it too and rejects the ally: no press, the bot stands.
+    scene(
+      'lumeth heal, band full, enemy marked',
+      1,
+      'engage',
+      true,
+      false,
+      (state) => arrangeHeal(state, 48),
+      { seen: [2] },
+      undefined,
+      { ...configLumeth(), roundsToWin: 3 },
+    ),
+    scene(
+      'lumeth heal, band empty, enemy marked',
+      1,
+      'engage',
+      false,
+      false,
+      (state) => arrangeHeal(state, 0),
+      { seen: [2] },
+      undefined,
+      { ...configLumeth(), roundsToWin: 3 },
     ),
     // `fog` off with marks that say unseen: the bot reads everything and presses, as with no record.
     scene(

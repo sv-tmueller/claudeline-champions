@@ -65,8 +65,10 @@ export interface KitSet {
 
 /**
  * An ally slot, written from the kit file (docs/architecture/bots.md, Casting, Ally slots): the
- * slot is pressed at an alive ally of the champion that is missing at least `need` health (no
- * overheal), within `reach` less the 1 m margin of it, and for a bolt with a clear shot of
+ * slot is pressed at an alive ally of the champion that can take at least `need` health (no
+ * overheal): is missing it and, for a `heals` row, has it in its `recoverable` band (rules.md
+ * section 5, #463; a shield restores no health and reads the health missing alone), within `reach`
+ * less the 1 m margin of it, and for a bolt with a clear shot of
  * `clearance`. A bolt never hits its owner (the champion is not an ally of itself) and is aimed at
  * the ally; an area on allies is placed on the champion and counts the champion itself. Of several
  * allies the one with the lowest health fraction is the one, a tie going to the lower id.
@@ -76,6 +78,8 @@ export interface AllyRow {
   /** Speed times lifetime over 60 for a bolt; the radius plus 0.5 for an area. */
   reach: number;
   need: number;
+  /** True when `need` is a heal, which the band of the ally bounds; false for a shield. */
+  heals: boolean;
   /** The width of the shot of a bolt; unused for an area. */
   clearance: number;
   /** The speed of a bolt, which the aim leads with. */
@@ -229,10 +233,10 @@ const LUMETH_CLEARANCES: Record<string, number> = {
 // 0.5 m); Aegis Veil shields 30 and Dawnbloom heals 30, both on allies within 5 m of her plus 0.5.
 // The EX variants of M2 and R have no row: they have no enemy band and are never pressed.
 const LUMETH_ALLIES: Record<string, AllyRow> = {
-  'lumeth:M1': { bolt: true, reach: (20 * 36) / 60, need: 10, clearance: 0.35, speed: 20 },
-  'lumeth:M2': { bolt: true, reach: (16 * 38) / 60, need: 14, clearance: 0.5, speed: 16 },
-  'lumeth:R': { bolt: false, reach: 5.5, need: 30, clearance: 0, speed: 0 },
-  'lumeth:F': { bolt: false, reach: 5.5, need: 30, clearance: 0, speed: 0 },
+  'lumeth:M1': { bolt: true, reach: (20 * 36) / 60, need: 10, heals: true, clearance: 0.35, speed: 20 },
+  'lumeth:M2': { bolt: true, reach: (16 * 38) / 60, need: 14, heals: true, clearance: 0.5, speed: 16 },
+  'lumeth:R': { bolt: false, reach: 5.5, need: 30, heals: false, clearance: 0, speed: 0 },
+  'lumeth:F': { bolt: false, reach: 5.5, need: 30, heals: true, clearance: 0, speed: 0 },
 };
 
 // data/kits/ondrel.json, in the six-kit set only: the Mire is an area at the aim (range 8, radius 2,
@@ -527,7 +531,8 @@ function pressedSlot(input: PlayerInput): { slot: Slot; ex: boolean } | null {
 
 /**
  * The ally a press of an ally row is at, written from the definition and not from src: of the alive
- * champions of the team of `c` (not `c` itself for a bolt) that are missing at least `need` health,
+ * champions of the team of `c` (not `c` itself for a bolt) that are missing at least `need` health
+ * and, for a heal, hold at least `need` in their `recoverable` band,
  * within `reach` less the margin and, for a bolt, in a clear shot, the one with the lowest health
  * fraction, the lower id on a tie. Null when none.
  */
@@ -537,6 +542,7 @@ function oracleAlly(state: GameState, c: ChampionState, row: AllyRow): ChampionS
     if (!o.alive || o.team !== c.team) continue;
     if (row.bolt && o.id === c.id) continue;
     if (o.maxHealth - o.health < row.need) continue;
+    if (row.heals && o.recoverable < row.need) continue;
     if (Math.hypot(o.x - c.x, o.y - c.y) > row.reach - MARGIN) continue;
     if (row.bolt && !clearShotOracle(state, c, o, row.clearance)) continue;
     if (best === null || o.health / o.maxHealth < best.health / best.maxHealth) best = o;

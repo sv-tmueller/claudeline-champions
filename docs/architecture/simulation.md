@@ -820,8 +820,10 @@ it for an unseen enemy with its health.
   restored; a heal that restores 0 emits nothing and, through `landHit`, pays no
   energy.
 - The ring does not drain the band either: only a heal does.
-- The bots read health, not the band, so under the cap a bot can heal into an
-  empty band (#463).
+- The bots read the band: a heal slot qualifies an ally only if the ally's band
+  holds what the slot heals, so a bot does not heal into an empty one (#463;
+  bots.md, Casting, Ally slots). A shield restores no health, and its slot reads
+  the health missing alone.
 
 ### Wound
 

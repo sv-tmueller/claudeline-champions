@@ -55,8 +55,15 @@ export interface Options {
   ally?: readonly [number, number];
   /** Health points the ally lacks (the ally has the default maximum, 120). Default: 0. */
   allyMissing?: number;
+  /**
+   * The ally's recoverable band (rules.md section 5), in health points. Default: what the ally
+   * lacks, up to the band's cap (`RECOVERABLE_PERCENT`), as damage would have left it.
+   */
+  allyRecoverable?: number;
   /** Health points the champion under test lacks. Default: 0. */
   missing?: number;
+  /** The recoverable band of the champion under test. Default: `missing`, up to the cap. */
+  recoverable?: number;
   /** The enemy's velocity along x, in m/s: positive is away from the champion under test. */
   enemyVx?: number;
   /** The champion id of the enemy (champion 2). Default: `dummy`, which has no kit and no rule. */
@@ -117,7 +124,9 @@ export function sceneOf(championId: string, distance: number, options: Options =
     ally.y = options.ally[1];
     ally.health = ally.maxHealth - (options.allyMissing ?? 0);
     // The health missing is recoverable up to the band's cap, so a heal that lands restores it.
-    ally.recoverable = Math.min(options.allyMissing ?? 0, (ally.maxHealth * RECOVERABLE_PERCENT) / 100);
+    ally.recoverable =
+      options.allyRecoverable ??
+      Math.min(options.allyMissing ?? 0, (ally.maxHealth * RECOVERABLE_PERCENT) / 100);
   }
   const me = state.champions[0] as ChampionState;
   const enemy = state.champions[2] as ChampionState;
@@ -129,6 +138,9 @@ export function sceneOf(championId: string, distance: number, options: Options =
   me.energy = options.energy ?? 0;
   if (options.health !== undefined) me.health = options.health * me.maxHealth;
   if (options.missing !== undefined) me.health = me.maxHealth - options.missing;
+  // The health the champion lacks is recoverable up to the band's cap, as for the ally.
+  me.recoverable =
+    options.recoverable ?? Math.min(options.missing ?? 0, (me.maxHealth * RECOVERABLE_PERCENT) / 100);
   if (options.enemyHealth !== undefined) enemy.health = options.enemyHealth * enemy.maxHealth;
   if (options.ready !== undefined) {
     me.cooldowns.fill(600);
