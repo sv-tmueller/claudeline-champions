@@ -166,8 +166,8 @@ const MAGLEV = process.env['BOTS_HEAP_TIER'] === 'maglev';
  * between the two.
  *
  * Each fix of the Maglev boxing sites, reverted alone (a mutation), on Node 26.7 in Maglev alone,
- * red in 3 of 3 runs. The clean tree reads, in every run: 0 B a think in all 26 scenes (the last three,
- * Ysmeer's, read 0 B on Node 26.7.0 in 3 of 3 runs, #307), the plan
+ * red in 3 of 3 runs. The clean tree reads, in every run: 0 B a think in all 27 scenes (the three of
+ * Ysmeer's, read 0 B on Node 26.7.0 in 3 of 3 runs, #307, and the last, the orb left to an ally, #476), the plan
  * step 2784 B clear and 2400 to 2416 B fallback, the draw block and the dodge block 0 B, both -0
  * pins and both computeCues pins 0 B.
  *
@@ -826,6 +826,27 @@ function buildScenes(): Scene[] {
       },
       configYsmeer(),
       5,
+    ),
+    // An orb left to an ally (#476): the orb contest scene with the ally of the bot alive 1.1 m from the
+    // orb, where the bot is 7.1 m: the orb is up and no enemy is in reach, but the nearer ally is the one
+    // that contests, so `nearestOfAllies` reads the ally and returns false on every think, and the bot
+    // engages the enemy instead. No other scene has a living ally in a match with the orb on (the scenes
+    // kill every champion but the bot and the enemy, and the lumeth ones have no orb), so this is the
+    // only one that runs the comparison of the ally's distance with the bot's, and its early return.
+    scene(
+      'orb left to an ally',
+      0,
+      'engage',
+      false,
+      true,
+      (state) => {
+        arrangeOrb(state, WARNED_TICKS);
+        put(state, 0, -7, 3);
+        ch(state, 1).alive = true;
+        put(state, 1, -1, 3);
+        put(state, 2, 11, 7);
+      },
+      configOrb(),
     ),
   ];
 }

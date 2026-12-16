@@ -394,7 +394,8 @@ and it does not dodge areas.
 
 `packages/bots/src/orb.ts` and the contest in `bot.ts` (#225, the walk from the warning #437).
 Spec section 6 of roster v3: a bot contests the orb when it is up, no enemy is in its threat
-range and it is closer to it than any enemy; otherwise it ignores it. The rule
+range, it is closer to it than any enemy and no living ally of its team is closer (#476);
+otherwise it ignores it. The rule
 is generic: no profile or kit field has an orb entry. It needs the match flow
 with `energyOrb`; in free play, and in a match without the orb, `state.match.orb`
 is missing and the bot plays as it always did. The readings, the lead's calls
@@ -426,10 +427,20 @@ for #225 (batch #223 decision 12), with a dated amendment line under the spec:
   would stop nearly every contest on these arenas.
 - **Closer than any enemy** is strict, by centre distance to the orb point
   (compared squared): the bot's is less than that of every alive enemy. A mirror
-  tie is not closer. Allies and the dead do not count: there is no closer-ally test (the issue of
-  #437 spoke of one; the rule of #225 has none and the pre-walk adds none), so both allies of a team
-  may walk to the orb, as they did from 1200, and whoever stands on it when the sim's step at 1200
-  runs takes it (a draw among those that do, in the sim).
+  tie is not closer. Allies and the dead do not count in this test (`nearerThanEnemies`).
+- **Nearest of its allies** (#476, decision 13 (a) of #432, `nearestOfAllies` in orb.ts): of the
+  allies of a team that are alive, only the one nearest the orb contests it, by the same squared
+  centre distance, and an exact tie goes to the lower champion index. A bot with a living ally
+  that is nearer, or as near with a lower index, keeps its normal think and does not walk to the
+  orb, so two allies no longer walk to it together (before #476 both did, from 1200 and from the
+  warning, and whoever stood on it at the sim's step took it). The test reads no sight record: an
+  ally is always seen by its own team, so it is the same with the fog on. A dead ally is not
+  counted, and the bot is not its own ally; with no ally (a 1v1) it is true, so a 1v1 plays as it
+  did. It is one more test beside the two above, in the same condition: the nearest ally walks only
+  if it is also nearer than every enemy and none is in its reach, so when that ally is stopped by
+  an enemy in its reach the orb is left to nobody, not handed to the next ally (the rule picks the
+  one that may walk; it does not pass the orb on). The test runs on every think, so when the nearest
+  ally dies the next one is the nearest on its next think and walks after the reaction delay.
 
 Mechanics. `decide()` sets a flag `orb` in the decision on every path (the
 idle path of a match with no enemy alive included), and the flag goes through
@@ -512,10 +523,11 @@ the Lumeth mirror in place.
 | Arena   | Ended | Longest ordinary round | Orb rounds | Taken | Taker team | Worst stall |
 | ------- | ----- | ---------------------- | ---------- | ----- | ---------- | ----------- |
 | arena01 | 11085 | 3658                   | 4          | 3     | A 1, B 2   | 15          |
-| arena02 | 10029 | 3596                   | 3          | 3     | A 1, B 2   | 21          |
+| arena02 | 12736 | 4471                   | 4          | 4     | A 3, B 1   | 16          |
 
 The arena02 cell was re-recorded by #437 (it read 9611, 2609, 4 rounds, 4 taken, A 3 and B 1, stall 15 before
-the walk from the warning); the arena01 cell reads what it read.
+the walk from the warning; 10029, 3596, 3 rounds, 3 taken, A 1 and B 2, stall 21 after it) and again by #476 (only
+the nearer ally walks to the orb: the table above); the arena01 cell reads what it read.
 
 The mirror of the product's match (Hargrim and Quillon a side) is not that pair: its
 rounds end before tick 1200 but for one of its 6, so it has 0 and 1 orb rounds on the two arenas. A cell
@@ -547,6 +559,8 @@ Gated, with where the record comes in:
 - `teamAhead` (bot.ts): the enemy's side of the health sums counts the alive enemies the record
   marks. A team that cannot see an enemy counts it for nothing, so it is ahead more often. The
   memory does not change this: it holds a place and a velocity, not a health.
+- `nearestOfAllies` (orb.ts): the orb contest's "no living ally is nearer" reads the allies of the
+  bot's team from the state, not the record: an ally is always seen by its own team.
 - `nearerThanEnemies` (orb.ts): the orb contest's "nearer than every enemy" skips an unmarked
   enemy that the bot does not remember, and measures one it remembers at the place it last saw it
   (the memory, below).
@@ -2537,7 +2551,7 @@ before #302 read 14.3 to 14.6 s there). The clean tree read 0 B in all 17 scenes
 one settle window each, in every run without a delay, and on Node 26.7 the
 Maglev project read 0 B in all 17 and its kite scene 16 B against 8 B with
 `bestDistance` of the sight scan made a local; after #302 the clean tree reads
-0 B in all 23 scenes, and after #307 in all 26 (Node 26.7.0, Maglev alone). The measured
+0 B in all 23 scenes, after #307 in all 26 and after #476 in all 27 (Node 26.7.0, Maglev alone). The measured
 loop is written out twice, word for word (the settle's and the rounds'),
 because one copy in a loop over both read 80 B a think in 3 to 12 of the 17
 scenes of #184 on the clean tree (a record, like the figures above): the loop
@@ -2895,7 +2909,8 @@ match replays exactly from its input stream.
   hysteresis on the threat test (a ranged bot that kites across its reach flips the
   contest on and off, measured there), no path length for "closer" (the centre
   distance to the orb point decides, not the distance a bot would walk around a pillar), and no
-  ally test (both allies of a team may walk to the orb; the one that is on it at 1200 takes it).
+  handover of the orb (the nearest ally is the only one that walks, #476; when it is stopped
+  by an enemy in its reach the others do not take over).
 
 ## Testing
 
@@ -4168,7 +4183,7 @@ run does, as Durnhal's Last Bastion does: free play with no round start, Ysmeer 
 Supernova fires once, at tick 99. No pinned hash and no end tick of another kit moved.
 
 The heap check got three Ysmeer scenes as list entries after Wrenna's (the 24th to 26th of the scene
-test, which has 26 scenes after #307), each made through `scene()` with `configYsmeer()` and no think in its arrange: a star windup
+test, which has 26 scenes after #307 and 27 after #476), each made through `scene()` with `configYsmeer()` and no think in its arrange: a star windup
 (a Falling Star frozen 12 ticks into its windup, the target strafing at 9 m: `aim` takes the capped
 branch over a fused area spec), a well press (Gravity Well pressed on every think at 8.5 m: `aim` reads
 the speed of a projectile spec that has an `endArea` key) and a dodge over an end-area bolt (the dodge
@@ -4181,7 +4196,7 @@ the capped branch of `aim`'s area loop reads 88 B in the star windup scene (and 
 scene, which takes the same branch): red in Maglev alone, under the 128 B of the default tiers.
 
 A heap check, `packages/bots/test/allocation.test.ts`, pins the Allocation
-section. It builds twenty-six frozen scenes (after #307; 23 after #302) on arena 1 with the nine shipped kits (a
+section. It builds twenty-seven frozen scenes (after #476; 26 after #307; 23 after #302) on arena 1 with the nine shipped kits (a
 press, an engage stand, a path follow past the age of the segment test, a kite
 with no clear shot, a kite step, a retreat, the deadlock rule's advance, flee
 and latched stand, an opener press, an escape press with its landing search, a
@@ -4200,7 +4215,13 @@ both and the sidestep run on every think, an orb contest: a Hargrim 7 m from the
 orb with the orb up and the enemy far out of reach, so the nearer scan, the reach
 scan and the path to the orb run on every think, an orb ignored: a Quillon
 nearer the orb than an enemy in her reach, so the nearer scan passes and the reach
-test stops the contest on every think, a Wrenna spend, and the three Ysmeer scenes above), warms each bot up with 20000 thinks,
+test stops the contest on every think, a Wrenna spend, the three Ysmeer scenes above, and an orb left to
+an ally (#476): the orb contest scene with the bot's ally alive and nearer the orb, so that the ally
+comparison of `nearestOfAllies` and its early return run on every think and the bot engages instead; no
+other scene has a living ally in a match with the orb on, and it is the pin of that path: with an
+object allocated after the dead-ally `continue` of `nearestOfAllies` it is the only scene red, 72 B a
+think on Node 26.7.0 in Maglev alone (limit 8) and 288 B in the default tiers on Node 24 with three
+objects (limit 128)), warms each bot up with 20000 thinks,
 settles it in the default tiers (windows read like a round until one is under
 the bound, at most 20, which decide nothing: a series that falls is a late
 tier-up the settle absorbs, a series flat through the cap is a state it does not
@@ -4447,8 +4468,11 @@ the match end with `phaseTicks` 5000 none; free play and a match with no orb as 
 the threat at exactly `rangeMax` (no contest) and 0.05 m beyond it (contest), and an enemy within
 `rangeMax` behind arena 1's rect that has no clear shot (contest, and in the open none); closer
 (an enemy 0.05 m nearer and a mirror tie: no contest; 0.05 m farther: contest; a second enemy that
-is not the target and is nearer: none; a dead enemy or an ally nearer: contest); the same threat,
-nearer, second-enemy, ally, phase, taken, free-play and no-orb scenes again at tick 1100; a remembered
+is not the target and is nearer: none; a dead enemy nearer: contest); the ally rule of #476 (an ally nearer:
+the bot does not contest and the nearer ally does; the ally the farther one: the other way round; a mirror
+tie: champion 0 contests and champion 1 does not; a dead ally nearer: contest; at tick 1100; and with the
+fog on); the same threat,
+nearer, second-enemy, phase, taken, free-play and no-orb scenes again at tick 1100; a remembered
 enemy under fog at tick 1100 (one it remembers nearer the orb: the bot searches for its place instead of walking to
 the orb; one it remembers far from it: it walks to the orb); the act-time check (the
 orb taken inside the delay is never walked to); only the move (a retreating
@@ -4473,10 +4497,10 @@ B, red on Node 26.7.0 in Maglev alone (3 of 3 runs).
 `orb-match.test.ts` plays a Lumeth and a Hargrim against a Lumeth and a Hargrim on
 both arenas with the orb on (seeds 101 to 104, match seed 7, normal, 3 rounds to
 win, to matchEnd, `SIX_SET`): the press oracle on every press, `think` leaves the
-checksum alone, no blocked escape, no stall over 120 ticks (15 and 21), inside the
+checksum alone, no blocked escape, no stall over 120 ticks (15 and 16), inside the
 budget, and the bots take the orb in more than half of the rounds in which it is
-collectible (the tally is `Played.orb` of `press-oracle.ts`: 3 of 4 on arena01 and 3 of 3 on
-arena02 since the walk from the warning of #437, 3 of 4 and 4 of 4 since #222, 5 of 5 and 3 of 4 before). With the contest switched off the two
+collectible (the tally is `Played.orb` of `press-oracle.ts`: 3 of 4 on arena01 and 4 of 4 on
+arena02 since only the nearer ally walks to the orb (#476; 3 of 3 on arena02 since the walk from the warning of #437), 3 of 4 and 4 of 4 since #222, 5 of 5 and 3 of 4 before). With the contest switched off the two
 cells are red. The pair was the Quillon v Lumeth mirror of #225 until #187
 capped the one-hit area lead (see "The energy orb").
 

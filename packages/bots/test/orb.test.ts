@@ -13,7 +13,8 @@ import { OPEN, sceneOf } from './scenes';
 // bot contests the orb when it is up (warned or collectible, #437: round phase, not taken, phaseTicks
 // at least 1020, the tick of the warning; the sim lets a champion take it from 1200, which the bot
 // never reads), no enemy is within the bot's own reach (alive, within rangeMax inclusive, clear shot of
-// 0.5 m: `enemyInReach`), and it is strictly nearer the orb than every alive enemy. The contest is
+// 0.5 m: `enemyInReach`), it is strictly nearer the orb than every alive enemy, and no living ally is nearer
+// (a tie to the lower champion index, #476). The contest is
 // observed with a twin: the same state but for `orb.taken = true`, thought on by a bot of the same
 // seed. The contest is the first think on which the two streams differ; the rule changes the move
 // only, so the aim and the buttons never differ.

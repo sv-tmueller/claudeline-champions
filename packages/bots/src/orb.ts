@@ -62,3 +62,25 @@ export function nearerThanEnemies(
   }
   return true;
 }
+
+/**
+ * Whether no living ally of the bot is nearer the point than it is, or as near with a lower champion
+ * index: of the allies the one nearest the orb contests it, and a tie goes to the lower index (#476).
+ * The centres are compared by squared distance, as `nearerThanEnemies` does. An ally is always seen by
+ * its own team, so the test reads the state the same way with the fog on and off; the dead are not
+ * counted, and the bot itself is not its own ally. With no ally (a 1v1) it is true.
+ */
+export function nearestOfAllies(state: GameState, me: ChampionState, point: Vec2): boolean {
+  const dx = me.x - point.x;
+  const dy = me.y - point.y;
+  const own = dx * dx + dy * dy;
+  for (let i = 0; i < state.champions.length; i++) {
+    const c = state.champions[i] as ChampionState;
+    if (c.team !== me.team || c.id === me.id || !c.alive) continue;
+    const ax = c.x - point.x;
+    const ay = c.y - point.y;
+    const theirs = ax * ax + ay * ay;
+    if (theirs < own || (theirs === own && c.id < me.id)) return false;
+  }
+  return true;
+}

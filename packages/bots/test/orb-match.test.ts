@@ -12,7 +12,7 @@ import type { Cell } from './six-cells';
 // against a Lumeth with a Hargrim (the Lumeth mirror of the six kits), 3 rounds to win, the orb of
 // `data/orbs.json` on each arena, normal bots with the seeds of the other cells, played to matchEnd.
 // The rule is that of orb.test.ts: a bot contests the orb when it is up, no enemy is in its reach
-// and it is nearer than every enemy. Here it is measured as a match: the bots take the orb in most
+// and it is nearer than every enemy and than every living ally (#476). Here it is measured as a match: the bots take the orb in most
 // of the rounds in which it becomes collectible, nothing stalls past 120 ticks, the budget holds,
 // every press passes the press oracle and `think` leaves the state alone (play checks the last two
 // on every tick).
@@ -33,10 +33,11 @@ import type { Cell } from './six-cells';
 // pair re-read below is the Lumeth mirror: after #187 changed the aim of the one-hit areas the
 // Quillon v Lumeth pair read exactly half its orb rounds taken on arena01, so the scan was re-read
 // and this pair, which reads 3 of 4 and 4 of 4 on the two arenas since #222 (3 of 4 and 3 of 3 since the walk from the
-// warning of #437, which re-recorded the arena02 cell), stands as the cell.
+// warning of #437, which re-recorded the arena02 cell, and 4 of 4 since only the nearer ally walks to the orb, #476,
+// which re-recorded it again: 12736 ticks, the longest round 4471), stands as the cell.
 const CELLS: Cell[] = [
   cellOf('lumeth', 'lumeth', 'arena01', 11085, 3658),
-  cellOf('lumeth', 'lumeth', 'arena02', 10029, 3596),
+  cellOf('lumeth', 'lumeth', 'arena02', 12736, 4471),
 ];
 
 function playOrb(cell: Cell): Played {
