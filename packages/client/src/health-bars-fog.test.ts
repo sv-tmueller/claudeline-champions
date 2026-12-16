@@ -71,7 +71,7 @@ describe('health bars under fog', () => {
     const champions = four();
     (champions[2] as ChampionState).counter = { count: 2, lastHitTick: 0 };
     const bars = createHealthBars(champions, 'A', [0, 0, 3, 0]);
-    const pips = sprites(bars).slice(8);
+    const pips = sprites(bars).slice(8, 11);
     expect(pips).toHaveLength(3);
     bars.update(champions, poses(champions), Uint8Array.of(1, 1, 0, 1));
     expect(pips.map((pip) => pip.visible)).toEqual([false, false, false]);

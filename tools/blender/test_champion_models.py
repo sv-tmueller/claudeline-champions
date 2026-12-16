@@ -97,7 +97,8 @@ OVERLAY_B_MINUS_G = 45  # arena.spec counts r-g > 50 and b-g > 50 as overlay
 MIN_DISTANCE = 80
 
 # Colours the client draws next to a champion. They are copied from
-# packages/client/src: ALLY_BAR_COLOUR and ENEMY_BAR_COLOUR (health-bars.ts),
+# packages/client/src: ALLY_BAR_COLOUR and ENEMY_BAR_COLOUR (health-bars.ts), with
+# ALLY_BAND_COLOUR and ENEMY_BAND_COLOUR (the lighter recoverable band of the bars, #355),
 # RING_COLOUR (impact-rings.ts), DEAD_COLOUR (champion-look.ts),
 # PROJECTILE_ALLY_COLOUR and PROJECTILE_ENEMY_COLOUR (entity-views.ts),
 # ORB_COLOUR (orb-view.ts, the energy orb and its warning ring),
@@ -108,6 +109,8 @@ MIN_DISTANCE = 80
 CLIENT_COLOURS = {
     "ally bar": (0x3D, 0xDC, 0x84),
     "enemy bar": (0xFF, 0x4D, 0x4F),
+    "ally bar band": (0x8C, 0xFF, 0xBE),
+    "enemy bar band": (0xFF, 0x7D, 0x7D),
     "impact ring": (0xFF, 0xD2, 0x3F),
     "hit flash": (0xFF, 0xFF, 0xFF),
     "dead grey": (0x5A, 0x60, 0x70),

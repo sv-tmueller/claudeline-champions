@@ -6,6 +6,10 @@ import type { Pose } from './interpolate';
 export const ALLY_BAR_COLOUR = '#3ddc84';
 export const ENEMY_BAR_COLOUR = '#ff4d4f';
 export const BAR_BACK_COLOUR = '#0d1117';
+// The recoverable band (rules.md section 5): the lighter shade of the bar colour, drawn beside the damage
+// taken. Each is at least 80 from every roster body, arena floor and trim (test_champion_models.py).
+export const ALLY_BAND_COLOUR = '#8cffbe';
+export const ENEMY_BAND_COLOUR = '#ff7d7d';
 export const BAR_WIDTH = 1.3;
 export const BAR_HEIGHT = 0.18;
 /** Above the head of the placeholder champion. */
@@ -18,6 +22,8 @@ export const PIP_Y = BAR_Y - BAR_HEIGHT / 2 - PIP_GAP;
 const BACK_ORDER = 3;
 const FILL_ORDER = 4;
 const PIP_ORDER = 5;
+// As the fill: the band never overlaps it, it starts where the fill ends.
+const BAND_ORDER = 4;
 const BACK_OPACITY = 0.75;
 // The back is a little larger than the fill, so it shows as a border.
 const BORDER = 0.04;
@@ -30,11 +36,14 @@ function barMaterial(color: string, opacity: number): SpriteMaterial {
 
 /**
  * Two sprites per champion, back then fill, in champion id order, then one pooled pip
- * sprite row per champion whose kit declares a counter (rules.md section 2.6). The
+ * sprite row per champion whose kit declares a counter (rules.md section 2.6), then one
+ * band sprite per champion, the recoverable band (rules.md section 5). The
  * `caps` hold that champion's pip slots, 0 or less for a champion without a counter,
  * which gets no sprites at all. Built once: the frame path only flips `visible` and
  * swaps between the two materials that already exist. The camera never yaws, so world
  * +x is screen right and a fill anchored at its left edge shrinks towards the left.
+ * The band sprite starts at the fill's right edge and runs over the damage taken, as wide as
+ * the band (cut at the bar's end), in the lighter shade of the champion's bar colour.
  */
 export class HealthBars {
   readonly group = new Group();
@@ -49,11 +58,15 @@ export class HealthBars {
   private readonly backs: Sprite[] = [];
   // One row per champion, in id order, empty for a champion without a counter.
   private readonly pips: Sprite[][];
+  // One band sprite per champion, in id order, the last children of the group.
+  private readonly bands: Sprite[] = [];
 
   constructor(champions: readonly { team: TeamId }[], localTeam: TeamId, caps: readonly number[] = []) {
     const back = barMaterial(BAR_BACK_COLOUR, BACK_OPACITY);
     const ally = barMaterial(ALLY_BAR_COLOUR, 1);
     const enemy = barMaterial(ENEMY_BAR_COLOUR, 1);
+    const allyBand = barMaterial(ALLY_BAND_COLOUR, 1);
+    const enemyBand = barMaterial(ENEMY_BAND_COLOUR, 1);
     this.percents = champions.map(() => -2);
     this.changes = champions.map(() => 0);
     this.counts = champions.map(() => -2);
@@ -88,11 +101,22 @@ export class HealthBars {
       }
       this.pips.push(row);
     }
+    // Last, the band sprites, so that the children of the bars and the pip rows keep their places.
+    for (const champion of champions) {
+      const bandSprite = new Sprite(champion.team === localTeam ? allyBand : enemyBand);
+      bandSprite.renderOrder = BAND_ORDER;
+      bandSprite.center.set(0, 0.5);
+      bandSprite.scale.set(BAR_WIDTH, BAR_HEIGHT, 1);
+      bandSprite.visible = false;
+      this.group.add(bandSprite);
+      this.bands.push(bandSprite);
+    }
   }
 
   /**
-   * Moves and scales the bars to the champions' health and drawn poses, and fills the
-   * pip rows from the counters (rules.md section 2.6). Returns true when a reported
+   * Moves and scales the bars to the champions' health and drawn poses, fills the
+   * pip rows from the counters (rules.md section 2.6) and lays the recoverable band over the
+   * damage taken (see `updateBand`). Returns true when a reported
    * percent changed, and `changed(i)` says which ones did in this update; the counts
    * follow the same way through `counterChanged(i)`. `marks` is the fog's record
    * (`Fog.championMarks`): the bar of a champion whose mark is not 1 is not drawn and reads
@@ -122,12 +146,34 @@ export class HealthBars {
         changed = true;
       }
       if (this.updatePips(i, champion, pose, drawn)) changed = true;
-      if (!drawn) continue;
+      const band = this.bands[i];
+      if (!drawn) {
+        if (band && band.visible) band.visible = false;
+        continue;
+      }
       back.position.set(pose.x, BAR_Y, -pose.y);
       fill.position.set(pose.x - BAR_WIDTH / 2, BAR_Y, -pose.y);
       fill.scale.x = (BAR_WIDTH * champion.health) / champion.maxHealth;
+      this.updateBand(i, champion, pose, fill.scale.x);
     }
     return changed;
+  }
+
+  /**
+   * The band of `i`: from the end of the fill, `recoverable` of the maximum wide, cut at the end of
+   * the bar. It is hidden at an empty band (a champion the server redacted holds 0 with its health, and
+   * so does a round's start), for a value that is not a positive number, and, in `update`, with the bar
+   * of a champion that is dead or not seen. A visibility is written only when it changes. Allocates nothing.
+   */
+  private updateBand(i: number, champion: ChampionState, pose: Pose, fillWidth: number): void {
+    const band = this.bands[i] as Sprite;
+    const room = BAR_WIDTH - fillWidth;
+    const width = Math.min((BAR_WIDTH * champion.recoverable) / champion.maxHealth, room);
+    const shown = width > 0;
+    if (band.visible !== shown) band.visible = shown;
+    if (!shown) return;
+    band.position.set(pose.x - BAR_WIDTH / 2 + fillWidth, BAR_Y, -pose.y);
+    band.scale.x = width;
   }
 
   /**
