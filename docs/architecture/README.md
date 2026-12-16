@@ -136,12 +136,17 @@ first.
   22.15 or later. It plays the `HARNESS_KITS` of `tools/balance/inputs.ts`
   (nine since #307, every kit file), with the standard match (the arena's orb
   point of `data/orbs.json`): 216 cells and 39 312 matches over three arenas,
-  at 28 seeds a 2v2 config and 4 a 3v3 config. The committed block is that
-  nine-kit report (#327), which took 7511.9 s locally on a shared 6-core Linux
-  host under load (measured, see [balance.md](../design/balance.md#7-how-to-regenerate)),
-  and `--check` and the manual workflow compare a fresh run with it; on the
-  runner its check steps took 47 min 56 s (2v2) and 97 min 48 s (3v3), measured
-  in run 45402308044 (see [Testing](testing.md)). The seven-kit
+  at 28 seeds a 2v2 config and 4 a 3v3 config. `--vision sight|full` says what the
+  bots read: `sight`, the default, is their team's sight, `full` the whole state.
+  The committed block is the nine-kit report played with the sight (#454), which
+  took 11789.5 s locally on a shared 6-core Linux host under load (measured, see
+  [balance.md](../design/balance.md#7-how-to-regenerate)), and `--check` and the
+  manual workflow compare a fresh run with it; it predates the recoverable health
+  band (#354), so `--check` fails until #356 regenerates it. The block it replaced,
+  the full-vision report of #327, took 7511.9 s locally, and on the runner its
+  check steps took 47 min 56 s (2v2) and 97 min 48 s (3v3), measured in run
+  45402308044 (see [Testing](testing.md)); the sight run has not run on the
+  runner. The seven-kit
   report of #244 (126 cells, 25 200 matches) was estimated at about 31 minutes
   on Apple silicon by match count, not measured.
 - `tools/fixtures`: the scripted roster fixture search. `npm run

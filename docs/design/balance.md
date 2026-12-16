@@ -2019,15 +2019,18 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   s at full vision (9.2 percent more; 253 of the sight matches ran to the 60 000
   tick budget) and 5933.8 s of #327's run (that one at an earlier head, before
   #437). It was not measured on the runner: the 150 and 250 minute timeouts of
-  `balance.yml` were sized on the 47.9 and 97.8 minutes of #327. 9.2 percent more
+  `balance.yml` were sized on the 47.9 and 97.8 minutes of #327 (the 3v3 one is
+  290 since #461, below). 9.2 percent more
   CPU does not fit the sizing rule below for 3v3: 97.8 x 1.092 x 2 x 1.25 is 267,
   so 270, and against #327's CPU (6869.0 s is 15.8 percent more than 5933.8 s)
   97.8 x 1.158 x 2 x 1.25 is 283, so 290. With 250 a failure replay of 3v3 keeps
   a margin of 17 or 10 percent, not 25, the kind of shortfall that made #327 raise
   220. 2v2 holds (47.9 x 1.092 x 2 x 1.25 is 131, so 140, under its 150). These
   are estimates from local CPU time, not a measurement: the runner measurement
-  decides, and the timeout is the owner's to set (follow-up #461; the workflow
-  file is not changed here).
+  decides: #461 raised the 3v3 timeout from 250 to 290 on the second estimate, the
+  top of the two, with a comment in the workflow marking it as an estimate, and
+  dispatched no run (it costs Actions minutes). The runner run of #356 measures the
+  real time of the block played with the sight, and the timeout is resized from it.
   The block was reproduced in 2v2 after its commit (`0a3d937`): `npm run balance
   -- --check --mode 2v2` printed `played 21168 matches in 2943.9 s` and
   `reproduces in 2v2` (49 min 4 s wall, from 10:39 UTC; `sar -q` read 23.3 at
@@ -2123,7 +2126,7 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   `gh workflow run balance.yml --ref <branch>`. It runs `npm ci` and
   `npm run balance -- --check --mode <mode>` on ubuntu, as two jobs side by
   side, one for 2v2 and one for 3v3 (a matrix by mode, so each stays inside its
-  `timeout-minutes`: 150 for 2v2 and 250 for 3v3). The sizing rule: twice the
+  `timeout-minutes`: 150 for 2v2 and 290 for 3v3 since #461, 250 before). The sizing rule: twice the
   measured check time of the mode (the failure step plays the mode again), plus
   a margin of at least 25 percent, rounded up to the next multiple of 10
   minutes, and under the 6 hours (360 minutes) GitHub allows a hosted job. With the
@@ -2136,9 +2139,12 @@ that row's pin is out of date, and it is no ground to drop a candidate.
   against the 82 to 87 estimated, broke the premise of 220 (a failure replay
   of about 196 of 220 minutes is a margin of 12 percent, not 25), so the
   timeout of 3v3 was raised to 250 (owner-delegated decision of 2026-12-07,
-  #327). It took the measurement of the nine-kit report to size it, and a
-  timeout value does not change what the run computes, so the run above stays
-  valid for the block. Earlier pairs: 45 and 75 for the two-arena four-kit
+  #327), and to 290 for the block played with the sight (#461, an estimate from the
+  CPU time of the sight run, 97.8 x 1.158 x 2 x 1.25 = 283, so 290, not a runner
+  measurement; a failure replay of 227 minutes would keep a margin of 28 percent, and the run
+  of #356 resizes it). It took the measurement of the nine-kit report to size 250
+  (the 290 is an estimate), and a timeout value does not change what the run
+  computes, so run 45402308044 stays valid for the full-vision block of #327. Earlier pairs: 45 and 75 for the two-arena four-kit
   report, raised by a third for arena03, then 90 and 150 for the seven-kit orb
   block, then 150 and 220 for the nine-kit counts (#307), all estimates by
   match count until the run above. The seeds are

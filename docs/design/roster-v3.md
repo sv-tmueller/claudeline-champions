@@ -7,9 +7,9 @@ balance harness roster (#281, step 3.4); Ysmeer's section is written, her kit is
 data (#271, roadmap step 4.2, the first kit with a fuse and an end area), her
 model is built (#273), and her bot profile and client entry are built and she is
 in the balance harness roster, the ninth kit (#307, step 4.3). The committed
-balance block is the nine-kit report (#327, which closes the balance check of
-steps 3.4 and 4.3; the cells are not read against this document's counter web
-there)
+balance block is the nine-kit report played with the sight (#454; the nine-kit
+report of #327 before it closed the balance check of steps 3.4 and 4.3, and
+neither reads the cells against this document's counter web)
 Source of truth for numbers: [roster v3 design
 spec](../superpowers/specs/2026-10-24-blc-feel-roster-v3-design.md), sections
 4.1 and 5, and [rules](rules.md), sections 4.1 and 5
