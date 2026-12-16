@@ -607,7 +607,7 @@ of an area, `id`, position, `radius`, `remainingTicks`, `intervalTicks`, `ticksT
 private state too, the memory of F5b included: a bot that read an unseen thing once would drift from
 its twin from then on. The random and sticky modes have the bots search on 3818 and 4350 thinks (a
 bot that stands idle and walks with no orb shown, which counts the exploration and the retreat hold of #460 as
-well as the search: 1235 and 1584 before them, and 3903 and 3243 before search v2 of #439, which drops
+well as the search: 1244 and 1662 before them (1084 and 1444 with a marked bolt), and 3903 and 3243 before search v2 of #439, which drops
 the places the team sees empty), the geometry mode on 14, and the test asserts the floor (1000) for the
 first two. Of those walks 3448 and 3891 (10 in geometry) have a bolt of the other team that the
 record marks in the state, so the dodge of a walking bot has something to read, and the test asserts
@@ -814,10 +814,12 @@ follower's, goal kind `spawn`, and the bot dodges the bolts it sees as a searchi
 retreat to the spawn leaves the end circle, and the ring takes 10 health a second from a champion
 outside it: the cycle of retreat, hold and exploration costs health each time round, so the round ends
 in the sim's own way, as it does with full vision. The value 60 is a flat one, and the 254 replays
-below measured the range round it: with the hold at 0 two of them reach the budget (Brimwick v Lumeth
-with Ondrel, 2v2 arena01, seed 8, and Ondrel v Quillon with Skerrow and Ysmeer, 3v3 arena01, seed 1), and
-with 20, 60 and 120 thinks all 254 end, the longest at tick 17 507, 18 344 and 18 890. So 60 sits inside a
-range that works, and needs no further measurement; it is not tuned within it.
+below measured the range round it: with the hold at 0 one of them reaches the budget (Ondrel v Quillon
+with Skerrow and Ysmeer, 3v3 arena01, seed 1) and the other 253 end, the longest at tick 24 424, and
+with 20, 60 and 120 thinks all 254 end, the longest at tick 17 507, 18 344 and 18 890. (Before the merge
+with #463, which changed the course of the replay, Brimwick v Lumeth with Ondrel, 2v2 arena01, seed 8, was a
+second hit at 0; it ends at tick 5000 at 0 and at 60 now.) So 60 sits inside a range that works, and needs
+no further measurement; it is not tuned within it.
 
 Tests. `packages/bots/test/explore.test.ts`, written before the code: the scenes of the stall (two
 bots in the 3 m end circle with the pillar of arena01 or the wall of arena03 between them, the memory
@@ -3022,7 +3024,7 @@ match replays exactly from its input stream.
   not see (the first build did, and stepped back and forth); it has no memory of where it has been, so
   a pair of equal speed on a layout with two obstacles in the circle is not proved to meet, only
   replayed on the three arenas' end circles; the retreat hold is a flat 60 thinks, inside a range
-  measured on the 254 replays (0, 20, 60 and 120 thinks: 2 budget hits at 0, none at the others; see Fog of
+  measured on the 254 replays (0, 20, 60 and 120 thinks: 1 budget hit at 0, none at the others; see Fog of
   war: the exploration), not tuned within it; and the balance block of docs/design/balance.md is not regenerated for it (the behaviour
   batch's regeneration does that), so it still lists the 253 matches the exploration ends.
 - A dash away from the target for Hargrim (Rush away), and an EX Lunge away for

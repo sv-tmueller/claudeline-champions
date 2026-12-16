@@ -1810,7 +1810,7 @@ explores, and a bot that retreated from an enemy it has just lost goes on to its
 (bots.md, "Fog of war: the exploration"). The 253 matches of the list under the table and the one of
 #466 (2v2 Lumeth v Quillon, fill Skerrow, arena01, seed 2), 254 configs, were played again with the
 sight: 0 of the 254 reach the budget, and the longest ends at tick 18 344 (Brimwick v Ondrel with
-Wrenna, 2v2, arena01, seed 3). The example above, seed 13, ends at tick 8979. The block itself is as it
+Wrenna, 2v2, arena01, seed 3). The example above, seed 13, ends at tick 4829. The block itself is as it
 was: it predates the change and still lists the 253, so the reading above is the reading of the
 committed block and not of the bots as they ship; the regeneration (#356) replaces it.
 
