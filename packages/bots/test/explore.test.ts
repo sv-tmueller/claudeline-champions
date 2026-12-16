@@ -324,4 +324,46 @@ describe('the retreat hold (#460)', () => {
     expect(bot.inspect().intent).not.toBe('retreat');
     expect(think().moveX).toBeGreaterThan(0);
   });
+
+  it('ends when the enemy it retreated from is seen dead: the bot stops walking to its spawn', () => {
+    const { d, think } = retreating();
+    const bot = d.bots[0] as Bot;
+    for (let i = 0; i < 5; i++) expect(think().moveX, `think ${i + 1} of the hold`).toBeLessThan(0);
+    // Champion 2 dies and the bot sees it: the memory holds no enemy (champion 3 is dead too), and a hold
+    // that went on would walk the bot west to its spawn for 55 thinks more, with nothing to retreat from.
+    // The bot explores instead (an enemy of the record is unseen, dead or not), toward the end circle, east.
+    (d.state.champions[2] as ChampionState).alive = false;
+    teamSight(d.state, 'A', d.records.A);
+    d.records.A.champions[2] = 1;
+    bot.think(d.state, d.records.A);
+    for (let i = 0; i < 10; i++) {
+      expect(think().moveX, `think ${i + 1} after the death`).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('is not resumed by a short sighting of another enemy after the target was seen dead', () => {
+    const { d, think } = retreating();
+    const bot = d.bots[0] as Bot;
+    for (let i = 0; i < 5; i++) think();
+    const first = d.state.champions[2] as ChampionState;
+    const second = d.state.champions[3] as ChampionState;
+    first.alive = false;
+    teamSight(d.state, 'A', d.records.A);
+    d.records.A.champions[2] = 1;
+    bot.think(d.state, d.records.A);
+    // Champion 3 is there, east of the pillar, marked for fewer thinks than the reaction delay of 15, so the
+    // bot never acts on it, and hidden again (the pillar is between them); the hold of the old retreat has
+    // 54 thinks left, and the bot must search the place of the new enemy (east), not walk to its spawn (west).
+    second.alive = true;
+    second.health = 120;
+    second.x = 3;
+    second.y = 0;
+    for (let i = 0; i < 5; i++) {
+      teamSight(d.state, 'A', d.records.A);
+      d.records.A.champions[3] = 1;
+      bot.think(d.state, d.records.A);
+    }
+    expect(think().moveX, 'the first think after the short sighting').toBeGreaterThan(0);
+    expect(think().moveX, 'the second').toBeGreaterThan(0);
+  });
 });
