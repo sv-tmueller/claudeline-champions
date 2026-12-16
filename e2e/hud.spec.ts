@@ -234,13 +234,15 @@ test('shows the shield, the scoreboard on Tab and the silence flag', async ({ pa
 // The recoverable band's segment (#355) as the page builds and styles it. No champion of the sandbox hurts the
 // local one, so the band is empty here: the case writes the three values a frame writes for 100 of 160 health
 // and a band of 40 (the HUD's own unit tests hold the writer, and combat.spec.ts the world bars), and reads the
-// layout back. Nothing runs a frame after the writes, so the HUD cannot undo them.
+// layout back. The clock is paused as in the case above, so no frame runs after the writes and the HUD cannot undo them.
 test('builds the band segment hidden, under the shield, in the light green of the HUD palette', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
 
   try {
+    await page.clock.install({ time: 0 });
     await page.goto('/?scene=sandbox');
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+    await page.clock.pauseAt(PAUSE_AT_MS);
     const built = await page.evaluate(() => {
       const track = document.querySelector('[data-hud="health-bar"] [data-part="track"]');
       const names = [...(track?.children ?? [])].map((child) => child.getAttribute('data-part'));

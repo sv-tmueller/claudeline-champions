@@ -1035,6 +1035,11 @@ eighth, under the same root.
   tiered it up only after about 1000 frames, and the fog probe's hide windows (tick 931 to 1051)
   read 312 to 432 B in it, in the lower tier where every double load boxes; the small function tiers
   up like `updateHealth` and reads 0 B (fog.spec.ts, 3 runs: 312 to 480 B counted, limit 580).
+  A steady frame allocates nothing, but a change does, as it does for `updateHealth`: in the live
+  probe's windows where the health changes (`live-probe.spec.ts`, `--repeat-each=3`), `hud.ts:updateHealth`
+  reads 32 B (main shows the same) and `hud.ts:writeBand` 32 to 64 B, in some of them. Keeping the
+  band's numbers in an `Int32Array`, with the table maximum, did not remove it (three runs, still 32 to
+  64 B), so the figure is documented instead; the live probe's counted-code median stays under the limit of 780 B.
   `data-visible` and `data-recoverable` (whole health) say what it shows.
 - Energy bar: a fill with marks at 25 (EX ready) and 100 (ultimate ready). A local
   champion whose kit declares an on-hit counter (`counterCap(kits, championId)` in

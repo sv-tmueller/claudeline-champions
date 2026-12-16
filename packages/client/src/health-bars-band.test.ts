@@ -96,7 +96,7 @@ describe('health bar band sprites', () => {
   it('shows no band at zero: the sprite is hidden', () => {
     const champions = four();
     const bars = createHealthBars(champions, 'A');
-    wound(champions, 2, 100, 0);
+    wound(champions, 2, 0.6, 0);
     bars.update(champions, poses(champions));
     for (let id = 0; id < 4; id++) expect(bandOf(bars, id).visible, `band ${id}`).toBe(false);
   });

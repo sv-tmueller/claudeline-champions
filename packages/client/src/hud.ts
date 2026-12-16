@@ -307,7 +307,9 @@ export class Hud {
    * kept as small as `updateHealth`: it only reads the band and compares it with the last one, the writes
    * are in `writeBand`. A function with all of it tiered up after about 1000 frames, and in the lower tiers
    * every double load is boxed: the fog probe's hide windows (tick 931 to 1051) read 312 to 432 B in it.
-   * Allocates nothing.
+   * A steady frame allocates nothing. A change of the band, the health key or the maximum is event code:
+   * `writeBand` read 32 to 64 B in the live probe's windows where the health changes, as `updateHealth`
+   * reads 32 B there (client.md, the HUD health bar).
    */
   private updateBand(champion: { alive: boolean; recoverable: number }): void {
     BAND_TAKEN[0] = champion.alive ? Math.ceil(champion.recoverable) : 0;

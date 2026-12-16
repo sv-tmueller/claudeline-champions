@@ -116,7 +116,7 @@ export class HealthBars {
   /**
    * Moves and scales the bars to the champions' health and drawn poses, fills the
    * pip rows from the counters (rules.md section 2.6) and lays the recoverable band over the
-   * damage taken (see `updateBand`). Returns true when a reported
+   * damage taken (the band code is in the loop body below). Returns true when a reported
    * percent changed, and `changed(i)` says which ones did in this update; the counts
    * follow the same way through `counterChanged(i)`. `marks` is the fog's record
    * (`Fog.championMarks`): the bar of a champion whose mark is not 1 is not drawn and reads
