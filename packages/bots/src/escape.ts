@@ -168,10 +168,12 @@ function findLanding(
  * energy test (`EX_ENERGY_COST`, 25) and the reserve of F. Without the energy, or while F holds it
  * back, the press is the base ability, whose cost is nothing. For an EX choice the landing is the
  * variant's: `findLanding` searches with its range (Skerrow's EX Lunge away goes 8 m, the base 6 m),
- * and when none of the five directions passes the slot is skipped, as every slot, and not replaced
- * by its base ability (the policy of the dash hold: a dash with an EX variant that would be cast is
- * not replaced by its base). Of the shipped escape rows only Skerrow's SPACE has an EX variant; no
- * other row changes. There is no gate for F as an escape slot (its cost, 100): no kit lists F
+ * and when none of the five directions passes, the press falls back to the base ability with its own
+ * landing check, as on main (decision 9 on #474): an EX variant with no landing cannot be cast, so
+ * the base is what would be cast, and on an escape think a skipped escape can cost the champion. The
+ * slot is skipped only when the base has no landing either. (The dash hold of `chooseCast` skips an
+ * opener instead: waiting there costs only tempo.) Of the shipped escape rows only Skerrow's SPACE
+ * has an EX variant; no other row changes. There is no gate for F as an escape slot (its cost, 100): no kit lists F
  * there, and one that did would need the cost check added with its test.
  */
 export function chooseEscape(
@@ -200,12 +202,23 @@ export function chooseEscape(
     if (scratch.streak <= castDelay) continue;
     if ((me.cooldowns[i] as number) > 1) continue;
     const slot = SLOTS[i] as Slot;
-    const ex = exFor(cache, i, me, cues);
+    let ex = exFor(cache, i, me, cues);
     if (rooted && hasDash(abilityFor(kit, slot, ex))) continue;
+    let landed = false;
     if (((ex ? cache.escapeExRange[i] : cache.escapeRange[i]) as number) > 0) {
-      if (!findLanding(scratch, cache, i, ex, state, grid, sight, me, target, dist)) continue;
-      scratch.landed = true;
+      landed = findLanding(scratch, cache, i, ex, state, grid, sight, me, target, dist);
+      if (!landed) {
+        // No landing for the EX variant: what would be cast is the base ability, checked as on main.
+        if (!ex) continue;
+        ex = false;
+        if (rooted && hasDash(abilityFor(kit, slot, false))) continue;
+        if ((cache.escapeRange[i] as number) > 0) {
+          landed = findLanding(scratch, cache, i, false, state, grid, sight, me, target, dist);
+          if (!landed) continue;
+        }
+      }
     }
+    scratch.landed = landed;
     choice.slot = slot;
     choice.ex = ex;
     return true;

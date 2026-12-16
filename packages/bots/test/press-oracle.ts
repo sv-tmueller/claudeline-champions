@@ -620,8 +620,17 @@ export function pressProblems(
   } else if (escape !== undefined) {
     problems.push(...triggerProblems(c, target, acted.intent));
     // An escape row with an EX twin (Lunge away): below the reserve's 75 energy and from the 25 of
-    // an EX press the variant is due, so the base press is wrong (written from the rule of bots.md).
-    if (!pressed.ex && ESCAPES[`${key}:ex`] !== undefined && c.energy >= EX_COST && c.energy < ULTIMATE_COST - EX_COST) {
+    // an EX press the variant is due, so the base press is wrong (written from the rule of bots.md),
+    // unless the variant has no landing: then the base ability is what would be cast, with its own
+    // landing checked below (decision 9 on #474).
+    const twin = ESCAPES[`${key}:ex`];
+    if (
+      !pressed.ex &&
+      twin !== undefined &&
+      c.energy >= EX_COST &&
+      c.energy < ULTIMATE_COST - EX_COST &&
+      (twin.dash === undefined || oracleDashLanding(state, c, target, twin.dash) !== null)
+    ) {
       problems.push(`${key} pressed as the base ability with ${c.energy} energy: its EX variant is due`);
     }
     if (escape.teleport !== null) {
