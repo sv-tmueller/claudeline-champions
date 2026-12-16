@@ -18,7 +18,7 @@ const CELLS = [
   cellOf('brimwick', 'lumeth', 'arena01', 6719, 2100),
   cellOf('brimwick', 'lumeth', 'arena02', 6568, 1628),
   cellOf('brimwick', 'skerrow', 'arena01', 4057, 1226),
-  cellOf('brimwick', 'skerrow', 'arena02', 4282, 1265),
+  cellOf('brimwick', 'skerrow', 'arena02', 2907, 760),
 ];
 
 describe('a match of bots with Brimwick, played to matchEnd', () => {

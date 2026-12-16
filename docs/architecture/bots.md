@@ -1241,7 +1241,8 @@ Escapes: a retreat, or a kite inside the minimum range, presses an escape slot.
   base is what would be cast, and on an escape think a skipped escape can cost the champion (the dash
   hold of the walk skips an opener instead, where waiting costs only tempo). Measured under sight on
   3v3 Skerrow v Wrenna, arena01, seed 2: for 88 thinks every 8 m end was blocked and a 6 m end free,
-  and she pressed nothing and died; with the fallback she Lunges at tick 501. The slot is skipped only
+  and she pressed nothing and died; with the fallback she Lunges at tick 501 (still so with the exploration of #460 merged: SPACE without SHIFT,
+26 health and 40 energy, aimed at (4.45, -2.24)). The slot is skipped only
   when the base Lunge has no landing either. `chooseEscape` still marks the slot tried before
   any gate, so the walk never presses her SPACE on an escape think. The only escape row of a shipped
   kit with an EX variant is this one, so no other kit's press changes. Boxed in (no direction
@@ -3250,17 +3251,28 @@ that were there then), and the fall back, a second landing search in the same th
 own (`skerrow ex lunge away, no 8 m landing`: a pillar on each of the five 8 m ends, 0 B on both
 tiers; with the slot skipped instead of the fall back it reads no press and the scene is red).
 What moved: of the full-vision digests of `tools/balance/harness.test.ts` the one with a Skerrow (the 3v3 on
-arena02, seed 4) goes from 973b51cd7f85087f to cfce4144fa7d8160, and the two 2v2 digests without one
-stand. Over 96 seeded matches (both modes, the 8 pairings of kit i against kit i+1 of the nine harness
+arena02, seed 4) goes from 973b51cd7f85087f to cfce4144fa7d8160 (full vision, so #478 leaves it as it
+is: the merged head plays cfce4144fa7d8160), and the two 2v2 digests without one stand.
+Over 96 seeded matches (both modes, the 8 pairings of kit i against kit i+1 of the nine harness
 kits, the three arenas, seeds 1 and 2; the digest script of #417), the 72 without a Skerrow have the
 same per-step checksums on main and on this change (426 462 steps, digest fd5373903fd2...f0e8d40)
 and 5 of the 24 with one move; the first diff is the 3v3 Quillon against Skerrow on arena03, seed 1, at
 tick 433, where champion 3 (Skerrow, 22 health, 45 energy, retreating) presses SPACE with SHIFT aimed
 8 m off, (2.18, -6.54), and main presses the base Lunge aimed 6 m off, (8.71, 4.65).
-Brimwick against Skerrow on arena02 (`brimwick.test.ts`) is re-recorded,
-the only Skerrow cell that failed its term (a longest round of 1265 ticks against 900; the end tick
-4282 against 3056); the five other Skerrow cells of `brimwick.test.ts`, `ondrel.test.ts` and
-`durnhal.test.ts` stand within their terms.
+Played again on the merged head (main 8ac846d with #478 in): the script plays no sight record, and the
+exploration of #460 is a fog branch, so nothing of it is read there; the 72 without a Skerrow are the
+same on main (8ac846d) and on the merged head (the same digest, fd5373903fd2...f0e8d40, and the same line
+for each match), and the digest of all 96 is b0262d38c7cd...aa5db on the merged head, the value it had
+before the merge, against ab67ac5acc11...7132e on main (510 313 steps against 510 338). The decision 9
+case under sight (3v3 Skerrow v Wrenna, arena01, seed 2) with #478 in still presses the base Lunge at
+tick 501.
+Brimwick against Skerrow on arena02 (`brimwick.test.ts`) is re-recorded from the code on the merged head
+(#478 in), 2907 and 760 (the end tick and the longest ordinary round; 3056 and 836 before). Round 0 of this
+change had recorded 4282 and 1265 for it (a longest round of 1265 ticks against 900), a figure the code of
+the head before the merge (14daaeb) no longer plays: since the fall back of decision 9 the cell plays 2907
+and 760 there, on the merged head and on main (8ac846d) alike, and its neighbour, Brimwick against Skerrow
+on arena01, plays 3415 and 1271 on all three (inside its term of 1300, so it stands as a record). The
+four other Skerrow cells of `ondrel.test.ts` and `durnhal.test.ts` stand within their terms.
 
 The rules of #106 (the trigger field, Binding Sigil and Glide):
 `escapes.test.ts` pins Lumeth's trigger (E at 3 m and not at 3.05 m on a kite
@@ -3733,7 +3745,7 @@ harness rows of `tools/balance/harness.test.ts`;
 the cells of `brimwick.test.ts` and `ondrel.test.ts` that passed their term (6 of
 the 18; the others pass and stand as records of when each budget was set) are
 re-recorded (Brimwick against Quillon on arena01 6303 and 1266, on arena02 4499 and
-999, against Skerrow on arena02 3056 and 836 (4282 and 1265 since #475); Ondrel against Hargrim on arena01
+999, against Skerrow on arena02 3056 and 836 (2907 and 760 since #475); Ondrel against Hargrim on arena01
 3403 and 1305, against Skerrow on arena02 5468 and 1204, against Brimwick on arena02
 4124 and 1329); Ondrel against Quillon on arena02 has no dash escape any more
 (`glides` 0) and leaves the pin of the glides of the other seven cells; the
@@ -4088,7 +4100,7 @@ budgets: Ondrel against Hargrim 4292 and 1009 (arena01), 5573 and 1444, Quillon
 and 1105, 2510 and 621, Brimwick 3703 and 1027, 6098 and 1152; Brimwick against
 Hargrim 4046 and 1412, 4347 and 1039, Quillon 4802 and 1028, 3787 and 800,
 Lumeth 6719 and 2100, 6568 and 1628, Skerrow 4057 and 1226, 2323 and 552 (the figures #165 set the budgets with; the later re-records,
-4282 and 1265 since #475, are in the re-record paragraphs of #213 and #475). Across
+2907 and 760 since #475, are in the re-record paragraphs of #213 and #475). Across
 a kit's cells every slot but F is started (M1, M2, SPACE, Q, E, R). Ondrel
 dashes away in each of the 6 cells without another dash escaper (8 until Lunge away,
 #438; her own `glides`, since Lumeth's Glide and Skerrow's Lunge away count in the others),
@@ -4398,7 +4410,8 @@ its cast in progress, so the ally is held through the windup on every think,
 an Ondrel escape: a kite inside 5 m with Reed Step ready, the dash landing
 search and the aim override on every think, a Brimwick escape: a kite inside 7
 m with Flare Step ready, the landing search for a teleport that is not fixed
-and the aim override on every think, a Skerrow escape with the EX Lunge away (#475): a retreat at
+and the aim override on every think, a Brimwick windup: Firecracker's 24-tick cast frozen part-way, so `aim`
+takes its capped branch over the winding-up area on every think (#187), a Skerrow escape with the EX Lunge away (#475): a retreat at
 20 percent health with the target at 2 m, Lunge ready and 50 energy, so the EX rule of `exFor`
 read per escape slot and the landing search with the 8 m of the EX variant run on every think
 and the EX press (SHIFT, aimed 8 m off) is made on each, the same with a pillar on each of the five 8 m ends
