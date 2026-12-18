@@ -1,5 +1,7 @@
+import ts from 'typescript';
+
 // The parser of `npm run trace` (#328): the lines of a hook-free Chromium trace in, the stints of
-// the bots' functions out. Pure, and it imports nothing: no file, no browser, no clock. The runner
+// the bots' functions out. No file reads, browser or clock. The runner
 // (run.ts) reads the files, drives the match and passes the texts and the lines in. The method is
 // bots.md's, "The drops of #303, measured (#318)", step 3.
 //
@@ -46,25 +48,29 @@ export interface TraceReport {
 /** The warm-up of live-probe.spec.ts: the first round that begins after this tick ends it. */
 export const WARM_UP_TICKS = 2100;
 
-const DECLARATION = /\b(?:function|const)\s+([A-Za-z_$][\w$]*)/g;
-
 function declared(texts: readonly string[]): Set<string> {
   const names = new Set<string>();
-  for (const text of texts) for (const match of text.matchAll(DECLARATION)) names.add(match[1] as string);
+  function visit(node: ts.Node): void {
+    if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isFunctionExpression(node))
+        && node.body && node.name && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))) {
+      names.add(node.name.text);
+    }
+    if ((ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node))
+        && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+        && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))) {
+      names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  for (const text of texts) visit(ts.createSourceFile('source.ts', text, ts.ScriptTarget.Latest));
   return names;
 }
 
-/**
- * The names a trace line may belong to: the `function` and `const` names of the bots sources, plus
- * `think` and `inspect`. A name is ambiguous when the same scan finds it in `others` (sim and client
- * source), and `think` always is, since the client's `BotDriver.think` method shares it.
- */
+/** Implemented functions in bots source and names shared with other packages. */
 export function botsNames(bots: readonly string[], others: readonly string[]): BotsNames {
   const names = declared(bots);
-  names.add('think');
-  names.add('inspect');
   const elsewhere = declared(others);
-  const ambiguous = new Set<string>(['think']);
+  const ambiguous = new Set<string>();
   for (const name of names) if (elsewhere.has(name)) ambiguous.add(name);
   return { bots: names, ambiguous };
 }

@@ -209,16 +209,22 @@ describe('parseTrace on lines as Chromium 153.0.8010.12 printed them', () => {
   });
 });
 
+test('a numeric bots local cannot admit a sim drop', () => {
+  const names = botsNames(['const sweep = Math.ceil(t * 60);'], ['function sweep() {}']);
+  expect(names.bots.has('sweep')).toBe(false);
+  expect(parseTrace([bailout('sweep', 882), window(29)], names).stints).toEqual([]);
+});
+
 describe('botsNames', () => {
-  test('takes the function and const names of the bots sources, and marks the ones the others share', () => {
+  test('takes the function names of the bots sources, and marks the ones the others share', () => {
     const names = botsNames(
       [
         'export function decide(): void {}\nfunction needsPlan() {}\nexport const chooseCast = (a: number) => a;',
-        'const hasStatus = 1; const BIG = 2;',
+        'const hasStatus = function () {}; const BIG = 2; const bot = { think() {}, inspect() {} };',
       ],
       ['export function hasStatus() {}\nfunction stepSim() {}', 'class X { think() {} }'],
     );
-    expect([...names.bots].sort()).toEqual(['BIG', 'chooseCast', 'decide', 'hasStatus', 'inspect', 'needsPlan', 'think']);
+    expect([...names.bots].sort()).toEqual(['chooseCast', 'decide', 'hasStatus', 'inspect', 'needsPlan', 'think']);
     expect([...names.ambiguous].sort()).toEqual(['hasStatus', 'think']);
   });
 });
