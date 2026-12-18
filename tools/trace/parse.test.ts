@@ -308,3 +308,13 @@ test('a script URL in the function descriptor identifies its SFI elsewhere in th
   const report = parseTrace([bailout('hasStatus', 7), window(29), compile, window(59)], botsNames(sources, sources));
   expect(report.stints).toMatchObject([{ owner: 'sim', backTick: 59 }]);
 });
+
+test('a marked drop with bytecode size survives missing or unique size evidence', () => {
+  const source = ['function hasStatus() {}'];
+  const names = botsNames(source, source);
+  const mark = marking('hasStatus', 'dependent field type changed') + ' bytecode size: 52';
+  const sample = compiled('hasStatus') + ' bytecode size: 52 http://localhost/packages/sim/src/status.ts';
+  expect(parseTrace([mark, window(29)], names).stints).toMatchObject([{ ambiguous: true }]);
+  expect(parseTrace([mark, window(29), sample, window(59)], names).stints)
+    .toMatchObject([{ owner: 'sim', backTick: 59 }]);
+});

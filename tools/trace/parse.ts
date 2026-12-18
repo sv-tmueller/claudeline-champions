@@ -86,7 +86,7 @@ export function botsNames(bots: readonly string[], sim: readonly string[], clien
 
 const BAILOUT = /^\[bailout \(kind: ([\w-]+), reason: (.*?)\): begin\..*?<JSFunction (\S+)[^>]*>/;
 const OFFSET = /bytecode offset (\d+)/;
-const MARKING = /^\[marking dependent code .*?<SharedFunctionInfo (\S+?)>.*reason: (.*?)\](?:\s+(?:https?|file):\/\/\S+)*\s*$/;
+const MARKING = /^\[marking dependent code .*?<SharedFunctionInfo (\S+?)>.*reason: (.*?)\](?:\s+(?:(?:https?|file):\/\/\S+|bytecode (?:size|length)[:= ]+\d+))*\s*$/i;
 const COMPILED = /^\[completed compiling .*?<JSFunction (\S+)(?: <[^>]*>)?[^>]*> \(target (MAGLEV|TURBOFAN_JS)\)(.*)$/;
 const WINDOW_MARKER = /^#window (\{.*\})\s*$/;
 
