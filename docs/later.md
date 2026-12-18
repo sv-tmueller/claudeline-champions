@@ -10,3 +10,4 @@
 - [#217](https://github.com/sv-tmueller/claudeline-champions/issues/217) Apply the approved rear hit bonus of twenty percent excluding area attacks
 - [#216](https://github.com/sv-tmueller/claudeline-champions/issues/216) Add incapacitation that breaks on damage alongside stun
 - [#214](https://github.com/sv-tmueller/claudeline-champions/issues/214) Add a short global cooldown after casts
+- [#452](https://github.com/sv-tmueller/claudeline-champions/issues/452) Decide how to show online aim previews when the lobby is ready
