@@ -90,7 +90,7 @@ function sourceTexts(directory: string): string[] {
 }
 
 function currentNames() {
-  return botsNames(sourceTexts('packages/bots/src'), [...sourceTexts('packages/sim/src'), ...sourceTexts('packages/client/src')]);
+  return botsNames(sourceTexts('packages/bots/src'), sourceTexts('packages/sim/src'), sourceTexts('packages/client/src'));
 }
 
 /**
