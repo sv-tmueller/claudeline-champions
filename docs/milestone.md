@@ -8,4 +8,4 @@
 
 ## Plans
 
-- Running (awaiting Thomas’s decision) — [Attribute bot trace names](superpowers/plans/2026-12-18-reliable-bot-trace-attribution.md) (#470)
+- Kept — [Attribute bot trace names](superpowers/plans/2026-12-18-reliable-bot-trace-attribution.md) (#470)

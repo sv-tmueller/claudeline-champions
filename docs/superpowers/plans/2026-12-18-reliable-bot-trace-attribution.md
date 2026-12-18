@@ -99,6 +99,9 @@ The lead records measurements and Outcome before ledger cleanup and final push.
 
 ## Outcome
 
+**Kept on 2026-12-18.** Thomas accepted the milestone and trial 2 results.
+Local flow remains the default. Leave #470 open for the inbox migration.
+
 Both tasks passed their red and green tests and were pushed separately
 (6b7d122 and e161804). One C5 match ended at tick 4919. Five raw `sweep`
 bailouts produced no bots row or summary entry. The report flagged
@@ -111,7 +114,7 @@ trailing bytecode size lost the drop. The regression failed first, then all
 and 23 skipped, 206 asset tests including 3 skips, and all 79 browser tests
 passing. No follow-up review. No scope expansion, interruptions or rulings.
 One deferred case in docs/later.md covers wrapped initializers absent from
-the scanned sources. Thomas's trial and keep decision remain pending.
+the scanned sources.
 
 Plan confirmation to review report took 11m 47s (10:49:25 to 11:01:12 UTC).
 Two general-purpose agent runs, medium effort throughout. Codex usage below
