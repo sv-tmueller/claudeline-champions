@@ -1,5 +1,7 @@
+import ts from 'typescript';
+
 // The parser of `npm run trace` (#328): the lines of a hook-free Chromium trace in, the stints of
-// the bots' functions out. Pure, and it imports nothing: no file, no browser, no clock. The runner
+// the bots' functions out. No file reads, browser or clock. The runner
 // (run.ts) reads the files, drives the match and passes the texts and the lines in. The method is
 // bots.md's, "The drops of #303, measured (#318)", step 3.
 //
@@ -8,13 +10,16 @@
 // hooks. A V8 line takes the tick of the first marker after it.
 
 export interface BotsNames {
-  bots: Set<string>;
-  ambiguous: Set<string>;
+  bots: ReadonlySet<string>;
+  ambiguous: ReadonlySet<string>;
+  candidates?: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface Stint {
   name: string;
-  /** The name is also a function of sim or client source (or `think`), so the line may be another one's. */
+  owner?: string;
+  candidates?: readonly string[];
+  /** More than one source package could own this drop. */
   ambiguous: boolean;
   /** `deopt` is a bailout line, `marked` a "marking dependent code" line. */
   how: 'deopt' | 'marked';
@@ -46,33 +51,43 @@ export interface TraceReport {
 /** The warm-up of live-probe.spec.ts: the first round that begins after this tick ends it. */
 export const WARM_UP_TICKS = 2100;
 
-const DECLARATION = /\b(?:function|const)\s+([A-Za-z_$][\w$]*)/g;
-
 function declared(texts: readonly string[]): Set<string> {
   const names = new Set<string>();
-  for (const text of texts) for (const match of text.matchAll(DECLARATION)) names.add(match[1] as string);
+  function visit(node: ts.Node): void {
+    if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isFunctionExpression(node))
+        && node.body && node.name && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))) {
+      names.add(node.name.text);
+    }
+    if ((ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node))
+        && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+        && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))) {
+      names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  for (const text of texts) visit(ts.createSourceFile('source.ts', text, ts.ScriptTarget.Latest));
   return names;
 }
 
-/**
- * The names a trace line may belong to: the `function` and `const` names of the bots sources, plus
- * `think` and `inspect`. A name is ambiguous when the same scan finds it in `others` (sim and client
- * source), and `think` always is, since the client's `BotDriver.think` method shares it.
- */
-export function botsNames(bots: readonly string[], others: readonly string[]): BotsNames {
+/** Implemented functions in bots source and names shared with other packages. */
+export function botsNames(bots: readonly string[], sim: readonly string[], client: readonly string[] = []): BotsNames {
   const names = declared(bots);
-  names.add('think');
-  names.add('inspect');
-  const elsewhere = declared(others);
-  const ambiguous = new Set<string>(['think']);
-  for (const name of names) if (elsewhere.has(name)) ambiguous.add(name);
-  return { bots: names, ambiguous };
+  const simNames = declared(sim);
+  const clientNames = declared(client);
+  const candidates = new Map<string, string[]>();
+  for (const name of names) {
+    const packages = ['bots'];
+    if (simNames.has(name)) packages.push('sim');
+    if (clientNames.has(name)) packages.push('client');
+    if (packages.length > 1) candidates.set(name, packages);
+  }
+  return { bots: names, ambiguous: new Set(candidates.keys()), candidates };
 }
 
 const BAILOUT = /^\[bailout \(kind: ([\w-]+), reason: (.*?)\): begin\..*?<JSFunction (\S+)[^>]*>/;
 const OFFSET = /bytecode offset (\d+)/;
-const MARKING = /^\[marking dependent code .*?<SharedFunctionInfo (\S+?)>.*reason: (.*?)\]\s*$/;
-const COMPILED = /^\[completed compiling .*?<JSFunction (\S+)[^>]*> \(target (MAGLEV|TURBOFAN_JS)\)(.*)$/;
+const MARKING = /^\[marking dependent code .*?<SharedFunctionInfo (\S+?)>.*reason: (.*?)\](?:\s+(?:(?:https?|file):\/\/\S+|bytecode (?:size|length)[:= ]+\d+))*\s*$/i;
+const COMPILED = /^\[completed compiling .*?<JSFunction (\S+)(?: <[^>]*>)?[^>]*> \(target (MAGLEV|TURBOFAN_JS)\)(.*)$/;
 const WINDOW_MARKER = /^#window (\{.*\})\s*$/;
 
 type Event =
@@ -111,6 +126,58 @@ function readEvent(line: string, names: ReadonlySet<string>): Event | null {
   return null;
 }
 
+// Keep evidence local to this trace. Several SFIs can describe one package's function.
+function ownership(lines: readonly string[], names: BotsNames) {
+  interface Evidence {
+    name: string;
+    packages: Set<string>;
+    sizes: Set<string>;
+  }
+  const bySfi = new Map<string, Evidence>();
+  const byLine = new Map<string, Evidence>();
+  let header: Evidence | undefined;
+  for (const line of lines) {
+    const length = /^Bytecode length: (\d+)/.exec(line);
+    if (header && length) header.sizes.add(length[1] as string);
+    header = undefined;
+    const js = /<JSFunction ([^\s>]+)(?: <[^>]*>)?(?: \(sfi = (0x[\da-f]+)\))?[^>]*>/.exec(line);
+    const shared = /(0x[\da-f]+) <SharedFunctionInfo ([^>]+)>/.exec(line);
+    const name = js?.[1] ?? shared?.[2];
+    if (!name || !names.ambiguous.has(name)) continue;
+    const address = js?.[2] ?? shared?.[1];
+    const key = name + ':' + address;
+    const evidence = (address && bySfi.get(key)) || { name, packages: new Set<string>(), sizes: new Set<string>() };
+    if (address) bySfi.set(key, evidence);
+    byLine.set(line, evidence);
+    for (const match of line.matchAll(/(?:https?:\/\/[^\s/?#]+|file:\/\/)[^\s?#]*?\/packages\/(bots|sim|client)\/src\//g)) {
+      evidence.packages.add(match[1] as string);
+    }
+    const size = /bytecode (?:size|length)[:= ]+(\d+)/i.exec(line);
+    if (size) evidence.sizes.add(size[1] as string);
+    if (line.startsWith('[generated bytecode for function:')) header = evidence;
+  }
+  const bySize = new Map<string, Set<string>>();
+  for (const evidence of byLine.values()) {
+    for (const size of evidence.sizes) {
+      const key = evidence.name + ':' + size;
+      const packages = bySize.get(key) ?? new Set<string>();
+      for (const pkg of evidence.packages) packages.add(pkg);
+      bySize.set(key, packages);
+    }
+  }
+  return (line: string): string | undefined => {
+    const evidence = byLine.get(line);
+    if (!evidence) return;
+    let packages = evidence.packages;
+    if (!packages.size && evidence.sizes.size === 1) {
+      const [size] = evidence.sizes;
+      packages = bySize.get(evidence.name + ':' + size) ?? packages;
+    }
+    const [pkg] = packages;
+    if (pkg && packages.size === 1 && names.candidates?.get(evidence.name)?.includes(pkg)) return pkg;
+  };
+}
+
 interface Read {
   tick: number;
   phase: string;
@@ -126,9 +193,10 @@ function readMarker(line: string): Read | null {
 
 export function parseTrace(
   lines: readonly string[],
-  names: { bots: ReadonlySet<string>; ambiguous: ReadonlySet<string> },
+  names: BotsNames,
   warmUpTicks: number = WARM_UP_TICKS,
 ): TraceReport {
+  const ownerOf = ownership(lines, names);
   const reads: Read[] = [];
   for (const line of lines) {
     const read = readMarker(line);
@@ -154,13 +222,15 @@ export function parseTrace(
   let pending: Event[] = [];
 
   const apply = (event: Event, tick: number): void => {
-    const current = open.get(event.name);
+    const owner = ownerOf(event.line);
+    const key = event.name + ':' + (owner ?? '');
+    const current = open.get(key);
     if (event.type === 'compiled') {
       if (!current) return;
       current.backTick = tick;
       current.backTarget = event.target;
       current.ticks = tick - current.dropTick;
-      open.delete(event.name);
+      open.delete(key);
       return;
     }
     if (current) {
@@ -174,7 +244,9 @@ export function parseTrace(
     }
     const stint: Stint = {
       name: event.name,
-      ambiguous: names.ambiguous.has(event.name),
+      owner,
+      candidates: names.candidates?.get(event.name),
+      ambiguous: !owner && names.ambiguous.has(event.name),
       how: event.type === 'bailout' ? 'deopt' : 'marked',
       reason: event.reason,
       dropTick: tick,
@@ -187,7 +259,7 @@ export function parseTrace(
       if (event.offset !== undefined) stint.offset = event.offset;
     }
     stints.push(stint);
-    open.set(event.name, stint);
+    open.set(key, stint);
   };
 
   for (const line of lines) {
@@ -217,6 +289,11 @@ function stintLine(stint: Stint, matchEnd: number | null): string {
   return `${head}open to the match end at ${matchEnd} (${matchEnd - stint.dropTick} ticks)`;
 }
 
+function displayName(stint: Stint): string {
+  if (stint.owner) return `${stint.name} [${stint.owner}]`;
+  return stint.name + (stint.ambiguous ? '*' : '');
+}
+
 export function formatReport(report: TraceReport): string {
   const out: string[] = [];
   out.push(`Rounds: ${report.roundStarts.map((r) => `${r.round} at ${r.tick}`).join(', ') || 'none'}`);
@@ -224,17 +301,21 @@ export function formatReport(report: TraceReport): string {
   out.push('');
   const groups = new Map<string, Stint[]>();
   for (const stint of report.stints) {
-    const group = groups.get(stint.name);
+    const name = displayName(stint);
+    const group = groups.get(name);
     if (group) group.push(stint);
-    else groups.set(stint.name, [stint]);
+    else groups.set(name, [stint]);
   }
   for (const [name, stints] of groups) {
-    out.push(`${name}${stints[0]?.ambiguous ? '*' : ''}`);
+    out.push(name);
     for (const stint of stints) out.push(stintLine(stint, report.matchEnd));
   }
   if (groups.size === 0) out.push('No drop of a bots function.');
   out.push('');
-  out.push('* The name is also a function of sim or client source (or `think`): the line may be that one.');
+  for (const [name, stints] of groups) {
+    const first = stints[0];
+    if (first?.ambiguous && first.candidates) out.push(`${name} = ${first.candidates.join(' or ')}`);
+  }
   out.push('"open" means no compile line of the function\'s own after the drop; it may be inlined into its caller.');
   out.push('A tick is that of the window whose read follows the line: 29, 59, ... , 30k + 29.');
   if (report.afterLastWindow.length > 0) {
@@ -244,7 +325,7 @@ export function formatReport(report: TraceReport): string {
   }
   out.push('');
   const late = report.stints.filter((s) => s.afterWarmUp);
-  const summary = late.map((s) => `${s.name}${s.ambiguous ? '*' : ''}${s.offset === undefined ? '' : ` @${s.offset}`} at ${s.dropTick}`);
+  const summary = late.map((s) => `${displayName(s)}${s.offset === undefined ? '' : ` @${s.offset}`} at ${s.dropTick}`);
   out.push(`Drops after the warm-up end ${report.warmUpEnd ?? '(not reached)'}: ${summary.length > 0 ? summary.join(', ') : 'none'}`);
   return `${out.join('\n')}\n`;
 }

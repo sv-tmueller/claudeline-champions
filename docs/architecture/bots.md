@@ -2490,8 +2490,10 @@ instrumented run's hooks and wrapper are scratch and not committed).
    `[bailout ... <JSFunction NAME ...> ... bytecode offset N` lines, the `[marking dependent code ...
    <SharedFunctionInfo NAME> ... reason: R]` lines (a lazy deopt) and the `[completed compiling ...
    (target MAGLEV|TURBOFAN_JS)` lines (not OSR). A line belongs to the first WINDOW line after it;
-   match by name, not by `sfi` address. Bots names are the `function` and `const` names of
-   `packages/bots/src` plus `think` and `inspect`. Against the tier reads the ticks have a median
+   match by function name within each resolved package. The runner scans TypeScript for implemented
+   functions and methods in bots, sim and client. For names shared with bots, a script URL on the
+   event or its SFI can identify the package, as can a bytecode size uniquely mapped in the same log.
+   Unresolved drops carry a star and the legend lists their candidate packages. Against the tier reads the ticks have a median
    lag of 0 and extremes of 60 (20 to 27 matched deopts a run).
 4. Instrumented run: the hooked copy, flags `--expose-gc --min-semi-space-size=64
    --max-semi-space-size=64 --allow-natives-syntax --enable-precise-memory-info`. A wrapper
