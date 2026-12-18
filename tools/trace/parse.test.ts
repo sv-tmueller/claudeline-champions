@@ -262,3 +262,49 @@ describe('formatReport', () => {
     expect(formatReport(report)).toContain('Drops after the warm-up end 3029: none');
   });
 });
+
+test('shared drops stay separate and unknown owners stay visible', () => {
+  const src = ['function hasStatus() {}'];
+  const names = botsNames(src, src);
+  const drop = (id: string) => bailout('hasStatus', 7, 'wrong map', 'deopt-eager', id);
+  const report = parseTrace([
+    window(2100), drop('0xaa') + ' http://localhost/packages/sim/src/status.ts',
+    drop('0xbb') + ' http://localhost/packages/bots/src/casting.ts',
+    drop('0xcc'), window(2129), compiled('hasStatus', 'MAGLEV', false, '0xbb'), window(2159),
+  ], names);
+  expect(report.stints.map(s => s.backTick)).toEqual([null, 2159, null]);
+  const text = formatReport(report);
+  for (const label of ['hasStatus [sim]', 'hasStatus [bots]', 'hasStatus*']) {
+    expect(text).toContain(label + '\n');
+    expect(text).toContain(label + ' @7 at 2129');
+  }
+  expect(text).toContain('hasStatus* = bots or sim');
+});
+
+test('a marked function with its script URL closes on a different SFI of the same package', () => {
+  const sources = ['function hasStatus() {}'];
+  const url = ' http://localhost/packages/sim/src/status.ts';
+  const report = parseTrace([
+    marking('hasStatus', 'dependent field type changed') + url, window(29),
+    compiled('hasStatus') + url, window(59),
+  ], botsNames(sources, sources));
+  expect(report.stints).toMatchObject([{ owner: 'sim', backTick: 59 }]);
+});
+
+test('a shared bytecode size needs a unique package in this log', () => {
+  const source = ['function hasStatus() {}'];
+  const names = botsNames(source, source);
+  const drop = bailout('hasStatus', 7) + ' bytecode size: 52';
+  const sample = compiled('hasStatus', 'MAGLEV', false, '0xaa') + ' bytecode size: 52 http://localhost/packages/bots/src/casting.ts';
+  const other = sample.replace('0xaa', '0xbb').replace('bots/src/casting', 'sim/src/status');
+  expect(parseTrace([sample, drop, window(29)], names).stints[0]?.owner).toBe('bots');
+  expect(parseTrace([sample, other, drop, window(29)], names).stints[0]?.ambiguous).toBe(true);
+  expect(parseTrace([drop, window(29)], names).stints[0]?.ambiguous).toBe(true);
+});
+
+test('a script URL in the function descriptor identifies its SFI elsewhere in the log', () => {
+  const sources = ['function hasStatus() {}'];
+  const compile = compiled('hasStatus').replace(' (sfi', ' <http://localhost/packages/sim/src/status.ts> (sfi');
+  const report = parseTrace([bailout('hasStatus', 7), window(29), compile, window(59)], botsNames(sources, sources));
+  expect(report.stints).toMatchObject([{ owner: 'sim', backTick: 59 }]);
+});
