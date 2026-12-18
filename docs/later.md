@@ -1,0 +1,1 @@
+- Trace scanner (#470) — consider wrapped initializers such as `const f = (() => 1)` if they appear in the scanned packages.
