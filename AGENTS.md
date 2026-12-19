@@ -116,8 +116,10 @@ required check in place of the build and Playwright jobs.
 - Integration branch: next
 
 These instructions take precedence over conflicting process and skill defaults.
-Use the installed Superpowers skills where available. Never use tm-advisor,
-tm-kickoff, the old agent types or subagent-driven-development. Leave GitHub
+Use the installed Superpowers skills where available.
+In Claude Code invoke `/orchestrai:tm-advisor`. In Codex select
+`orchestrai:tm-advisor`. Use it for local advice under these rules.
+Never use tm-kickoff, the old agent types or subagent-driven-development. Leave GitHub
 settings, CI and issues alone. Only read issues if Thomas asks.
 
 ### Before development
