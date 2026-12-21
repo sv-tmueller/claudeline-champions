@@ -2318,6 +2318,18 @@ divides by 128 and rounds to whole bytes. The target and empty control retained 
 16387 (Sparkplug with the tier cap) or 25 (Maglev) across the batches. Two fresh processes
 per tier and configuration supplied the repeat measurements.
 
+In C1 the five eligible pre-drop windows for bot 2 averaged about 14.7 B per think.
+The recorded stint averaged 25.1 B against zero and 10.4–10.5 B after reference subtraction.
+With 300 live ticks, that changes S from 12.6 to 5.2 B. The bot was dead in the five
+post-recovery windows. The direct calls provide neither a frequency for the 36 B path in
+that bot's reference nor a clean replacement reference. C3's historical `dodgeInto @123`
+reference likewise accounts for 7.2 B per think (37.9 against zero, 30.7 after subtraction).
+For Durnhal's `think* @724` in the later trace screen, the reference averaged about 19.8 B,
+with 114 and 104 class U reads for bots 1 and 2. That leaves S at 2.5 or 13.4 B.
+Across the other windows, the whole-think observations above remain the available bounds.
+A frozen call cannot assign a fraction of those historical reference bytes to a particular
+function, including when its isolated reading falls inside the class U band.
+
 **The wave of class X in C3 (#349, slice 5 of #303).** The first step, by the owner's decision 2 on #453,
 was to trace C3 in the local match (the page as `npm run trace` plays it, under fog since F9): main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
 --arena arena03`, `CLAUDELINE_PORT=5454`, Chromium 153.0.8010.12, fog on (the runner's default), 3 runs,
