@@ -26,8 +26,10 @@ import type { Cell } from './six-cells';
 // since the deadlock reach of #222). The Hargrim and Quillon mirror of the product's match is not
 // it: its rounds end before tick 1200 but for one of its 6, so it has 0 and 1 orb rounds and
 // nothing to assert. The two cells are the only committed matches of this kind (testing.md, Check
-// suite: the unit job is near its time). A cell takes 6 to 8 s locally (the longer Lumeth mirror
-// rounds): the timeout of 60 s is that of the other long cells (brimwick.test.ts).
+// suite: the unit job is near its time). The local study peaked at 15.817 s on arena02.
+// #483 records arena02 at 17,819 ms on main (6608425, job 153426127690) and 32,767 ms
+// after #476 (job 153434462835). Both cells get 90 s to cover at least twice the
+// slowest runner time (65,534 ms required).
 
 // What the first run measured: the end tick and the longest ordinary round, see six-cells.ts. The
 // pair re-read below is the Lumeth mirror: after #187 changed the aim of the one-hit areas the
@@ -53,7 +55,7 @@ function playOrb(cell: Cell): Played {
 }
 
 describe('a 2v2 with the energy orb on, played to matchEnd', () => {
-  it.each(CELLS)('takes the orb in most rounds on $arena.id', { timeout: 60_000 }, (cell) => {
+  it.each(CELLS)('takes the orb in most rounds on $arena.id', { timeout: 90_000 }, (cell) => {
     const result = playOrb(cell);
     console.log(
       `orb match ${cell.arena.id}: ended ${result.state.tick}, longest round ${Math.max(...result.rounds)}, orb rounds ${result.orb.rounds}, taken ${result.orb.taken} (A ${result.orb.byTeam.A}, B ${result.orb.byTeam.B}), worst stall ${result.worst.length}`,
