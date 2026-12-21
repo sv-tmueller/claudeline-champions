@@ -19,7 +19,7 @@ to the test file. No permanent instrumentation is needed.
       match results, with machine context and failed attempts recorded.
 - [x] Arena02 has at least twice its slowest measured duration. Keep the
       current limit if sufficient. Arena01 stays at 60,000 ms.
-- [ ] Both cases pass unchanged gameplay checks. Verify any change with a
+- [x] Both cases pass unchanged gameplay checks. Verify any change with a
       focused run. Run `npm run check` once at the end of review.
 
 ## Not now
@@ -122,7 +122,7 @@ check_orb_margin() {
       30,000 ms means keep the file unchanged and commit evidence alone
       with the milestone status. A failure above 30,000 ms establishes
       insufficient headroom even if Vitest passed.
-- [ ] Only on insufficient headroom, set the shell variable `limit` to
+- **Skipped.** Only on insufficient headroom, set the shell variable `limit` to
       the printed integer timeout. Move the unchanged callback body into
       a local function named `checkOrbMatch(cell: Cell): void`. Replace
       `it.each(CELLS)` inside the existing describe block with this structure.
@@ -142,7 +142,7 @@ for (const cell of CELLS) {
 }
 ```
 
-- [ ] If changed, replace the old 6–8 s and shared timeout comment with
+- **Skipped.** If changed, replace the old 6–8 s and shared timeout comment with
       the measured maximum and doubled limit. Inspect the diff for unchanged
       names, order and assertions. Run `check_orb_margin "$limit" "${times[@]}"`
       and `measure_orb_match verify packages/bots/test/orb-match.test.ts`.
@@ -166,7 +166,45 @@ fixes, run `npm run check` once. Move Measurements into the final Outcome,
 record verification, rulings, deferrals and Trial 2 figures, commit and push
 the plan branch before removing the ledger. Leave integration to Thomas.
 
-## Measurements
+## Outcome
+
+Keep the existing 60-second timeout. The slowest arena02 run took 15.817 s.
+The approved twofold margin requires 31.634 s. Thomas accepted a measurement-only
+result. No test or game files changed. The reported timeout did not recur on
+this host. Its cause and behavior under heavier load remain unverified.
+
+One reviewer checked `11f0bde..0d356b8` against all 16 case records. No
+findings, fixes or deferred findings. The lead ran `npm run check` once after
+review. Lint, typecheck and asset validation passed. Vitest passed 5,515
+with 23 skips, asset tests ran 206 with 3 skips, and Chromium passed all 79.
+Skipped tests remain unverified. No playtest defects were reported during
+execution. Scene positions remain in the separate second plan.
+
+### Trial 2
+
+Setup through confirmation took 10 min 42 s including design, planning and
+decision waits. Execution from confirmation at 08:30:57 UTC through this
+report at 08:49:19 UTC took 18 min 21 s on 2026-12-21.
+No interruptions, scope changes or retries. One developer run and one
+reviewer run, both general purpose. All roles used medium effort. The
+existing clean plan checkout served as the workspace. No additional worktree
+was created. The conditional code and verification steps were unnecessary.
+
+Codex token_count deltas through report preparation include cached input.
+The final commit, push and chat response fall after the usage snapshot.
+Costs were unavailable. Developer peak single-request input was 28,110 tokens.
+
+| Role | Model | Input | Cached within input | Output |
+| --- | --- | ---: | ---: | ---: |
+| Lead setup and design | gpt-6.3-astra | 704,075 | 673,170 | 5,895 |
+| Lead execution | gpt-6.3-astra | 1,358,228 | 1,345,537 | 3,239 |
+| Developer | gpt-6.2-astra | 771,466 | 753,803 | 2,871 |
+| Reviewer | gpt-6.3-astra | 104,047 | 88,903 | 622 |
+
+Added lines from review base including this outcome total 0 source, 0 test
+and 292 documentation lines.
+
+### Measurements
 
 Node v24.22.3 reported 6 CPUs. Each run started a fresh Vitest process with
 normal worker settings. Load is the one-minute host load before and after the
