@@ -2282,6 +2282,42 @@ trace covers that path.
   function is not called". Fix: an investigation (#303 slice 6), which also decides
   C1 `chooseEscape @176`.
 
+**Frozen calls in C0–C5 (#350).** On f952f35, a direct call to `kiteDirectionInto`
+reproduced a 36 B reading in Sparkplug in each configuration. Class U remains unattributed
+in the live think. In particular, C2 has live class U in windows where that helper is in Maglev.
+
+The table gives the **start tick of the capture window · Sparkplug / Maglev B per call**.
+Each row uses the first call of each function starting in or after the selected window
+(C0 3059, C1 4139, C2 6179, C3 3359, C4 4859, C5 3029). Different ticks in a row
+indicate the next window in which that function was actually called.
+
+| Config | `nearerThanEnemies` | `kiteStepInto` | `chooseEscape` | `kiteDirectionInto` |
+|---|---:|---:|---:|---:|
+| C0 | 3059 · 216 / 0 | 3959 · 14412 / 624 | 3959 · 0 / 0 | 3959 · 36 / 0 |
+| C1 | 4919 · 216 / 0 | 4139 · 14724 / 488 | 4139 · 0 / 0 | 4139 · 36 / 0 |
+| C2 | 6779 · 216 / 0 | 6179 · 16308 / 432 | 6179 · 0 / 0 | 6179 · 36 / 0 |
+| C3 | 3629 · 216 / 0 | 4049 · 13548 / 384 | 4049 · 0 / 0 | 4049 · 36 / 0 |
+| C4 | 4949 · 216 / 0 | 4859 · 15852 / 288 | 4949 · 0 / 0 | 4859 · 36 / 0 |
+| C5 | 4289 · 216 / 0 | 3029 · 14328 / 384 | 3029 · 0 / 0 | 3029 · 36 / 0 |
+
+A disposable client used the 320 × 180 trace drive, normal difficulty, zoom 1 and
+`fog=off` as in #318. It skipped the final GPU render. At function entry a hook saved a
+`structuredClone` of the complete argument list so aliases within it survived. After capture
+the driver stopped advancing frames and disabled the hook. Replay used another clone with
+private writable scratch. The sampled branch, clone object layouts, callee tiers and a direct
+call outside the live caller all affect these figures. In particular the step includes its
+geometry callees. Adding its reading to the direction reading would count work twice.
+
+Chromium 153.0.8010.12 used precise memory info and V8 flags `--allow-natives-syntax
+--expose-gc --always-sparkplug --no-concurrent-recompilation --min-semi-space-size=64
+--max-semi-space-size=64`. Each fresh process capped tiers at `--max-opt=1` or `2`.
+After 256 warm calls the latter requested Maglev on the next call. Four 128-call batches
+warmed the measurement loop. Seven further batches each began with GC outside the heap
+reads. The table subtracts the median empty-function batch from the median candidate batch,
+divides by 128 and rounds to whole bytes. The target and empty control retained status
+16387 (Sparkplug with the tier cap) or 25 (Maglev) across the batches. Two fresh processes
+per tier and configuration supplied the repeat measurements.
+
 **The wave of class X in C3 (#349, slice 5 of #303).** The first step, by the owner's decision 2 on #453,
 was to trace C3 in the local match (the page as `npm run trace` plays it, under fog since F9): main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
 --arena arena03`, `CLAUDELINE_PORT=5454`, Chromium 153.0.8010.12, fog on (the runner's default), 3 runs,
