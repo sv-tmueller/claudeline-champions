@@ -15,9 +15,9 @@ to the test file. No permanent instrumentation is needed.
 
 ## Done means
 
-- [ ] Five focused and three full unit runs yield per-arena durations and
+- [x] Five focused and three full unit runs yield per-arena durations and
       match results, with machine context and failed attempts recorded.
-- [ ] Arena02 has at least twice its slowest measured duration. Keep the
+- [x] Arena02 has at least twice its slowest measured duration. Keep the
       current limit if sufficient. Arena01 stays at 60,000 ms.
 - [ ] Both cases pass unchanged gameplay checks. Verify any change with a
       focused run. Run `npm run check` once at the end of review.
@@ -44,7 +44,7 @@ Report a test process crash or loss of measurement records.
 Record the evidence in this plan. In `docs/milestone.md` mark only the
 timeout plan running. Leave the keep decision to Thomas.
 
-- [ ] From the root, check the branch and clean checkout. Use `npm ci` if
+- [x] From the root, check the branch and clean checkout. Use `npm ci` if
       dependencies are missing. In one Bash session prepare local storage.
 
 ```bash
@@ -73,7 +73,7 @@ measure_orb_match() {
 }
 ```
 
-- [ ] Run the existing tests first. Invoke each command separately, checking
+- [x] Run the existing tests first. Invoke each command separately, checking
       the log and report before proceeding. Each call starts a fresh process
       with normal worker settings. Keep the study path in the local ledger.
 
@@ -88,18 +88,18 @@ measure_orb_match suite2
 measure_orb_match suite3
 ```
 
-- [ ] Expect two passing cases per run. Compare each arena with its first
+- [x] Expect two passing cases per run. Compare each arena with its first
       completed log. Record run ID, load before and after, arena, duration
       in ms, end tick, longest round, pickups, collectible rounds and status
       under a Measurements heading in this plan. Record host data once.
       Stop and report gameplay failures or varying seeded results.
-- [ ] Preserve every failed attempt under its own ID. Inspect the log for
+- [x] Preserve every failed attempt under its own ID. Inspect the log for
       failures outside the study. An incomplete timeout is a lower bound.
       For an arena02 timeout only, use the per-case form below temporarily
       with 120000 ms for arena02 and repeat the affected command with a
       fresh ID. Restore the original registration before the decision.
       Count all valid completed slow observations, including retries.
-- [ ] Test the existing margin before editing the final timeout. Pass every
+- [x] Test the existing margin before editing the final timeout. Pass every
       completed arena02 case duration at full precision as arguments to
       this Bash function. Exclude incomplete cases and suite totals.
 
@@ -117,7 +117,7 @@ check_orb_margin() {
 }
 ```
 
-- [ ] Run `check_orb_margin 60000 "${times[@]}"` after populating the Bash
+- [x] Run `check_orb_margin 60000 "${times[@]}"` after populating the Bash
       array `times` with the recorded arena02 durations. A pass at or below
       30,000 ms means keep the file unchanged and commit evidence alone
       with the milestone status. A failure above 30,000 ms establishes
@@ -148,7 +148,7 @@ for (const cell of CELLS) {
       and `measure_orb_match verify packages/bots/test/orb-match.test.ts`.
       Expect both to pass with the original match results. Keep verification
       separate from the eight-run sample.
-- [ ] Record the maximum, doubled value and decision. Check off completed
+- [x] Record the maximum, doubled value and decision. Check off completed
       steps, run `git diff --check`, then commit and push the task.
 
 ```bash
@@ -157,7 +157,7 @@ git commit -m "test: record the measured arena02 orb match timeout decision (#48
 git push origin HEAD:refs/heads/plan/arena02-orb-match-timeout
 ```
 
-- [ ] Write the final local ledger entry, stop and report to the lead.
+- [x] Write the final local ledger entry, stop and report to the lead.
 
 ## Lead handoff
 
@@ -165,3 +165,34 @@ Request one review of Review base..HEAD under AGENTS.md. After any allowed
 fixes, run `npm run check` once. Move Measurements into the final Outcome,
 record verification, rulings, deferrals and Trial 2 figures, commit and push
 the plan branch before removing the ledger. Leave integration to Thomas.
+
+## Measurements
+
+Node v24.22.3 reported 6 CPUs. Each run started a fresh Vitest process with
+normal worker settings. Load is the one-minute host load before and after the
+run. All eight attempts passed. Each full suite reported 5,515 passing tests
+and 23 skipped tests.
+
+| Run | Load | Arena | Duration (ms) | End tick | Longest round (ticks) | Pickups | Collectible rounds | Status |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| focused1 | 0.18 → 0.64 | arena01 | 8792.596585000001 | 8486 | 2687 | 2 | 3 | passed |
+| focused1 | 0.18 → 0.64 | arena02 | 13927.398844000001 | 12736 | 4471 | 4 | 4 | passed |
+| focused2 | 0.64 → 0.82 | arena01 | 9363.91533 | 8486 | 2687 | 2 | 3 | passed |
+| focused2 | 0.64 → 0.82 | arena02 | 14027.222366000002 | 12736 | 4471 | 4 | 4 | passed |
+| focused3 | 0.82 → 0.88 | arena01 | 8705.871357 | 8486 | 2687 | 2 | 3 | passed |
+| focused3 | 0.82 → 0.88 | arena02 | 13453.449045999998 | 12736 | 4471 | 4 | 4 | passed |
+| focused4 | 0.88 → 0.99 | arena01 | 9298.08048 | 8486 | 2687 | 2 | 3 | passed |
+| focused4 | 0.88 → 0.99 | arena02 | 15028.914273 | 12736 | 4471 | 4 | 4 | passed |
+| focused5 | 0.99 → 1.23 | arena01 | 9463.238104 | 8486 | 2687 | 2 | 3 | passed |
+| focused5 | 0.99 → 1.23 | arena02 | 13504.761738000001 | 12736 | 4471 | 4 | 4 | passed |
+| suite1 | 1.23 → 6.75 | arena01 | 10491.321880000001 | 8486 | 2687 | 2 | 3 | passed |
+| suite1 | 1.23 → 6.75 | arena02 | 14846.578443000002 | 12736 | 4471 | 4 | 4 | passed |
+| suite2 | 6.75 → 6.97 | arena01 | 9990.690297000001 | 8486 | 2687 | 2 | 3 | passed |
+| suite2 | 6.75 → 6.97 | arena02 | 14989.163394000001 | 12736 | 4471 | 4 | 4 | passed |
+| suite3 | 6.97 → 6.67 | arena01 | 9735.616009000001 | 8486 | 2687 | 2 | 3 | passed |
+| suite3 | 6.97 → 6.67 | arena02 | 15816.93823 | 12736 | 4471 | 4 | 4 | passed |
+
+Arena02 peaked in suite3 at 15,816.93823 ms. Twice that duration is
+31,633.87646 ms, which rounds up to 31,634 ms. The existing 60,000 ms
+limit passed the margin check. Both arenas retain their current registration
+and timeout. Every seeded match reproduced its first run's log.
