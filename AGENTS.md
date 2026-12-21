@@ -113,11 +113,13 @@ required check in place of the build and Playwright jobs.
 ## Local flow
 
 - Flow: local
-- Integration branch: next
+- Integration branch: dev
 
 These instructions take precedence over conflicting process and skill defaults.
-Use the installed Superpowers skills where available. Never use tm-advisor,
-tm-kickoff, the old agent types or subagent-driven-development. Leave GitHub
+Use the installed Superpowers skills where available.
+In Claude Code invoke `/orchestrai:tm-advisor`. In Codex select
+`orchestrai:tm-advisor`. Use it for local advice under these rules.
+Never use tm-kickoff, the old agent types or subagent-driven-development. Leave GitHub
 settings, CI and issues alone. Only read issues if Thomas asks.
 
 ### Before development
@@ -130,7 +132,7 @@ settings, CI and issues alone. Only read issues if Thomas asks.
   If unchosen, ask Thomas which feature comes first. Append playtest notes to
   `docs/feedback.md` and deferred work to `docs/later.md`, one line per item.
 - Run one plan at a time, about 1 to 3 human hours at most. Split larger ideas
-  before starting. Cut `plan/<slug>` from current `next` before writing the
+  before starting. Cut `plan/<slug>` from current `dev` before writing the
   design. Save the starting SHA as `Review base:` in the plan. Commit design,
   plan, implementation and outcome on that branch.
 - Commit the dated design in `docs/superpowers/specs/` and get Thomas's
@@ -163,9 +165,9 @@ settings, CI and issues alone. Only read issues if Thomas asks.
 - The lead records deferred items and commits `## Outcome` in the plan before
   deleting the ledger. Include rulings, deferred findings and unverified work.
   Verify before reporting. Keep and push the plan branch. No finish menu or
-  plan PR. Thomas alone decides what to keep and merges into `next`.
-  Never push or merge to `next` or `main`. After Thomas tries the milestone,
-  one PR takes `next` to `main` by merge commit, never squash or rebase.
+  plan PR. Thomas alone decides what to keep and merges into `dev`.
+  Never push or merge to `dev` or `main`. After Thomas tries the milestone,
+  one PR takes `dev` to `main` by merge commit, never squash or rebase.
 
 ### Trial 2 measurements
 

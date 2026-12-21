@@ -1,11 +1,14 @@
-# Reliable bot trace attribution
+# Offline match reliability (#483)
 
 ## Done means
 
-- [x] The Lumeth 3v3 trace on arena03 excludes the sim's `sweep` from bots drops.
-- [x] Shared names show the owning package when known and list possible packages when ambiguous.
-- [x] Existing drop and stint tests, focused trace tests and the full check suite pass.
+- [x] The arena02 orb match timeout covers at least twice the slowest recorded CI run. The test comment and testing guide explain the margin.
+- [x] The bots guide identifies Ysmeer's allocation scenes as 26th through 28th of 29.
+- [x] The full check suite passes without gameplay changes.
 
 ## Plans
 
-- Kept — [Attribute bot trace names](superpowers/plans/2026-12-18-reliable-bot-trace-attribution.md) (#470)
+1. Kept — [Measure the orb matches locally](superpowers/plans/2026-12-21-arena02-orb-match-timeout.md). The CI timing in #483 supersedes the local timeout decision.
+2. Kept — [Raise the orb timeout and correct Ysmeer's scene numbers](superpowers/plans/2026-12-21-orb-timeout-and-ysmeer-scenes.md).
+
+**Not now** — Online matches, gameplay changes and unrelated performance work.

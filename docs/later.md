@@ -1,1 +1,13 @@
 - Trace scanner (#470) — consider wrapped initializers such as `const f = (() => 1)` if they appear in the scanned packages.
+- [#483](https://github.com/sv-tmueller/claudeline-champions/issues/483) Measure the arena02 orb match timeout and correct scene positions
+- [#473](https://github.com/sv-tmueller/claudeline-champions/issues/473) Measure numeric representation changes in records created mid match
+- [#472](https://github.com/sv-tmueller/claudeline-champions/issues/472) Recheck path and movement traces after the state changes
+- [#471](https://github.com/sv-tmueller/claudeline-champions/issues/471) Recheck targeting casting and remaining class X traces
+- [#356](https://github.com/sv-tmueller/claudeline-champions/issues/356) Refresh balance results after heal cap and bot changes and correct both documentation notes
+- [#353](https://github.com/sv-tmueller/claudeline-champions/issues/353) Document bot performance rules and both match warmup periods
+- [#350](https://github.com/sv-tmueller/claudeline-champions/issues/350) Investigate class U and chooseEscape at 176 across match configurations
+- [#334](https://github.com/sv-tmueller/claudeline-champions/issues/334) Compare Wrenna and Ysmeer balance results with roster version three
+- [#217](https://github.com/sv-tmueller/claudeline-champions/issues/217) Apply the approved rear hit bonus of twenty percent excluding area attacks
+- [#216](https://github.com/sv-tmueller/claudeline-champions/issues/216) Add incapacitation that breaks on damage alongside stun
+- [#214](https://github.com/sv-tmueller/claudeline-champions/issues/214) Add a short global cooldown after casts
+- [#452](https://github.com/sv-tmueller/claudeline-champions/issues/452) Decide how to show online aim previews when the lobby is ready

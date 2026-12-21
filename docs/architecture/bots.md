@@ -4421,8 +4421,8 @@ to leave the ultimates as they are: the nine-kit balance report (#327) changed n
 run does, as Durnhal's Last Bastion does: free play with no round start, Ysmeer at 100 energy, and
 Supernova fires once, at tick 99. No pinned hash and no end tick of another kit moved.
 
-The heap check got three Ysmeer scenes as list entries after Wrenna's (the 24th to 26th of the scene
-test, which has 26 scenes after #307, 28 after #475 and 29 after #476 on top of it), each made through `scene()` with `configYsmeer()` and no think in its arrange: a star windup
+The heap check got three Ysmeer scenes as list entries after Wrenna's (the 24th to 26th of 26 after #307,
+the 26th to 28th since #475, with 29 scenes in total after #476), each made through `scene()` with `configYsmeer()` and no think in its arrange: a star windup
 (a Falling Star frozen 12 ticks into its windup, the target strafing at 9 m: `aim` takes the capped
 branch over a fused area spec), a well press (Gravity Well pressed on every think at 8.5 m: `aim` reads
 the speed of a projectile spec that has an `endArea` key) and a dodge over an end-area bolt (the dodge
