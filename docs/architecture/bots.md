@@ -2243,7 +2243,7 @@ trace covers that path.
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
   its `@52` at a round start done in #429), `findPath @79` (C5) and `ownSpawnInto` (C1 and C2; done in #351; C5's is accepted by step 2, before and after the change).
-  Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
+  Historically undetermined in the class U investigation: C1 `chooseEscape @176`; #350 closes the shipped row as not reproduced (0/3), in “The four historical `chooseEscape @176` rows after #349” below. Undetermined, with no slice (E not
   measured): C3 `computeCues @0`, which pointed at #349 and is not that wave's (8579 is before the ring). Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2
@@ -2659,6 +2659,22 @@ with the current transformer and Chromium also places that read at @176. The raw
 reason matters across revisions: none of the nine runs shows a named- or keyed-access
 bailout anywhere in `chooseEscape`. Skerrow's separate `abilityFor @15` named-access
 bailout occurred at 719 and recovered at 1889 in each run, before warm-up ended.
+
+Rule #318 step 1 closes the following four rows on 7e9a75c without a source fix.
+The historical figures describe their original matches.
+
+| Historical @176 row | Original evidence | Decision on the shipped match |
+| --- | --- | --- |
+| C1 type feedback | Drop at 4139–4169, 450 ticks, bot 2 alive for 300. Class U in the reference gives S of 5.2 B against that reference or 12.6 B against zero. | Not reproduced (0/3). The historical attribution remains undetermined. |
+| Durnhal type feedback | Drop at 7589, back at 9449. The 1860-tick stint exceeded 1800. | Not reproduced (0/3). |
+| Skerrow type feedback | Drop at 2219, back at 4859. The 2640-tick stint exceeded 1800, with 570 ticks after warm-up. | Not reproduced (0/3). |
+| Skerrow unexpected name in keyed access | Drop at 7439, open for 1290 ticks. S was 8.9 B from one allocation measurement. | Not reproduced (0/3). |
+
+The current traces measure time in ticks and provide no allocation reading. The old
+E and S belong to the access stints. The cost of the separate @229 call remains
+unmeasured in C1 and Durnhal. Skerrow's @229 stint ends before warm-up. This exit
+requires no change to escape feedback or gameplay and provides no bound on bytes
+allocated by the call.
 
 **Not measured, not decided.** The tier of each function between windows was not read, and there is no forced-tier replay, so joint rows stay joint and class U stays unattributed. The default match with the normal tier is C0 of #318 and is not retraced here. The two open follow-ups of #348 (`think @724`, `seekShot @9`, `findPath @79` of C5) and of #347 (`hasStatus`, `chooseTarget @49` of C3) were not measured: they are not in these configurations. The runs are listed on PR #468 (`pkg352-*.log` for the raw logs, the `.out` files for the runner's reports, `pkg352-inst-*.json` for the readings).
 
