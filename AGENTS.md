@@ -114,6 +114,14 @@ required check in place of the build and Playwright jobs.
 
 - Flow: local
 - Integration branch: dev
+- OrchestrAI workflow: autonomous-v1
+
+Use the installed OrchestrAI workflow for new milestones. Thomas approves
+the design once. Run plans in order within each milestone, review and test,
+then integrate verified milestones into dev one at a time. Ask Thomas before
+releasing the exact pending changes to main through a checked milestone PR
+with a merge commit. Never push directly to main. Keep in-flight legacy
+plans on their original rules.
 
 These instructions take precedence over conflicting process and skill defaults.
 Use the installed Superpowers skills where available.
@@ -124,20 +132,18 @@ settings, CI and issues alone. Only read issues if Thomas asks.
 
 ### Before development
 
-- Read `docs/milestone.md` and any `docs/feedback.md` before proposing work.
+- Read `docs/milestones/<id>.md` or the legacy `docs/milestone.md` and any `docs/feedback.md` before proposing work.
   Use brainstorming with Thomas. Agree whether an idea serves this milestone,
   belongs in `docs/later.md`, or starts the next milestone.
 - Keep the milestone to one screen with its name, a **Done means** checklist
   Thomas can try as a whole, and plans marked planned, running, kept or dropped.
   If unchosen, ask Thomas which feature comes first. Append playtest notes to
   `docs/feedback.md` and deferred work to `docs/later.md`, one line per item.
-- Run one plan at a time, about 1 to 3 human hours at most. Split larger ideas
-  before starting. Cut `plan/<slug>` from current `dev` before writing the
-  design. Save the starting SHA as `Review base:` in the plan. Commit design,
-  plan, implementation and outcome on that branch.
-- Commit the dated design in `docs/superpowers/specs/` and get Thomas's
-  approval. Use writing-plans for the dated plan in `docs/superpowers/plans/`.
-  Commit it and get separate plan confirmation before execution.
+- Run one plan at a time per milestone, about 1 to 3 human hours at most. Split larger ideas
+  before starting. Use the plugin's milestone and plan worktrees.
+  Save the starting SHA as `Review base:` in each plan.
+- Commit the approved design in `docs/superpowers/specs/`. Use writing-plans
+  for dated plans in `docs/superpowers/plans/`.
 - Both design and plan state **Done means** and **Not now**. Limit Review
   Focus to two lines about crashes or data loss. Build, test and document
   only what acceptance requires, preserving the game rules above. Defer
@@ -165,13 +171,11 @@ settings, CI and issues alone. Only read issues if Thomas asks.
 - The lead records deferred items and commits `## Outcome` in the plan before
   deleting the ledger. Include rulings, deferred findings and unverified work.
   Verify before reporting. Keep and push the plan branch. No finish menu or
-  plan PR. Thomas alone decides what to keep and merges into `dev`.
-  Never push or merge to `dev` or `main`. After Thomas tries the milestone,
-  one PR takes `dev` to `main` by merge commit, never squash or rebase.
+  plan PR.
 
 ### Trial 2 measurements
 
-Time plan confirmation through report separately from setup and design.
+Time design approval through report separately from setup and design.
 Record interruptions, agent runs, models, effort, review findings and fixes,
 scope changes and deferrals, added source/test/docs lines and developer peak
 input. Report usage per role from session deltas (Codex token_count when the
