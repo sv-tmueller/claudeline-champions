@@ -15,9 +15,9 @@ array returned by `buildScenes()`.
 
 ## Done means
 
-- [ ] Both cases use 90,000 ms. The comment cites both CI jobs, local
+- [x] Both cases use 90,000 ms. The comment cites both CI jobs, local
       evidence and the twice-slowest rule.
-- [ ] The testing guide dates the old limit and explains the current one.
+- [x] The testing guide dates the old limit and explains the current one.
       The bots guide distinguishes the original and current Ysmeer positions.
 - [ ] Both seeded results match Plan 1 and `npm run check` passes.
 
@@ -44,7 +44,7 @@ Check for crashes or loss of recorded evidence.
 progress in this plan and `docs/milestone.md`. Read
 `packages/bots/test/allocation.test.ts` for scene order.
 
-- [ ] Check `git status --short --branch` for the clean plan branch. Mark
+- [x] Check `git status --short --branch` for the clean plan branch. Mark
       Plan 2 running in the milestone. Run this one-off Bash check before
       changing the timeout. Expect the margin assertion to fail at 60,000 ms.
       The local study alone cannot reproduce the runner load.
@@ -64,7 +64,7 @@ JS
 check_orb_runner_margin
 ```
 
-- [ ] In the existing `it.each(CELLS)` line replace `60_000` with `90_000`.
+- [x] In the existing `it.each(CELLS)` line replace `60_000` with `90_000`.
       Replace the two comment lines starting at `// suite: the unit job` with
 
 ```ts
@@ -74,7 +74,7 @@ check_orb_runner_margin
 // slowest runner time (65,534 ms required).
 ```
 
-- [ ] Rerun `check_orb_runner_margin` and expect exit 0. Inspect
+- [x] Rerun `check_orb_runner_margin` and expect exit 0. Inspect
       `git diff -- packages/bots/test/orb-match.test.ts` for those two edits.
       Run `npm run test -- packages/bots/test/orb-match.test.ts --reporter=verbose`.
       Require two passes and compare the log with the first study.
@@ -84,7 +84,7 @@ check_orb_runner_margin
 | arena01 | 8486 | 2687 | 2 / 3 | 41 |
 | arena02 | 12736 | 4471 | 4 / 4 | 16 |
 
-- [ ] In the seeded orb paragraph in `docs/architecture/testing.md` put the
+- [x] In the seeded orb paragraph in `docs/architecture/testing.md` put the
       #225 timings and 60 s decision in the past tense. Replace “the 60 s
       timeout still covers twice the slowest” with “the 60 s timeout still
       covered twice the slowest runner time then recorded”. Before “They
@@ -95,7 +95,7 @@ check_orb_runner_margin
 > #476 (job 153434462835). Twice the slowest runner time is 65,534 ms.
 > Both orb matches now use 90 s per case.
 
-- [ ] Check the actual array before editing the bots guide. Expect 29
+- [x] Check the actual array before editing the bots guide. Expect 29
       entries and the four names below in positions 26 through 29.
 
 ```bash
@@ -113,12 +113,12 @@ assert.deepEqual(entries.slice(25).map(e => e.arguments[0].text), [
 JS
 ```
 
-- [ ] In `docs/architecture/bots.md` replace the parenthesis after “list
+- [x] In `docs/architecture/bots.md` replace the parenthesis after “list
       entries after Wrenna's” with “(the 24th to 26th of 26 after #307,
       the 26th to 28th since #475, with 29 scenes in total after #476)”.
       Compare both edited passages to the source and the approved design.
 
-- [ ] Check completed steps in this plan. Keep the final suite pending.
+- [x] Check completed steps in this plan. Keep the final suite pending.
       Inspect `git diff` and commit only the listed files.
 
 ```bash
@@ -129,7 +129,7 @@ git commit -m "test: allow 90 seconds for orb matches and correct Ysmeer scene n
 git push origin HEAD:refs/heads/plan/orb-timeout-and-ysmeer-scenes
 ```
 
-- [ ] Complete the local ledger, stop and report to the lead.
+- [x] Complete the local ledger, stop and report to the lead.
 
 ## Lead handoff
 

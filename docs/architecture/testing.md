@@ -413,16 +413,20 @@ one red on a melee-key list that this package then extended).
 
 The seeded orb matches of `packages/bots/test/orb-match.test.ts` (#225: two cells, a
 Quillon and a Hargrim against a Lumeth and a Hargrim on each arena, with the energy orb
-on, 3 rounds to win) have the timeout of the cells above, 60 s a cell. A cell takes 3.7 s
+on, 3 rounds to win) had the timeout of the cells above, 60 s a cell. A cell took 3.7 s
 locally (a Linux x86 host, Node 24.22, with little else running) and 23.5 and 23.7 s (arena01)
 and 21.0 and 26.6 s (arena02) on the runner (jobs 125568510485 and 125574546646 of runs
 41530318344 and 41532073021, the file 44.5 and 50.3 s beside the other long files), so
-twice the slowest is 53.2 s and the timeout stays 60 s. The unit job of the draft pull
+twice the slowest was 53.2 s and the timeout stayed 60 s. The unit job of the draft pull
 request read 7 min 11 s and 7 min 24 s (347.8 and 353.0 s of Vitest over 146 files) with
 them. #187 re-read the scan and moved the cells to the Lumeth mirror (its rounds are long
 enough for the orb rounds; the Quillon v Lumeth pair of #225 then read exactly half on
 arena01): 8.0 and 6.2 s locally, the arena01 cell's rounds longer than the old pair's, so
-the 60 s timeout still covers twice the slowest. They are the only matches the
+the 60 s timeout still covered twice the slowest runner time then recorded.
+After #476, arena02 grew from 9,167 to 12,736 ticks. #483 records
+17,819 ms on main at `6608425` (job 153426127690) and 32,767 ms after
+#476 (job 153434462835). Twice the slowest runner time is 65,534 ms.
+Both orb matches now use 90 s per case. They are the only matches the
 package commits (the optional orb-on determinism row was left out for the unit
 job's time), and the job was to pass the 8 minutes the trigger was then, once the
 unit job of #230, which read up to 449 s, merged with them (#285 re-sized it to

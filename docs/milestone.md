@@ -9,6 +9,6 @@
 ## Plans
 
 1. Kept — [Measure the orb matches locally](superpowers/plans/2026-12-21-arena02-orb-match-timeout.md). The CI timing in #483 supersedes the local timeout decision.
-2. Planned — Raise the shared orb match timeout to 90 seconds and correct Ysmeer's scene numbers.
+2. Running — Raise the shared orb match timeout to 90 seconds and correct Ysmeer's scene numbers.
 
 **Not now** — Online matches, gameplay changes and unrelated performance work.
