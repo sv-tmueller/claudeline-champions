@@ -2243,7 +2243,7 @@ trace covers that path.
   the owner's question below.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
   its `@52` at a round start done in #429), `findPath @79` (C5) and `ownSpawnInto` (C1 and C2; done in #351; C5's is accepted by step 2, before and after the change).
-  Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
+  Historically undetermined in the class U investigation: C1 `chooseEscape @176`; #350 closes the shipped row as not reproduced (0/3), in “The four historical `chooseEscape @176` rows after #349” below. Undetermined, with no slice (E not
   measured): C3 `computeCues @0`, which pointed at #349 and is not that wave's (8579 is before the ring). Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2
@@ -2638,6 +2638,43 @@ instrumented run's hooks and wrapper are scratch and not committed).
 **The warm-up end itself.** The runner's line "Drops after the warm-up end" uses a strict `>` (`tools/trace/parse.ts:183`), so a drop in the window that reads the warm-up end is missing from it, and the rows above count it. Two configurations have such drops: brimwick `distanceInto @14` at 8429 (runs 1 and 3; the line reads "none" for run 2, which has the marks at 8009 instead, and does not list the `distanceInto` of runs 1 and 3 either) and `enemyAlive @1` at 8429 (run 3), and ysmeer run 2 with five drops at 6719 (`distanceInto`, `chooseTarget @193`, `nearestSightCellIn`, `updateRuns`, `segmentClear`). The six others have none at the warm-up end.
 
 **The sweep.** A script went over the 24 reports and listed every stint that is open at the warm-up end, crosses it or begins at or after it (440 entries), and the table was diffed against that list, name by name and bytecode offset by offset. Every listed stint is in a row, the wave members that a row does not name being the "and others" of its window. Three persistent stints that only 1 of the 3 runs shows are rows of their own: brimwick's `pointBlocked`, durnhal's `segmentHitsBox @228` and ysmeer's `hasStatus*` (`embedded weak objects cleared`). 21 more entries end in the window that reads the warm-up end (the wave marks of brimwick and ysmeer, ondrel's `needsPlan @94` of 2100 ticks, hargrim easy's `think* @724` of 480 ticks): they end with the warm-up, so rule 2 accepts them.
+
+**The four historical `chooseEscape @176` rows after #349 (#350).** On 7e9a75c,
+Chromium 153.0.8010.12 played the shipped fog-on match three times per configuration,
+3v3 at normal difficulty. Each cell below gives the result in all three runs. In every
+raw log the only bailout of `chooseEscape` was an eager Maglev bailout at bytecode
+offset 229 with reason `Insufficient type feedback for call`. The table gives the
+tick windows from the runner (30 ticks each).
+
+| Configuration | Warm-up / match end | @176 named / keyed access | @229 drop → recovery or end | Starting load, runs 1 / 2 / 3 |
+| --- | --- | --- | --- | --- |
+| C1 Hargrim, arena01 | 2519 / 8459 | 0/3 each | 7229 → end 8459, open for 1230 ticks | 8.27 / 16.37 / 16.27 |
+| Durnhal, arena01 | 2519 / 9269 | 0/3 each | 7229 → Maglev at 8309, 1080 ticks | 8.27 / 15.85 / 15.65 |
+| Skerrow, arena02 | 3449 / 9929 | 0/3 each | 1979 → Maglev at 2099, 120 ticks | 8.27 / 15.41 / 15.92 |
+
+A separate Chromium bytecode dump maps the served module's @229 to the three-argument
+`abilityFor(kit, slot, ex)` call in the root gate, introduced by #481. The same
+dump maps @176 to the element read `SLOTS[i]`. Compiling the 02dc630 escape source
+with the current transformer and Chromium also places that read at @176. The raw
+reason matters across revisions: none of the nine runs shows a named- or keyed-access
+bailout anywhere in `chooseEscape`. Skerrow's separate `abilityFor @15` named-access
+bailout occurred at 719 and recovered at 1889 in each run, before warm-up ended.
+
+Rule #318 step 1 closes the following four rows on 7e9a75c without a source fix.
+The historical figures describe their original matches.
+
+| Historical @176 row | Original evidence | Decision on the shipped match |
+| --- | --- | --- |
+| C1 type feedback | Drop at 4139–4169, 450 ticks, bot 2 alive for 300. Class U in the reference gives S of 5.2 B against that reference or 12.6 B against zero. | Not reproduced (0/3). The historical attribution remains undetermined. |
+| Durnhal type feedback | Drop at 7589, back at 9449. The 1860-tick stint exceeded 1800. | Not reproduced (0/3). |
+| Skerrow type feedback | Drop at 2219, back at 4859. The 2640-tick stint exceeded 1800, with 570 ticks after warm-up. | Not reproduced (0/3). |
+| Skerrow unexpected name in keyed access | Drop at 7439, open for 1290 ticks. S was 8.9 B from one allocation measurement. | Not reproduced (0/3). |
+
+The current traces measure time in ticks and provide no allocation reading. The old
+E and S belong to the access stints. The cost of the separate @229 call remains
+unmeasured in C1 and Durnhal. Skerrow's @229 stint ends before warm-up. This exit
+requires no change to escape feedback or gameplay and provides no bound on bytes
+allocated by the call.
 
 **Not measured, not decided.** The tier of each function between windows was not read, and there is no forced-tier replay, so joint rows stay joint and class U stays unattributed. The default match with the normal tier is C0 of #318 and is not retraced here. The two open follow-ups of #348 (`think @724`, `seekShot @9`, `findPath @79` of C5) and of #347 (`hasStatus`, `chooseTarget @49` of C3) were not measured: they are not in these configurations. The runs are listed on PR #468 (`pkg352-*.log` for the raw logs, the `.out` files for the runner's reports, `pkg352-inst-*.json` for the readings).
 
