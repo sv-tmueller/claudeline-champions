@@ -2639,6 +2639,27 @@ instrumented run's hooks and wrapper are scratch and not committed).
 
 **The sweep.** A script went over the 24 reports and listed every stint that is open at the warm-up end, crosses it or begins at or after it (440 entries), and the table was diffed against that list, name by name and bytecode offset by offset. Every listed stint is in a row, the wave members that a row does not name being the "and others" of its window. Three persistent stints that only 1 of the 3 runs shows are rows of their own: brimwick's `pointBlocked`, durnhal's `segmentHitsBox @228` and ysmeer's `hasStatus*` (`embedded weak objects cleared`). 21 more entries end in the window that reads the warm-up end (the wave marks of brimwick and ysmeer, ondrel's `needsPlan @94` of 2100 ticks, hargrim easy's `think* @724` of 480 ticks): they end with the warm-up, so rule 2 accepts them.
 
+**The four historical `chooseEscape @176` rows after #349 (#350).** On 7e9a75c,
+Chromium 153.0.8010.12 played the shipped fog-on match three times per configuration,
+3v3 at normal difficulty. Each cell below gives the result in all three runs. In every
+raw log the only bailout of `chooseEscape` was an eager Maglev bailout at bytecode
+offset 229 with reason `Insufficient type feedback for call`. The table gives the
+tick windows from the runner (30 ticks each).
+
+| Configuration | Warm-up / match end | @176 named / keyed access | @229 drop → recovery or end | Starting load, runs 1 / 2 / 3 |
+| --- | --- | --- | --- | --- |
+| C1 Hargrim, arena01 | 2519 / 8459 | 0/3 each | 7229 → end 8459, open for 1230 ticks | 8.27 / 16.37 / 16.27 |
+| Durnhal, arena01 | 2519 / 9269 | 0/3 each | 7229 → Maglev at 8309, 1080 ticks | 8.27 / 15.85 / 15.65 |
+| Skerrow, arena02 | 3449 / 9929 | 0/3 each | 1979 → Maglev at 2099, 120 ticks | 8.27 / 15.41 / 15.92 |
+
+A separate Chromium bytecode dump maps the served module's @229 to the three-argument
+`abilityFor(kit, slot, ex)` call in the root gate, introduced by #481. The same
+dump maps @176 to the element read `SLOTS[i]`. Compiling the 02dc630 escape source
+with the current transformer and Chromium also places that read at @176. The raw
+reason matters across revisions: none of the nine runs shows a named- or keyed-access
+bailout anywhere in `chooseEscape`. Skerrow's separate `abilityFor @15` named-access
+bailout occurred at 719 and recovered at 1889 in each run, before warm-up ended.
+
 **Not measured, not decided.** The tier of each function between windows was not read, and there is no forced-tier replay, so joint rows stay joint and class U stays unattributed. The default match with the normal tier is C0 of #318 and is not retraced here. The two open follow-ups of #348 (`think @724`, `seekShot @9`, `findPath @79` of C5) and of #347 (`hasStatus`, `chooseTarget @49` of C3) were not measured: they are not in these configurations. The runs are listed on PR #468 (`pkg352-*.log` for the raw logs, the `.out` files for the runner's reports, `pkg352-inst-*.json` for the readings).
 
 ### The default tiers on the runner
