@@ -19,7 +19,7 @@ array returned by `buildScenes()`.
       evidence and the twice-slowest rule.
 - [x] The testing guide dates the old limit and explains the current one.
       The bots guide distinguishes the original and current Ysmeer positions.
-- [ ] Both seeded results match Plan 1 and `npm run check` passes.
+- [x] Both seeded results match Plan 1 and `npm run check` passes.
 
 ## Not now
 
@@ -138,3 +138,45 @@ Request one review of Review base..HEAD. After any allowed fixes, run
 work and Trial 2 measurements in the Outcome. Commit and push the plan
 branch, verify the remote tip and remove the ledger. Thomas decides whether
 to keep the result.
+
+## Outcome
+
+Both seeded orb matches now allow 90 seconds. The one-off margin assertion
+failed at 60,000 ms and passed at 90,000 ms against the required 65,534 ms.
+The shared registration, seed data, match logic and assertions are unchanged.
+The focused run reproduced every metric in the table above. The array check
+confirmed 29 scenes, with Ysmeer at 26–28 and the ally orb scene at 29.
+Both guides now reflect those findings.
+
+Thomas approved using the CI times recorded in #483 to supersede the
+local-only timeout decision. The scene correction concerns allocation order.
+No scope changes during execution. One review of `7216711..9362ab8` found
+no issues. No fixes, deferred findings or later playtest defects reported.
+
+The lead ran `npm run check` once after review. Lint, typecheck and asset
+validation passed. Vitest passed 5,515 with 23 skipped. The asset suite ran
+206 with 3 skipped. All 79 Chromium tests passed. Skipped tests and a fresh
+CI run remain unverified. The runner timings come from the issue.
+
+### Trial 2
+
+On 2026-12-21, setup, design and planning from the issue-reading authorization
+at 10:35:55 UTC through confirmation took 9 min 17 s including decision waits.
+Execution from 10:45:12 UTC through the report at 10:54:26 UTC took
+9 min 14 s. No user interruptions. The developer used `python3` after
+`python` was unavailable during script extraction. No workflow deviations
+during execution. One developer run and one reviewer run, both general
+purpose. All roles used medium effort.
+
+Codex token_count deltas include cached input. The lead snapshot precedes
+the outcome commit, push and final response. Costs were unavailable.
+
+| Role | Model | Input | Cached within input | Output |
+| --- | --- | ---: | ---: | ---: |
+| Lead setup and design | gpt-6.3-astra | 888,908 | 878,051 | 4,465 |
+| Lead execution | gpt-6.3-astra | 1,250,384 | 1,243,008 | 1,836 |
+| Developer | gpt-6.2-astra | 304,684 | 277,639 | 1,855 |
+| Reviewer | gpt-6.3-astra | 82,730 | 70,890 | 462 |
+
+Developer peak single-request input was 26,675 tokens. Added lines from the
+review base total 0 source, 5 test and 248 documentation lines.
