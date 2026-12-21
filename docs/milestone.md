@@ -9,6 +9,6 @@
 ## Plans
 
 1. Kept — [Measure the orb matches locally](superpowers/plans/2026-12-21-arena02-orb-match-timeout.md). The CI timing in #483 supersedes the local timeout decision.
-2. Running — [Raise the orb timeout and correct Ysmeer's scene numbers](superpowers/plans/2026-12-21-orb-timeout-and-ysmeer-scenes.md).
+2. Kept — [Raise the orb timeout and correct Ysmeer's scene numbers](superpowers/plans/2026-12-21-orb-timeout-and-ysmeer-scenes.md).
 
 **Not now** — Online matches, gameplay changes and unrelated performance work.
