@@ -14,3 +14,25 @@ No package changes, new measurements, PR or release. The #303 closure through a 
 
 ## Review focus
 Verify no runtime code changes.
+
+## Outcome
+
+The architecture guide and index now record both approvals and scope the
+zero-byte claim to the heap guards. The source tables supply the per-class
+costs, decisions and limits for #303. A 5 B margin on either side of 8 B
+flags single-run evidence for readers. This editorial choice has no effect
+on #318 decisions. The separate partial-run warning still applies. Source
+checks and git diff --check passed. No source or test files changed.
+
+The release PR still needs to answer and close #303 after release approval.
+No package comment edit, new measurements or wider fixes were included.
+The prior plan passed 5,515 unit tests and 79 browser tests. A process timeout
+required rerunning its browser stage. This tip requires independent review
+and full checks before integration.
+
+Trial 2 began this plan at 17:30 UTC. One gpt-6.2-astra developer at medium
+effort finished by 17:33 UTC with 397,487 input including 365,209 cached,
+4,294 output and peak input 48,251. The guide and index gained 49 lines.
+No interruption in this plan or measured price. The repository workflow
+substituted for unavailable Superpowers skills. Final usage, independent
+review and check results follow in the milestone report.
