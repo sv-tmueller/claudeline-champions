@@ -36,3 +36,9 @@ effort finished by 17:33 UTC with 397,487 input including 365,209 cached,
 No interruption in this plan or measured price. The repository workflow
 substituted for unavailable Superpowers skills. Final usage, independent
 review and check results follow in the milestone report.
+
+Independent review found one missing partial-run warning on Durnhal's
+insideShrunkBoundary @0. A focused assertion failed before and passed
+after adding the label. The two-of-three frequency, 10.0 B upper bound and
+persistence decision stand. No other findings. The preliminary suite was
+interrupted to run checks on the corrected commit.
