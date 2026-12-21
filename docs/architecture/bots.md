@@ -1333,24 +1333,24 @@ unused on purpose (`lowHealth` is 0 for a row that does not hold F).
 
 ## Allocation
 
-A think allocates 0 B in the optimizing tiers (Maglev and TurboFan) in the steady state: the
-bot runs in the frame path of the browser, and `packages/bots/test/allocation.test.ts`
-guards that (see Testing: the default tiers read TurboFan, the Maglev project Maglev alone).
-It is a statement about optimized code, not about every tick of a match: baseline and
-interpreter code box every double load and every double result, so no change of source
-reaches 0 B there, and a function that first reaches a cold branch drops to baseline code
-for some hundred ticks (30 to 630 measured for the functions that run on every think). Functions
-the bots call rarely can stay out of optimized code for thousands of ticks, mostly under 8 B a
-think; the exceptions are `chooseEscape` after the prototype-chain wave in hargrim 2v2 on arena03
-(11.4 B), the upper bounds of the persistent rows of hargrim 3v3 on arena01 and quillon 3v3 on
-arena02 (10.8 and 8.8 B), 8.1 B for one bot in the windows of the persistent row of hargrim 2v2 on
-arena02 (`orbUpInto` open) in the second measurement (reads of 24 to 48 B that no function explains
-inside), and one stint of the default match (the time `needsPlan` spends out of optimized code)
-reaches 240 to 270 ticks into the steady state at about 11.3 B a think (the browser measurements,
-below, are in "What the rule guarantees in a match (#290)", which lists the configurations
-measured, and in "The drops of #303, measured (#318)", whose Terms paragraph defines the
-configurations, stints and classes named there). What makes the optimized figure true, and what
-stays outside it:
+A steady-state think allocates **0 B in Maglev and TurboFan** in the Node heap guards.
+In #318's default Chromium match no bot drop began after warm-up (3029–4289).
+Both crossing stints are approved within the default rule. `needsPlan @94` extends
+240–270 ticks at about 11.3 B/think (S 4.6–5.1 B, below 8 B). A compile race
+left `segmentHitsBox @228` open in two of four runs and optimized again at once
+in the others. Its cost cannot be separated or a fix reliably demonstrated by trace.
+
+Other shipped configurations can drop after warm-up. The [#318 measurements](#the-drops-of-303-measured-318)
+pair hook-free stint lengths in ticks with separate heap readings in B/think,
+without a sampling profiler. The class decisions and source-slice tables below record the exits.
+
+- **Warm-up (W) and collection (G).** Accept the two default exceptions above and the measured C3 collection row (E 0.5 B, S 0.1 B).
+- **Post-warm-up (P).** #345 and #346 fixed cold feedback in `computeCues` and `dodgeInto`. #351 fixed C5 `findPath @79` (2670 ticks open to 0/3 drops) and the cold slot/team paths in `ownSpawnInto`. The Node guards below reproduce each source fix before it and pass after it. #347 found the three C3 drops absent in 3/3 local matches. In #348 C5 `followPathInto @101` was absent and `aim @810` recovered at 1649, before 2909.
+- **Map changes (X).** #349 fixed the champion and generator representation changes reproduced by the Node guard. Other waves in the #352 screen require their own recheck.
+- **Unattributed bytes (U).** #350 reproduced 36 B per frozen Sparkplug call to `kiteDirectionInto`. Attribution of live 24–48 B reads remains open. All four historical `chooseEscape @176` access rows exited at 0/3 per configuration. The separate @229 call cost remains unmeasured in C1 and Durnhal.
+- **Coverage.** #352 screened six further champions and easy/hard Hargrim in 24 hook-free local matches. Its table retains the accepted, persistent and undetermined rows with their costs, durations and follow-ups. Online full-vision rooms are outside this screen.
+
+What the optimized code does:
 
 - Every record a think reads or writes is made once, in `createBot`, and rewritten
   field by field: the decision and the acted decision, the delay ring, the move
@@ -1734,16 +1734,14 @@ function of `packages/bots/src` from the first window after the warm-up (tick 30
 begins after tick 2100) to the end of the match at tick 4289. One that began in the warm-up lasts
 240 to 270 ticks into the steady state (`needsPlan @94`, back in Maglev at tick 3269 to 3299, about
 11.3 B a think), and `segmentHitsBox @228` may (a compile race: in 2 of 4 hook-free runs it has no
-compile line after its drop, in the other 2 it is back in optimized code at once; #318 below, the
-owner's question).
+compile line after its drop, in the other 2 it is back in optimized code at once; #318 below, both approved).
 
 The other shipped configurations have first-time deopts after their warm-up, and rounds 1 and 2 of the
 default match have first-time deopts of their own. #318 measured all of them on 02dc630 and sorted each
 by the rule decided on #318: "The drops of #303, measured (#318)" below holds a table of the rows by
 configuration, a decision per class and the steps to reproduce. No drop begins after the warm-up of
 the default match, but `needsPlan @94` began in it and lasts 240 to 270 ticks into the steady state
-at about 11.3 B a think (the owner's question, with `segmentHitsBox @228`); by the rule every
-configuration has fix rows.
+at about 11.3 B a think (approved with `segmentHitsBox @228`).
 
 The profiler caveat, and how the probe handles it (#304). The CDP sampling profiler, started with
 garbage included, forces a Mark-Compact whenever it stops (`--trace-gc`: 43 against 2 over a 3v3
@@ -1830,8 +1828,8 @@ The first column of the table is the configuration, with its warm-up end and mat
 |---|---|---|---|---|---|---|
 | C0 (3029, 4289) | `dodgeInto @806`, `decide @51`, `chooseCast @236` (type feedback) | 2519 to 2759 | 330 to 540, back at 3059 to 3089 (`chooseCast @236` also reads back in TurboFan at its drop tick when a TurboFan compile in flight at the deopt finishes in the drop's window: #328's c0-run1) | 0 (per bot over the 35 windows from 3029: 0.7 to 2.4) | 0 | accept (3) |
 | C0 | `orbUpInto @51` | 2759 to 2789 | open, 1500 to the end, Sparkplug | same | 0 | accept (3; 1530 ticks left) |
-| C0 | `needsPlan @94` (out of bounds, private) | 1289 to 1319 | whole stint 1950 to 2010, back at 3269 (5 of 6 runs) or 3299 (1); 240 to 270 after the warm-up end | 11.4 (bot 2, 24 B on 103 of 216 thinks; 11.1 in run B) | 4.6 to 5.1 (T 240 to 270) | fix by the rule (persistent on the whole stint): the owner's question |
-| C0 | `segmentHitsBox @228` (wrong map, private) | 209 to 239 | no compile line after the drop in 2 of 4 hook-free runs (1 of 2 in each measurement) and in the traced instrumented run of each measurement (open, 4050); back in TurboFan at once in the other 2 (a compile queued before the drop completes in its window or the next, at 239) | not separable | - | fix by the rule where persistent: the owner's question (a compile race) |
+| C0 | `needsPlan @94` (out of bounds, private) | 1289 to 1319 | whole stint 1950 to 2010, back at 3269 (5 of 6 runs) or 3299 (1); 240 to 270 after the warm-up end | 11.4 (bot 2, 24 B on 103 of 216 thinks; 11.1 in run B) | 4.6 to 5.1 (T 240 to 270) | accepted default exception (persistent on the whole stint) |
+| C0 | `segmentHitsBox @228` (wrong map, private) | 209 to 239 | no compile line after the drop in 2 of 4 hook-free runs (1 of 2 in each measurement) and in the traced instrumented run of each measurement (open, 4050); back in TurboFan at once in the other 2 (a compile queued before the drop completes in its window or the next, at 239) | not separable | - | accepted default exception (compile race) |
 | C1 (3929, 5159) | `chooseEscape @176` (type feedback) | 4139 to 4169 | 450, 300 in a round with bot 2 alive (2 of 2) | bot 2 (36 B on 177 of 265 thinks): 10.4 against the 5 before, which hold class U (about 14.7 B); 25.1 against zero, as the 5 after have no bot 2: it is dead (second measurement 10.5 and 25.1) | 5.2 to 12.6 | undetermined: to the class U investigation |
 | C1 | `kiteDirectionInto @176` | 2279 to 2309 | open, to the end; reads Sparkplug | at most 10.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: not reproduced in the local match (fog on, 0 of 3), see "The persistent rows of C1, C2, C4 and C5 after fog (#351, slice 7 of #303)" below |
 | C1 | `exFor @35` | 419 | open, to the end | at most 10.8 (class U inside) | - | the figures of 02dc630 (full vision): fix: persistent. Closed by #351 without a fix: in the local match (fog on) a stint of 30 to 480 ticks (389, back at 419 to 869, 3 of 3, warm-up end 3359), accepted by step 2, see the same paragraph below |
@@ -2125,7 +2123,7 @@ compares with a strict `>`): the drops are at 29, 389, 659, 1229, 1349, 1619, 19
 | `exFor @35` | C1, C2, C4, C5 | 389, back at 419 to 869 (C1: 419, 809 and 839 in the three runs, 869 in a fourth), 419 to 1319, 419, 899 (30 to 930 ticks) | step 2: accepted |
 | `ownSpawnInto` | C4 | none, 0 of 3 | not reproduced |
 | `ownSpawnInto @38` (binary operation) | C2 | 1349, back at 2609 (1260 ticks) | step 2: accepted (2939); fixed anyway, see below |
-| `ownSpawnInto @104` (named access) | C5 | 659, back at 2279 (1620 ticks) | step 2: accepted (3179); fixed anyway, see below |
+| `ownSpawnInto @104` (named access) | C5 | 659, back at 2279 (1620 ticks) | step 2: accepted before and after the change (3179); the head drops at @128 for a wrong map and recovers at the same tick |
 | `ownSpawnInto @104` (named access) | C1 | 2939, back at 4109 (1170 ticks, 750 after the warm-up end 3359) | crosses the warm-up end, not persistent: step 3 accepts it at 0 B (arena01's spawns are whole numbers, so S = 0); fixed anyway, see below |
 | `findPath @79` (array literal) | C4, C1, C2 | none, 0 of 3 each | not reproduced |
 | `findPath @79` (array literal) | C5 | 1619, open to the match end at 4289 (2670 ticks) | persistent (step 3): fix |
@@ -2238,12 +2236,11 @@ trace covers that path.
 - **W, the warm-up of the default match.** Rounds 1 and 2 have 52 and 54 bots-named events in two
   hook-free runs (23 and 26 by type feedback, in 25 functions; #290's trace of an earlier head had
   56), the most in `chooseCast` and `hasStatus` (5 each). Accepted by step 2 when the stint ends
-  before tick 3029 (most end 0 to 1500 ticks after the drop). The class is fix by step 6, because
-  `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint:
-  the owner's question below.
+  before tick 3029 (most end 0 to 1500 ticks after the drop). The owner approved both exceptions under step 6:
+  `needsPlan @94` and `segmentHitsBox @228` reach past 3029 and are persistent on the whole stint.
 - **P, after the warm-up.** Fix: `computeCues @267` (C3, C4; done in #345), `dodgeInto @123` and `@806` (done in #346;
   its `@52` at a round start done in #429), `findPath @79` (C5) and `ownSpawnInto` (C1 and C2; done in #351; C5's is accepted by step 2, before and after the change).
-  Undetermined, in the class U investigation: C1 `chooseEscape @176`. Undetermined, with no slice (E not
+  Historically undetermined in the class U investigation: C1 `chooseEscape @176`; #350 closes the shipped row as not reproduced (0/3), in “The four historical `chooseEscape @176` rows after #349” below. Undetermined, with no slice (E not
   measured): C3 `computeCues @0`, which pointed at #349 and is not that wave's (8579 is before the ring). Accepted with figures:
   `decide @287` with `finisher @108` (C2), `think @691` (C3), `decide @51` with `orbUpInto @51` (C5)
   and the crossing rows of C0. Artifact: C3 `hasStatus @7` and `@27`. Not reproduced: C2
@@ -2279,8 +2276,55 @@ trace covers that path.
   `kiteDirectionInto` is in Maglev (C2, bot 2 reads 16 to 48 B in 6179 to 6329). Its best correlates
   are `nearerThanEnemies` in C2 (33% of the thinks in the windows where it is in baseline, 5.5%
   otherwise) and `kiteStepInto` and `chooseEscape` in C4 (41% against 10%), not separable from "the
-  function is not called". Fix: an investigation (#303 slice 6), which also decides
-  C1 `chooseEscape @176`.
+  function is not called". Investigation complete (#350), with the live cost still unattributed and the C1 access drop absent in three shipped traces.
+
+**Frozen calls in C0–C5 (#350).** On f952f35, a direct call to `kiteDirectionInto`
+reproduced a 36 B reading in Sparkplug in each configuration. Class U remains unattributed
+in the live think. In particular, C2 has live class U in windows where that helper is in Maglev.
+
+The table gives the **start tick of the capture window · Sparkplug / Maglev B per call**.
+Each row uses the first call of each function starting in or after the selected window
+(C0 3059, C1 4139, C2 6179, C3 3359, C4 4859, C5 3029). Different ticks in a row
+indicate the next window in which that function was actually called.
+
+| Config | `nearerThanEnemies` | `kiteStepInto` | `chooseEscape` | `kiteDirectionInto` |
+|---|---:|---:|---:|---:|
+| C0 | 3059 · 216 / 0 | 3959 · 14412 / 624 | 3959 · 0 / 0 | 3959 · 36 / 0 |
+| C1 | 4919 · 216 / 0 | 4139 · 14724 / 488 | 4139 · 0 / 0 | 4139 · 36 / 0 |
+| C2 | 6779 · 216 / 0 | 6179 · 16308 / 432 | 6179 · 0 / 0 | 6179 · 36 / 0 |
+| C3 | 3629 · 216 / 0 | 4049 · 13548 / 384 | 4049 · 0 / 0 | 4049 · 36 / 0 |
+| C4 | 4949 · 216 / 0 | 4859 · 15852 / 288 | 4949 · 0 / 0 | 4859 · 36 / 0 |
+| C5 | 4289 · 216 / 0 | 3029 · 14328 / 384 | 3029 · 0 / 0 | 3029 · 36 / 0 |
+
+A disposable client used the 320 × 180 trace drive, normal difficulty, zoom 1 and
+`fog=off` as in #318. It skipped the final GPU render. At function entry a hook saved a
+`structuredClone` of the complete argument list so aliases within it survived. After capture
+the driver stopped advancing frames and disabled the hook. Replay used another clone with
+private writable scratch. The sampled branch, clone object layouts, callee tiers and a direct
+call outside the live caller all affect these figures. In particular the step includes its
+geometry callees. Adding its reading to the direction reading would count work twice.
+
+Chromium 153.0.8010.12 used precise memory info and V8 flags `--allow-natives-syntax
+--expose-gc --always-sparkplug --no-concurrent-recompilation --min-semi-space-size=64
+--max-semi-space-size=64`. Each fresh process capped tiers at `--max-opt=1` or `2`.
+After 256 warm calls the latter requested Maglev on the next call. Four 128-call batches
+warmed the measurement loop. Seven further batches each began with GC outside the heap
+reads. The table subtracts the median empty-function batch from the median candidate batch,
+divides by 128 and rounds to whole bytes. The target and empty control retained status
+16387 (Sparkplug with the tier cap) or 25 (Maglev) across the batches. Two fresh processes
+per tier and configuration supplied the repeat measurements.
+
+In C1 the five eligible pre-drop windows for bot 2 averaged about 14.7 B per think.
+The recorded stint averaged 25.1 B against zero and 10.4–10.5 B after reference subtraction.
+With 300 live ticks, that changes S from 12.6 to 5.2 B. The bot was dead in the five
+post-recovery windows. The direct calls provide neither a frequency for the 36 B path in
+that bot's reference nor a clean replacement reference. C3's historical `dodgeInto @123`
+reference likewise accounts for 7.2 B per think (37.9 against zero, 30.7 after subtraction).
+For Durnhal's `think* @724` in the later trace screen, the reference averaged about 19.8 B,
+with 114 and 104 class U reads for bots 1 and 2. That leaves S at 2.5 or 13.4 B.
+Across the other windows, the whole-think observations above remain the available bounds.
+A frozen call cannot assign a fraction of those historical reference bytes to a particular
+function, including when its isolated reading falls inside the class U band.
 
 **The wave of class X in C3 (#349, slice 5 of #303).** The first step, by the owner's decision 2 on #453,
 was to trace C3 in the local match (the page as `npm run trace` plays it, under fog since F9): main b631c85, hook-free `npm run trace -- --champion hargrim --teamsize 2
@@ -2350,13 +2394,11 @@ scene, the first think of the window follows `health -= 0.5` and `recoverable +=
 3 000 000 000 (past the Smi range of Chromium, 2^30, and of Node, 2^31; a word the sim can reach, since `rng` is a uint32), and the median think
 of the two windows reads, Node 26.7.0, Maglev alone, on the head of fix round 2 (e18d6c7 merged in) with one of `createMatch`'s three starts undone at a time, 5 of 5 runs each (3 of the whole file, 2 alone):
 2464 B in both windows with main's `createMatch`, 2432 B with `health` alone left a Smi and with `recoverable` alone left a Smi,
-80 B with `rng` alone left a Smi (in the whole file, with main's `createMatch` and with `rng` alone left a Smi, the scene test after the pin fails as well, at 32 B a think in every scene;
-not attributed, and a consequence of a red pin only), and 0 B with all three fixed, 5 of 5 (3 of the whole file, 2 alone). The first
+80 B with `rng` alone left a Smi (in the whole file, with main's `createMatch` and with `rng` alone left a Smi, the scene test after the pin fails as well, only press and engage stand read 32 B/think and the other 24 scenes read 0 B. The map flip carries into the next test, which passes alone), and 0 B with all three fixed, 5 of 5 (3 of the whole file, 2 alone). The first
 versions of the pin read 2432 B in 8 of 8 runs without the fix on `health` alone (5 on b631c85, before the rebase, and 3 on a153e35) and 0 B in 7 of 7 with it, and
 2432 B in 5 of 5 runs of each of the two single starts left undone on the head of fix round 1; those counts belong to pins that were replaced, and the counts above are
 the only ones of the pin as it stands. It has to be the first test of the file that changes
-a health or a band, as the pin of #345 has to be the first that thinks: the champion map is the process's, and a scene that had
-a fractional one first would have made the field a double already. What a bot decides is unchanged: the per-step checksums of
+a health, a band or the generator word beyond the small-integer range. An earlier flip would already have generalized that field. Each flip marks optimized code depending on its own map: either champion field costs 2432 B/think in isolation, the state word 80 B/think. What a bot decides is unchanged: the per-step checksums of
 the 96 seeded matches of PR #417's digest (the 8 pairings of the nine kits, both modes, seeds 1 and 2,
 the three arenas) are the same on a153e35 and on the head (and in the fix round on ab7bf2a and on 4ec8820, the same two digests, 96 lines equal on each sight), 96 per-match lines equal: on the team's sight 543 302 steps,
 `9098dc696249d7669d664aa2f81cae76ba83e853e3ec716028d87ab591aea10e`, and on the whole state 517 723 steps,
@@ -2451,7 +2493,7 @@ of this branch with the change (ae5d18c, and the one comment of the pin changed 
 head ran next to the second and the third, and the unit tests next to the third): the same rounds, warm-up end 2219 and match end 11 819 in 3 of 3, **no line of `drop 5489` in the summary of any run, where the two runs of 4ec8820 that I read back had 20 each**, and the `marked dependent`
 lines of the runs are only at 209 (22 lines in each run: 15 of `field type constness changed` and 7 of `prototype chain changed`), none at 5489 or 6659. The drops after the warm-up end that remain are the same as on 4ec8820's runs without the 20 of 5489 (`seekShot @107` at 2729, `ownSpawnInto @78` at 4049, `sweep* @895` at 4829, `chooseEscape @176` at 6059 and 7529, `plan* @185` and `splitPath @133` at 6209, `findPath @79`, `finisher @116`, `decide`, `sweep* @882` at 6659, `kiteDirectionInto @213` at 6899; run 3 adds `enemyAlive @49` at 3539): other rows of #303, not waves. Fog-on C3 (`--champion hargrim --teamsize 2 --arena arena03`, one run, load average 6.5 at the start, the same head): rounds begin at 29, 209, 1349 and 2489, warm-up end 2489, match end 3599, "Drops after the warm-up end: none", no line of `chooseEscape`, `enemyInReach` or `nearerThanEnemies`, as before the change.
 
-**The owner's question: the default match.** No drop of a bots function begins after tick 3029 in
+**Approved exceptions in the default match.** No drop of a bots function begins after tick 3029 in
 the default match (2 of 2 hook-free runs; 2 hook-free runs and 1 traced instrumented run in the
 second measurement), but two stints that began in the warm-up reach past it, and the rule gives such
 a row to the owner. `needsPlan @94` is back in Maglev at tick 3269 to 3299: 1950 to 2010 ticks in
@@ -2459,11 +2501,7 @@ all, over the 1800 of the persistence clause, and 240 to 270 after the warm-up e
 a think for bot 2, so S is 4.6 to 5.1 B (T 240 to 270); the class U of C0 coincides with its end.
 `segmentHitsBox @228` stays in baseline code or is inlined for 4050 ticks to the match end in 2 of 4
 hook-free runs, and is back in optimized code at once in the other 2 (a compile race, no cost
-separable). The question: are such rows inside what the rule promises for the default match after
-its warm-up, that is, is 240 to 270 ticks at 11 B inside it? If so, both rows are accepted. If not,
-the `needsPlan` slice is accepted when a hook-free trace of C0 shows it back in Maglev or TurboFan
-by tick 3029, and the `segmentHitsBox` slice when it shows no deopt of `segmentHitsBox` after tick
-179 (its `@228` drop gone), in every run.
+separable). Both rows are accepted within the default post-warm-up rule.
 
 **Not measured.** The other six picks (Ysmeer included) and the easy and hard tiers were not traced by #318
 (#352 traced them: "The trace screen of the untraced picks and tiers" below); a forced-tier replay on a frozen state was cut, so joint rows stay joint and class U is
@@ -2533,30 +2571,31 @@ instrumented run's hooks and wrapper are scratch and not committed).
 | hargrim 2v2 arena01, easy | 3419 | 6719 | 209, 1889, 3419, 4679 |
 | hargrim 2v2 arena01, hard | 3389 | 9059 | 209, 1799, 3389, 5699, 7649 |
 
-**How E was measured.** The hook-free trace has no bytes, so E comes from one instrumented run of each configuration (a scratch copy of the tree, not committed: `bot-driver.ts` calls a global hook in place of `bot.think`, the hook reads `performance.memory.usedJSHeapSize` before and after every think and keeps the tick, the bot and `alive`). Chromium 153.0.8010.12 with `--js-flags=--expose-gc --min-semi-space-size=64 --max-semi-space-size=64 --allow-natives-syntax` and `--enable-precise-memory-info`, the match on the paused clock, the drive of the runner, a minor `gc()` between windows, no CDP session. A no-op think through the wrapper reads 16 B (2992 to 2996 of 3000 calls), which is subtracted. The ticks of each instrumented run are those of the traced runs (the same window count: 143, 224, 291, 302, 318, 345, 367 and 370 windows of 30 ticks). The rule's definition then applies: E is the mean reading per think of the worst bot (alive, readings of 0 to 300 B; thinks that read more are plan thinks and are left out, and their count is in the row) over the windows of the row's part after the warm-up end, less the mean of the rule's reference (the 5 steady windows after the function is optimized again, or else the 5 before the drop). The worst bot is the one with the highest S over the ticks it is alive (its mean reading against zero, times the ticks it is alive in the row's windows, at most 600, over 600), and T in S is those ticks, by the dead-bot clause of the rule; a persistent row has no S, so its "at most" is the highest mean reading of a bot. Where bots tie, the row names the one with the higher E. A reference "holds class U" where it has reads of 24 to 48 B; E is then given against it and against zero, written "E (E against zero)", and where the two S fall on either side of 8 B the row is undetermined, as the rule says. The instrumented runs ran at a load average of 8.5 to 14.3. Two limits. The instrumented run has its own JIT timeline and no trace flags (a third kind of run, as #318's run A), so E is what the bot read in the row's windows in that run: for a row that only some of the 3 traced runs show, E may be that of a run without the drop. It is also one run: #318 took two instrumented runs of a configuration, one with trace flags, whose E agreed to within 1 B, and the stint itself is shown in no instrumented run (its windows match the traced runs in all 8 configurations, which is the only check). A row whose class could change with a second measurement, because S is within a few B of 8 or because only some of the 3 traced runs show the stint, says "one-run E" in its Decision column. And E is the bot's whole reading in the window, so rows whose stints share windows share E (joint rows, rule 4), and for a persistent row E is an upper bound ("at most"), not the function's own.
+**How E was measured.** The hook-free trace has no bytes, so E comes from one instrumented run of each configuration (a scratch copy of the tree, not committed: `bot-driver.ts` calls a global hook in place of `bot.think`, the hook reads `performance.memory.usedJSHeapSize` before and after every think and keeps the tick, the bot and `alive`). Chromium 153.0.8010.12 with `--js-flags=--expose-gc --min-semi-space-size=64 --max-semi-space-size=64 --allow-natives-syntax` and `--enable-precise-memory-info`, the match on the paused clock, the drive of the runner, a minor `gc()` between windows, no CDP session. A no-op think through the wrapper reads 16 B (2992 to 2996 of 3000 calls), which is subtracted. The ticks of each instrumented run are those of the traced runs (the same window count: 143, 224, 291, 302, 318, 345, 367 and 370 windows of 30 ticks). The rule's definition then applies: E is the mean reading per think of the worst bot (alive, readings of 0 to 300 B; thinks that read more are plan thinks and are left out, and their count is in the row) over the windows of the row's part after the warm-up end, less the mean of the rule's reference (the 5 steady windows after the function is optimized again, or else the 5 before the drop). The worst bot is the one with the highest S over the ticks it is alive (its mean reading against zero, times the ticks it is alive in the row's windows, at most 600, over 600), and T in S is those ticks, by the dead-bot clause of the rule; a persistent row has no S, so its "at most" is the highest mean reading of a bot. Ranking by S against zero accounts for time alive and keeps class U in a reference from changing which bot is selected. For Ondrel at 9659, bot 1 ranks above bot 2 (S 12.4 versus 8.3) despite its lower mean. Where bots tie, the row names the one with the higher E. A reference "holds class U" where it has reads of 24 to 48 B; E is then given against it and against zero, written "E (E against zero)", and where the two S fall on either side of 8 B the row is undetermined, as the rule says. The instrumented runs ran at a load average of 8.5 to 14.3. Two limits. The instrumented run has its own JIT timeline and no trace flags (a third kind of run, as #318's run A), so E is what the bot read in the row's windows in that run: for a row that only some of the 3 traced runs show, E may be that of a run without the drop. It is also one run: #318 took two instrumented runs of a configuration, one with trace flags, whose E agreed to within 1 B, and the stint itself is shown in no instrumented run (its windows match the traced runs in all 8 configurations, which is the only check). The editorial warning “one-run E” applies to any reported S within 5 B of 8 B (3–13 B inclusive), and to readings for stints seen in only some traced runs. Persistence and joint decisions can stand independently of that warning. And E is the bot's whole reading in the window, so rows whose stints share windows share E (joint rows, rule 4), and for a persistent row E is an upper bound ("at most"), not the function's own.
 
 | Cfg | Row | Drop tick | T | E (B) | S (B) | Decision |
 |---|---|---|---|---|---|---|
 | brimwick | `insideShrunkBoundary @0` (wrong map) | 29, 3 of 3 | open to the match end, 9510; 1110 after the warm-up end | at most 55.2 (bot 2, 531 thinks and 211 plans; no window before the drop, so against zero only) | - | fix: persistent |
-| brimwick | `pointBlocked` (`geometry.ts:44`; `dependent field type constness changed` on its TurboFan code, run 3 only: runs 1 and 2 have no drop of it) | 209, 1 of 3 | open to the match end, 9330; 1110 after the warm-up end | at most 55.2 (bot 2, the windows and the reading of `insideShrunkBoundary @0` above; no window before the drop, so against zero only) | - | fix: persistent (1 of 3 runs, as `buildNavGrid @313` of ondrel) |
-| brimwick | class X, the marks of 2759 still down at the warm-up end: `finisher`, `teamAhead` (back 8999), `ownSpawnInto` (9059), `dodgeInto` (8579), `enemyInReach` and `nearerThanEnemies` (open); the sim's `sweep` (8579) is not a bots row; `isRemembered @21` (type feedback, 1 of 3, open) is in the same window but has no wave mark | 2759, 3 of 3 | whole stint 5820 to 6780; after the warm-up end 150 to 1110 | at most 26.7 (66.5) joint; by stint 15.4 (55.2) for `enemyInReach` and `nearerThanEnemies`, 63.0 (75.0) for `finisher` and `teamAhead`, 96.8 (128.8, 5 thinks) for `dodgeInto`; the references hold class U for three | - | fix: persistent (class X; recheck on #349's head; `isRemembered @21` is a fix row of its own, persistent, and no wave mark) |
-| brimwick | class X, the marks of 8009: `computeCues`, `nearestSightCellIn`, `aim` (back 8639), `scoreIntentsInto` (8609), `exFor` (8459), `segmentHitsBox`, `chooseCast`, `clearShotWith` (8489), `cellIndexAt` (8849), plus the deopts at the warm-up end: `distanceInto @14` at 8429 (the warm-up end itself) and `updateRuns @0` at 8459 and `segmentClear @0` at 8489 (2 of 3; the third run has marks of the three at 8009); run 3 only: `enemyAlive @1` at 8429, `move @6` at 8459 (open, 1080), `hasStatus* @7` at 8639 | 8009 and 8429 to 8639 | after the warm-up end 0 to 420 | the hot stints (to 8639, bot 3, 30 thinks and 179 plans) 46.0 (70.3), the joint window 8459 to 8849 -89.3 (40.4): its reference holds the persistent row above (129.7) | hot 16.1 (24.6); joint -62.5 (28.3) | fix (class X; recheck on #349's head): joint with the row above by rule 4; the hot stints alone are 16.1 and 24.6, both 8 or more |
-| durnhal | `insideShrunkBoundary @0` (wrong map) | 29 (run 1) and 209 (run 3), 2 of 3 | open to the end, 10 890 to 11 070 | at most 10.0 (bot 1, 5287 thinks and 184 plans) | - | fix: persistent |
-| durnhal | `segmentHitsBox @228` (wrong map, private; run 2 only, where it takes the place of `insideShrunkBoundary`: no compile line after the drop until 10 379, in the wave's windows) | 239, 1 of 3 | 10 140 (back 10 379); 7020 after the warm-up end | at most 10.0 (bot 1, the windows of the row above; no usable window before the drop, so against zero only) | - | fix: persistent (1 of 3 runs; it is the compile race of C0's `segmentHitsBox @228` row of #318) |
-| durnhal | `seekShot @107` (type feedback for a call) | 1589 | 2250 (back 3839); 480 after the warm-up end | 15.4 (15.4; the reference is clean) | 12.4 | fix: persistent (S is 8 or more as well) |
+| brimwick | `pointBlocked` (`geometry.ts:44`; `dependent field type constness changed` on its TurboFan code, run 3 only: runs 1 and 2 have no drop of it) | 209, 1 of 3 | open to the match end, 9330; 1110 after the warm-up end | at most 55.2 (bot 2, the windows and the reading of `insideShrunkBoundary @0` above; no window before the drop, so against zero only) | - | fix: persistent (1 of 3 runs, as `buildNavGrid @313` of ondrel); one-run E |
+| brimwick | class X, the marks of 2759 still down at the warm-up end: `finisher`, `teamAhead` (back 8999), `ownSpawnInto` (9059), `dodgeInto` (8579), `enemyInReach` and `nearerThanEnemies` (open); the sim's `sweep` (8579) is not a bots row; `isRemembered @21` (type feedback, 1 of 3, open) is in the same window but has no wave mark | 2759, 3 of 3 | whole stint 5820 to 6780; after the warm-up end 150 to 1110 | at most 26.7 (66.5) joint; by stint 15.4 (55.2) for `enemyInReach` and `nearerThanEnemies`, 63.0 (75.0) for `finisher` and `teamAhead`, 96.8 (128.8, 5 thinks) for `dodgeInto`; the references hold class U for three | - | fix: persistent (class X; recheck on #349's head; `isRemembered @21` is a fix row of its own, persistent, and no wave mark); one-run E |
+| brimwick | class X, the marks of 8009: `computeCues`, `nearestSightCellIn`, `aim` (back 8639), `scoreIntentsInto` (8609), `exFor` (8459), `segmentHitsBox`, `chooseCast`, `clearShotWith` (8489), `cellIndexAt` (8849), plus the deopts at the warm-up end: `distanceInto @14` at 8429 (the warm-up end itself) and `updateRuns @0` at 8459 and `segmentClear @0` at 8489 (2 of 3; the third run has marks of the three at 8009); run 3 only: `enemyAlive @1` at 8429, `move @6` at 8459 (open, 1080), `hasStatus* @7` at 8639 | 8009 and 8429 to 8639 | after the warm-up end 0 to 420 | the hot stints (to 8639, bot 3, 30 thinks and 179 plans) 46.0 (70.3), the joint window 8459 to 8849 -89.3 (40.4): its reference holds the persistent row above (129.7) | hot 16.1 (24.6); joint -62.5 (28.3) | fix (class X; recheck on #349's head): joint with the row above by rule 4; the hot stints alone are 16.1 and 24.6, both 8 or more; one-run E |
+| durnhal | `insideShrunkBoundary @0` (wrong map) | 29 (run 1) and 209 (run 3), 2 of 3 | open to the end, 10 890 to 11 070 | at most 10.0 (bot 1, 5287 thinks and 184 plans) | - | fix: persistent; one-run E |
+| durnhal | `segmentHitsBox @228` (wrong map, private; run 2 only, where it takes the place of `insideShrunkBoundary`: no compile line after the drop until 10 379, in the wave's windows) | 239, 1 of 3 | 10 140 (back 10 379); 7020 after the warm-up end | at most 10.0 (bot 1, the windows of the row above; no usable window before the drop, so against zero only) | - | fix: persistent (1 of 3 runs; it is the compile race of C0's `segmentHitsBox @228` row of #318); one-run E |
+| durnhal | `seekShot @107` (type feedback for a call) | 1589 | 2250 (back 3839); 480 after the warm-up end | 15.4 (15.4; the reference is clean) | 12.4 | fix: persistent (S is 8 or more as well); one-run E |
 | durnhal | `seekShot @107` (wrong call target) | 4139 | back at 8129: 3990 | 10.2 (12.3; clean reference) | - | fix: persistent |
-| durnhal | `ownSpawnInto @104` (type feedback), `decide @130` (out of bounds) with `think* @753`, `splitPath @34`: the stints of the warm-up end that overlap `seekShot` | 2939, 3179, 2459 | back 4109, 3569, 3389; 750, 210 and 30 after the warm-up end | joint 3389 to 4109 -12.1 (10.2: the reference holds 115 reads of class U); `decide` with `think*` 37.2 (37.2, clean) | joint -12.1 and 10.2; `decide` 13.0 | fix: joint with the `seekShot` row (rule 4); `decide` and `think* @753` alone are S 13.0 |
-| durnhal | `move @353` (wrong call target), `nearerThanEnemies @165` (wrong map), `think* @724` (wrong call target) | 6509, 6719, 6779 | 990, 30, 330 | `move` 22.7 (24.2; 5 reads of class U in the reference); `nearerThanEnemies` 56.8 (81.6); `think* @724` 4.5 (24.4; bots 1 and 2, tied, alive all 330 ticks, 4.6 for bot 2; the reference, 19.8, holds 114 and 104 reads of class U; bot 5, with the highest E, is alive for only 29 of the 330 ticks and so has S 0.5 and 1.7) | `move` 22.7 and 24.2; `nearerThanEnemies` 2.8 and 4.1; `think*` 2.5 and 13.4 | `move`: fix (both S above 8); `nearerThanEnemies`: accept (3); `think* @724`: undetermined, the two S on either side of 8 B, to the class U investigation (#350) |
+| durnhal | `ownSpawnInto @104` (type feedback), `decide @130` (out of bounds) with `think* @753`, `splitPath @34`: the stints of the warm-up end that overlap `seekShot` | 2939, 3179, 2459 | back 4109, 3569, 3389; 750, 210 and 30 after the warm-up end | joint 3389 to 4109 -12.1 (10.2: the reference holds 115 reads of class U); `decide` with `think*` 37.2 (37.2, clean) | joint -12.1 and 10.2; `decide` 13.0 | fix: joint with the `seekShot` row (rule 4); `decide` and `think* @753` alone are S 13.0; one-run E |
+| durnhal | `move @353` (wrong call target), `nearerThanEnemies @165` (wrong map), `think* @724` (wrong call target) | 6509, 6719, 6779 | 990, 30, 330 | `move` 22.7 (24.2; 5 reads of class U in the reference); `nearerThanEnemies` 56.8 (81.6); `think* @724` 4.5 (24.4; bots 1 and 2, tied, alive all 330 ticks, 4.6 for bot 2; the reference, 19.8, holds 114 and 104 reads of class U; bot 5, with the highest E, is alive for only 29 of the 330 ticks and so has S 0.5 and 1.7) | `move` 22.7 and 24.2; `nearerThanEnemies` 2.8 and 4.1; `think*` 2.5 and 13.4 | `move`: fix (both S above 8); `nearerThanEnemies`: accept (3); `think* @724`: undetermined, the two S on either side of 8 B, to the class U investigation (#350); one-run E |
 | durnhal | `chooseEscape @176` (type feedback) | 7589 | 1860 (back 9449) | at most 1.6 (-5.0; the reference holds class U) | - | fix: persistent (1860 is over 1800) |
 | durnhal | `plan @79` (type feedback for a call) | 9539 | open, 1560 | 1.9 (1.9; clean reference) | 1.9 | accept (3) |
 | durnhal | class X, the marks of 10 319, the hot ones: `decide`, `aim`, `computeCues`, `scoreIntentsInto` (back 10 589), `dodgeInto` (10 499), `enemyInReach` (10 409), `steerTowardInto`, `segmentHitsBox`, `enemyAlive`, `nearAllyOf` and others of 30 to 270, and `standShot @0` (wrong map, 10 649); the sim's `sweep` is not a bots row; the members differ a little between the runs | 10 319, 3 of 3 | 30 to 330 | 31.4 (31.4; bot 3, 71 thinks and 258 plans, clean reference) | 17.3 | fix (class X; recheck on #349's head) |
-| durnhal | the same wave: `chooseEscape` (back 10 919, 600) | 10 319 | 600 | 7.5 (7.6) over the whole stint, 0.5 over the windows after the hot ones (10 679 to 10 919) | 7.5; 0.2 | accept (3) for the part after the hot windows |
-| durnhal | the same wave: `ownSpawnInto`, `finisher`, `teamAhead` | 10 319 | open to the end, 780 | 4.8 (4.8; clean reference) | 4.8 | accept (3) |
-| durnhal | the same wave: `move`, `think*`, `nearerThanEnemies`, `exFor`, `allyForSlot`, `seesChampion`, `distanceInto`, `lineOfSight*`, `findKit*` | 10 319 | 0 (back in the window of the mark) | - | 0 | accept (3) |
-| ondrel | `buildNavGrid @313` (type feedback) | 29, 1 of 3 | open to the end, 10 320 | at most 4.6 (bot 1, 6874 thinks and 117 plans) | - | fix: persistent (1 of 3 runs) |
+| durnhal | the same wave: `chooseEscape` (back 10 919, 600) | 10 319 | 600 | 7.5 (7.6) over the whole stint, 0.5 over the windows after the hot ones (10 679 to 10 919) | 7.5; 0.2 | accept (3) for the part after the hot windows; one-run E |
+| durnhal | the same wave: `ownSpawnInto`, `finisher`, `teamAhead` | 10 319 | open to the end, 780 | 4.8 (4.8; clean reference) | 4.8 | accept (3); one-run E |
+| durnhal | the same wave: `insideShrunkBoundary` (run 2), `move`, `think*`, `nearerThanEnemies`, `exFor`, `allyForSlot`, `seesChampion`, `distanceInto`, `lineOfSight*`, `findKit*` | 10 319 | 0 (back in the window of the mark) | - | 0 | accept (3) |
+| ondrel | `buildNavGrid @313` (type feedback) | 29, 1 of 3 | open to the end, 10 320 | at most 4.6 (bot 1, 6874 thinks and 117 plans) | - | fix: persistent (1 of 3 runs); one-run E |
 | ondrel | `decide @304` (type feedback for a call) | 2819 | 330 (30 after the warm-up end) | 0.0 | 0.0 | accept (3) |
 | ondrel | `think* @724` (type feedback for a call) | 4139 | 150 | -1.0 (6.0; the reference holds 2 reads of class U) | -0.2 and 1.5 | accept (3) |
-| ondrel | class X, the marks of 9659 that are back: `searchPointInto`, `seesChampion` (9689), `observe`, `chooseTarget` (9719), `hasStatus*` (9749) | 9659 | 30 to 90 | 6.5 (30.5; the reference holds class U) | 1.0 and 4.6 | accept (3) |
+| ondrel | class X: `decide`, `findKit*`, `move`, `think*` | 9659 | 0 (back in the window of the mark) | - | 0 | accept (3) |
+| ondrel | class X, the marks of 9659 that are back: `searchPointInto`, `seesChampion` (9689), `observe`, `chooseTarget` (9719), `hasStatus*` (9749) | 9659 | 30 to 90 | 6.5 (30.5; the reference holds class U) | 1.0 and 4.6 | accept (3); one-run E |
 | ondrel | the same wave, the ones with no compile after it (about 30: `finisher`, `ownSpawnInto`, `enemyInReach`, `nearerThanEnemies`, `dodgeInto`, `aim`, `computeCues`, `chooseCast`, `chooseEscape`, `kiteStepInto`, `scoreIntentsInto`, `cellIndexAt` and others; `sweep` is the sim's, and `lineOfSight*` is ambiguous) | 9659, 3 of 3 | open to the end, 690 | 15.0 (15.0; bot 1, alive 495 of the 690 ticks, 486 thinks and 5 plans, clean reference; bot 3 reads 10.8, bot 2 27.1 in the 183 ticks it is alive, S 8.3) | 12.4 | fix (class X; recheck on #349's head); one-run E: S 12.4 is 4.4 over the limit, and the stints are in 3 of 3 runs but E is from one |
 | skerrow | `findPath @79` (type feedback for an array literal) | 1919 | 4470 (back 6389); 2100 after the warm-up end | at most 0.7 (bot 2; the reference before the drop reads 83.6, not usable) | - | fix: persistent |
 | skerrow | `chooseEscape @176` (type feedback for a generic named access) | 2219 | 2640 (back 4859); 570 after the warm-up end | at most 0.1 (0.4) | - | fix: persistent |
@@ -2565,14 +2604,14 @@ instrumented run's hooks and wrapper are scratch and not committed).
 | wrenna | `needsPlan @94`, `followPathInto @101` (out of bounds), `splitPath @34` (type feedback), the same window | 2729, 3 of 3 | 360, 660, 270 (back 3089, 3389, 2999); 120, 420, 30 after the warm-up end | joint 4.1 (4.1; bot 4, clean reference) | 2.9 | accept (3) |
 | wrenna | `findPath @79` (type feedback for an array literal) | 2729, 3 of 3 | open, 1560 | 1.5 (1.5; clean reference) | 1.5 | accept (3) |
 | ysmeer | stints of the warm-up that are down past it: `exFor @35` (back 6899), `splitPath @34` (7019), `needsPlan @94` (6809 in run 1; 8399 in runs 2 and 3), `abilityFor @15` (8039), `aim @329` (wrong map, 7079) | 389 to 1229, 3 of 3 | whole stint 5850 to 7470; 90 to 1680 after the warm-up end | at most 84.2 to 192.8 (E against zero; 14 to 240 non-plan thinks of bot 1 or bot 2 per row against 76 to 374 plans, so some samples are small) | - | fix: persistent |
-| ysmeer | `hasStatus*` (`embedded weak objects cleared`, class G; run 2 only; the name is ambiguous, a bots and a sim function, so the row is for the one of them that holds) | 2399, 1 of 3 | whole stint 4350 (back 6749); 30 after the warm-up end | at most 144.0 (bot 3, one window, 7 thinks and 23 plans, the last window of the wave row below; no reference) | - | fix: persistent (1 of 3 runs; persistent on the whole stint, rule 3) |
+| ysmeer | `hasStatus*` (`embedded weak objects cleared`, class G; run 2 only; the name is ambiguous, a bots and a sim function, so the row is for the one of them that holds) | 2399, 1 of 3 | whole stint 4350 (back 6749); 30 after the warm-up end | at most 144.0 (bot 3, one window, 7 thinks and 23 plans, the last window of the wave row below; no reference) | - | fix: persistent (1 of 3 runs; persistent on the whole stint, rule 3); one-run E |
 | ysmeer | class X, the marks of 6479 (3 of 3; the members differ a little between runs): `computeCues`, `chooseEscape`, `scoreIntentsInto`, `clearShotWith`, `chooseCast`, `updateRuns` and others (back 6749 to 6899), `finisher`, `teamAhead` (7199), `nearerThanEnemies` (7799), `ownSpawnInto` (8789) | 6479 | 30 to 2310 (240 before the warm-up end); 30 to 2070 after it | hot 146.9 (21 thinks, 159 plans; no reference); `finisher` with `teamAhead` 92.2 (229.5); `nearerThanEnemies` 88.5 (90.4; bot 1, alive all 1080 ticks; bot 2, 93.8 with no reference, is alive for 577 of them); `ownSpawnInto` 42.7 (clean reference) | hot 44.1; `finisher` 73.8 and 183.6; `nearerThanEnemies` 88.5 and 90.4; `ownSpawnInto` - | fix: persistent (`ownSpawnInto`, whole stint 2310) and S 8 or more for the others (class X; recheck on #349's head) |
-| ysmeer | run 2 only, at the warm-up end itself (6719): `distanceInto @0`, `chooseTarget @193`, `nearestSightCellIn @0`, `updateRuns @0`, `segmentClear @0` (back 6719 to 6839), and `lineOfSight* @42` at 6779 (back at once) | 6719 | 0 to 120 | joint with the wave row above (the same windows) | - | fix: joint with the wave row (rule 4) |
+| ysmeer | run 2 only, at the warm-up end itself (6719): `distanceInto @0`, `chooseTarget @193`, `nearestSightCellIn @0`, `updateRuns @0`, `segmentClear @0` (back 6719 to 6839), and `lineOfSight* @42` at 6779 (back at once) | 6719 | 0 to 120 | joint with the wave row above (the same windows) | - | fix: joint with the wave row (rule 4); one-run E |
 | ysmeer | `seekShot @107` (wrong call target) | 8369, 3 of 3 | open, 2640 | at most 5.3 (bot 1, 2147 thinks, clean reference) | - | fix: persistent |
 | ysmeer | `chooseCast`, `hasStatus*` (`embedded weak objects cleared` at 9599, run 1), `chooseCast @123` (9659, run 1), `hasStatus* @7` (9809, run 1; 6899 in run 2), `chooseCast @250` (10 139, run 1) and `@260` (runs 2 and 3), `dodgeInto @68` (10 589, run 1) | 9599 to 10 589 | 60 to 180 | at most 12.0 (E 10.8; bot 1) | at most 1.4 | accept (3); the two marks at 9599 are class G; one-run E: the stints are in 1 of 3 runs each (S at most 1.4 against 8) |
-| hargrim easy | `nearerThanEnemies @147` (type feedback, generic named access) | 5699, 3 of 3 | 30 | 194.4 (194.4; 30 thinks, no plans, clean reference) | 9.7 | fix (S is 8 or more, from one window) |
+| hargrim easy | `nearerThanEnemies @147` (type feedback, generic named access) | 5699, 3 of 3 | 30 | 194.4 (194.4; 30 thinks, no plans, clean reference) | 9.7 | fix (S is 8 or more, from one window); one-run E |
 | hargrim easy | run 3 only: `hasStatus* @7` (wrong map, 2729 to 3719, 300 after the warm-up end), `chooseCast @2` (3689), `hasStatus* @27` (4859), `chooseCast @236` (4889) | 2729 to 4889 | 60 to 300 after the warm-up end | at most 1.6 | at most 0.3 | accept (3); one-run E: the stints are in 1 of 3 runs (S at most 0.3 against 8) |
-| hargrim easy | run 2 only: `insideShrunkBoundary @0` (wrong map) | 59 | open to the end, 6660 | at most 4.0 | - | fix: persistent (1 of 3 runs) |
+| hargrim easy | run 2 only: `insideShrunkBoundary @0` (wrong map) | 59 | open to the end, 6660 | at most 4.0 | - | fix: persistent (1 of 3 runs); one-run E |
 | hargrim hard | `insideShrunkBoundary @0` (wrong map) | 29, 3 of 3 | open to the end, 9030 | at most 7.8 (bot 1, 3541 thinks and 131 plans) | - | fix: persistent |
 | hargrim hard | `kiteDirectionInto @213` (type feedback for a binary operation) with `move @324` (type feedback for a call) | 6149, 3 of 3 | `kiteDirectionInto` open, 2910; `move` back at 7469, 1320 | `kiteDirectionInto` at most 12.2 (12.8; bot 1, the reference has 2 reads of class U); `move` 24.2 (24.2; bot 3, clean reference) | `move` 24.2 | fix: persistent (`kiteDirectionInto`) and S 8 or more (`move`) |
 | hargrim hard | run 3 only: `move @22` (2759, back 4139; 750 after the warm-up end), `hasStatus* @27` (3179, back 3509), `dodgeInto @28` (5819, back 5969) | 2759 to 5819 | 120 to 750 | `move` -28.0 (5.9; the reference holds 107 reads of class U); the others at most 1.3 | at most 5.8 (`move`: bot 2 is alive for 589 of the 750 ticks) | accept (3); one-run E: the stints are in 1 of 3 runs, and `move` is 2.2 under the limit |
@@ -2590,6 +2629,43 @@ instrumented run's hooks and wrapper are scratch and not committed).
 **The warm-up end itself.** The runner's line "Drops after the warm-up end" uses a strict `>` (`tools/trace/parse.ts:183`), so a drop in the window that reads the warm-up end is missing from it, and the rows above count it. Two configurations have such drops: brimwick `distanceInto @14` at 8429 (runs 1 and 3; the line reads "none" for run 2, which has the marks at 8009 instead, and does not list the `distanceInto` of runs 1 and 3 either) and `enemyAlive @1` at 8429 (run 3), and ysmeer run 2 with five drops at 6719 (`distanceInto`, `chooseTarget @193`, `nearestSightCellIn`, `updateRuns`, `segmentClear`). The six others have none at the warm-up end.
 
 **The sweep.** A script went over the 24 reports and listed every stint that is open at the warm-up end, crosses it or begins at or after it (440 entries), and the table was diffed against that list, name by name and bytecode offset by offset. Every listed stint is in a row, the wave members that a row does not name being the "and others" of its window. Three persistent stints that only 1 of the 3 runs shows are rows of their own: brimwick's `pointBlocked`, durnhal's `segmentHitsBox @228` and ysmeer's `hasStatus*` (`embedded weak objects cleared`). 21 more entries end in the window that reads the warm-up end (the wave marks of brimwick and ysmeer, ondrel's `needsPlan @94` of 2100 ticks, hargrim easy's `think* @724` of 480 ticks): they end with the warm-up, so rule 2 accepts them.
+
+**The four historical `chooseEscape @176` rows after #349 (#350).** On 7e9a75c,
+Chromium 153.0.8010.12 played the shipped fog-on match three times per configuration,
+3v3 at normal difficulty. Each cell below gives the result in all three runs. In every
+raw log the only bailout of `chooseEscape` was an eager Maglev bailout at bytecode
+offset 229 with reason `Insufficient type feedback for call`. The table gives the
+tick windows from the runner (30 ticks each).
+
+| Configuration | Warm-up / match end | @176 named / keyed access | @229 drop → recovery or end | Starting load, runs 1 / 2 / 3 |
+| --- | --- | --- | --- | --- |
+| C1 Hargrim, arena01 | 2519 / 8459 | 0/3 each | 7229 → end 8459, open for 1230 ticks | 8.27 / 16.37 / 16.27 |
+| Durnhal, arena01 | 2519 / 9269 | 0/3 each | 7229 → Maglev at 8309, 1080 ticks | 8.27 / 15.85 / 15.65 |
+| Skerrow, arena02 | 3449 / 9929 | 0/3 each | 1979 → Maglev at 2099, 120 ticks | 8.27 / 15.41 / 15.92 |
+
+A separate Chromium bytecode dump maps the served module's @229 to the three-argument
+`abilityFor(kit, slot, ex)` call in the root gate, introduced by #481. The same
+dump maps @176 to the element read `SLOTS[i]`. Compiling the 02dc630 escape source
+with the current transformer and Chromium also places that read at @176. The raw
+reason matters across revisions: none of the nine runs shows a named- or keyed-access
+bailout anywhere in `chooseEscape`. Skerrow's separate `abilityFor @15` named-access
+bailout occurred at 719 and recovered at 1889 in each run, before warm-up ended.
+
+Rule #318 step 1 closes the following four rows on 7e9a75c without a source fix.
+The historical figures describe their original matches.
+
+| Historical @176 row | Original evidence | Decision on the shipped match |
+| --- | --- | --- |
+| C1 type feedback | Drop at 4139–4169, 450 ticks, bot 2 alive for 300. Class U in the reference gives S of 5.2 B against that reference or 12.6 B against zero. | Not reproduced (0/3). The historical attribution remains undetermined. |
+| Durnhal type feedback | Drop at 7589, back at 9449. The 1860-tick stint exceeded 1800. | Not reproduced (0/3). |
+| Skerrow type feedback | Drop at 2219, back at 4859. The 2640-tick stint exceeded 1800, with 570 ticks after warm-up. | Not reproduced (0/3). |
+| Skerrow unexpected name in keyed access | Drop at 7439, open for 1290 ticks. S was 8.9 B from one allocation measurement. | Not reproduced (0/3). |
+
+The current traces measure time in ticks and provide no allocation reading. The old
+E and S belong to the access stints. The cost of the separate @229 call remains
+unmeasured in C1 and Durnhal. Skerrow's @229 stint ends before warm-up. This exit
+requires no change to escape feedback or gameplay and provides no bound on bytes
+allocated by the call.
 
 **Not measured, not decided.** The tier of each function between windows was not read, and there is no forced-tier replay, so joint rows stay joint and class U stays unattributed. The default match with the normal tier is C0 of #318 and is not retraced here. The two open follow-ups of #348 (`think @724`, `seekShot @9`, `findPath @79` of C5) and of #347 (`hasStatus`, `chooseTarget @49` of C3) were not measured: they are not in these configurations. The runs are listed on PR #468 (`pkg352-*.log` for the raw logs, the `.out` files for the runner's reports, `pkg352-inst-*.json` for the readings).
 
