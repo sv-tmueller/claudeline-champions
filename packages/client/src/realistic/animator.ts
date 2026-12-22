@@ -58,6 +58,7 @@ export class Animator {
   started = false;
   last = 0;
   private readonly fullBody: ReadonlySet<string>;
+  private readonly legsFree: Readonly<Record<string, number>>;
   private readonly constraint: Constraint | undefined;
   private readonly rule: ActionRule | undefined;
   private readonly hips: number;
@@ -67,6 +68,7 @@ export class Animator {
     profile: RealisticProfile,
   ) {
     this.fullBody = new Set(profile.fullBody);
+    this.legsFree = profile.legsFree ?? {};
     this.constraint = profile.constrain?.(rig);
     this.rule = profile.rule?.(this);
     const joint = (name: string) => {
@@ -132,8 +134,16 @@ export class Animator {
   }
   stop(fade = FADE.interrupt) {
     if (!this.action) return;
-    this.freeze(fade, this.fullBody.has(this.action) || this.move < 0.5);
+    this.freeze(fade, this.legsHeld() > 0 || this.move < 0.5);
     this.action = null;
+  }
+  /** How much the running action owns the legs of a moving champion: 1 a full-body clip, 0 an upper-body one. A clip in
+   *  `legsFree` hands them over from its tick on, over the usual move fade. */
+  private legsHeld() {
+    const name = this.action!;
+    if (!this.fullBody.has(name)) return 0;
+    const from = this.legsFree[name];
+    return from === undefined ? 1 : 1 - smooth((this.t * TPS - from) / FADE.move);
   }
   freeze(n: number, lower: boolean) {
     this.snap.p.set(this.out.p);
@@ -234,7 +244,7 @@ export class Animator {
       rig.sample(this.action, Math.min(this.t, c.duration), C);
       const left = (c.duration - this.t) * TPS;
       const wu = this.action === 'Death' ? 1 : smooth(left / FADE.out),
-        wl = this.fullBody.has(this.action) ? wu : wu * (1 - smooth(this.move));
+        wl = wu * (1 - smooth(this.move) * (1 - this.legsHeld()));
       this.over(A, C, wu, wl);
     }
     out.p.set(A.p);

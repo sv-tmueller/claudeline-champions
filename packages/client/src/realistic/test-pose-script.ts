@@ -203,6 +203,43 @@ function build(): Step[] {
   go(-FULL, 0);
   run(2);
   mark('after-reset-moving');
+
+  // What the steps above do not reach, all while moving: a plain Dash and its landing, another landing, a full-body
+  // stop, and Death, also over a Dash. New steps go after these, so that the marks above keep their poses.
+  const running = () => {
+    rest();
+    go(SLOWED, SLOWED);
+    run(20);
+  };
+  running();
+  call(['play', 'Dash', false]);
+  run(9);
+  mark('moving-plain-dash');
+  call(['land']);
+  run(3);
+  mark('moving-plain-dash-landed');
+  running();
+  call(['play', 'Ultimate']);
+  run(20);
+  call(['land']);
+  run(3);
+  mark('moving-ultimate-landed');
+  running();
+  call(['play', 'Hook']);
+  run(20);
+  call(['stop']);
+  run(3);
+  mark('moving-full-body-stop');
+  running();
+  call(['play', 'Death']);
+  run(10);
+  mark('moving-death');
+  running();
+  call(['play', 'Dash', true]);
+  run(6);
+  call(['play', 'Death']);
+  run(2);
+  mark('moving-death-over-dash');
   return steps;
 }
 

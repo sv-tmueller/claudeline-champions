@@ -199,3 +199,42 @@ it('reset clears action, fade and rule state', async () => {
     expect([...a.p, ...a.q].every((value, j) => Object.is(value, [...b.p, ...b.q][j]))).toBe(true);
   }
 });
+
+it('a dead champion ignores a cast and an interrupt', () => {
+  const anim = new Animator(bare(), BARE);
+  const motion = new RealisticMotion(anim, { M1: 'Strike' });
+  motion.death(1);
+  motion.cast(2, 'M1', false);
+  expect(anim.action).toBe('Death');
+  motion.interrupt(3);
+  expect(anim.action).toBe('Death');
+});
+
+it('a late tick does not move the clock back', () => {
+  const anim = new Animator(bare(), BARE);
+  const motion = new RealisticMotion(anim, { M1: 'Strike' });
+  motion.cast(10, 'M1', false);
+  motion.advance(14);
+  motion.advance(8);
+  motion.advance(15);
+  expect(anim.t * 60).toBeCloseTo(5);
+});
+
+it("stopping a moving champion's full-body clip fades the legs from the frozen pose", () => {
+  const rig = bare();
+  const anim = new Animator(rig, { ...BARE, fullBody: ['Strike'] });
+  anim.velocity(5.5, 0);
+  for (let i = 0; i < 20; i++) anim.update(1 / 60);
+  anim.play('Strike');
+  for (let i = 0; i < 6; i++) anim.update(1 / 60);
+  const leg = rig.index.legL!;
+  const turn = (q: Float64Array) => new Quaternion().fromArray(q, 4 * leg);
+  const held = turn(anim.out.q);
+  anim.stop();
+  const first = turn(anim.update(0).q);
+  expect(first.angleTo(held)).toBeLessThan(1e-6);
+  const next = turn(anim.update(1 / 60).q);
+  for (let i = 0; i < 10; i++) anim.update(1 / 60);
+  // The first faded tick is still near the frozen pose, far from where the legs end up.
+  expect(next.angleTo(held)).toBeLessThan(turn(anim.out.q).angleTo(held) / 2);
+});

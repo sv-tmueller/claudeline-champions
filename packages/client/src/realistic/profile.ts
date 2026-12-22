@@ -17,6 +17,8 @@ export interface RealisticProfile {
   split: string;
   /** Clips the legs follow while moving, too. */
   fullBody: readonly string[];
+  /** Clip name to the tick after which a full-body clip lets the legs follow movement again. */
+  legsFree?: Readonly<Record<string, number>>;
   /** Overrides the manifest's `actions`. An EX without its own entry uses the slot's clip. */
   actions?: Partial<Record<ActionKey, string>>;
   constrain?: (rig: Rig) => Constraint;
