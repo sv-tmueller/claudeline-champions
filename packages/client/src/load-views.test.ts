@@ -15,7 +15,7 @@ it.each(['classic', 'failed', 'realistic'])('binds duplicate %s slots with one a
     return new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
   });
   const optional = vi.fn(async () => mode === 'failed' ? undefined : {
-    clone: () => ({ root: new Group(), mesh: new SkinnedMesh(), clips: [] }),
+    clone: () => ({ root: new Group(), mesh: new SkinnedMesh(), motion: {} as import('./hargrim-motion').HargrimMotion }),
     dispose: vi.fn(),
   });
   const views = await loadViews('arena01', ['hargrim', 'hargrim'], mode !== 'classic', load, optional);

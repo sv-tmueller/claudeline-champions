@@ -1,4 +1,6 @@
-import { AnimationMixer, MeshStandardMaterial, SkinnedMesh, Texture, type AnimationClip, type Object3D } from 'three';
+import { Rig, Animator, type Manifest } from './hargrim-sampler';
+import { HargrimMotion } from './hargrim-motion';
+import { MeshStandardMaterial, SkinnedMesh, Texture, type AnimationClip, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -9,7 +11,7 @@ export function wantsHargrim(search: string, online: boolean, ids: readonly stri
 export interface HargrimRig {
   root: Object3D;
   mesh: SkinnedMesh;
-  clips: readonly AnimationClip[];
+  motion: HargrimMotion;
 }
 
 interface Asset {
@@ -45,8 +47,9 @@ export async function loadHargrim(
     (bytes) => new GLTFLoader().parseAsync(bytes, ''),
 ): Promise<Asset | undefined> {
   try {
-    const [bytes] = await Promise.all([pinned(read, 'glb', 3113750696), pinned(read, 'json', 648433913)]);
+    const [bytes, manifestBytes] = await Promise.all([pinned(read, 'glb', 3113750696), pinned(read, 'json', 648433913)]);
     const { scene, animations } = await parse(bytes);
+    const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as Manifest;
     const source = skin(scene);
     const material = source.material as MeshStandardMaterial;
     const textures = new Set(Object.values(material).filter((value): value is Texture => value instanceof Texture));
@@ -74,10 +77,8 @@ export async function loadHargrim(
         const mesh = skin(root);
         mesh.frustumCulled = false;
         skeletons.add(mesh.skeleton);
-        const mixer = new AnimationMixer(root);
-        mixer.clipAction(guard).play();
-        mixer.update(0);
-        return { root, mesh, clips: animations };
+        const animator = new Animator(new Rig({ scene: root, animations }, manifest));
+        return { root, mesh, motion: new HargrimMotion(animator) };
       },
       dispose,
     };
