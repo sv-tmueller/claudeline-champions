@@ -90,7 +90,10 @@ test('the select keeps the setting into a 3v3 with both realistic champions', as
   // F needs a full ultimate meter, which the first seconds of a round do not give: the press alone.
   await page.keyboard.press('KeyF');
   const tick = Number(await canvas.getAttribute('data-tick'));
-  await expect.poll(async () => Number(await page.locator('canvas').getAttribute('data-tick'))).toBeGreaterThan(tick + 60);
+  // The match goes on. A busy machine renders this 3v3 in software at 12 ticks a second, so the default 5 s are too short.
+  await expect
+    .poll(async () => Number(await page.locator('canvas').getAttribute('data-tick')), { timeout: 60_000 })
+    .toBeGreaterThan(tick + 60);
   expect(problems).toEqual([]);
 });
 

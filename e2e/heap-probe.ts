@@ -120,7 +120,7 @@ export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
 // same scene (a51a01d, 20 attempts). See testing.md.
 export const REALISTIC_ALLOCATION_LIMIT_BYTES = 5524;
 // The same scene as Quillon, where TWO realistic champions play: her, walking and striking, and Hargrim, her sandbox
-// ally, standing idle (`graphics=realistic` has no form that leaves him classic): 9368 B, 100 B above the largest of 15
+// ally, standing idle (`graphics=realistic` has no form that leaves him classic): 9368 B, 100 B above the largest of 24
 // clean local attempts (8528 to 9268 B, on a shared 6-core host at a 1-minute load of 4 to 7). One rig's limit does not
 // hold two: each rig samples, blends and solves its own left hand. Quillon alone, with Hargrim left out by a temporary
 // edit of the roster, read 3696 to 4272 B in 3 attempts, inside one rig's limit.
