@@ -1404,7 +1404,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   5376 B and 4824 to 5304 B new, 4872 to 5328 B and 4968 to 5592 B old. So the
   player allocates what the old code did; a single set of ten can read higher on
   either side (the first set's largest was 48 B above the old one's). The limit is
-  100 B above the largest clean new value, 5424 B, read in about ten later attempts
+  100 B above the largest clean new value, 5424 B, read in one of the five attempts
   after `held` was added (4944 to 5424 B). An escaping `{ dt }` in every
   `Animator.update` read 5748, 5776 and 5792 B and failed 3 of 3 attempts.
 - The preview key window (#436, V4; `combat.spec.ts`, its second test): the sandbox with Quillon
