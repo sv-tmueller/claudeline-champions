@@ -7,7 +7,7 @@ Milestone `realistic-roster`, from `dev` at a51a01d. Move Hargrim onto one share
 - Hargrim's poses are bit-identical to today's across all 14 clips, movement, interrupts, landings, death and reset.
 - Quillon plays all 16 clips. All nine casts release on their kit ticks, her left hand holds the rod outside the release ranges, and Skip adds no movement of its own.
 - A missing or broken asset costs only that champion its realistic look. The match still starts.
-- Health bars no longer hide the weapon tip at release, at either camera distance.
+- Health bars no longer hide the weapon tip at release, at either camera distance, anywhere on the arena.
 - `npm run check` and `npm run build` pass. Evidence and `ASTRA-HANDOFF.md` are in `Realistic-Roster-Review/`.
 
 ## Approach
@@ -27,14 +27,14 @@ Milestone `realistic-roster`, from `dev` at a51a01d. Move Hargrim onto one share
 ## What I measured for the health bar
 - At today's 2.1 m, the bar hides all of Quillon's rod tip when Lance fires north, and 88% of Hargrim's hammer head in north-facing guard.
 - Raising it by 0.2 to 0.6 m hides more casts, not fewer. At the feet, it hides Hargrim's south-facing heavy strike.
-- At 3.1 m, it hid no weapon tip at release in any of eight directions, at both distances. The bar sits about 33 pixels higher in the follow view.
+- At 3.1 m, it hid no weapon tip at release in any of eight directions, at both distances, with the champion at screen centre. The bar sits 37 pixels higher in the follow view. Off centre this fails, see the calls below.
 - This was a projection of standing poses. Plan 4 confirms it in the real game before keeping it.
 
 ## Decisions
 - Thomas approved this design on 2026-12-22, with the three proposals below.
 - **Review gate:** a separate Claude reviewer passes each plan before the next one starts. Astra then reviews the whole range once, in a separate session, before anything reaches `dev`. A Claude pass is never reported as the independent review.
 - **Roles:** the lead works at XHigh effort. One Sonnet 5.6 developer per plan works at medium. Both differ from or refine `AGENTS.md` for this milestone only.
-- **Bar height:** 3.1 m for realistic champions, unchanged for classic ones. In a mixed match the bars sit at two heights.
+- **Bar height:** raised for realistic champions, unchanged for classic ones. In a mixed match the bars sit at two heights. The approved 3.1 m is replaced by the placement in the first call below.
 
 ## Not now
 - The other seven champions, Blender work, online realistic models, realistic by default, quality settings, and any gameplay, balance or CI change.
@@ -45,4 +45,13 @@ Milestone `realistic-roster`, from `dev` at a51a01d. Move Hargrim onto one share
 
 ## Left to the builder
 - File and type names, the fixture format, the flash's exact look and the test layout.
-- The brief's sections 5 to 9 give the full lists for validation, measurements, tests, screenshots and the handoff. The lead copies the applicable list into each plan.
+- The brief is `claudeline-alpha-assessment/Realistic-Roster-Review/BRIEF.md`, outside Git like all evidence. Its sections 5 to 9 give the full lists for validation, measurements, tests, screenshots and the handoff. The lead copies the applicable list into each plan.
+
+## Lead's calls after the builder check
+A fresh reviewer read this design. These are the lead's answers, not Thomas's words.
+- **Bar placement:** 3.1 m straight up still hides tips when the champion stands off centre (2.4% of a sweep over the arena). The bar anchor is therefore 1.6 m up and 1.4 m north of the champion. That hid no tip in the same sweep: 7 columns, 25 rows, eight facings, both distances, all measured casts. It sits 41 pixels higher than today at screen centre. If the real game contradicts this, the builder may pick another fixed anchor that passes the same sweep. If none does, stop and ask.
+- **Launch flash:** drawn at the launch anchor, over the bar. Only for Quillon's casts that fire a projectile: M1, M2, EX M2, Q, E, EX E and F. Not Skip or Hush Ward, and not Hargrim, who has no anchor. Projectiles keep their simulated position.
+- **Legs after a locked cast:** the simulation frees movement on the release tick, while the clip runs on for 30 to 36 ticks. A profile may name the tick after which the legs follow movement again. Quillon uses it for Q, E, EX E and F. Hargrim does not, so his poses stay identical.
+- **Allocation limit:** no object, array or closure per frame. The realistic scene gets its own measured limit, set with the probe's existing rule. The shared player may not read higher than Hargrim's code at a51a01d on the same machine.
+- **Pose proof:** the exact comparison runs the a51a01d sampler and the new player in one process on one machine. The committed fixture allows 1e-6, because some math functions differ in the last bit between processors.
+- **Performance comparison:** classic, Hargrim only, and Hargrim with Quillon, all offline 3v3.
