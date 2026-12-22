@@ -19,6 +19,9 @@ export const PIP_SIZE = 0.16;
 export const PIP_GAP = 0.06;
 /** The centre line of the pip row: just below the bar's bottom edge. */
 export const PIP_Y = BAR_Y - BAR_HEIGHT / 2 - PIP_GAP;
+/** Where a realistic champion's bar sits instead: lower, and north of it, so that it clears the weapon (spec, "Health bar"). */
+export const REALISTIC_BAR_UP = 1.6;
+export const REALISTIC_BAR_NORTH = 1.4;
 const BACK_ORDER = 3;
 const FILL_ORDER = 4;
 const PIP_ORDER = 5;
@@ -54,6 +57,10 @@ export class HealthBars {
   // the champion has no counter, and 1 for a champion whose count changed, else 0.
   private readonly counts: number[];
   private readonly counterChanges: number[];
+  // The anchor of each champion's bar in metres up and north of it, and the height of its pip row, by id.
+  private readonly ups: Float64Array;
+  private readonly norths: Float64Array;
+  private readonly pipUps: Float64Array;
   private readonly fills: Sprite[] = [];
   private readonly backs: Sprite[] = [];
   // One row per champion, in id order, empty for a champion without a counter.
@@ -71,6 +78,9 @@ export class HealthBars {
     this.changes = champions.map(() => 0);
     this.counts = champions.map(() => -2);
     this.counterChanges = champions.map(() => 0);
+    this.ups = new Float64Array(champions.length).fill(BAR_Y);
+    this.norths = new Float64Array(champions.length);
+    this.pipUps = new Float64Array(champions.length).fill(PIP_Y);
     // The bars come first, back then fill per champion, so `children[id * 2]` and
     // `children[id * 2 + 1]` stay the back and the fill of champion `id`.
     for (const champion of champions) {
@@ -114,6 +124,17 @@ export class HealthBars {
   }
 
   /**
+   * Puts champion `id`'s bar, pip row and band `up` metres above and `north` metres north of it (world -z). Until
+   * then they are `BAR_Y` up and over it. The next `update` moves them; an id without a champion changes nothing.
+   */
+  anchor(id: number, up: number, north: number): void {
+    // A typed array ignores a write outside it.
+    this.ups[id] = up;
+    this.norths[id] = north;
+    this.pipUps[id] = up - BAR_HEIGHT / 2 - PIP_GAP;
+  }
+
+  /**
    * Moves and scales the bars to the champions' health and drawn poses, fills the
    * pip rows from the counters (rules.md section 2.6) and lays the recoverable band over the
    * damage taken (the band code is in the loop body below). Returns true when a reported
@@ -151,8 +172,9 @@ export class HealthBars {
         if (band && band.visible) band.visible = false;
         continue;
       }
-      back.position.set(pose.x, BAR_Y, -pose.y);
-      fill.position.set(pose.x - BAR_WIDTH / 2, BAR_Y, -pose.y);
+      // The anchor is read from its typed arrays at each use, so no double of it crosses a branch.
+      back.position.set(pose.x, this.ups[i] as number, -pose.y - (this.norths[i] as number));
+      fill.position.set(pose.x - BAR_WIDTH / 2, this.ups[i] as number, -pose.y - (this.norths[i] as number));
       fill.scale.x = (BAR_WIDTH * champion.health) / champion.maxHealth;
       // The band, inline and through the sprite's own fields: a double that crosses a call or a branch is a
       // heap number in V8's lower tiers (client.md, the probe), and the first version with a helper read
@@ -163,7 +185,9 @@ export class HealthBars {
       const bandSprite = this.bands[i] as Sprite;
       bandSprite.scale.x = Math.min((BAR_WIDTH * champion.recoverable) / champion.maxHealth, BAR_WIDTH - fill.scale.x);
       if (bandSprite.visible !== bandSprite.scale.x > 0) bandSprite.visible = bandSprite.scale.x > 0;
-      if (bandSprite.visible) bandSprite.position.set(pose.x - BAR_WIDTH / 2 + fill.scale.x, BAR_Y, -pose.y);
+      if (bandSprite.visible) {
+        bandSprite.position.set(pose.x - BAR_WIDTH / 2 + fill.scale.x, this.ups[i] as number, -pose.y - (this.norths[i] as number));
+      }
     }
     return changed;
   }
@@ -204,7 +228,7 @@ export class HealthBars {
     for (let slot = 0; slot < row.length; slot++) {
       const pip = row[slot] as Sprite;
       if (!pip.visible) pip.visible = true;
-      pip.position.set(first + slot * step, PIP_Y, -pose.y);
+      pip.position.set(first + slot * step, this.pipUps[i] as number, -pose.y - (this.norths[i] as number));
       // Swapping the material costs nothing: both were made in the constructor.
       pip.material = slot < count ? fill.material : back.material;
     }

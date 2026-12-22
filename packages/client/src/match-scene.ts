@@ -19,7 +19,7 @@ import { createFloorOverlay } from './floor-overlay';
 import { CombatFeedback, flashText, flashTexts, routeEvents } from './feedback';
 import { Fog, drawnMask, showChampions } from './fog';
 import { createGhostMarkers } from './ghost-markers';
-import { createHealthBars } from './health-bars';
+import { REALISTIC_BAR_NORTH, REALISTIC_BAR_UP, createHealthBars } from './health-bars';
 import { cmText, facingKey, facingText, intText, percentText } from './hook-text';
 import { Hud } from './hud';
 import { HudTooltips, tooltipModels } from './hud-tooltip';
@@ -503,6 +503,8 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     for (const view of loaded.champions) champions.add(view);
     loaded.realistic?.forEach((rig, id) => {
       feedback.realistic[id] = rig.motion;
+      // Only a champion whose realistic export loaded: one that fell back keeps the classic place.
+      healthBars.anchor(id, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
     });
     rigs.push(...loaded.rigs);
     looks = createChampionLooks(champions.children);
