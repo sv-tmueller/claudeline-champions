@@ -78,3 +78,44 @@ Health bars, launch flashes, online matches, realistic by default, quality setti
   - The default address downloads nothing under `/realistic/`.
 - [ ] Add `profile-quillon` to `COMBAT_CODE` and to its test. Run the realistic probe scene with Quillon too (`/?scene=sandbox&champion=quillon&graphics=realistic`), M1 held and walking. The limit stays the same. If Quillon reads higher, find out why before touching the limit.
 - [ ] In `assets.md`, replace the last sentence of the import guide with the profile step: compute the two fingerprints from the reviewed files, write the profile, add it to `REALISTIC_PROFILES`, run the listed tests. In `client.md`, add the setting. Commit and push.
+
+## Outcome
+
+`/?graphics=realistic` shows Hargrim and Quillon in offline matches, and the select, the menu and the result links keep the setting. Quillon is one profile file on the shared player and plays all 16 clips. Without the parameter nothing changes.
+
+**Measured on the real export**
+- All nine casts reach their clip and release on the kit's tick. The launch anchor is within 0.8 mm of the manifest.
+- The left palm stays within 0.03 mm of its grip outside the release ranges, in every clip, eight directions and every interrupt tick.
+- No joint turns more in a tick than the clip's own largest step plus 15 degrees.
+- 8 ticks after a locked cast releases, the thighs are within 1 degree of the run pose while the spine stays on the cast.
+- Hargrim: 890,358 numbers compared with the a51a01d sampler, 0 different.
+
+**Allocation**, bytes per 30-frame window: Hargrim alone 4,944 to 5,424 in the last five attempts, Quillon alone 3,696 to 4,272 in three (with a temporary edit), both together 8,528 to 9,268. The one-champion limit is 5,524 and the new limit for two is 9,368, each 100 above the largest clean reading.
+
+**Checks** on fa0519e, in a clean worktree outside `.git`: lint, typecheck, 5,567 unit tests (23 skipped), both asset validators, 224 asset tests (3 skipped), 88 Playwright tests without a retry and the production build all pass. The parts of `npm run check` ran side by side, Playwright alone at the end.
+
+**Fixed after the build**
+- When a cast was cut off by an interrupt, or by the next cast after the release, the rod twirled through up to 357 degrees more than the direct way. Lance followed by Rod Bolt did it every time. A profile can now name a held weapon, which is blended in model space. The largest excess is now 32 degrees, which is Hush Ward's own gesture. `a cut-off cast does not twirl the rod` and `no joint jumps` fail without it.
+- A full check on 104305c failed one of 88 browser tests. It allowed five seconds for one second of match time, and the machine was busy. Traced under load, the match ran at about 12 ticks a second without stopping or an error. The wait now allows 60 seconds, and the test passes under the same load.
+
+**Rulings**
+- This plan said the allocation limit stays the same. The sandbox scene with Quillon draws two realistic champions, so it has its own limit. The one-champion limit rose from 5,476 to 5,524 by the existing rule, after a clean attempt read 52 below it.
+- `hargrim=realistic` stays the only parameter of its kind. `quillon=realistic` is ignored.
+- Legs are handed over across the usual 8-tick move fade.
+- Skip and Hush Ward launch at tick 0. Their anchors are measured on the clip's first frame, because the drawn pose still fades in from guard.
+- The joint step test holds a champion still during a locked windup, as the simulation does.
+
+**Review.** One separate Claude reviewer on the session model passed d2d3410 without a required fix, and then 104305c with the fix for the rod. They measured up to 358 degrees without it and 34 with it. fa0519e changes only the wait in the browser test and a comment. This is not the independent review. That is Astra's, on the whole milestone.
+
+**Deferred to plan 5**
+- A browser test that casts both EX and a Sunspear with a full meter.
+- A committed allocation test for Quillon alone.
+
+**Deferred**
+- The left hand moves 9 to 17 cm in one tick when Snare Orb or Hush Ward is cut off, because it has to return to the rod.
+- At release the projectile covers part of the rod, because it keeps its simulated position. Plan 4 adds a flash at the tip.
+- The joint step test is weak for clips with a large step of their own, such as Death.
+
+**Not verified:** how the transitions look on a real graphics card in motion.
+
+**Measurements:** one Sonnet 5.6 developer at medium effort (255,282 tokens, 77 tool calls, 52 minutes), one Claude Opus 5.6 reviewer at medium effort (reported as 168,773 and 192,277 tokens, 31 tool calls, 13 minutes in two passes). The lead wrote the fix. No interruption by Thomas. Added and removed lines without this plan: source 106 and 24, tests 731 and 19, docs 41 and 11.
