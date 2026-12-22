@@ -391,8 +391,17 @@ manifest that was generated there is checked, not trusted.
 6. Compare the SHA256 of each copy with the reviewed values.
 7. Run `npm run assets:validate` and commit.
 
-The client profile that puts the champion in the game follows with the client
-work.
+Then add the client profile that puts the champion in the game:
+
+1. Compute the two fingerprints (FNV-1a, 32 bit) from the reviewed files:
+   `node -e "let h=2166136261;for(const b of require('fs').readFileSync(process.argv[1]))h=Math.imul(h^b,16777619);console.log(h>>>0)" <file>`.
+2. Write `packages/client/src/realistic/profile-<id>.ts`
+   ([client](client.md), "Realistic champions").
+3. Add it to `REALISTIC_PROFILES` in `roster.ts`, and its name to `COMBAT_CODE`
+   in `e2e/heap-probe.ts` and to the test in `tests/heap-probe.test.ts`.
+4. Run `npx vitest run packages/client/src/realistic tests/heap-probe`, with a
+   test on the real export like `profile-quillon.test.ts`, then
+   `npx playwright test e2e/realistic.spec.ts e2e/realistic-probe.spec.ts`.
 
 ## Arena definition
 

@@ -46,7 +46,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|animator|rig|hand-constraint|motion|profile-hargrim)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|animator|rig|hand-constraint|motion|profile-hargrim|profile-quillon)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -113,11 +113,18 @@ const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
 // LIVE_ALLOCATION_LIMIT_BYTES): the sandbox's pointer never moves, so here they pass.
 // See testing.md.
 export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
-// The realistic sandbox's limit (e2e/realistic-probe.spec.ts): 5476 B, on the second-lowest of windows 1 to 4
-// (`pickSteadyLow`), 100 B above the largest of 20 clean local attempts (4824 to 5376 B). The bytes are the boxed
+// The realistic sandbox's limit (e2e/realistic-probe.spec.ts): 5524 B, on the second-lowest of windows 1 to 4
+// (`pickSteadyLow`), 100 B above the largest of about 30 clean local attempts (4824 to 5424 B; it was 5476 B after the first
+// 20). The bytes are the boxed
 // doubles of the player's per-frame maths, as in the Hargrim-only code it replaced, which read 4872 to 5592 B in the
 // same scene (a51a01d, 20 attempts). See testing.md.
-export const REALISTIC_ALLOCATION_LIMIT_BYTES = 5476;
+export const REALISTIC_ALLOCATION_LIMIT_BYTES = 5524;
+// The same scene as Quillon, where TWO realistic champions play: her, walking and striking, and Hargrim, her sandbox
+// ally, standing idle (`graphics=realistic` has no form that leaves him classic): 9368 B, 100 B above the largest of 24
+// clean local attempts (8528 to 9268 B, on a shared 6-core host at a 1-minute load of 4 to 7). One rig's limit does not
+// hold two: each rig samples, blends and solves its own left hand. Quillon alone, with Hargrim left out by a temporary
+// edit of the roster, read 3696 to 4272 B in 3 attempts, inside one rig's limit.
+export const REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES = 9368;
 // The live match's limit: 780 B, its own literal, on the median of five measured
 // windows. The measured windows hold the first projectiles and hits of round 3, whose
 // event paths (the view acquire, routeEvents, the impact rings) cost 24 to 330 B in a

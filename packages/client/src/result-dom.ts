@@ -27,10 +27,11 @@ export function selectEntries(
   difficulty: Difficulty,
   arena: string,
   teamSize: 2 | 3,
+  graphics?: Launch['graphics'],
 ): SelectEntry[] {
   return ROSTER_IDS.map((id) => {
     const available = kitIds.includes(id);
-    const href = available ? relaunch(id, difficulty, arena, teamSize) : null;
+    const href = available ? relaunch(id, difficulty, arena, teamSize, graphics) : null;
     return { id, name: championName(id), available, href };
   });
 }
@@ -55,12 +56,13 @@ export function arenaEntries(
   difficulty: Difficulty,
   arena: string,
   teamSize: 2 | 3,
+  graphics?: Launch['graphics'],
 ): ArenaEntry[] {
   return arenas.map((entry) => ({
     id: entry.id,
     name: entry.name,
     current: entry.id === arena,
-    href: relaunch(champion, difficulty, entry.id, teamSize),
+    href: relaunch(champion, difficulty, entry.id, teamSize, graphics),
   }));
 }
 
@@ -88,6 +90,7 @@ export function teamEntries(
   arena: string,
   asked: 2 | 3,
   played: Pick<ArenaDef, 'spawns'>,
+  graphics?: Launch['graphics'],
 ): TeamEntry[] {
   const current = playableTeamSize(asked, played);
   return TEAM_SIZES.map((size) => {
@@ -97,7 +100,7 @@ export function teamEntries(
       label: `${size}v${size}`,
       current: size === current,
       available,
-      href: available ? relaunch(champion, difficulty, arena, size) : null,
+      href: available ? relaunch(champion, difficulty, arena, size, graphics) : null,
     };
   });
 }
@@ -122,12 +125,13 @@ export function difficultyEntries(
   difficulty: Difficulty,
   arena: string,
   asked: 2 | 3,
+  graphics?: Launch['graphics'],
 ): DifficultyEntry[] {
   return DIFFICULTIES.map((tier) => ({
     tier,
     label: DIFFICULTY_LABELS[tier],
     current: tier === difficulty,
-    href: relaunch(champion, tier, arena, asked),
+    href: relaunch(champion, tier, arena, asked, graphics),
   }));
 }
 
@@ -142,7 +146,7 @@ export function difficultyEntries(
  * the one being played, greyed for 3v3 on an arena that cannot play it) and a
  * link per tier (`data-difficulty`, `data-current` on the launch's tier, always
  * available). Every link writes the whole setup, the team size the address
- * asked for included. The result panel and the menu both build it, each with
+ * asked for included, and the graphics setting. The result panel and the menu both build it, each with
  * its own copy and its own heading.
  */
 export function buildSelect(
@@ -154,7 +158,7 @@ export function buildSelect(
 ): void {
   make(parent, 'div', { 'data-part': 'select-label' }, championLabel);
   const select = make(parent, 'div', { 'data-part': 'select' });
-  for (const entry of selectEntries(kitIds, launch.difficulty, launch.arena, launch.teamSize)) {
+  for (const entry of selectEntries(kitIds, launch.difficulty, launch.arena, launch.teamSize, launch.graphics)) {
     const attributes: Record<string, string> = {
       'data-champion': entry.id,
       'data-current': entry.id === launch.champion ? 'true' : 'false',
@@ -165,7 +169,7 @@ export function buildSelect(
   }
   make(parent, 'div', { 'data-part': 'select-label' }, 'Arena');
   const arenaSelect = make(parent, 'div', { 'data-part': 'arena-select' });
-  for (const entry of arenaEntries(arenas, launch.champion, launch.difficulty, launch.arena, launch.teamSize)) {
+  for (const entry of arenaEntries(arenas, launch.champion, launch.difficulty, launch.arena, launch.teamSize, launch.graphics)) {
     make(
       arenaSelect,
       'a',
@@ -177,7 +181,7 @@ export function buildSelect(
   if (!played) throw new Error(`the arena "${launch.arena}" is not loaded`);
   make(parent, 'div', { 'data-part': 'select-label' }, 'Teams');
   const teamSelect = make(parent, 'div', { 'data-part': 'team-select' });
-  for (const entry of teamEntries(launch.champion, launch.difficulty, launch.arena, launch.teamSize, played)) {
+  for (const entry of teamEntries(launch.champion, launch.difficulty, launch.arena, launch.teamSize, played, launch.graphics)) {
     const attributes: Record<string, string> = {
       'data-team-size': String(entry.size),
       'data-current': entry.current ? 'true' : 'false',
@@ -188,7 +192,7 @@ export function buildSelect(
   }
   make(parent, 'div', { 'data-part': 'select-label' }, 'Difficulty');
   const difficultySelect = make(parent, 'div', { 'data-part': 'difficulty-select' });
-  for (const entry of difficultyEntries(launch.champion, launch.difficulty, launch.arena, launch.teamSize)) {
+  for (const entry of difficultyEntries(launch.champion, launch.difficulty, launch.arena, launch.teamSize, launch.graphics)) {
     make(
       difficultySelect,
       'a',

@@ -1,10 +1,29 @@
 import { expect, it } from 'vitest';
 import { HARGRIM } from './profile-hargrim';
+import { QUILLON } from './profile-quillon';
 import { profilesFor } from './roster';
 
-it('requires an offline opt-in and a champion slot', () => {
-  expect(profilesFor('?hargrim=realistic', false, ['hargrim', 'hargrim'])).toEqual([HARGRIM]);
-  expect(profilesFor('?hargrim=realistic', true, ['hargrim'])).toEqual([]);
-  expect(profilesFor('', false, ['hargrim'])).toEqual([]);
+const BOTH = ['hargrim', 'quillon', 'hargrim'];
+
+it('graphics=realistic gives every profile whose champion is in the match', () => {
+  expect(profilesFor('?graphics=realistic', false, BOTH)).toEqual([HARGRIM, QUILLON]);
+  expect(profilesFor('?graphics=realistic', false, ['quillon', 'ysmeer'])).toEqual([QUILLON]);
+  expect(profilesFor('?graphics=realistic', false, ['ysmeer'])).toEqual([]);
+});
+
+it('hargrim=realistic gives Hargrim alone, and no other champion has such a key', () => {
+  expect(profilesFor('?hargrim=realistic', false, BOTH)).toEqual([HARGRIM]);
   expect(profilesFor('?hargrim=realistic', false, ['ysmeer'])).toEqual([]);
+  expect(profilesFor('?quillon=realistic', false, BOTH)).toEqual([]);
+  expect(profilesFor('?hargrim=realistic&graphics=realistic', false, BOTH)).toEqual([HARGRIM, QUILLON]);
+});
+
+it('stays classic without the exact value', () => {
+  for (const search of ['', '?graphics=', '?graphics=Realistic', '?graphics=classic', '?hargrim=']) {
+    expect(profilesFor(search, false, BOTH), search).toEqual([]);
+  }
+});
+
+it('online stays classic', () => {
+  for (const search of ['?graphics=realistic', '?hargrim=realistic']) expect(profilesFor(search, true, BOTH)).toEqual([]);
 });

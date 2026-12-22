@@ -6,7 +6,7 @@ import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
-import { opensSelect, parseLaunch } from './launch';
+import { opensSelect, parseLaunch, selectLaunch } from './launch';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
@@ -49,7 +49,7 @@ const kitIds = kits.map((kit) => kit.id);
 if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   const selectRoot = document.getElementById('select');
   if (!selectRoot) throw new Error('missing #select container');
-  await runSelect(selectRoot, kitIds, arenas, parseLaunch('', kitIds, arenaIds, false), kits);
+  await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
 }
 const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);

@@ -248,6 +248,16 @@ describe('combat feedback', () => {
     }).not.toThrow();
   });
 
+  it('resets every realistic champion on roundStarted', () => {
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), createAnims(4));
+    const resets: number[] = [];
+    for (const id of [0, 2, 3]) {
+      feedback.realistic[id] = { reset: (tick: number) => resets.push(id * 1000 + tick) } as never;
+    }
+    feedback.roundStarted(7);
+    expect(resets).toEqual([7, 2007, 3007]);
+  });
+
   it('calls the round-start hook once for each roundStarted, and for nothing else', () => {
     let started = 0;
     const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), createAnims(4), undefined, () => {

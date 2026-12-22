@@ -1,5 +1,6 @@
 // The shared player: one locomotion layer, one action layer and the champion's constraint. No allocation per frame.
-// The split joint is blended in model space (that keeps the aim of a strike independent of what the hips do under it).
+// The split joint is blended in model space (that keeps the aim of a strike independent of what the hips do under it), and
+// so is a held weapon that the profile names.
 import { Quaternion, Vector3 } from 'three';
 import type { Constraint } from './hand-constraint';
 import type { RealisticProfile } from './profile';
@@ -11,6 +12,7 @@ const qa = new Quaternion(),
 const parentRot = new Quaternion(),
   inverse = new Quaternion(),
   keep = new Quaternion(),
+  weapon = new Quaternion(),
   yaw = new Quaternion();
 const parentPos = new Vector3(),
   hipPos = new Vector3();
@@ -58,15 +60,19 @@ export class Animator {
   started = false;
   last = 0;
   private readonly fullBody: ReadonlySet<string>;
+  private readonly legsFree: Readonly<Record<string, number>>;
   private readonly constraint: Constraint | undefined;
   private readonly rule: ActionRule | undefined;
   private readonly hips: number;
   private readonly split: number;
+  /** The weapon joint of a profile that names one, else -1. */
+  private readonly held: number;
   constructor(
     readonly rig: Rig,
     profile: RealisticProfile,
   ) {
     this.fullBody = new Set(profile.fullBody);
+    this.legsFree = profile.legsFree ?? {};
     this.constraint = profile.constrain?.(rig);
     this.rule = profile.rule?.(this);
     const joint = (name: string) => {
@@ -76,6 +82,7 @@ export class Animator {
     };
     this.hips = joint(profile.hips);
     this.split = joint(profile.split);
+    this.held = profile.held === undefined ? -1 : joint(profile.held);
     this.A = rig.pose();
     this.B = rig.pose();
     this.C = rig.pose();
@@ -132,8 +139,16 @@ export class Animator {
   }
   stop(fade = FADE.interrupt) {
     if (!this.action) return;
-    this.freeze(fade, this.fullBody.has(this.action) || this.move < 0.5);
+    this.freeze(fade, this.legsHeld() > 0 || this.move < 0.5);
     this.action = null;
+  }
+  /** How much the running action owns the legs of a moving champion: 1 a full-body clip, 0 an upper-body one. A clip in
+   *  `legsFree` hands them over from its tick on, over the usual move fade. */
+  private legsHeld() {
+    const name = this.action!;
+    if (!this.fullBody.has(name)) return 0;
+    const from = this.legsFree[name];
+    return from === undefined ? 1 : 1 - smooth((this.t * TPS - from) / FADE.move);
   }
   freeze(n: number, lower: boolean) {
     this.snap.p.set(this.out.p);
@@ -234,7 +249,7 @@ export class Animator {
       rig.sample(this.action, Math.min(this.t, c.duration), C);
       const left = (c.duration - this.t) * TPS;
       const wu = this.action === 'Death' ? 1 : smooth(left / FADE.out),
-        wl = this.fullBody.has(this.action) ? wu : wu * (1 - smooth(this.move));
+        wl = wu * (1 - smooth(this.move) * (1 - this.legsHeld()));
       this.over(A, C, wu, wl);
     }
     out.p.set(A.p);
@@ -253,10 +268,13 @@ export class Animator {
     }
     this.constraint?.(out, this.action, this.t * TPS);
   }
-  /** upper and lower half of b over a, with the spine turned in model space */
+  /** upper and lower half of b over a, with the spine turned in model space, and a held weapon too: the joint that carries
+   *  it turns to match, so a changed grip turns the hand on the weapon and does not swing the weapon */
   over(a: Pose, b: Pose, wu: number, wl: number) {
     const rig = this.rig,
-      s = this.split;
+      s = this.split,
+      held = this.held;
+    if (held >= 0) rig.modelQ(a, held, weapon).slerp(rig.modelQ(b, held, qc), wu);
     const x = rig.modelQ(a, s, keep),
       y = rig.modelQ(b, s, qc);
     rig.mix(a, b, wl, 0);
@@ -267,6 +285,14 @@ export class Animator {
       .invert()
       .multiply(x)
       .toArray(a.q, 4 * s);
+    if (held < 0 || wu <= 0) return;
+    const carrier = rig.parent[held]!;
+    rig
+      .modelQ(a, rig.parent[carrier]!, qa)
+      .invert()
+      .multiply(weapon)
+      .multiply(inverse.fromArray(a.q, 4 * held).invert())
+      .toArray(a.q, 4 * carrier);
   }
   write(bones = this.rig.bones) {
     const o = this.out;
