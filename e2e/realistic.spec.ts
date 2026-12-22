@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { MeshStandardMaterial, Scene, SkinnedMesh } from 'three';
-import { watchProblems } from './support';
+import type { MeshStandardMaterial, Object3D, Scene, SkinnedMesh, Sprite } from 'three';
+import { FOG_OFF, watchProblems } from './support';
 
 // `?graphics=realistic`: every finished realistic champion of the match, kept through the select, and a fallback per
 // champion. The 3v3 of the Quillon pick holds two Quillons (0 and 4) and two Hargrims (1 and 3).
@@ -47,6 +47,30 @@ const skins = (page: Page) =>
     }
     return [skeletons.size, bones.size];
   });
+
+/** Where each champion's health bar sits over its champion, in id order, as metres up, north and east. */
+const bars = (page: Page) =>
+  page.evaluate(() => {
+    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
+      const champions = scene.children.find((child) => child.name === 'Champions');
+      // The bar group holds the backs and fills first, in champion id order; a back draws at order 3.
+      const group = scene.children.find((child) => (child.children[0] as Sprite | undefined)?.isSprite && child.children[0]!.renderOrder === 3);
+      if (!champions || !group) continue;
+      const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
+      return champions.children.map((champion: Object3D, id) => {
+        const back = group.children[2 * id]!.position;
+        return [round(back.y), round(champion.position.z - back.z), round(back.x - champion.position.x)];
+      });
+    }
+    return [];
+  });
+
+/** A realistic champion's bar is 1.6 m up and 1.4 m north of it; a classic one's stays 2.1 m up over it. */
+async function expectBars(page: Page, realistic: string | null): Promise<void> {
+  const ids = new Set((realistic ?? '').split(' ').filter(Boolean).map((entry) => Number(entry.split(':')[0])));
+  const expected = Array.from({ length: 6 }, (_, id) => (ids.has(id) ? [1.6, 1.4, 0] : [2.1, 0, 0]));
+  expect(await bars(page)).toEqual(expected);
+}
 
 /** Holds a key or a mouse button until the slot goes on cooldown, so that a slow frame cannot miss the press. */
 async function cast(page: Page, slot: string, down: () => Promise<void>, up: () => Promise<void>): Promise<void> {
@@ -113,10 +137,13 @@ for (const broken of BROKEN) {
         route.fulfill(file.endsWith('.json') ? { status: 404 } : { body: 'invalid' }),
       );
     }
-    await page.goto(MATCH);
+    // Without the fog, so that every champion's bar is drawn and placed.
+    await page.goto(MATCH + FOG_OFF);
     const canvas = page.locator('canvas[data-phase="round"]');
     await canvas.waitFor();
     expect(await canvas.getAttribute('data-realistic')).toBe(broken.realistic);
+    // A champion whose asset fell back keeps the classic bar.
+    await expectBars(page, broken.realistic);
     const count = broken.realistic?.split(' ').length ?? 0;
     expect(await skins(page)).toEqual([count, count]);
     // The broken champion, and only it, is drawn from its classic model.
@@ -128,6 +155,41 @@ for (const broken of BROKEN) {
     expect(problems.filter((problem) => !problem.includes('status of 404'))).toEqual([]);
   });
 }
+
+test('a mixed match shows the realistic and the classic bar at their own places', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems } = watchProblems(page);
+  await observe(page);
+  await page.goto(`/?hargrim=realistic&champion=quillon&teamsize=3${FOG_OFF}`);
+  const canvas = page.locator('canvas[data-phase="round"]');
+  await canvas.waitFor();
+  expect(await canvas.getAttribute('data-realistic')).toBe('1:hargrim 3:hargrim');
+  await expectBars(page, '1:hargrim 3:hargrim');
+  expect(problems).toEqual([]);
+});
+
+test("a realistic Quillon's M1 flashes at the release and the flash ends", async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems } = watchProblems(page);
+  await observe(page);
+  // A flash lasts 8 ticks, which a poll can miss: every value the hook takes is recorded in the page.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { flashesSeen: seen });
+    new MutationObserver((records) => {
+      for (const record of records) seen.push((record.target as HTMLElement).getAttribute('data-flashes')!);
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-flashes'] });
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { flashesSeen: string[] }).flashesSeen.join(''));
+  await page.goto('/?scene=sandbox&champion=quillon&graphics=realistic');
+  await page.locator('canvas[data-phase="round"]').waitFor();
+  await page.mouse.move(450, 180);
+  await page.mouse.down();
+  await expect.poll(seen, { timeout: 60_000 }).toContain('1');
+  await page.mouse.up();
+  await expect.poll(seen, { timeout: 60_000 }).toMatch(/1.*0$/);
+  expect(problems).toEqual([]);
+});
 
 test('the default address downloads nothing realistic', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
