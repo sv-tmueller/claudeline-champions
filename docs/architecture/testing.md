@@ -1388,7 +1388,12 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
 - The realistic scene (`realistic-probe.spec.ts`): the sandbox with
   `?hargrim=realistic`, M1 held and the champion walking diagonally, south-east
   and north-west in turn, with the pointer west of him so that the arc hurts
-  nobody. 24 warm-up windows, then five measured ones, asserted with
+  nobody. A second scene does the same as Quillon
+  (`champion=quillon&graphics=realistic`), where Hargrim, her ally, is drawn
+  realistic too and stands idle: two rigs, so it has its own limit,
+  `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 15 local
+  attempts; Quillon alone read 3696 to 4272 B with Hargrim left out by a
+  temporary edit). 24 warm-up windows, then five measured ones, asserted with
   `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5476 B. The
   counted files are the sandbox's plus the player's per-frame ones
   (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed

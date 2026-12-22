@@ -3,6 +3,7 @@ import {
   PROBE_VIEWPORT,
   PROFILER_SANITY_BYTES,
   REALISTIC_ALLOCATION_LIMIT_BYTES,
+  REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES,
   WINDOW_FRAMES,
   conclude,
   openProbe,
@@ -47,8 +48,8 @@ const position = (page: Page) =>
   });
 
 const SCENES = [
-  { name: 'sandbox-realistic', who: 'Hargrim', address: 'hargrim=realistic', realistic: '0:hargrim', full: '100' },
-  { name: 'sandbox-realistic-quillon', who: 'Quillon', address: 'champion=quillon&graphics=realistic', realistic: '0:quillon 1:hargrim', full: '100' },
+  { name: 'sandbox-realistic', who: 'Hargrim', address: 'hargrim=realistic', realistic: '0:hargrim', limit: REALISTIC_ALLOCATION_LIMIT_BYTES },
+  { name: 'sandbox-realistic-quillon', who: 'Quillon', address: 'champion=quillon&graphics=realistic', realistic: '0:quillon 1:hargrim', limit: REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES },
 ] as const;
 
 for (const scene of SCENES) test(`the realistic player walks and strikes under its allocation limit as ${scene.who}`, async ({ page }) => {
@@ -99,7 +100,7 @@ for (const scene of SCENES) test(`the realistic player walks and strikes under i
   expect(measured.lowestOutsideSweep).toBeGreaterThan(PROFILER_SANITY_BYTES);
   const asserted = pickSteadyLow(measured.windows);
   expect(asserted.combat, `combat code allocated ${JSON.stringify(asserted.combatByFunction)}`).toBeLessThan(
-    REALISTIC_ALLOCATION_LIMIT_BYTES,
+    scene.limit,
   );
   expect(problems).toEqual([]);
 });
