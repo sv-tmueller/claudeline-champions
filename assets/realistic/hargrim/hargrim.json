@@ -1,0 +1,1720 @@
+{
+ "asset": "hargrim.glb",
+ "version": "finish-1",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 40519,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp, decoded by the browser)",
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians, as the game client sets it",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5
+ },
+ "character_height_m": {
+  "bind_pose": 1.862,
+  "guard_helmet_top": 1.7
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node; a joint without a track in a clip is at rest for that whole clip",
+  "root": "the root joint and the model node are never animated",
+  "hammer": "the weapon joint is a child of handR"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.4,
+   "duration_ticks": 144,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "sections": {},
+   "key_ticks": [
+    0,
+    144
+   ]
+  },
+  "Run": {
+   "role": "locomotion forward",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.75,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 15
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.32
+    ],
+    "R": [
+     0.5,
+     0.8200000000000001
+    ]
+   },
+   "key_ticks": [
+    0,
+    15,
+    30
+   ]
+  },
+  "Backpedal": {
+   "role": "locomotion backward",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.75,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 15
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.31
+    ],
+    "R": [
+     0.5,
+     0.81
+    ]
+   },
+   "key_ticks": [
+    0,
+    15,
+    30
+   ]
+  },
+  "StrafeLeft": {
+   "role": "locomotion left",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.75,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 15
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3
+    ],
+    "R": [
+     0.5,
+     0.8
+    ]
+   },
+   "key_ticks": [
+    0,
+    15,
+    30
+   ]
+  },
+  "StrafeRight": {
+   "role": "locomotion right",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.75,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 15
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3
+    ],
+    "R": [
+     0.5,
+     0.8
+    ]
+   },
+   "key_ticks": [
+    0,
+    15,
+    30
+   ]
+  },
+  "BasicAttack": {
+   "role": "M1",
+   "duration_s": 0.6,
+   "duration_ticks": 36,
+   "loop": false,
+   "layer": "upper_body_when_moving",
+   "events": {
+    "strike": 9,
+    "ready": 36
+   },
+   "sections": {},
+   "kit_movement": "slowed",
+   "key_ticks": [
+    0,
+    9,
+    36
+   ]
+  },
+  "HeavyAttack": {
+   "role": "M2 and EX M2",
+   "duration_s": 1.25,
+   "duration_ticks": 75,
+   "loop": false,
+   "layer": "upper_body_when_moving",
+   "events": {
+    "strike": 24
+   },
+   "sections": {},
+   "kit_movement": "slowed",
+   "key_ticks": [
+    0,
+    24,
+    75
+   ]
+  },
+  "Rally": {
+   "role": "Q",
+   "duration_s": 0.7,
+   "duration_ticks": 42,
+   "loop": false,
+   "layer": "upper_body_when_moving",
+   "events": {
+    "release": 12
+   },
+   "sections": {},
+   "kit_movement": "slowed",
+   "key_ticks": [
+    0,
+    12,
+    42
+   ]
+  },
+  "Hook": {
+   "role": "E",
+   "duration_s": 0.9,
+   "duration_ticks": 54,
+   "loop": false,
+   "layer": "full_body",
+   "events": {
+    "release": 18
+   },
+   "sections": {},
+   "kit_movement": "locked",
+   "left_hand_free_ticks": [
+    0.5,
+    42.5
+   ],
+   "key_ticks": [
+    0,
+    18,
+    54
+   ]
+  },
+  "Shield": {
+   "role": "R",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": false,
+   "layer": "upper_body_when_moving",
+   "events": {
+    "active": 0
+   },
+   "sections": {},
+   "kit_movement": "free",
+   "key_ticks": [
+    0,
+    30
+   ]
+  },
+  "Dash": {
+   "role": "SPACE and EX SPACE",
+   "duration_s": 0.6,
+   "duration_ticks": 36,
+   "loop": false,
+   "layer": "full_body",
+   "events": {
+    "launch": 0,
+    "land": 15
+   },
+   "sections": {
+    "travel": [
+     0,
+     15
+    ],
+    "carry": [
+     3,
+     11
+    ],
+    "swing": [
+     11,
+     15
+    ],
+    "landing": [
+     15,
+     36
+    ]
+   },
+   "kit_movement": "free (dash)",
+   "key_ticks": [
+    0,
+    15,
+    36
+   ]
+  },
+  "Ultimate": {
+   "role": "F",
+   "duration_s": 1.4,
+   "duration_ticks": 84,
+   "loop": false,
+   "layer": "full_body",
+   "events": {
+    "launch": 30,
+    "land": 48
+   },
+   "sections": {
+    "windup": [
+     0,
+     30
+    ],
+    "travel": [
+     30,
+     48
+    ],
+    "landing": [
+     48,
+     84
+    ]
+   },
+   "kit_movement": "locked, then dash",
+   "key_ticks": [
+    0,
+    30,
+    48,
+    84
+   ]
+  },
+  "Hit": {
+   "role": "damage reaction",
+   "duration_s": 0.3,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper_body_when_moving",
+   "events": {
+    "peak": 3
+   },
+   "sections": {},
+   "key_ticks": [
+    0,
+    3,
+    18
+   ]
+  },
+  "Death": {
+   "role": "death, holds the last frame",
+   "duration_s": 1.2,
+   "duration_ticks": 72,
+   "loop": false,
+   "layer": "full_body",
+   "events": {
+    "settled": 54
+   },
+   "sections": {
+    "fall": [
+     0,
+     54
+    ],
+    "hold": [
+     54,
+     72
+    ]
+   },
+   "left_hand_free_ticks": [
+    7.5,
+    72.0
+   ],
+   "key_ticks": [
+    0,
+    54,
+    72
+   ]
+  }
+ },
+ "timing_notes": [
+  "All cast events agree with data/kits/hargrim.json at 60 ticks per second: M1 9, M2 24, Q 12, E 18, F launch 30.",
+  "The sim moves a dash on its launch tick, so its dashEnded event arrives at tick 14 for SPACE and tick 47 for F, one tick before the brief's 15 and 48 that the landing sections use. Seek to the landing section on dashEnded, whatever the tick."
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "upper_body_mask": [
+   "spine",
+   "chest",
+   "capeA0",
+   "capeA1",
+   "capeA2",
+   "capeA3",
+   "capeB0",
+   "capeB1",
+   "capeB2",
+   "capeB3",
+   "capeC0",
+   "capeC1",
+   "capeC2",
+   "capeC3",
+   "lameL",
+   "lameR",
+   "neck",
+   "head",
+   "pauldL",
+   "pauldR",
+   "upperL",
+   "elbowL",
+   "foreL",
+   "handL",
+   "palm_L",
+   "upperR",
+   "elbowR",
+   "foreR",
+   "handR",
+   "palm_R",
+   "weapon",
+   "grip_L",
+   "grip_R",
+   "handL_target"
+  ],
+  "lower_body": [
+   "root",
+   "pelvis",
+   "tab0",
+   "tab1",
+   "tab2",
+   "tassetL",
+   "tassetR",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space. Without it a strike turns with the hips.",
+  "left_hand": "After any blend, close the left hand with a two-bone solve (upperL, foreL): put palm_L on the blended grip_L, with handL turned like the blended handL_target. Wrist target = grip_L position - handL_target rotation * palm_L rest offset. If the shoulder cannot reach it, slide the target along the haft (local Y of the weapon joint). While the left hand is free (left_hand_free_ticks) grip_L is baked onto the palm, so the same solve leaves it alone. Clips played alone at full weight do not need the solve. Reference: viewer/src/animator.js, solveLeftHand.",
+  "locomotion": "Do not mix two gaits: diagonals then slide the feet by 170 to 250 mm. Play the one gait nearest to the travel direction (8 degrees of hysteresis, 6-tick change, shared phase: left contact 0, right contact 0.5) and turn the lower body, pelvis included, by the remaining angle around the vertical axis; the model-space spine blend keeps the aim. Playback rate = ground speed / 5.5. Reference: viewer/src/animator.js, gaitPose.",
+  "suggested_fades_ticks": {
+   "action_in": 3,
+   "action_out_over_last": 6,
+   "interrupt": 6,
+   "guard_to_locomotion": 8,
+   "death": 4,
+   "jump_to_landing": 2
+  },
+  "landing_sections": {
+   "ultimate": "On dashEnded seek to sections.landing[0] with a 2-tick fade.",
+   "space_ex": "On dashEnded: at or after sections.swing[0] seek to sections.landing[0] with a 2-tick fade. Earlier than that seek to sections.swing[0] with a 2-tick fade and play the swing at double speed, then normal speed from sections.landing[0]. A direct jump from the carry pose pulls the left hand up to 150 mm along the haft.",
+   "space_plain": "No slam. Stop the clip time at sections.carry[1] until dashEnded, then fade to locomotion over the interrupt fade. Never play sections.swing or landing."
+  },
+  "layers": "base: loops. upper_body_when_moving: the upper mask always follows the action, the legs follow it only while standing (weight 1 - locomotion weight). full_body: all joints follow the action.",
+  "fades": "All fades use smoothstep x*x*(3-2x). A fade starts from the frozen last output pose, not from a clip that keeps running. Locomotion weight goes to 1 above 0.3 m/s and to 0 below it.",
+  "hit": "Decorative: start Hit only when no other action is playing, as the client does today. The clip itself can be interrupted, and Death may replace anything."
+ },
+ "upper_body_mask": [
+  "spine",
+  "chest",
+  "capeA0",
+  "capeA1",
+  "capeA2",
+  "capeA3",
+  "capeB0",
+  "capeB1",
+  "capeB2",
+  "capeB3",
+  "capeC0",
+  "capeC1",
+  "capeC2",
+  "capeC3",
+  "lameL",
+  "lameR",
+  "neck",
+  "head",
+  "pauldL",
+  "pauldR",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "palm_L",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "palm_R",
+  "weapon",
+  "grip_L",
+  "grip_R",
+  "handL_target"
+ ],
+ "joints": {
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "right": [
+    "palm_R",
+    "grip_R"
+   ]
+  },
+  "left_hand_target": "handL_target",
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR",
+   "left_ankle": "footL",
+   "right_ankle": "footR"
+  },
+  "weapon": "weapon",
+  "sockets": [
+   "grip_L",
+   "grip_R",
+   "palm_L",
+   "palm_R",
+   "handL_target"
+  ],
+  "cloth": {
+   "cape": [
+    "capeA0",
+    "capeA1",
+    "capeA2",
+    "capeA3",
+    "capeB0",
+    "capeB1",
+    "capeB2",
+    "capeB3",
+    "capeC0",
+    "capeC1",
+    "capeC2",
+    "capeC3"
+   ],
+   "tabard": [
+    "tab0",
+    "tab1",
+    "tab2"
+   ]
+  }
+ },
+ "bind_axes": {
+  "note": "Bind-pose joint axes in model space (Three.js: +X forward, +Y up, -Z character left). Trunk, weapon and grip joints: local +Y runs up the body or along the haft to the head, local +X is the front or striking side. Limb and cloth joints: local +Y runs from the joint to its child, local +X is the front.",
+  "joints": {
+   "root": {
+    "parent": null,
+    "origin": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "z": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "pelvis": {
+    "parent": "root",
+    "origin": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "z": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "spine": {
+    "parent": "pelvis",
+    "origin": [
+     0.0,
+     1.115,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "z": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "chest": {
+    "parent": "spine",
+    "origin": [
+     0.0,
+     1.115,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "z": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "capeA0": {
+    "parent": "chest",
+    "origin": [
+     -0.16144,
+     1.43708,
+     -0.09306
+    ],
+    "x": [
+     0.9541,
+     -0.1542,
+     0.2569
+    ],
+    "y": [
+     -0.2017,
+     -0.9645,
+     0.1702
+    ],
+    "z": [
+     0.2215,
+     -0.2142,
+     -0.9513
+    ]
+   },
+   "capeA1": {
+    "parent": "capeA0",
+    "origin": [
+     -0.21175,
+     1.19652,
+     -0.05061
+    ],
+    "x": [
+     0.9307,
+     -0.1066,
+     0.3499
+    ],
+    "y": [
+     -0.1387,
+     -0.988,
+     0.0678
+    ],
+    "z": [
+     0.3385,
+     -0.1117,
+     -0.9343
+    ]
+   },
+   "capeA2": {
+    "parent": "capeA1",
+    "origin": [
+     -0.2468,
+     0.94676,
+     -0.03347
+    ],
+    "x": [
+     0.9272,
+     0.0515,
+     0.3709
+    ],
+    "y": [
+     0.0668,
+     -0.9974,
+     -0.0284
+    ],
+    "z": [
+     0.3685,
+     0.051,
+     -0.9282
+    ]
+   },
+   "capeA3": {
+    "parent": "capeA2",
+    "origin": [
+     -0.2295,
+     0.68824,
+     -0.04082
+    ],
+    "x": [
+     0.898,
+     0.1129,
+     0.4253
+    ],
+    "y": [
+     0.1236,
+     -0.9923,
+     0.0023
+    ],
+    "z": [
+     0.4223,
+     0.0505,
+     -0.9051
+    ]
+   },
+   "capeB0": {
+    "parent": "chest",
+    "origin": [
+     -0.18145,
+     1.43759,
+     0.03327
+    ],
+    "x": [
+     0.9465,
+     -0.3116,
+     -0.0841
+    ],
+    "y": [
+     -0.3019,
+     -0.9469,
+     0.1109
+    ],
+    "z": [
+     -0.1142,
+     -0.0796,
+     -0.9903
+    ]
+   },
+   "capeB1": {
+    "parent": "capeB0",
+    "origin": [
+     -0.25208,
+     1.21607,
+     0.05922
+    ],
+    "x": [
+     0.9831,
+     -0.1323,
+     -0.1267
+    ],
+    "y": [
+     -0.1254,
+     -0.9902,
+     0.0611
+    ],
+    "z": [
+     -0.1336,
+     -0.0442,
+     -0.9901
+    ]
+   },
+   "capeB2": {
+    "parent": "capeB1",
+    "origin": [
+     -0.28118,
+     0.98631,
+     0.07339
+    ],
+    "x": [
+     0.9905,
+     0.0171,
+     -0.1367
+    ],
+    "y": [
+     0.0059,
+     -0.9966,
+     -0.0819
+    ],
+    "z": [
+     -0.1376,
+     0.0803,
+     -0.9872
+    ]
+   },
+   "capeB3": {
+    "parent": "capeB2",
+    "origin": [
+     -0.27966,
+     0.73007,
+     0.05233
+    ],
+    "x": [
+     0.991,
+     0.0628,
+     -0.1179
+    ],
+    "y": [
+     0.0768,
+     -0.99,
+     0.1181
+    ],
+    "z": [
+     -0.1093,
+     -0.1261,
+     -0.986
+    ]
+   },
+   "capeC0": {
+    "parent": "chest",
+    "origin": [
+     -0.1433,
+     1.43228,
+     0.1688
+    ],
+    "x": [
+     0.9075,
+     -0.2082,
+     -0.3649
+    ],
+    "y": [
+     -0.1804,
+     -0.9775,
+     0.109
+    ],
+    "z": [
+     -0.3794,
+     -0.0331,
+     -0.9247
+    ]
+   },
+   "capeC1": {
+    "parent": "capeC0",
+    "origin": [
+     -0.18744,
+     1.19312,
+     0.19547
+    ],
+    "x": [
+     0.881,
+     -0.1134,
+     -0.4594
+    ],
+    "y": [
+     -0.0777,
+     -0.9923,
+     0.096
+    ],
+    "z": [
+     -0.4667,
+     -0.0489,
+     -0.883
+    ]
+   },
+   "capeC2": {
+    "parent": "capeC1",
+    "origin": [
+     -0.20577,
+     0.95911,
+     0.21811
+    ],
+    "x": [
+     0.8681,
+     0.1043,
+     -0.4852
+    ],
+    "y": [
+     -0.0115,
+     -0.9732,
+     -0.2298
+    ],
+    "z": [
+     -0.4962,
+     0.2051,
+     -0.8436
+    ]
+   },
+   "capeC3": {
+    "parent": "capeC2",
+    "origin": [
+     -0.20837,
+     0.73885,
+     0.1661
+    ],
+    "x": [
+     0.6746,
+     0.2669,
+     -0.6882
+    ],
+    "y": [
+     0.1183,
+     -0.9594,
+     -0.2561
+    ],
+    "z": [
+     -0.7286,
+     0.0914,
+     -0.6788
+    ]
+   },
+   "lameL": {
+    "parent": "chest",
+    "origin": [
+     0.0,
+     1.427,
+     -0.215
+    ],
+    "x": [
+     0.9995,
+     -0.0306,
+     -0.0081
+    ],
+    "y": [
+     -0.0306,
+     -0.8675,
+     -0.4964
+    ],
+    "z": [
+     0.0081,
+     0.4964,
+     -0.868
+    ]
+   },
+   "lameR": {
+    "parent": "chest",
+    "origin": [
+     0.0,
+     1.427,
+     0.215
+    ],
+    "x": [
+     0.9995,
+     -0.0306,
+     0.0081
+    ],
+    "y": [
+     -0.0306,
+     -0.8675,
+     0.4964
+    ],
+    "z": [
+     -0.0081,
+     -0.4964,
+     -0.868
+    ]
+   },
+   "neck": {
+    "parent": "chest",
+    "origin": [
+     -0.018,
+     1.49,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "z": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "head": {
+    "parent": "neck",
+    "origin": [
+     0.004,
+     1.595,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "z": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "pauldL": {
+    "parent": "chest",
+    "origin": [
+     0.0,
+     1.427,
+     -0.215
+    ],
+    "x": [
+     0.9999,
+     -0.0104,
+     -0.0009
+    ],
+    "y": [
+     -0.0104,
+     -0.9856,
+     -0.1686
+    ],
+    "z": [
+     0.0009,
+     0.1686,
+     -0.9857
+    ]
+   },
+   "pauldR": {
+    "parent": "chest",
+    "origin": [
+     0.0,
+     1.427,
+     0.215
+    ],
+    "x": [
+     0.9999,
+     -0.0104,
+     0.0009
+    ],
+    "y": [
+     -0.0104,
+     -0.9856,
+     0.1686
+    ],
+    "z": [
+     -0.0009,
+     -0.1686,
+     -0.9857
+    ]
+   },
+   "upperL": {
+    "parent": "chest",
+    "origin": [
+     0.0,
+     1.427,
+     -0.215
+    ],
+    "x": [
+     0.9959,
+     -0.0729,
+     0.0536
+    ],
+    "y": [
+     -0.033,
+     -0.8441,
+     -0.5351
+    ],
+    "z": [
+     0.0843,
+     0.5311,
+     -0.8431
+    ]
+   },
+   "elbowL": {
+    "parent": "upperL",
+    "origin": [
+     -0.0104,
+     1.1611,
+     -0.38356
+    ],
+    "x": [
+     0.9921,
+     0.0345,
+     0.1209
+    ],
+    "y": [
+     0.0933,
+     -0.8466,
+     -0.524
+    ],
+    "z": [
+     0.0843,
+     0.5311,
+     -0.8431
+    ]
+   },
+   "foreL": {
+    "parent": "upperL",
+    "origin": [
+     -0.0104,
+     1.1611,
+     -0.38356
+    ],
+    "x": [
+     0.9723,
+     0.1413,
+     0.1862
+    ],
+    "y": [
+     0.218,
+     -0.8354,
+     -0.5045
+    ],
+    "z": [
+     0.0843,
+     0.5311,
+     -0.8431
+    ]
+   },
+   "handL": {
+    "parent": "foreL",
+    "origin": [
+     0.04956,
+     0.93136,
+     -0.5223
+    ],
+    "x": [
+     0.8803,
+     0.4523,
+     -0.1431
+    ],
+    "y": [
+     0.3864,
+     -0.8586,
+     -0.3368
+    ],
+    "z": [
+     -0.2752,
+     0.2412,
+     -0.9306
+    ]
+   },
+   "palm_L": {
+    "parent": "handL",
+    "origin": [
+     0.10882,
+     0.87194,
+     -0.55522
+    ],
+    "x": [
+     0.8803,
+     0.4523,
+     -0.1431
+    ],
+    "y": [
+     0.3864,
+     -0.8586,
+     -0.3368
+    ],
+    "z": [
+     -0.2752,
+     0.2412,
+     -0.9306
+    ]
+   },
+   "upperR": {
+    "parent": "chest",
+    "origin": [
+     0.0,
+     1.427,
+     0.215
+    ],
+    "x": [
+     0.9959,
+     -0.0729,
+     -0.0536
+    ],
+    "y": [
+     -0.033,
+     -0.8441,
+     0.5351
+    ],
+    "z": [
+     -0.0843,
+     -0.5311,
+     -0.8431
+    ]
+   },
+   "elbowR": {
+    "parent": "upperR",
+    "origin": [
+     -0.0104,
+     1.1611,
+     0.38356
+    ],
+    "x": [
+     0.9921,
+     0.0345,
+     -0.1209
+    ],
+    "y": [
+     0.0933,
+     -0.8466,
+     0.524
+    ],
+    "z": [
+     -0.0843,
+     -0.5311,
+     -0.8431
+    ]
+   },
+   "foreR": {
+    "parent": "upperR",
+    "origin": [
+     -0.0104,
+     1.1611,
+     0.38356
+    ],
+    "x": [
+     0.9723,
+     0.1413,
+     -0.1862
+    ],
+    "y": [
+     0.218,
+     -0.8354,
+     0.5045
+    ],
+    "z": [
+     -0.0843,
+     -0.5311,
+     -0.8431
+    ]
+   },
+   "handR": {
+    "parent": "foreR",
+    "origin": [
+     0.04956,
+     0.93136,
+     0.5223
+    ],
+    "x": [
+     0.1777,
+     -0.3698,
+     -0.9119
+    ],
+    "y": [
+     0.7351,
+     0.666,
+     -0.1268
+    ],
+    "z": [
+     0.6542,
+     -0.6479,
+     0.3902
+    ]
+   },
+   "palm_R": {
+    "parent": "handR",
+    "origin": [
+     -0.00759,
+     0.86365,
+     0.50572
+    ],
+    "x": [
+     0.1777,
+     -0.3698,
+     -0.9119
+    ],
+    "y": [
+     0.7351,
+     0.666,
+     -0.1268
+    ],
+    "z": [
+     0.6542,
+     -0.6479,
+     0.3902
+    ]
+   },
+   "weapon": {
+    "parent": "handR",
+    "origin": [
+     -0.00759,
+     0.86365,
+     0.50572
+    ],
+    "x": [
+     0.0635,
+     -0.4671,
+     -0.8819
+    ],
+    "y": [
+     0.6542,
+     -0.6479,
+     0.3902
+    ],
+    "z": [
+     -0.7536,
+     -0.6018,
+     0.2644
+    ]
+   },
+   "grip_L": {
+    "parent": "weapon",
+    "origin": [
+     0.31952,
+     0.53973,
+     0.70083
+    ],
+    "x": [
+     0.0635,
+     -0.4671,
+     -0.8819
+    ],
+    "y": [
+     0.6542,
+     -0.6479,
+     0.3902
+    ],
+    "z": [
+     -0.7536,
+     -0.6018,
+     0.2644
+    ]
+   },
+   "grip_R": {
+    "parent": "weapon",
+    "origin": [
+     -0.00759,
+     0.86365,
+     0.50572
+    ],
+    "x": [
+     0.0635,
+     -0.4671,
+     -0.8819
+    ],
+    "y": [
+     0.6542,
+     -0.6479,
+     0.3902
+    ],
+    "z": [
+     -0.7536,
+     -0.6018,
+     0.2644
+    ]
+   },
+   "handL_target": {
+    "parent": "weapon",
+    "origin": [
+     0.32723,
+     0.65807,
+     0.67937
+    ],
+    "x": [
+     -0.5594,
+     -0.0672,
+     0.8262
+    ],
+    "y": [
+     -0.509,
+     -0.7588,
+     -0.4064
+    ],
+    "z": [
+     0.6542,
+     -0.6479,
+     0.3902
+    ]
+   },
+   "tab0": {
+    "parent": "pelvis",
+    "origin": [
+     0.20595,
+     1.0711,
+     -0.00198
+    ],
+    "x": [
+     0.9897,
+     0.1431,
+     0.0
+    ],
+    "y": [
+     0.143,
+     -0.9895,
+     0.0206
+    ],
+    "z": [
+     0.0029,
+     -0.0204,
+     -0.9998
+    ]
+   },
+   "tab1": {
+    "parent": "tab0",
+    "origin": [
+     0.2296,
+     0.90742,
+     0.00143
+    ],
+    "x": [
+     0.9996,
+     0.0292,
+     0.0
+    ],
+    "y": [
+     0.0292,
+     -0.9994,
+     -0.0206
+    ],
+    "z": [
+     -0.0006,
+     0.0206,
+     -0.9998
+    ]
+   },
+   "tab2": {
+    "parent": "tab1",
+    "origin": [
+     0.23394,
+     0.75897,
+     -0.00164
+    ],
+    "x": [
+     1.0,
+     0.004,
+     0.0
+    ],
+    "y": [
+     0.004,
+     -1.0,
+     0.0015
+    ],
+    "z": [
+     0.0,
+     -0.0015,
+     -1.0
+    ]
+   },
+   "tassetL": {
+    "parent": "pelvis",
+    "origin": [
+     0.0,
+     0.955,
+     0.0
+    ],
+    "x": [
+     0.9979,
+     -0.0171,
+     -0.0622
+    ],
+    "y": [
+     -0.0184,
+     -0.9996,
+     -0.02
+    ],
+    "z": [
+     -0.0618,
+     0.0211,
+     -0.9979
+    ]
+   },
+   "tassetR": {
+    "parent": "pelvis",
+    "origin": [
+     0.0,
+     0.955,
+     0.0
+    ],
+    "x": [
+     0.9979,
+     -0.0171,
+     0.0622
+    ],
+    "y": [
+     -0.0184,
+     -0.9996,
+     0.02
+    ],
+    "z": [
+     0.0618,
+     -0.0211,
+     -0.9979
+    ]
+   },
+   "thighL": {
+    "parent": "pelvis",
+    "origin": [
+     0.0,
+     0.965,
+     -0.105
+    ],
+    "x": [
+     0.9946,
+     -0.027,
+     -0.1004
+    ],
+    "y": [
+     -0.0303,
+     -0.999,
+     -0.0316
+    ],
+    "z": [
+     -0.0994,
+     0.0345,
+     -0.9944
+    ]
+   },
+   "kneeL": {
+    "parent": "thighL",
+    "origin": [
+     -0.01333,
+     0.52542,
+     -0.11892
+    ],
+    "x": [
+     0.9923,
+     -0.0712,
+     -0.1017
+    ],
+    "y": [
+     -0.0743,
+     -0.9969,
+     -0.0272
+    ],
+    "z": [
+     -0.0994,
+     0.0345,
+     -0.9944
+    ]
+   },
+   "shinL": {
+    "parent": "thighL",
+    "origin": [
+     -0.01333,
+     0.52542,
+     -0.11892
+    ],
+    "x": [
+     0.988,
+     -0.1152,
+     -0.1028
+    ],
+    "y": [
+     -0.1182,
+     -0.9927,
+     -0.0226
+    ],
+    "z": [
+     -0.0994,
+     0.0345,
+     -0.9944
+    ]
+   },
+   "footL": {
+    "parent": "shinL",
+    "origin": [
+     -0.02,
+     -0.0,
+     -0.135
+    ],
+    "x": [
+     0.9903,
+     -0.0,
+     -0.1392
+    ],
+    "y": [
+     -0.0,
+     -1.0,
+     0.0
+    ],
+    "z": [
+     -0.1392,
+     0.0,
+     -0.9903
+    ]
+   },
+   "toeL": {
+    "parent": "footL",
+    "origin": [
+     0.08398,
+     -0.0,
+     -0.14961
+    ],
+    "x": [
+     0.9903,
+     -0.0,
+     -0.1392
+    ],
+    "y": [
+     -0.0,
+     -1.0,
+     0.0
+    ],
+    "z": [
+     -0.1392,
+     -0.0,
+     -0.9903
+    ]
+   },
+   "thighR": {
+    "parent": "pelvis",
+    "origin": [
+     0.0,
+     0.965,
+     0.105
+    ],
+    "x": [
+     0.9946,
+     -0.027,
+     0.1004
+    ],
+    "y": [
+     -0.0303,
+     -0.999,
+     0.0316
+    ],
+    "z": [
+     0.0994,
+     -0.0345,
+     -0.9944
+    ]
+   },
+   "kneeR": {
+    "parent": "thighR",
+    "origin": [
+     -0.01333,
+     0.52542,
+     0.11892
+    ],
+    "x": [
+     0.9923,
+     -0.0712,
+     0.1017
+    ],
+    "y": [
+     -0.0743,
+     -0.9969,
+     0.0272
+    ],
+    "z": [
+     0.0994,
+     -0.0345,
+     -0.9944
+    ]
+   },
+   "shinR": {
+    "parent": "thighR",
+    "origin": [
+     -0.01333,
+     0.52542,
+     0.11892
+    ],
+    "x": [
+     0.988,
+     -0.1152,
+     0.1028
+    ],
+    "y": [
+     -0.1182,
+     -0.9927,
+     0.0226
+    ],
+    "z": [
+     0.0994,
+     -0.0345,
+     -0.9944
+    ]
+   },
+   "footR": {
+    "parent": "shinR",
+    "origin": [
+     -0.02,
+     0.0,
+     0.135
+    ],
+    "x": [
+     0.9903,
+     0.0,
+     0.1392
+    ],
+    "y": [
+     0.0,
+     -1.0,
+     -0.0
+    ],
+    "z": [
+     0.1392,
+     0.0,
+     -0.9903
+    ]
+   },
+   "toeR": {
+    "parent": "footR",
+    "origin": [
+     0.08398,
+     -0.0,
+     0.14961
+    ],
+    "x": [
+     0.9903,
+     -0.0,
+     0.1392
+    ],
+    "y": [
+     -0.0,
+     -1.0,
+     -0.0
+    ],
+    "z": [
+     0.1392,
+     0.0,
+     -0.9903
+    ]
+   }
+  }
+ }
+}
