@@ -18,6 +18,8 @@ export interface Launch {
   arena: string;
   /** The team size the address asks for. The sandbox always asks 2; an arena may still play 2v2 (`playableTeamSize`). */
   teamSize: 2 | 3;
+  /** `realistic` draws the champions that have a realistic export with it, offline. Absent: classic. */
+  graphics?: 'realistic';
 }
 
 /** The arena the page plays when the address names none that exists. */
@@ -36,7 +38,7 @@ const DEFAULT_ARENA = 'arena01';
  * else arena01, else the first loaded id; the sandbox ignores it too, since
  * the walk spec and the heap probe stand on the coordinates of arena01.
  * The team size is 3 only for the exact string "3", else 2, and the sandbox
- * (a four-champion roster) reads 2.
+ * (a four-champion roster) reads 2. `graphics` is set for the exact value `realistic` only.
  */
 export function parseLaunch(
   search: string,
@@ -56,7 +58,14 @@ export function parseLaunch(
   const askedArena = params.get('arena') ?? '';
   const arena = !sandbox && arenaIds.includes(askedArena) ? askedArena : fallbackArena;
   const teamSize = !sandbox && params.get('teamsize') === '3' ? 3 : 2;
-  return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize };
+  const graphics: Pick<Launch, 'graphics'> = params.get('graphics') === 'realistic' ? { graphics: 'realistic' } : {};
+  return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize, ...graphics };
+}
+
+/** The setup the select opens on: the defaults, keeping the graphics of the address, which is not a launch key. */
+export function selectLaunch(search: string, kitIds: readonly string[], arenaIds: readonly string[]): Launch {
+  const { graphics } = parseLaunch(search, kitIds, arenaIds, false);
+  return { ...parseLaunch('', kitIds, arenaIds, false), ...(graphics ? { graphics } : {}) };
 }
 
 /** The keys of the address that start a match without the select, in every build. */
@@ -78,6 +87,14 @@ export function opensSelect(search: string, devKeys: readonly string[]): boolean
 }
 
 /** The query of a relaunch: the setup is the address, so a link is the whole choice. */
-export function relaunch(champion: string, difficulty: Difficulty, arena: string, teamSize: 2 | 3): string {
-  return `?${new URLSearchParams({ champion, difficulty, arena, teamsize: String(teamSize) }).toString()}`;
+export function relaunch(
+  champion: string,
+  difficulty: Difficulty,
+  arena: string,
+  teamSize: 2 | 3,
+  graphics?: Launch['graphics'],
+): string {
+  const params = new URLSearchParams({ champion, difficulty, arena, teamsize: String(teamSize) });
+  if (graphics) params.set('graphics', graphics);
+  return `?${params.toString()}`;
 }
