@@ -78,6 +78,24 @@ class Asset:
         require(0 < len(joints) <= 64 and len(set(joints)) == len(joints), 'invalid skin joint list')
         for joint in joints:
             ref(doc['nodes'], joint, 'joint')
+        scene = ref(doc['scenes'], doc.get('scene', 0), 'scene')
+        pending = [(node, None) for node in scene['nodes']]
+        parents = {}
+        while pending:
+            index, parent = pending.pop()
+            node = ref(doc['nodes'], index, 'scene node')
+            require(index not in parents, 'cycle or shared child in scene')
+            parents[index] = parent
+            pending.extend((child, index) for child in node.get('children', []))
+        require(doc['nodes'].index(attached[0]) in parents, 'mesh outside scene')
+        if 'skeleton' in skin:
+            ref(doc['nodes'], skin['skeleton'], 'skeleton')
+        for joint in joints:
+            require(joint in parents, 'joint outside scene')
+            if 'skeleton' in skin:
+                while joint is not None and joint != skin['skeleton']:
+                    joint = parents[joint]
+                require(joint is not None, 'joint outside skeleton')
         if 'inverseBindMatrices' in skin:
             matrices = self.rows(skin['inverseBindMatrices'], 'MAT4', [5126])
             require(sum(all(map(math.isfinite, row)) for row in matrices) == len(joints)

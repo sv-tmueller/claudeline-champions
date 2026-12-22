@@ -27,7 +27,7 @@ def fixture():
                  JOINTS_0=accessor("VEC4", 5121, 3, bytes(12)),
                  WEIGHTS_0=accessor("VEC4", 5126, 3, struct.pack("<4f", 1, 0, 0, 0)*3))
     indices = accessor("SCALAR", 5121, 3, bytes(range(3)))
-    doc.update(nodes=[dict(mesh=0, skin=0), dict(name="hand.L"), dict(name="hand.R")],
+    doc.update(scene=0, scenes=[dict(nodes=[0, 1])], nodes=[dict(mesh=0, skin=0), dict(name="hand.L", children=[2]), dict(name="hand.R")],
                skins=[dict(joints=[1, 2])], meshes=[dict(primitives=[dict(attributes=attrs, indices=indices, material=0)])])
     payload = b'\x2f'+bytes(4)
     webp = b'WEBPVP8L'+struct.pack('<I', len(payload))+payload+b'\0'
@@ -51,6 +51,19 @@ def pack(doc, data):
 class ResourceTests(unittest.TestCase):
     def test_valid(self):
         validate_resources(pack(*fixture()))
+
+    def test_skin_tree(self):
+        for case in ('detached', 'unknown', 'wrong_root', 'cycle'):
+            with self.subTest(case=case):
+                doc, data = fixture()
+                if case == 'detached':
+                    doc['scenes'][0]['nodes'] = [0]
+                elif case == 'cycle':
+                    doc['nodes'][2]['children'] = [1]
+                else:
+                    doc['skins'][0]['skeleton'] = 9000 if case == 'unknown' else 2
+                with self.assertRaises(ValueError):
+                    validate_resources(pack(doc, data))
 
     def test_bad_resources(self):
         for case in ('length', 'uri', 'joint', 'normal', 'dimensions'):
@@ -91,6 +104,7 @@ def animated_fixture():
         clips[name] = dict(duration_s=1, duration_ticks=60, loop=i < 5, events=events.get(name, {}),
                            key_ticks=ticks, sections={"landing": [events[name]["land"], 60]} if name in ("Dash", "Ultimate") else {})
     doc['nodes'].extend([dict(name='grip.L'), dict(name='grip.R')])
+    doc['nodes'][1]['children'].extend([3, 4])
     doc['skins'][0]['joints'].extend([3, 4])
     mask = ['hand.L', 'hand.R', 'grip.L', 'grip.R']
     grips = dict(left=['hand.L', 'grip.L'], right=['hand.R', 'grip.R'])
