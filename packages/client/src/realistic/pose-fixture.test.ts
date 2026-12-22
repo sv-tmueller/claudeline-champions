@@ -1,8 +1,10 @@
-// Hargrim's poses, recorded from the sampler the player replaced (a51a01d). 1e-6 and not exact, since some math
+// Hargrim's poses, recorded from the sampler this player replaced (a51a01d). 1e-6 and not exact, since some math
 // functions differ in the last bit between processors.
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { Animator, Rig } from '../hargrim-sampler';
+import { Animator } from './animator';
+import { HARGRIM } from './profile-hargrim';
+import { Rig } from './rig';
 import { parseWithoutImages } from './test-asset';
 import { runScript } from './test-pose-script';
 
@@ -17,7 +19,7 @@ it("replays Hargrim's recorded poses", async () => {
   let at = 0;
   let worst = 0;
   let where = '';
-  runScript(new Animator(rig), (pose, step) => {
+  runScript(new Animator(rig, HARGRIM), (pose, step) => {
     if (step.mark === undefined) return;
     seen.push(step.mark);
     for (const values of [pose.p, pose.q]) {
