@@ -66,6 +66,8 @@ it.each([
   ['a common clip', () => parsed(undefined, 'Death'), HARGRIM],
   ['an action clip', () => parsed(undefined, 'Rally'), HARGRIM],
   ['a split joint', () => parsed(), { ...HARGRIM, split: 'nothing' }],
+  // Hargrim's manifest names no launch joint.
+  ['a launch joint', () => parsed(), { ...HARGRIM, flashes: ['M1'] as const }],
   [
     'a constraint joint',
     () => parsed(),

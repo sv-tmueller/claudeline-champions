@@ -28,7 +28,8 @@ import type { CDPSession, Page } from '@playwright/test';
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
 // modules run once at startup or on an event and are not counted.
 // The realistic champions' per-frame files (src/realistic/: animator.ts, rig.ts, hand-constraint.ts, motion.ts and
-// each champion's profile file, whose rule runs on every clock step) are counted too.
+// each champion's profile file, whose rule runs on every clock step) are counted too, and so is launch-flash.ts, whose draw
+// runs in every frame and places a flash from the rig's pose.
 // The bots package is not in COMBAT_CODE: its bytes are the sixth figure of the probe
 // line, and the live scene bounds them apart (LIVE_BOTS_LIMIT_BYTES below). Its files
 // get the prefix bots/ in `summarise`, as the sim's get sim/, so a bots file such as
@@ -46,7 +47,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|animator|rig|hand-constraint|motion|profile-hargrim|profile-quillon)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|launch-flash|animator|rig|hand-constraint|motion|profile-hargrim|profile-quillon)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in

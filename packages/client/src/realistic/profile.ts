@@ -19,6 +19,8 @@ export interface RealisticProfile {
   held?: string;
   /** Clips the legs follow while moving, too. */
   fullBody: readonly string[];
+  /** The casts that flash at their launch point as they fire. The point is the `launch.anchor` joint of the clip. */
+  flashes?: readonly ActionKey[];
   /** Clip name to the tick after which a full-body clip lets the legs follow movement again. */
   legsFree?: Readonly<Record<string, number>>;
   /** Overrides the manifest's `actions`. An EX without its own entry uses the slot's clip. */

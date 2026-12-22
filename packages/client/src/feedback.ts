@@ -14,6 +14,7 @@ import {
 import { delivered, type FogView } from './fog';
 import { RING_TINT_ALLY, RING_TINT_ENEMY, RING_TINT_YELLOW, type ImpactRings, type RingTint } from './impact-rings';
 import type { KillFeed } from './kill-feed';
+import type { LaunchFlashes } from './launch-flash';
 import { ORB_HIDDEN, ORB_WARNING, type OrbView } from './orb-view';
 
 /** A hit flash lasts this many sim ticks. */
@@ -22,6 +23,7 @@ export const FLASH_TICKS = 8;
 export type ProjectileHitEvent = Extract<SimEvent, { type: 'projectileHit' }>;
 export type ProjectileExpiredEvent = Extract<SimEvent, { type: 'projectileExpired' }>;
 export type CastStartedEvent = Extract<SimEvent, { type: 'castStarted' }>;
+export type CastFiredEvent = Extract<SimEvent, { type: 'castFired' }>;
 export type CastInterruptedEvent = Extract<SimEvent, { type: 'castInterrupted' }>;
 
 /**
@@ -35,6 +37,8 @@ export interface FeedbackHandlers {
   damage(tick: number, targetId: number, sourceId: number): void;
   /** A cast began its windup. */
   cast(tick: number, event: CastStartedEvent): void;
+  /** A cast's windup is over: it takes effect now. */
+  fired(tick: number, event: CastFiredEvent): void;
   /** A cast in its windup was cut off. */
   interrupt(tick: number, event: CastInterruptedEvent): void;
   /** A champion's dash began (`active` 1) or ended (0). */
@@ -77,6 +81,9 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: 
         break;
       case 'castStarted':
         handlers.cast(tick, event);
+        break;
+      case 'castFired':
+        if (fog === undefined || delivered(state, fog, event)) handlers.fired(tick, event);
         break;
       case 'castInterrupted':
         handlers.interrupt(tick, event);
@@ -163,7 +170,8 @@ export class CombatFeedback implements FeedbackHandlers {
    * and `anims` the animation record of each champion, which the handlers write the pending
    * triggers of (champion-anim.ts takes them in `draw`). `orb` is the view the orb events and the
    * round's start and end set the mode of; a feedback built without one (most tests) only writes the feed.
-   * `onRoundStart` is called once from `roundStarted`, where the camera takes its start zoom back.
+   * `onRoundStart` is called once from `roundStarted`, where the camera takes its start zoom back. `launches` is the
+   * flash of each realistic champion's shot (launch-flash.ts).
    */
   constructor(
     private readonly champions: readonly { readonly team: TeamId }[],
@@ -173,6 +181,7 @@ export class CombatFeedback implements FeedbackHandlers {
     private readonly anims: readonly ChampionAnim[],
     private readonly orb?: OrbView,
     private readonly onRoundStart?: () => void,
+    private readonly launches?: LaunchFlashes,
   ) {
     this.flashEndTick = Array.from({ length: champions.length }, () => 0);
     this.killCounts = new Int32Array(champions.length);
@@ -200,6 +209,12 @@ export class CombatFeedback implements FeedbackHandlers {
     if (anim !== undefined) triggerCast(anim, event.slot === 'M1' ? CAST_ATTACK : CAST_OTHER);
   }
 
+  fired(tick: number, event: CastFiredEvent): void {
+    const id = event.championId;
+    const joint = this.realistic[id]?.flashJoint(event.slot, event.ex) ?? -1;
+    if (joint >= 0) this.launches?.fire(id, tick, joint);
+  }
+
   interrupt(tick: number, event: CastInterruptedEvent): void {
     const id = event.championId;
     const anim = this.anims[id];
@@ -219,6 +234,7 @@ export class CombatFeedback implements FeedbackHandlers {
   }
 
   roundStarted(tick = 0): void {
+    this.launches?.clear();
     for (let i = 0; i < this.realistic.length; i++) this.realistic[i]?.reset(tick);
     this.orb?.setMode(ORB_HIDDEN);
     for (let i = 0; i < this.anims.length; i++) triggerSnap(this.anims[i] as ChampionAnim);
@@ -244,6 +260,7 @@ export class CombatFeedback implements FeedbackHandlers {
 
   death(tick: number, targetId: number, sourceId: number): void {
     this.deaths += 1;
+    this.launches?.clear(targetId);
     this.tally(targetId, sourceId);
     this.killFeed.push(tick, sourceId, targetId);
     const anim = this.anims[targetId];

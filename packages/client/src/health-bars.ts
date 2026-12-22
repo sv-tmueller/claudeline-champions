@@ -24,7 +24,7 @@ export const REALISTIC_BAR_UP = 1.6;
 export const REALISTIC_BAR_NORTH = 1.4;
 const BACK_ORDER = 3;
 const FILL_ORDER = 4;
-const PIP_ORDER = 5;
+export const PIP_ORDER = 5;
 // As the fill: the band never overlaps it, it starts where the fill ends.
 const BAND_ORDER = 4;
 const BACK_OPACITY = 0.75;

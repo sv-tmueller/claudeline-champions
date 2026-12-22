@@ -34,6 +34,7 @@ import {
   type Pose,
 } from './interpolate';
 import { createKillFeed } from './kill-feed';
+import { createLaunchFlashes } from './launch-flash';
 import { Menu, type MenuActions } from './menu';
 import { bindMenu } from './menu-dom';
 import { ORB_TEXTS, createOrbView } from './orb-view';
@@ -157,6 +158,8 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   const impactRings = createImpactRings();
   const healthBars = createHealthBars(state.champions, human.team, counterCaps);
   const killFeed = createKillFeed();
+  // The flash at a realistic champion's launch point; a champion is bound to it once its export has loaded.
+  const launchFlashes = createLaunchFlashes(state.champions, human.team);
   // The state of each champion's clips: the event pass writes its triggers, draw plays it.
   const anims = createAnims(state.champions.length);
   // The orb's warning ring and the orb, hidden until the sim's events show them.
@@ -164,12 +167,12 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   // A round start gives the camera its start zoom back (startRoundZoom below); the roundStarted event calls it.
   const feedback = new CombatFeedback(state.champions, human.team, impactRings, killFeed, anims, orbView, () => {
     startRoundZoom();
-  });
+  }, launchFlashes);
   // The unseen floor and the ghost markers of the fog (floor-overlay.ts, ghost-markers.ts): both hidden until the fog
   // shows what they draw. Both are built in every match, `fog=off` included, and neither is ever shown by a match without it.
   const floorOverlay = createFloorOverlay(arena);
   const ghosts = createGhostMarkers(state.champions, human.team);
-  page.scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, orbView.group);
+  page.scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, launchFlashes.group, orbView.group);
   // The aim and range preview of the local champion's kit (preview.ts): its plans are built here, once, and the
   // teleport marker asks the sim's own line of sight, bound to this match's arena. A champion with no kit has
   // none. The frame path only writes the pooled meshes. Online there is none (client.md, Online): the preview
@@ -354,7 +357,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   }
 
   // The last value written to each combat hook, so the DOM is only touched on a change.
-  const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1, ghosts: -1, floor: -1 };
+  const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1, ghosts: -1, floor: -1, launches: -1 };
 
   function writeCombatHooks(): void {
     const state = frame.state;
@@ -457,6 +460,12 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
         canvas.setAttribute(ANIM_ATTRIBUTES[i] as string, ANIM_HOOK_TEXTS[code] as string);
       }
     }
+    // After the views are placed and posed above: a flash sits on a joint of the pose drawn this frame.
+    launchFlashes.draw(tick, frame.tickAlpha, marks);
+    if (launchFlashes.visibleCount !== written.launches) {
+      written.launches = launchFlashes.visibleCount;
+      canvas.setAttribute('data-flashes', intText(written.launches));
+    }
     projectileViews.draw(frame.alpha);
     areaViews.draw(frame.alpha);
     impactRings.draw(tick, frame.tickAlpha);
@@ -503,6 +512,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     for (const view of loaded.champions) champions.add(view);
     loaded.realistic?.forEach((rig, id) => {
       feedback.realistic[id] = rig.motion;
+      launchFlashes.bind(id, rig.root, rig.motion);
       // Only a champion whose realistic export loaded: one that fell back keeps the classic place.
       healthBars.anchor(id, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
     });
