@@ -1,19 +1,17 @@
 import { orbPointFor, parseArenaDef, type KitDef } from '@claudeline/sim';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import orbTable from '../../../data/orbs.json';
 import { arenaById } from './arenas';
 import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
-import { createClipRig } from './clip-sampler';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch } from './launch';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
-import { arenaModelUrl, championModelUrl } from './models';
-import type { LoadedViews, Page } from './page';
+import { wantsHargrim } from './hargrim-view';
+import { loadViews } from './load-views';
+import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
 import { runSelect } from './select-dom';
@@ -98,32 +96,6 @@ const cameraRig = createCameraRig(parseZoom(location.search, settings.zoom));
 // The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
 const addressZoom = parseZoom(location.search, Number.NaN);
 
-// A rejected load is not caught on purpose: it surfaces as a page error.
-async function loadViews(matchArena: { id: string }, championIds: readonly string[]): Promise<LoadedViews> {
-  const loader = new GLTFLoader();
-  // Each distinct champion model loads once, however many champions use it.
-  const urls = [...new Set(championIds.map((id) => championModelUrl(id)))];
-  const [arenaGltf, ...championGltfs] = await Promise.all([
-    loader.loadAsync(arenaModelUrl(matchArena.id)),
-    ...urls.map((url) => loader.loadAsync(url)),
-  ]);
-  // One view per champion in id order, so the scene's children[i] is champion i.
-  const views: LoadedViews = { champions: [], rigs: [] };
-  // The arena glb already uses the (x, 0, -y) mapping.
-  if (arenaGltf) views.arena = arenaGltf.scene;
-  for (const id of championIds) {
-    const gltf = championGltfs[urls.indexOf(championModelUrl(id))];
-    if (!gltf) throw new Error(`no model loaded for ${id}`);
-    // SkeletonUtils.clone gives each view its own skeleton; Object3D.clone shares one.
-    const view = cloneSkinned(gltf.scene);
-    // The rig binds the six clips of the model to this view's bones, by name, and turns culling
-    // off on its skinned meshes. A model without one of the clips is a page error here.
-    views.rigs.push(createClipRig(view, gltf.animations));
-    views.champions.push(view);
-  }
-  return views;
-}
-
 const page: Page = {
   renderer,
   window,
@@ -135,7 +107,7 @@ const page: Page = {
   cameraRig,
   addressZoom,
   now: () => performance.now(),
-  loadViews,
+  loadViews: (arena, ids, online) => loadViews(arena.id, ids, wantsHargrim(location.search, online, ids)),
   dom: {
     hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
     scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),

@@ -74,7 +74,7 @@ const LAUNCH_KEYS: readonly string[] = ['champion', 'difficulty', 'arena', 'team
  */
 export function opensSelect(search: string, devKeys: readonly string[]): boolean {
   const params = new URLSearchParams(search);
-  return !LAUNCH_KEYS.some((key) => params.has(key)) && !devKeys.some((key) => params.has(key));
+  return params.get('hargrim') !== 'realistic' && !LAUNCH_KEYS.some((key) => params.has(key)) && !devKeys.some((key) => params.has(key));
 }
 
 /** The query of a relaunch: the setup is the address, so a link is the whole choice. */

@@ -1,3 +1,4 @@
+import type { HargrimMotion } from './hargrim-motion';
 import type { GameState, SimEvent, TeamId } from '@claudeline/sim';
 import {
   CAST_ATTACK,
@@ -178,6 +179,8 @@ export class CombatFeedback implements FeedbackHandlers {
     this.deathCounts = new Int32Array(champions.length);
   }
 
+  readonly hargrim: (HargrimMotion | undefined)[] = [];
+
   damage(tick: number, targetId: number, sourceId: number): void {
     if (targetId >= 0 && targetId < this.flashEndTick.length) {
       this.flashEndTick[targetId] = tick + FLASH_TICKS;
@@ -185,22 +188,28 @@ export class CombatFeedback implements FeedbackHandlers {
     // The round's ring (`RING_SOURCE_ID`, -1) hurts but does not stagger.
     if (sourceId >= 0) {
       const anim = this.anims[targetId];
+      this.hargrim[targetId]?.hit(tick);
       if (anim !== undefined) triggerHit(anim);
     }
   }
 
-  cast(_tick: number, event: CastStartedEvent): void {
-    const anim = this.anims[event.championId];
+  cast(tick: number, event: CastStartedEvent): void {
+    const id = event.championId;
+    const anim = this.anims[id];
+    this.hargrim[id]?.cast(tick, event.slot, event.ex);
     if (anim !== undefined) triggerCast(anim, event.slot === 'M1' ? CAST_ATTACK : CAST_OTHER);
   }
 
-  interrupt(_tick: number, event: CastInterruptedEvent): void {
-    const anim = this.anims[event.championId];
+  interrupt(tick: number, event: CastInterruptedEvent): void {
+    const id = event.championId;
+    const anim = this.anims[id];
+    this.hargrim[id]?.interrupt(tick);
     if (anim !== undefined) triggerInterrupt(anim);
   }
 
-  dash(_tick: number, championId: number, active: number): void {
+  dash(tick: number, championId: number, active: number): void {
     const anim = this.anims[championId];
+    if (!active) this.hargrim[championId]?.land(tick);
     if (anim !== undefined) triggerDash(anim, active);
   }
 
@@ -209,7 +218,8 @@ export class CombatFeedback implements FeedbackHandlers {
     for (let i = 0; i < this.anims.length; i++) triggerDash(this.anims[i] as ChampionAnim, 0);
   }
 
-  roundStarted(): void {
+  roundStarted(tick = 0): void {
+    for (let i = 0; i < this.hargrim.length; i++) this.hargrim[i]?.reset(tick);
     this.orb?.setMode(ORB_HIDDEN);
     for (let i = 0; i < this.anims.length; i++) triggerSnap(this.anims[i] as ChampionAnim);
     this.onRoundStart?.();
@@ -237,6 +247,7 @@ export class CombatFeedback implements FeedbackHandlers {
     this.tally(targetId, sourceId);
     this.killFeed.push(tick, sourceId, targetId);
     const anim = this.anims[targetId];
+    this.hargrim[targetId]?.death(tick);
     if (anim !== undefined) triggerDeath(anim);
   }
 
