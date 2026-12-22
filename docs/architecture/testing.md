@@ -1385,6 +1385,22 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   before the first shot ends at 162. The end assertions prove the casting ran
   (the M1 icon is on cooldown) and that nothing else happened (the round, one
   death, the bot at 100, no flash).
+- The realistic scene (`realistic-probe.spec.ts`): the sandbox with
+  `?hargrim=realistic`, M1 held and the champion walking diagonally, south-east
+  and north-west in turn, with the pointer west of him so that the arc hurts
+  nobody. 24 warm-up windows, then five measured ones, asserted with
+  `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5476 B. The
+  counted files are the sandbox's plus the player's per-frame ones
+  (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed
+  doubles of its maths. Measured locally, one worker, on a shared 6-core host at
+  a 1-minute load of 5 to 7, the new player and the Hargrim-only code it
+  replaced (`a51a01d`, its three `hargrim-*.ts` files counted instead), ten
+  attempts each in a row and ten each in turns: the asserted figure read 4896 to
+  5376 B and 4824 to 5304 B new, 4872 to 5328 B and 4968 to 5592 B old. So the
+  player allocates what the old code did; a single set of ten can read higher on
+  either side (the first set's largest was 48 B above the old one's). The limit is
+  100 B above the largest clean new value, 5376 B. An escaping `{ dt }` in every
+  `Animator.update` read 5748, 5776 and 5792 B and failed 3 of 3 attempts.
 - The preview key window (#436, V4; `combat.spec.ts`, its second test): the sandbox with Quillon
   as the human (`/?scene=sandbox&champion=quillon&zoom=1&fog=off`), because the two scenes above hold M1
   and never draw a teleport marker, and Hargrim has no teleport. Quillon's SPACE is one with no windup, so
@@ -1630,7 +1646,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   is event code and is not counted), the kill feed, the champion names, the
   result screen's writer (`result-screen.ts`), the text tables of the hooks and
   the HUD (`hook-text.ts`), the client's bot-driving glue
-  (`bot-driver.ts`), the sound (`audio.ts`: `routeSounds` and `play` run on
+  (`bot-driver.ts`), the realistic player's per-frame files (`realistic/`:
+  `animator.ts`, `rig.ts`, `hand-constraint.ts`, `motion.ts` and each
+  champion's profile file), the sound (`audio.ts`: `routeSounds` and `play` run on
   every step's events, and both probe specs unlock the audio with a real
   gesture before the first measured window, so the counted calls reach real
   Web Audio), the champions' clips (`champion-anim.ts`, the state machine, and

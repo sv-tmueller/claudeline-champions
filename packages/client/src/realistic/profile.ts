@@ -1,0 +1,24 @@
+// What is special about one champion. Everything else is shared.
+import type { Slot } from '@claudeline/sim';
+import type { ActionRule, Animator } from './animator';
+import type { Constraint } from './hand-constraint';
+import type { Rig } from './rig';
+
+export type ActionKey = Slot | `EX_${Slot}`;
+
+export interface RealisticProfile {
+  id: string;
+  /** FNV-1a fingerprints of the reviewed export. */
+  glb: number;
+  json: number;
+  /** The joint whose rotation turns the legs under a gait. */
+  hips: string;
+  /** The first joint of the upper body, blended in model space. */
+  split: string;
+  /** Clips the legs follow while moving, too. */
+  fullBody: readonly string[];
+  /** Overrides the manifest's `actions`. An EX without its own entry uses the slot's clip. */
+  actions?: Partial<Record<ActionKey, string>>;
+  constrain?: (rig: Rig) => Constraint;
+  rule?: (animator: Animator) => ActionRule;
+}

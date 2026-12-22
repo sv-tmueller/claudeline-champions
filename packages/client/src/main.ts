@@ -9,8 +9,8 @@ import { createInputCore } from './input';
 import { opensSelect, parseLaunch } from './launch';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
-import { wantsHargrim } from './hargrim-view';
 import { loadViews } from './load-views';
+import { profilesFor } from './realistic/roster';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
@@ -107,7 +107,7 @@ const page: Page = {
   cameraRig,
   addressZoom,
   now: () => performance.now(),
-  loadViews: (arena, ids, online) => loadViews(arena.id, ids, wantsHargrim(location.search, online, ids)),
+  loadViews: (arena, ids, online) => loadViews(arena.id, ids, profilesFor(location.search, online, ids)),
   dom: {
     hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
     scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),
