@@ -602,8 +602,8 @@ timeouts stand.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
   and responds to input; each spec writes its screenshots to the test output
   for human review (the live probe spec has no picture).
-- Asset validation: `validate_glb.py` over `assets/models/`. See
-  [assets](assets.md).
+- Asset validation: `validate_glb.py` over `assets/models/` and
+  `validate_realistic.py` over `assets/realistic/`. See [assets](assets.md).
 - Strict TypeScript, ESLint with the dependency-boundary rule. See
   [packages](packages.md).
 
