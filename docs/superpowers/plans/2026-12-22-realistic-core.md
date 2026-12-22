@@ -99,3 +99,36 @@ Quillon, `?graphics=realistic`, health bars, launch flashes, online matches, cha
 - [ ] Add the realistic files that run per frame to `COMBAT_CODE`. Add a sandbox scene with `hargrim=realistic`, M1 held and the champion walking, five measured windows, asserted with `pickSteadyLow`.
 - [ ] Take ten local attempts, one worker. Set `REALISTIC_ALLOCATION_LIMIT_BYTES` 100 B above the largest clean value. Measure a51a01d the same way in the same scene. The new value must not exceed the old one. Prove the limit catches an escaping object per `update` call, then remove the mutation. Record both ranges in `testing.md`.
 - [ ] Describe the realistic system in `client.md` in one short section: the files, what belongs in a profile, the fallback, the release, and the pose proof. Commit and push.
+
+## Outcome
+
+Hargrim runs on the shared loader and player in `packages/client/src/realistic/`. What is special about him is one file, `profile-hargrim.ts`. The three `hargrim-*.ts` files are gone, and `e2e/hargrim.spec.ts` passes unedited.
+
+**Pose proof**
+- The a51a01d sampler and the new player ran the whole script in one process: 2,294 steps, 818,958 numbers, 0 different. Without the hand constraint the same comparison finds 14,340 differences. The lead repeated it on 00b44cf.
+- The reviewer drove both through the event layer with 150,000 random steps on two champions each: 55.8 million comparisons, 0 different.
+- Scripts and output are in `Realistic-Roster-Review/pose-proof/`, outside Git. The committed fixture holds 40 poses, compared within 1e-6.
+
+**Allocation**, bytes per 30-frame window, 20 local attempts each in the same scene: the old code read 4,872 to 5,592, the new 4,824 to 5,376. In the first set of ten the new maximum was 48 above the old, so the second set was taken in turns to settle it. The limit is 5,476. An escaping object per `update` read 5,748 to 5,792 and failed three of three. No CI runner has measured this limit yet.
+
+**Checks** on 00b44cf, in a clean worktree outside `.git`: lint, typecheck, 5,538 unit tests (23 skipped), both asset validators, 224 asset tests (3 skipped), 82 Playwright tests without a retry and the production build all pass. The parts of `npm run check` ran side by side, Playwright alone at the end.
+
+**Rulings**
+- The fixture is base64 of 32-bit floats, because decimals would pass 100 KB.
+- `Animator.play` treats a missing `ex` as false. Every caller of a dash passes it.
+- A missing map, clip or joint is found at load and falls back to the classic model. A failed asset releases everything its scene holds, which the old code did not after parsing.
+- `COMBAT_CODE` names the realistic files one by one, so each new profile file must be added.
+- The figures in the constraints above came from another scene. This one walks diagonally with M1 held.
+
+**Review.** One separate Claude reviewer on the session model passed 00b44cf with no required fix. This is not the independent review. That is Astra's, on the whole milestone.
+
+**Deferred to the next plans**
+- Tests for guards that are correct but unprotected: a dead champion ignoring casts and interrupts, a late tick, the reset at round start, a moving champion's full-body stop, the release of cloned skeletons.
+- `profilesFor` accepts any `<id>=realistic`. Plan 3 narrows it to `hargrim`.
+
+**Deferred**
+- `reset clears action, fade and rule state` does not fail when the rule's own reset is missing. Hargrim's rule sets its state at every start, so nothing can go stale today.
+- A comment in `e2e/realistic-probe.spec.ts` says the pointer stands east. It stands west.
+- A download that never ends delays the match, as it did before.
+
+**Measurements:** one Sonnet 5.6 developer at medium effort (232,811 tokens, 74 tool calls, 51 minutes, much of it the 40 probe attempts) and one Claude Opus 5.6 reviewer at medium effort (140,283 tokens, 15 tool calls, 3 minutes). No interruption by Thomas. Added and removed lines, moved code included: source 820 and 600, tests 765 and 167, docs without this plan 53 and 1.
