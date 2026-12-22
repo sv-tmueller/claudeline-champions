@@ -396,7 +396,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   // Created after the champion views exist, in loadModels. draw never runs before then.
   let looks: ChampionLooks | undefined;
   // One per champion view, in id order: the sampler that poses the view's bones.
-  const rigs: ClipRig[] = [];
+  const rigs: (ClipRig | null)[] = [];
 
   /**
    * Draws interpolated poses. Never steps anything. The fraction of the tick is the
@@ -447,8 +447,8 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     for (let i = 0; i < rigs.length; i++) {
       const rig = rigs[i];
       const anim = anims[i];
-      if (!rig || !anim) continue;
-      poseChampion(rig, anim);
+      if (!anim) continue;
+      if (rig) poseChampion(rig, anim);
       // A champion the team does not see reads `x`, not its clip; the clip itself is still maintained.
       const code = marks !== undefined && marks[i] !== 1 ? HIDDEN_ANIM_CODE : anim.code;
       if (code !== wroteAnim[i]) {
@@ -481,7 +481,17 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
 
   // A rejected load is not caught on purpose: it surfaces as a page error.
   async function loadModels(): Promise<void> {
-    const loaded = await page.loadViews(arena, state.champions.map((champion) => champion.championId));
+    const loaded = await page.loadViews(arena, state.champions.map((champion) => champion.championId), online);
+    if (loaded.dispose) {
+      const dispose = loaded.dispose;
+      const onHide = (event: Event): void => {
+        if ((event as PageTransitionEvent).persisted) return;
+        win.removeEventListener('pagehide', onHide);
+        dispose();
+      };
+      win.addEventListener('pagehide', onHide);
+    }
+    if (loaded.hargrimRigs?.size) canvas.setAttribute('data-hargrim-views', String(loaded.hargrimRigs.size));
     if (loaded.arena) page.scene.add(loaded.arena);
     // One view per champion in id order, so champions.children[i] is champion i.
     for (const view of loaded.champions) champions.add(view);
