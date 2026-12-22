@@ -20,6 +20,8 @@ from pathlib import Path
 MAX_BYTES = 8 * 1024 * 1024
 FORMATS = {5121: 'B', 5123: 'H', 5125: 'I', 5126: 'f'}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+TRANSFORMS = {'translation': 3, 'rotation': 4, 'scale': 3, 'matrix': 16}
+FLOAT32_MAX = 3.4028234663852886e38
 
 
 def require(condition, message):
@@ -49,7 +51,7 @@ def parse(blob):
         chunks.append(blob[offset:offset+size])
         offset += size
     require(offset == len(blob), 'unexpected trailing chunks')
-    return json.loads(chunks[0]), memoryview(chunks[1])
+    return strict_json(chunks[0]), memoryview(chunks[1])
 
 
 class Asset:
@@ -76,6 +78,10 @@ class Asset:
         view = ref(self.views, a['bufferView'], 'buffer view')
         stride = self.doc['bufferViews'][a['bufferView']].get('byteStride', record.size)
         count, start = a['count'], a.get('byteOffset', 0)
+        # The loader makes a typed array at this offset, which throws unless it is a multiple of the component size.
+        base = self.doc['bufferViews'][a['bufferView']].get('byteOffset', 0)
+        require(all(integer(value) and value % (record.size // WIDTH[kind]) == 0 for value in (start, base, stride)),
+                f'accessor {index} is not aligned to its component size')
         require(integer(count, 1) and integer(start) and integer(stride, record.size)
                 and start + (count-1)*stride + record.size <= len(view), f'accessor {index} outside view')
         return (record.unpack_from(view, start+i*stride) for i in range(count))
@@ -85,6 +91,13 @@ class Asset:
         for key in ('extensionsUsed', 'extensionsRequired'):
             for name in doc.get(key, []):
                 require(name == 'EXT_texture_webp', f'{key}: unsupported extension {name}')
+        for index, node in enumerate(doc['nodes']):
+            for key, length in TRANSFORMS.items():
+                if key in node:
+                    value = node[key]
+                    require(isinstance(value, list) and len(value) == length
+                            and all(type(v) in (int, float) and -FLOAT32_MAX <= v <= FLOAT32_MAX for v in value),
+                            f'node {index} ({node.get("name")}): invalid {key}')
         mesh, = doc['meshes']
         primitive, = mesh['primitives']
         attached = [node for node in doc['nodes'] if 'mesh' in node]
@@ -218,9 +231,13 @@ def unique_object(pairs):
     return result
 
 
+def strict_json(text):
+    return json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant,
+                      parse_float=finite_float)
+
+
 def load_manifest(text):
-    manifest = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant,
-                          parse_float=finite_float)
+    manifest = strict_json(text)
     require(isinstance(manifest, dict), 'manifest is not a JSON object')
     return manifest
 
@@ -239,7 +256,7 @@ def normalise(manifest, champion):
         result['actions'] = {ability: clip for ability, (clip, _) in HARGRIM_ACTIONS.items()}
         require(result['upper_body_mask'] == result['blending']['upper_body_mask'], 'inconsistent upper_body_mask')
         joints = result['joints']
-        attachment = {'grip_check': joints['grip_check']}
+        attachment = {'grip_check': {side: joints['grip_check'][side] for side in ('left', 'right')}}
         if 'left_hand_target' in joints:
             attachment['left_hand_target'] = joints['left_hand_target']
         result['attachment'] = attachment
@@ -303,6 +320,8 @@ def check_actions(actions, clips, kit):
     abilities.update({f'EX_{name}': kit['slots'][name]['ex'] for name in kit['ex']})
     missing, extra = sorted(abilities.keys() - actions.keys()), sorted(actions.keys() - abilities.keys())
     require(not missing and not extra, f'actions: missing {missing}, unknown {extra}')
+    for name in abilities:
+        require(actions[name] not in UNMAPPED, f'{name}: {actions[name]} is not an action clip')
     base = {}
     for name in kit['slots']:
         clip = actions[name]
@@ -359,17 +378,21 @@ def check_joints(asset, manifest):
             require(child in nodes[parent].get('children', []),
                     f'attachment {name}: {entry["parent"]} is not its parent')
     if 'grip_check' in attachment:
+        # One pair per hand that holds something: a champion may use one hand, or none.
+        sides = [side for side in ('left', 'right') if side in attachment['grip_check']]
+        require(sides, 'grip_check names no hand')
         anchors = []
-        for side in ('left', 'right'):
-            pair = attachment['grip_check'].get(side)
+        for side in sides:
+            pair = attachment['grip_check'][side]
             require(isinstance(pair, list) and len(pair) == 2, f'invalid {side} grip pair')
             for name in pair:
                 joint(name, f'{side} grip pair')
                 require(name in mask, f'{side} grip pair: {name} is outside upper_body_mask')
             anchors.extend(pair)
-        require(len(set(anchors)) == 4, f'grip pairs share a joint: {anchors}')
+        require(len(set(anchors)) == len(anchors), f'grip pairs share a joint: {anchors}')
     if 'left_hand_target' in attachment:
         joint(attachment['left_hand_target'], 'left_hand_target')
+        require('left' in attachment.get('grip_check', {}), 'left_hand_target needs a left grip pair')
     return names
 
 
@@ -380,9 +403,25 @@ def check_clip_extras(name, clip, manifest_joints):
         require(anchor in manifest_joints, f'{name}: launch anchor {anchor} is not a joint')
         require(clip['launch']['tick'] == clip['events'].get('fire'), f'{name}: launch tick must equal fire')
     if 'left_hand_free_ticks' in clip:
-        pair = clip['left_hand_free_ticks']
-        require(isinstance(pair, list) and len(pair) == 2 and all(type(t) in (int, float) for t in pair)
-                and 0 <= pair[0] < pair[1] <= clip['duration_ticks'], f'{name}: invalid left_hand_free_ticks {pair}')
+        check_range(clip['left_hand_free_ticks'], clip, f'{name}: invalid left_hand_free_ticks')
+
+
+def check_range(pair, clip, message):
+    require(isinstance(pair, list) and len(pair) == 2 and all(type(t) in (int, float) for t in pair)
+            and 0 <= pair[0] < pair[1] <= clip['duration_ticks'], f'{message} {pair}')
+
+
+def check_releases(releases, clips):
+    """Check `hand_release_ranges`. The left hand's ranges must repeat the clips' own."""
+    left = {}
+    for name, entry in releases.items():
+        require(name in clips, f'hand_release_ranges: {name} is not a clip')
+        check_range(entry['free_ticks'], clips[name], f'hand_release_ranges: {name}: invalid free_ticks')
+        if entry.get('hand', 'left') == 'left':
+            left[name] = entry['free_ticks']
+    free = {name: clip['left_hand_free_ticks'] for name, clip in clips.items() if 'left_hand_free_ticks' in clip}
+    different = sorted(name for name in free.keys() | left.keys() if free.get(name) != left.get(name))
+    require(not different, f'left_hand_free_ticks and hand_release_ranges disagree: {different}')
 
 
 def check(blob, manifest, kit):
@@ -419,10 +458,7 @@ def check(blob, manifest, kit):
             require(clips[clip]['events'].get(event) == tick, f'{clip}: expected {event} at tick {tick}')
 
     if 'hand_release_ranges' in manifest:
-        free = {name: clip['left_hand_free_ticks'] for name, clip in clips.items() if 'left_hand_free_ticks' in clip}
-        released = {name: entry['free_ticks'] for name, entry in manifest['hand_release_ranges'].items()}
-        different = sorted(name for name in free.keys() | released.keys() if free.get(name) != released.get(name))
-        require(not different, f'left_hand_free_ticks and hand_release_ranges disagree: {different}')
+        check_releases(manifest['hand_release_ranges'], clips)
     return triangles, len(names), len(animations)
 
 

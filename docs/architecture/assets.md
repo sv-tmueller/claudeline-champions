@@ -364,6 +364,13 @@ WebP images of at most 2048 by 2048. The only extension allowed is
 It does not judge visual quality, whether the hands stay on the weapon between
 keys, or how two clips look blended. Those need eyes on the game.
 
+Two rules go beyond the asset queue's own checker, because the client needs
+them. A clip with a `land` event also has `sections.landing`, which is
+`[land, duration_ticks]`. A clip that lets the left hand go has
+`left_hand_free_ticks`, equal to its left-hand entry in `hand_release_ranges`.
+`grip_check` has one pair per hand that holds something, and a champion without
+a held weapon leaves it out.
+
 Hargrim's manifest predates this format. The validator converts a copy of it
 (`normalise`) and leaves the file alone. A new package uses Quillon's format.
 

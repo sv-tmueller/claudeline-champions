@@ -229,6 +229,12 @@ class RealPackageTests(unittest.TestCase):
             'attachment_parent': (lambda m: m['attachment']['rod_tip'].__setitem__('parent', 'handL'), 'rod_tip'),
             'grip_joint': (lambda m: m['attachment']['grip_check']['left'].__setitem__(0, 'nowhere'), 'nowhere'),
             'target_joint': (lambda m: m['attachment'].__setitem__('left_hand_target', 'nowhere'), 'nowhere'),
+            'right_release_range': (lambda m: m['hand_release_ranges'].__setitem__(
+                'BindShot', dict(hand='right', free_ticks=[18, 90])), 'BindShot: invalid free_ticks'),
+            'right_release_clip': (lambda m: m['hand_release_ranges'].__setitem__(
+                'Spear', dict(hand='right', free_ticks=[1, 2])), 'Spear is not a clip'),
+            'no_grip_side': (lambda m: m['attachment'].__setitem__('grip_check', {}), 'grip_check'),
+            'target_without_left_grip': (lambda m: m['attachment']['grip_check'].pop('left'), 'left_hand_target'),
             'land_without_dash': (lambda m: m['clips']['Skip']['events'].__setitem__('land', 3), 'Skip.*land'),
         }
         for case, (edit, message) in cases.items():
@@ -257,7 +263,23 @@ class RealPackageTests(unittest.TestCase):
             offset = doc['bufferViews'][accessor['bufferView']].get('byteOffset', 0) + accessor.get('byteOffset', 0)
             struct.pack_into('<f', data, offset, float('nan'))
 
+        def misaligned(doc, data):
+            lance = animation(doc, 'Lance')
+            accessor = doc['accessors'][lance['samplers'][0]['input']]
+            accessor['byteOffset'] = accessor.get('byteOffset', 0) + 2
+            accessor['count'] -= 1
+
+        def node(key, value):
+            return lambda doc, data: doc['nodes'][doc['skins'][0]['joints'][3]].__setitem__(key, value)
+
         cases = {
+            'misaligned': (misaligned, 'not aligned'),
+            'nan_translation': (node('translation', [float('nan'), 0, 0]), 'NaN'),
+            'infinite_scale': (node('scale', [1, float('inf'), 1]), 'Infinity'),
+            'huge_translation': (node('translation', [10 ** 400, 0, 0]), 'translation'),
+            'text_translation': (node('translation', 'abc'), 'translation'),
+            'short_rotation': (node('rotation', [0, 0, 1]), 'rotation'),
+            'boolean_scale': (node('scale', [True, 1, 1]), 'scale'),
             'renamed': (lambda d, b: animation(d, 'Lance').__setitem__('name', 'Spear'), 'Lance'),
             'twice': (lambda d, b: animation(d, 'Hit').__setitem__('name', 'Lance'), 'Lance'),
             'image_uri': (lambda d, b: d['images'][0].__setitem__('uri', 'side.webp'), 'embedded WebP'),
@@ -276,6 +298,34 @@ class RealPackageTests(unittest.TestCase):
         blob, manifest = real('quillon')
         del manifest['attachment']['grip_check']
         del manifest['attachment']['left_hand_target']
+        validate(blob, manifest, load_kit('quillon'))
+
+    def test_ability_on_a_common_clip(self):
+        # The reviewed case: the ability's own clip is gone everywhere, and the common clip has the right fire tick.
+        blob, quillon = real('quillon')
+        kit = load_kit('quillon')
+        for ability, own, common in (('R', 'HushWard', 'Guard'), ('SPACE', 'Skip', 'Hit'), ('R', 'HushWard', 'Death')):
+            with self.subTest(ability=ability, common=common):
+                manifest = copy.deepcopy(quillon)
+                del manifest['glb_bytes'], manifest['clips'][own]
+                manifest['hand_release_ranges'].pop(own, None)
+                manifest['actions'][ability] = common
+                manifest['clips'][common]['events']['fire'] = 0
+
+                def edit(doc, data):
+                    doc['animations'] = [a for a in doc['animations'] if a['name'] != own]
+                with self.assertRaisesRegex(ValueError, f'{ability}: {common} is not an action clip'):
+                    validate(rewrite(blob, edit), manifest, kit)
+
+    def test_one_handed(self):
+        blob, manifest = real('quillon')
+        del manifest['attachment']['grip_check']['left']
+        del manifest['attachment']['left_hand_target']
+        validate(blob, manifest, load_kit('quillon'))
+
+    def test_right_hand_release(self):
+        blob, manifest = real('quillon')
+        manifest['hand_release_ranges']['BindShot'] = dict(hand='right', free_ticks=[18, 30], regrip=30)
         validate(blob, manifest, load_kit('quillon'))
 
     def test_kit_timing(self):
