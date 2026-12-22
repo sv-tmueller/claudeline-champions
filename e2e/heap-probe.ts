@@ -113,11 +113,12 @@ const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
 // LIVE_ALLOCATION_LIMIT_BYTES): the sandbox's pointer never moves, so here they pass.
 // See testing.md.
 export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
-// The realistic sandbox's limit (e2e/realistic-probe.spec.ts): 5476 B, on the second-lowest of windows 1 to 4
-// (`pickSteadyLow`), 100 B above the largest of 20 clean local attempts (4824 to 5376 B). The bytes are the boxed
+// The realistic sandbox's limit (e2e/realistic-probe.spec.ts): 5524 B, on the second-lowest of windows 1 to 4
+// (`pickSteadyLow`), 100 B above the largest of about 30 clean local attempts (4824 to 5424 B; it was 5476 B after the first
+// 20). The bytes are the boxed
 // doubles of the player's per-frame maths, as in the Hargrim-only code it replaced, which read 4872 to 5592 B in the
 // same scene (a51a01d, 20 attempts). See testing.md.
-export const REALISTIC_ALLOCATION_LIMIT_BYTES = 5476;
+export const REALISTIC_ALLOCATION_LIMIT_BYTES = 5524;
 // The same scene as Quillon, where TWO realistic champions play: her, walking and striking, and Hargrim, her sandbox
 // ally, standing idle (`graphics=realistic` has no form that leaves him classic): 9368 B, 100 B above the largest of 15
 // clean local attempts (8528 to 9268 B, on a shared 6-core host at a 1-minute load of 4 to 7). One rig's limit does not

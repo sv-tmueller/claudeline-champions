@@ -15,6 +15,8 @@ export interface RealisticProfile {
   hips: string;
   /** The first joint of the upper body, blended in model space. */
   split: string;
+  /** A held weapon's joint, blended in model space as well. For an export whose clips grip the weapon differently. */
+  held?: string;
   /** Clips the legs follow while moving, too. */
   fullBody: readonly string[];
   /** Clip name to the tick after which a full-body clip lets the legs follow movement again. */

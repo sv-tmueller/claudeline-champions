@@ -1391,10 +1391,10 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   nobody. A second scene does the same as Quillon
   (`champion=quillon&graphics=realistic`), where Hargrim, her ally, is drawn
   realistic too and stands idle: two rigs, so it has its own limit,
-  `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 15 local
+  `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local
   attempts; Quillon alone read 3696 to 4272 B with Hargrim left out by a
   temporary edit). 24 warm-up windows, then five measured ones, asserted with
-  `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5476 B. The
+  `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
   counted files are the sandbox's plus the player's per-frame ones
   (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed
   doubles of its maths. Measured locally, one worker, on a shared 6-core host at
@@ -1404,7 +1404,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   5376 B and 4824 to 5304 B new, 4872 to 5328 B and 4968 to 5592 B old. So the
   player allocates what the old code did; a single set of ten can read higher on
   either side (the first set's largest was 48 B above the old one's). The limit is
-  100 B above the largest clean new value, 5376 B. An escaping `{ dt }` in every
+  100 B above the largest clean new value, 5424 B, read in about ten later attempts
+  after `held` was added (4944 to 5424 B). An escaping `{ dt }` in every
   `Animator.update` read 5748, 5776 and 5792 B and failed 3 of 3 attempts.
 - The preview key window (#436, V4; `combat.spec.ts`, its second test): the sandbox with Quillon
   as the human (`/?scene=sandbox&champion=quillon&zoom=1&fog=off`), because the two scenes above hold M1

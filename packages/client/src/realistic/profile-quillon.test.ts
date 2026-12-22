@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { MeshStandardMaterial, Quaternion, SkinnedMesh, Texture, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Slot } from '@claudeline/sim';
-import { Animator, TPS } from './animator';
+import { Animator, FADE, TPS } from './animator';
 import { loadRealistic } from './load';
 import { RealisticMotion } from './motion';
 import { QUILLON } from './profile-quillon';
@@ -20,12 +20,14 @@ interface ClipData {
 let rig: Rig;
 let clips: Record<string, ClipData>;
 let actions: Record<string, string>;
+let fullBodyClips: string[];
 let kit: { slots: Record<Slot, { windupTicks: number; ex?: { windupTicks: number } }> };
 
 beforeAll(async () => {
   const base = new URL('../../../../assets/realistic/quillon/', import.meta.url);
   const manifest = JSON.parse(await readFile(new URL('quillon.json', base), 'utf8'));
   clips = manifest.clips;
+  fullBodyClips = manifest.blending.full_body_clips;
   actions = { ...manifest.actions, ...QUILLON.actions };
   rig = new Rig(await parseWithoutImages(await readFile(new URL('quillon.glb', base))), manifest);
   kit = JSON.parse(await readFile(new URL('../../../../data/kits/quillon.json', import.meta.url), 'utf8'));
@@ -98,10 +100,16 @@ function runs(each: (frame: Frame) => void) {
       let before = copy(animator.out);
       const cast = !loops.includes(clip);
       if (cast) animator.play(clip);
+      // The windup of a locked cast holds the champion where it stands, as the simulation does.
+      const locked = LOCKED.includes(clip);
+      if (locked) animator.velocity(0, 0);
       const total = cast ? clips[clip]!.duration_ticks + 12 : clips[clip]!.duration_ticks;
       const label = `${clip} ${moving === null ? 'standing' : `at ${degrees(moving)}`}${stopAt === null ? '' : ` stopped at ${stopAt}`}`;
       for (let i = 0; i < total; i++) {
         if (i === stopAt) animator.stop();
+        if (locked && moving !== null && i === clips[clip]!.events.fire! && stopAt === null) {
+          animator.velocity(RUN_SPEED * Math.cos(moving), RUN_SPEED * Math.sin(moving));
+        }
         const pose = animator.update(1 / TPS);
         each({ label: `${label}, frame ${i}`, clip, before, pose, action: animator.action, tick: animator.t * TPS });
         before = copy(pose);
@@ -142,6 +150,7 @@ it('each cast plays its clip', () => {
     const windup = ex ? kit.slots[slot].ex!.windupTicks : kit.slots[slot].windupTicks;
     expect(clips[clip]!.events.fire, entry).toBe(windup);
   }
+  expect(QUILLON.fullBody).toEqual(fullBodyClips);
   expect(Object.keys(QUILLON.legsFree!).sort()).toEqual([...LOCKED].sort());
   for (const [clip, tick] of Object.entries(QUILLON.legsFree!)) expect(tick, clip).toBe(clips[clip]!.events.fire);
 });
@@ -165,15 +174,6 @@ it('the launch anchor is where the manifest says at the fire tick', () => {
   expect(measured).toHaveLength(9);
   console.log(`launch anchor error: ${measured.join(', ')}`);
 });
-
-// Where the export needs more than the clip's own largest step plus 15 degrees, with the measured figure in degrees.
-// Lance turns the rod hand about half a turn between its kneel and its release, and an interrupt has 6 ticks
-// (FADE.interrupt) to bring it back: about 90 a tick, and where the two poses are half a turn apart the shorter way
-// round changes under the fade, which reads as one larger step. Lengthening the fade would change the shared player.
-const EXCEPTIONS: Readonly<Record<string, number>> = {
-  'Lance stopped': 138, // measured 137 at a stop on tick 16; 85 to 89 at ticks 17 to 35
-  'Sunspear stopped': 84, // measured 83 at a stop on ticks 43 to 47
-};
 
 // Each of these tests plays a hundred thousand frames: seconds alone, more beside the rest of the suite.
 const RUNS_MS = 60_000;
@@ -208,8 +208,8 @@ describe('over every clip, direction and interrupt', () => {
     for (const [key, { turn, where }] of worst) {
       const clip = key.replace(' stopped', '');
       const own = Math.max(step(clip), loop);
-      lines.push(`${key} ${turn.toFixed(1)} (own ${own.toFixed(1)})`);
-      expect(turn, where).toBeLessThan(EXCEPTIONS[key] ?? own + 15);
+      lines.push(`${key} ${turn.toFixed(1)} (own ${own.toFixed(1)}) at ${where}`);
+      expect(turn, where).toBeLessThan(own + 15);
     }
     console.log(`largest joint step, degrees: ${lines.join(', ')}`);
   }, RUNS_MS);
@@ -229,6 +229,41 @@ describe('over every clip, direction and interrupt', () => {
     expect(frames).toBeGreaterThan(0);
     expect(worst, where).toBeLessThan(1e-9);
   }, RUNS_MS);
+});
+
+it('a cut-off cast does not twirl the rod', () => {
+  const rod = (pose: Pose) => rig.modelQ(pose, rig.index.weapon!, new Quaternion());
+  const names = CASTS.map((cast) => cast[3]);
+  let worst = 0;
+  let where = '';
+  /** Cuts `first` off at a tick and compares the rod's whole turn in the fade with the direct way. */
+  const cut = (first: string, at: number, second: string | null) => {
+    const animator = new Animator(rig, QUILLON);
+    for (let i = 0; i < 20; i++) animator.update(1 / TPS);
+    animator.play(first);
+    for (let i = 0; i < at; i++) animator.update(1 / TPS);
+    const start = rod(animator.out);
+    if (second === null) animator.stop();
+    else animator.play(second);
+    let before = start;
+    let turned = 0;
+    for (let i = 0; i < (second === null ? FADE.interrupt : FADE.in); i++) {
+      const now = rod(animator.update(1 / TPS));
+      turned += before.angleTo(now);
+      before = now;
+    }
+    const extra = degrees(turned - start.angleTo(before));
+    if (extra > worst) [worst, where] = [extra, `${first} at ${at}, then ${second ?? 'an interrupt'}`];
+  };
+  for (const first of names) {
+    const { events, duration_ticks: length } = clips[first]!;
+    // An interrupt only comes in the windup, the next cast only after the release.
+    for (let at = 1; at < events.fire!; at++) cut(first, at, null);
+    for (let at = events.fire! + 1; at < length; at += 3) for (const second of names) cut(first, at, second);
+  }
+  console.log(`rod turned beyond the direct way: ${worst.toFixed(0)} degrees at ${where}`);
+  // 32 is Hush Ward's own gesture in its first ticks. Without `held` this read 357.
+  expect(worst, where).toBeLessThan(40);
 });
 
 it('the legs run again after a locked cast', () => {

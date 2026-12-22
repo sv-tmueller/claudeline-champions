@@ -1027,7 +1027,10 @@ count of Hargrims).
   body, the full-body clips, the clip of each slot and EX (the manifest's
   `actions` with the profile's on top, an EX without its own using the slot's),
   an optional constraint applied after blending and an optional rule for how an
-  action starts, runs and lands (Hargrim's two dashes). A profile may also name,
+  action starts, runs and lands (Hargrim's two dashes). A profile may name a held
+  weapon (`held`), whose direction is then blended in model space like the upper
+  body's: Quillon turns the hand half a turn on the rod in Lance and Sunspear, and
+  without it the rod twirls when such a cast is cut off. A profile may also name,
   per full-body clip, the tick from which the legs follow movement again
   (`legsFree`, Quillon's four locked casts, whose release frees her in the
   simulation while the clip runs on). They hand over across the usual move fade.

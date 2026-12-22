@@ -1,5 +1,6 @@
 // The shared player: one locomotion layer, one action layer and the champion's constraint. No allocation per frame.
-// The split joint is blended in model space (that keeps the aim of a strike independent of what the hips do under it).
+// The split joint is blended in model space (that keeps the aim of a strike independent of what the hips do under it), and
+// so is a held weapon that the profile names.
 import { Quaternion, Vector3 } from 'three';
 import type { Constraint } from './hand-constraint';
 import type { RealisticProfile } from './profile';
@@ -11,6 +12,7 @@ const qa = new Quaternion(),
 const parentRot = new Quaternion(),
   inverse = new Quaternion(),
   keep = new Quaternion(),
+  weapon = new Quaternion(),
   yaw = new Quaternion();
 const parentPos = new Vector3(),
   hipPos = new Vector3();
@@ -63,6 +65,8 @@ export class Animator {
   private readonly rule: ActionRule | undefined;
   private readonly hips: number;
   private readonly split: number;
+  /** The weapon joint of a profile that names one, else -1. */
+  private readonly held: number;
   constructor(
     readonly rig: Rig,
     profile: RealisticProfile,
@@ -78,6 +82,7 @@ export class Animator {
     };
     this.hips = joint(profile.hips);
     this.split = joint(profile.split);
+    this.held = profile.held === undefined ? -1 : joint(profile.held);
     this.A = rig.pose();
     this.B = rig.pose();
     this.C = rig.pose();
@@ -263,10 +268,13 @@ export class Animator {
     }
     this.constraint?.(out, this.action, this.t * TPS);
   }
-  /** upper and lower half of b over a, with the spine turned in model space */
+  /** upper and lower half of b over a, with the spine turned in model space, and a held weapon too: the joint that carries
+   *  it turns to match, so a changed grip turns the hand on the weapon and does not swing the weapon */
   over(a: Pose, b: Pose, wu: number, wl: number) {
     const rig = this.rig,
-      s = this.split;
+      s = this.split,
+      held = this.held;
+    if (held >= 0) rig.modelQ(a, held, weapon).slerp(rig.modelQ(b, held, qc), wu);
     const x = rig.modelQ(a, s, keep),
       y = rig.modelQ(b, s, qc);
     rig.mix(a, b, wl, 0);
@@ -277,6 +285,14 @@ export class Animator {
       .invert()
       .multiply(x)
       .toArray(a.q, 4 * s);
+    if (held < 0 || wu <= 0) return;
+    const carrier = rig.parent[held]!;
+    rig
+      .modelQ(a, rig.parent[carrier]!, qa)
+      .invert()
+      .multiply(weapon)
+      .multiply(inverse.fromArray(a.q, 4 * held).invert())
+      .toArray(a.q, 4 * carrier);
   }
   write(bones = this.rig.bones) {
     const o = this.out;
