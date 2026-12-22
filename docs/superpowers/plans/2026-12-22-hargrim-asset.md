@@ -33,3 +33,9 @@ Malformed data must fail cleanly before loading. Preserve original exports.
 - [ ] Inspect original Mac archive and manifest. Confirm budgets against reviewed files. Add failing regression tests for any schema mismatch before adapting the validator. Preserve the source originals.
 - [ ] Place verified hargrim.glb and hargrim.json in assets/realistic/hargrim/ and append the separate check to npm run assets:validate in package.json. Test against the real pair and run npm run assets:validate and npm run assets:test.
 - [ ] Commit and push. Record the ledger and return to the lead for independent review and full checks.
+
+## Outcome
+
+The 4,358,004-byte finish-1 GLB and manifest match the Mac originals. The pilot passed the resource check and failed the 14-clip check as intended. The manifest regression failed before adaptation and passed after. The classic and separate realistic validation commands passed and 210 asset tests ran with three skips. Visual playback and early landings belong to the client plans. No scope change.
+
+One medium-effort developer (6.2 Astra, two sessions split for the Mac export) added 264 validator and 131 test lines plus the package hook. The lead used the verified design and a separate reviewer checks the final tip. The asset wait interrupted wall time. Full checks and exact-tip review are integration gates, with results reported separately. Per-role usage and cost are unavailable here.
