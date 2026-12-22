@@ -86,7 +86,7 @@ Health bars, launch flashes, online matches, realistic by default, quality setti
 **Measured on the real export**
 - All nine casts reach their clip and release on the kit's tick. The launch anchor is within 0.8 mm of the manifest.
 - The left palm stays within 0.03 mm of its grip outside the release ranges, in every clip, eight directions and every interrupt tick.
-- No joint turns more in a tick than the clip's own largest step plus 15 degrees.
+- In whole clips and interrupts no joint turns more in a tick than the clip's own largest step plus 15 degrees. A cast that follows a cast can exceed that: Lance at tick 41, then Skip, turns the hand 131 degrees, and Skip's own largest step is 83.
 - 8 ticks after a locked cast releases, the thighs are within 1 degree of the run pose while the spine stays on the cast.
 - Hargrim: 890,358 numbers compared with the a51a01d sampler, 0 different.
 
@@ -95,7 +95,7 @@ Health bars, launch flashes, online matches, realistic by default, quality setti
 **Checks** on fa0519e, in a clean worktree outside `.git`: lint, typecheck, 5,567 unit tests (23 skipped), both asset validators, 224 asset tests (3 skipped), 88 Playwright tests without a retry and the production build all pass. The parts of `npm run check` ran side by side, Playwright alone at the end.
 
 **Fixed after the build**
-- When a cast was cut off by an interrupt, or by the next cast after the release, the rod twirled through up to 357 degrees more than the direct way. Lance followed by Rod Bolt did it every time. A profile can now name a held weapon, which is blended in model space. The largest excess is now 32 degrees, which is Hush Ward's own gesture. `a cut-off cast does not twirl the rod` and `no joint jumps` fail without it.
+- When a cast was cut off by an interrupt, or by the next cast after the release, the rod twirled through up to 357 degrees more than the direct way. It happened every time Rod Bolt followed Lance within 15 ticks of the release. A profile can now name a held weapon, which is blended in model space. The largest excess is now 32 degrees, which is Hush Ward's own gesture. `a cut-off cast does not twirl the rod` and `no joint jumps` fail without it.
 - A full check on 104305c failed one of 88 browser tests. It allowed five seconds for one second of match time, and the machine was busy. Traced under load, the match ran at about 12 ticks a second without stopping or an error. The wait now allows 60 seconds, and the test passes under the same load.
 
 **Rulings**
@@ -112,7 +112,7 @@ Health bars, launch flashes, online matches, realistic by default, quality setti
 - A committed allocation test for Quillon alone.
 
 **Deferred**
-- The left hand moves 9 to 17 cm in one tick when Snare Orb or Hush Ward is cut off, because it has to return to the rod.
+- The left hand moves up to 22 cm in the first tick when Snare Orb or Hush Ward is cut off, because it has to return to the rod.
 - At release the projectile covers part of the rod, because it keeps its simulated position. Plan 4 adds a flash at the tip.
 - The joint step test is weak for clips with a large step of their own, such as Death.
 
