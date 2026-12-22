@@ -85,3 +85,33 @@ A champion with no `grip_check` and no `left_hand_target` is valid: later champi
 - [ ] Describe the folder layout, the budgets, what the validator proves, and what it does not: visual quality, continuous hand contact, blends.
 - [ ] Give the import steps in order: compare the archive's SHA256 with the review; list it; extract only the GLB and manifest into a new empty directory; run the validator on that directory; copy; compare hashes again; commit. State that archive scripts are never run and that a generated manifest is checked, not trusted. Leave one line saying the client profile step follows with the client work.
 - [ ] Run `npm run lint`, `npm run assets:validate`, `npm run assets:test`. Commit and push.
+
+## Outcome
+
+Quillon's reviewed GLB and manifest are in the repo unchanged, with the SHA256 values this plan names. One validator now checks every package in `assets/realistic` against its kit, and both real exports pass. Hargrim's files are untouched. The import guide is in `docs/architecture/assets.md`.
+
+**Checks** on 6888439, in a clean worktree outside `.git`: lint, typecheck, 5,524 unit tests (23 skipped), both asset validators, 224 asset tests (3 skipped, they need Blender), 81 Playwright tests and the production build all pass. The parts of `npm run check` ran side by side, Playwright alone at the end.
+
+**Rulings**
+- A clip with `land` belongs only to dash abilities, and needs `sections.landing`. The guide says so.
+- `left_hand_free_ticks` and the left-hand entries of `hand_release_ranges` must agree both ways. Fractional ticks are allowed.
+- Hargrim still needs both grip pairs. Any other champion lists only the hands that hold something, or leaves `grip_check` out. `left_hand_target` needs a left pair.
+- Any stray file under `assets/realistic` fails the check, a `.DS_Store` included.
+
+**Review.** One separate Claude reviewer on the session model. 48e35ca failed with three findings, fixed in one pass with tests that failed first, and 6888439 passed:
+- a right-hand release was read as a left-hand mismatch (`test_right_hand_release`),
+- an ability mapped to a loop, Hit or Death passed (`test_ability_on_a_common_clip`),
+- GLBs with non-finite or malformed node transforms or misaligned accessors passed, two of which the client's loader could not open (`test_broken_glb`).
+
+A fourth finding was the lead's call and is fixed too: a one-handed `grip_check` was rejected (`test_one_handed`). This is not the independent review. That is Astra's, on the whole milestone.
+
+**Deferred**
+- A misspelt `hand` in `hand_release_ranges` goes unnoticed when the clip has no `left_hand_free_ticks`.
+- A clip in which both hands let go cannot be fully described, because the format has one entry per clip.
+- A NaN in the GLB is reported with the word "manifest".
+- STEP interpolation, a broken `COLOR_0` accessor, an all-zero rotation, `launch.tick: false` at fire 0 and a symlinked package file still pass.
+- The comment on `assets:validate` in `AGENTS.md` names only `assets/models`.
+
+**Not verified:** Python 3.9, because this host has 3.12. Acceptance of the seven future packages is tested only on variants of Quillon's.
+
+**Measurements:** one Sonnet 5.6 developer at medium effort (139,603 tokens, 30 tool calls, 11 minutes) and one Claude Opus 5.6 reviewer at medium effort in two passes (reported as 126,040 and 140,754 tokens, 22 tool calls, 3.5 minutes). No interruption by Thomas. Costs per role are not available here. Added lines without the plan, spec and milestone record: 532 validator (282 replaced), 412 test (145 replaced), 74 docs, 1,012 manifest.
