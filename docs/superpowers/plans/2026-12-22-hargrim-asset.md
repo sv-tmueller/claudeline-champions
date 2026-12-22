@@ -39,3 +39,5 @@ Malformed data must fail cleanly before loading. Preserve original exports.
 The 4,358,004-byte finish-1 GLB and manifest match the Mac originals. The pilot passed the resource check and failed the 14-clip check as intended. The manifest regression failed before adaptation and passed after. The classic and separate realistic validation commands passed and 210 asset tests ran with three skips. Visual playback and early landings belong to the client plans. No scope change.
 
 One medium-effort developer (6.2 Astra, two sessions split for the Mac export) added 264 validator and 131 test lines plus the package hook. The lead used the verified design and a separate reviewer checks the final tip. The asset wait interrupted wall time. Full checks and exact-tip review are integration gates, with results reported separately. Per-role usage and cost are unavailable here.
+
+The independent reviewer found detached joints and invalid skeleton roots passed. test_skin_tree failed on four mutations before the scene traversal fix and passed afterward, including a cycle and a wrong ancestor. The real export still passes.
