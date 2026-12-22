@@ -46,6 +46,16 @@ describe('summarise', () => {
     expect(result.total).toBe(300 + 8 + 5000 + 70 + 900);
   });
 
+  it('counts the realistic files that run in every frame', () => {
+    const names = ['animator', 'rig', 'hand-constraint', 'motion', 'profile-hargrim'];
+    const root = node('', '(root)', 0, [
+      ...names.map((name) => node(`${CLIENT}realistic/${name}.ts`, 'f', 8)),
+      node(`${CLIENT}realistic/load.ts`, 'loadRealistic', 500),
+      node(`${CLIENT}realistic/test-pose-script.ts`, 'runScript', 600),
+    ]);
+    expect(Object.keys(summarise(root).combatByFunction).sort()).toEqual(names.map((name) => `${name}.ts:f`).sort());
+  });
+
   it('counts the match scene and the local start, which hold what main.ts held, and not the online start or a lookalike', () => {
     const root = node('', '(root)', 0, [
       node(`${CLIENT}local-start.ts`, 'frameMany', 300, [node(`${CLIENT}match-scene.ts`, 'draw', 20)]),

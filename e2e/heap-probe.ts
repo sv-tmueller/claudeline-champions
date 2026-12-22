@@ -27,6 +27,8 @@ import type { CDPSession, Page } from '@playwright/test';
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
 // scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
 // modules run once at startup or on an event and are not counted.
+// The realistic champions' per-frame files (src/realistic/: animator.ts, rig.ts, hand-constraint.ts, motion.ts and
+// each champion's profile file, whose rule runs on every clock step) are counted too.
 // The bots package is not in COMBAT_CODE: its bytes are the sixth figure of the probe
 // line, and the live scene bounds them apart (LIVE_BOTS_LIMIT_BYTES below). Its files
 // get the prefix bots/ in `summarise`, as the sim's get sim/, so a bots file such as
@@ -44,7 +46,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|animator|rig|hand-constraint|motion|profile-hargrim)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in
@@ -111,6 +113,11 @@ const SWEEP_FILES = /^sim\/(projectile|geometry|area)\.ts:/;
 // LIVE_ALLOCATION_LIMIT_BYTES): the sandbox's pointer never moves, so here they pass.
 // See testing.md.
 export const COMBAT_ALLOCATION_LIMIT_BYTES = 580;
+// The realistic sandbox's limit (e2e/realistic-probe.spec.ts): 5476 B, on the second-lowest of windows 1 to 4
+// (`pickSteadyLow`), 100 B above the largest of 20 clean local attempts (4824 to 5376 B). The bytes are the boxed
+// doubles of the player's per-frame maths, as in the Hargrim-only code it replaced, which read 4872 to 5592 B in the
+// same scene (a51a01d, 20 attempts). See testing.md.
+export const REALISTIC_ALLOCATION_LIMIT_BYTES = 5476;
 // The live match's limit: 780 B, its own literal, on the median of five measured
 // windows. The measured windows hold the first projectiles and hits of round 3, whose
 // event paths (the view acquire, routeEvents, the impact rings) cost 24 to 330 B in a

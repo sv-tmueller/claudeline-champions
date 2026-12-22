@@ -998,6 +998,40 @@ The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 a stop) and are written only on a change. With the fog on, the hook of a champion whose view is not drawn
 reads `x` instead (a tenth text), as its `data-barN` does.
 
+## Realistic champions
+
+A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
+[assets](assets.md)) in place of its classic model, offline and only when asked
+for (`?hargrim=realistic`). The canvas then reads `data-realistic`, such as
+`0:hargrim 3:hargrim` (and `data-hargrim-views`, the count).
+
+- **Files** (`packages/client/src/realistic/`): `rig.ts` samples and mixes poses,
+  `animator.ts` is the player (one locomotion layer, one action layer, fades),
+  `hand-constraint.ts` keeps the off hand on a two-handed haft, `motion.ts`
+  steps the action clock to each sim event, `load.ts` loads and releases,
+  `roster.ts` picks the profiles of a match, and `profile.ts` is the type of a
+  champion's file, such as `profile-hargrim.ts`. No shared file names a
+  champion, a clip other than Guard, Run, Backpedal, StrafeLeft, StrafeRight,
+  Hit and Death, or an arm or weapon joint.
+- **A profile** holds what is special about one champion: the export's two
+  fingerprints, the joint that turns the legs and the first joint of the upper
+  body, the full-body clips, the clip of each slot and EX (the manifest's
+  `actions` with the profile's on top, an EX without its own using the slot's),
+  an optional constraint applied after blending and an optional rule for how an
+  action starts, runs and lands (Hargrim's two dashes).
+- **Fallback.** The profiles of a match load together. `loadRealistic` never
+  rejects: unknown bytes, a parse error, a missing map, clip or joint, or a
+  manifest that does not fit the skeleton (one rig is built at load) leaves that
+  champion alone on its classic model.
+- **Release.** A failed asset releases whatever the parsed scene held. A loaded
+  one releases its geometry, material, textures, images and every clone's
+  skeleton once, when the page is left or a classic model fails to load.
+- **Pose proof.** `test-pose-script.ts` drives the player through every clip,
+  direction and event, and `pose-fixture.test.ts` replays 40 of its poses,
+  recorded from the sampler this player replaced (`a51a01d`), within 1e-6. At
+  the move, both ran the whole script in one process and every one of the
+  818958 numbers was identical.
+
 ## HUD
 
 An HTML and CSS overlay under `#hud`, built once at startup by `hud-dom.ts`.
