@@ -2,6 +2,7 @@ import type { ArenaDef, ChampionState, KitDef } from '@claudeline/sim';
 import type { Camera, Object3D, PerspectiveCamera, Scene } from 'three';
 import type { CameraRig, CanvasRect } from './camera';
 import type { ClipRig } from './clip-sampler';
+import type { HargrimRig } from './hargrim-view';
 import type { HudDom } from './hud-dom';
 import type { TooltipModel } from './hud-tooltip';
 import type { InputCore, InputTarget } from './input';
@@ -47,7 +48,9 @@ export interface LoadedViews {
   /** One view per champion, in id order. */
   champions: Object3D[];
   /** One rig per champion view, in id order: empty for a view with no clips. */
-  rigs: ClipRig[];
+  rigs: (ClipRig | null)[];
+  hargrimRigs?: Map<number, HargrimRig>;
+  dispose?(): void;
 }
 
 /** What the match DOM is built from: the local champion and the arena of the match. */
@@ -91,6 +94,6 @@ export interface Page {
   /** The clock of the animation loop and of the net core's arrival times: `performance.now()`, in ms. */
   now(): number;
   /** Loads the arena model and one model per champion (a rejected load is a page error, as before). */
-  loadViews(arena: ArenaDef, championIds: readonly string[]): Promise<LoadedViews>;
+  loadViews(arena: ArenaDef, championIds: readonly string[], online: boolean): Promise<LoadedViews>;
   readonly dom: MatchDom;
 }
