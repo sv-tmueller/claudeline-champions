@@ -151,3 +151,101 @@ def validate_resources(blob):
         return asset
     except (KeyError, TypeError, IndexError, AttributeError) as error:
         raise ValueError(f'invalid GLB resource: {error}') from error
+
+
+LOOPS = {'Guard', 'Run', 'Backpedal', 'StrafeLeft', 'StrafeRight'}
+EVENTS = {
+    'BasicAttack': {'hit': 9}, 'HeavyAttack': {'hit': 24},
+    'Rally': {'release': 12}, 'Hook': {'release': 18}, 'Shield': {'activate': 0},
+    'Dash': {'launch': 0, 'land': 15}, 'Ultimate': {'launch': 30, 'land': 48},
+}
+CLIPS = LOOPS | EVENTS.keys() | {'Hit', 'Death'}
+
+
+def validate_clip(asset, animation, clip, joints):
+    name = animation['name']
+    require(clip['loop'] is (name in LOOPS), f'{name}: incorrect loop flag')
+    events = clip['events']
+    require(isinstance(events, dict) and all(integer(t) for t in events.values()), f'{name}: invalid event ticks')
+    for key, tick in EVENTS.get(name, {}).items():
+        require(events.get(key) == tick, f'{name}: expected {key} at tick {tick}')
+
+    channels, samplers = animation['channels'], animation['samplers']
+    require(channels and samplers, f'{name}: empty animation')
+    seen = set()
+    keyed_ticks = set()
+    duration = 0
+    used_samplers = set()
+    for channel in channels:
+        target = channel['target']
+        node, path = target['node'], target['path']
+        require(node in joints and integer(node) and path in ('translation', 'rotation', 'scale'),
+                f'{name}: invalid animation target')
+        require((node, path) not in seen, f'{name}: duplicate channel')
+        seen.add((node, path))
+        sampler = ref(samplers, channel['sampler'], 'animation sampler')
+        used_samplers.add(channel['sampler'])
+        mode = sampler.get('interpolation', 'LINEAR')
+        require(mode in ('STEP', 'LINEAR', 'CUBICSPLINE'), f'{name}: invalid interpolation')
+        previous = -1
+        count = 0
+        for time, in asset.rows(sampler['input'], 'SCALAR', [5126]):
+            require(math.isfinite(time) and time >= 0 and time > previous, f'{name}: invalid key times')
+            previous = time
+            count += 1
+            tick = round(time * 60)
+            if abs(time*60-tick) < 0.0001:
+                keyed_ticks.add(tick)
+        duration = max(duration, previous)
+        kind = 'VEC4' if path == 'rotation' else 'VEC3'
+        values = asset.rows(sampler['output'], kind, [5126])
+        require(asset.doc['accessors'][sampler['output']]['count'] == count * (3 if mode == 'CUBICSPLINE' else 1),
+                f'{name}: sampler output count mismatch')
+        require(all(all(map(math.isfinite, row)) for row in values), f'{name}: invalid animation values')
+    require(len(used_samplers) == len(samplers), f'{name}: unused sampler')
+    require(0 in keyed_ticks and duration > 0 and type(clip['duration']) in (int, float)
+            and abs(duration-clip['duration']) <= 0.00001, f'{name}: duration mismatch')
+    require(set(events.values()) <= keyed_ticks, f'{name}: missing event key')
+
+
+def validate(blob, manifest):
+    asset = validate_resources(blob)
+    try:
+        animations = asset.doc['animations']
+        require(len(animations) == len(CLIPS) and {a['name'] for a in animations} == CLIPS,
+                'expected all 14 named animations exactly once')
+        clips = manifest['clips']
+        require(set(clips) == CLIPS, 'manifest clip names mismatch')
+        joints = asset.doc['skins'][0]['joints']
+        names = [asset.doc['nodes'][i].get('name') for i in joints]
+        mask, grips = manifest['upperBodyMask'], manifest['grips']
+        require(isinstance(mask, list) and mask and len(set(mask)) == len(mask), 'invalid upper-body mask')
+        anchors = [grips['left'], grips['right']]
+        require(len(set(anchors)) == 2, 'expected distinct grip joints')
+        for joint in mask + anchors:
+            require(isinstance(joint, str) and joint and names.count(joint) == 1, f'invalid joint name {joint}')
+        for animation in animations:
+            validate_clip(asset, animation, clips[animation['name']], joints)
+    except (KeyError, TypeError, IndexError, AttributeError) as error:
+        raise ValueError(f'invalid motion data: {error}') from error
+
+
+def main():
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('glb')
+    parser.add_argument('manifest')
+    args = parser.parse_args()
+    try:
+        with open(args.glb, 'rb') as model, open(args.manifest, encoding='utf-8') as metadata:
+            validate(model.read(MAX_BYTES+1), json.load(metadata))
+    except (OSError, ValueError) as error:
+        print(f'Hargrim validation failed: {error}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

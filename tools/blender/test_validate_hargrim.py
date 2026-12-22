@@ -68,3 +68,58 @@ class ResourceTests(unittest.TestCase):
                 blob = pack(doc, data)
                 with self.assertRaises(ValueError):
                     validate_resources(blob[:-1] if case == 'length' else blob)
+
+
+def animated_fixture():
+    doc, data = fixture()
+    ticks = [0, 9, 12, 15, 18, 24, 30, 36, 48, 60]
+    for kind, blob in [('SCALAR', struct.pack('<10f', *(t/60 for t in ticks))), ('VEC3', bytes(120))]:
+        data.extend(bytes(-len(data) % 4))
+        doc['accessors'].append(dict(type=kind, componentType=5126, count=10, bufferView=len(doc['bufferViews'])))
+        doc['bufferViews'].append(dict(buffer=0, byteOffset=len(data), byteLength=len(blob)))
+        data.extend(blob)
+    doc['buffers'][0]['byteLength'] = len(data)
+    clips = {}
+    events = dict(BasicAttack=dict(hit=9), HeavyAttack=dict(hit=24), Rally=dict(release=12),
+                  Hook=dict(release=18), Shield=dict(activate=0), Dash=dict(launch=0, land=15),
+                  Ultimate=dict(launch=30, land=48))
+    names = 'Guard Run Backpedal StrafeLeft StrafeRight BasicAttack HeavyAttack Rally Hook Shield Dash Ultimate Hit Death'.split()
+    doc['animations'] = []
+    for i, name in enumerate(names):
+        doc['animations'].append(dict(name=name, samplers=[dict(input=6, output=7)],
+                                      channels=[dict(sampler=0, target=dict(node=1, path='translation'))]))
+        clips[name] = dict(duration=1, loop=i < 5, events=events.get(name, {}))
+    return doc, data, dict(clips=clips, upperBodyMask=['hand.L'], grips=dict(left='hand.L', right='hand.R'))
+
+
+class MotionTests(unittest.TestCase):
+    def test_motion(self):
+        from validate_hargrim import validate
+        doc, data, manifest = animated_fixture()
+        validate(pack(doc, data), manifest)
+
+    def test_invalid_motion(self):
+        from validate_hargrim import validate
+        for case in ('missing', 'duplicate', 'empty', 'duration', 'times', 'mask', 'grips', 'release', 'landing'):
+            with self.subTest(case=case):
+                doc, data, manifest = animated_fixture()
+                if case == 'missing':
+                    doc['animations'].pop()
+                elif case == 'duplicate':
+                    doc['animations'][0]['name'] = 'Death'
+                elif case == 'empty':
+                    doc['animations'][0]['channels'].clear()
+                elif case == 'duration':
+                    manifest['clips']['Run']['duration'] = 1.1
+                elif case == 'times':
+                    struct.pack_into('<f', data, doc['bufferViews'][-2]['byteOffset']+4, 0)
+                elif case == 'mask':
+                    manifest['upperBodyMask'] = ['unknown']
+                elif case == 'grips':
+                    del manifest['grips']['left']
+                elif case == 'release':
+                    manifest['clips']['Rally']['events']['release'] += 1
+                else:
+                    manifest['clips']['Ultimate']['events']['land'] += 1
+                with self.assertRaises(ValueError):
+                    validate(pack(doc, data), manifest)
