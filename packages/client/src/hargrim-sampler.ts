@@ -66,7 +66,7 @@ export class Rig {
       }
     });
     this.n = this.bones.length;
-    this.parent = this.bones.map((b) => this.index[b.parent?.name ?? '']! ?? -1);
+    this.parent = this.bones.map((b) => this.index[b.parent?.name ?? ''] ?? -1);
     this.restP = new Float64Array(3 * this.n);
     this.restQ = new Float64Array(4 * this.n);
     this.upper = Uint8Array.from(this.bones, (b) => Number(manifest.upper_body_mask.includes(b.name)));
@@ -78,14 +78,14 @@ export class Rig {
       const tracks: Track[] = [];
       for (const track of clip.tracks) {
         const [bone, property] = track.name.split('.');
-        const j = this.index[bone!]!;
+        const j = this.index[bone!];
         if (j !== undefined && (property === 'quaternion' || property === 'position'))
           tracks.push({ j, pos: property === 'position', times: track.times, values: track.values });
       }
       this.clips[clip.name] = { duration: clip.duration, tracks };
     }
   }
-  pose() {
+  pose(): Pose {
     return { p: new Float64Array(3 * this.n), q: new Float64Array(4 * this.n) };
   }
   /** linear sampling of every track at t seconds; joints without a track take their rest value */
@@ -93,7 +93,8 @@ export class Rig {
     o.p.set(this.restP);
     o.q.set(this.restQ);
     const c = this.clips[name]!;
-    for (const k of c.tracks) {
+    for (let trackIndex = 0; trackIndex < c.tracks.length; trackIndex++) {
+      const k = c.tracks[trackIndex]!;
       const T = k.times;
       let a = 0,
         b = T.length - 1;
@@ -280,12 +281,12 @@ export class Animator {
     this.vx = x;
     this.vy = y;
   }
-  /** slam: false is the plain SPACE dash, true the EX dash. A Hit does not replace a running action (the game's rule) unless forced. */
-  play(name: string, { from = 0, fade = name === 'Death' ? FADE.death : FADE.in, slam = true, force = false } = {}) {
-    if (name === 'Hit' && this.action && !force) return;
-    this.freeze(fade, true);
+  /** slam: false is the plain SPACE dash, true the EX dash. A Hit does not replace a running action (the game's rule). */
+  play(name: string, slam = true) {
+    if (name === 'Hit' && this.action) return;
+    this.freeze(name === 'Death' ? FADE.death : FADE.in, true);
     this.action = name;
-    this.t = from / TPS;
+    this.t = 0;
     this.slam = slam;
     this.warp = 1;
   }
@@ -331,7 +332,7 @@ export class Animator {
       this.last = s;
     }
     this.gaitStep(dt);
-    this.rate = (this.last ?? 0) / this.speed0;
+    this.rate = (this.last) / this.speed0;
     const d = this.rig.clips.Run?.duration ?? 1;
     if (this.move > 0) this.phase = (this.phase + (dt * this.rate) / d) % 1;
     this.guardT = (this.guardT + dt) % this.rig.clips.Guard!.duration;
@@ -434,7 +435,7 @@ export class Animator {
       }
       this.over(out, t, w, this.snapLower ? w : 1);
     }
-    const release = this.action && rig.manifest.clips[this.action]!?.left_hand_free_ticks;
+    const release = this.action && rig.manifest.clips[this.action]?.left_hand_free_ticks;
     if (!release || this.t * TPS < release[0]! || this.t * TPS > release[1]!) solveLeftHand(rig, out);
   }
   /** upper and lower half of b over a, with the spine turned in model space */
