@@ -69,8 +69,13 @@ export class Animator {
     this.fullBody = new Set(profile.fullBody);
     this.constraint = profile.constrain?.(rig);
     this.rule = profile.rule?.(this);
-    this.hips = rig.index[profile.hips]!;
-    this.split = rig.index[profile.split]!;
+    const joint = (name: string) => {
+      const index = rig.index[name];
+      if (index === undefined) throw new Error(`missing joint ${name}`);
+      return index;
+    };
+    this.hips = joint(profile.hips);
+    this.split = joint(profile.split);
     this.A = rig.pose();
     this.B = rig.pose();
     this.C = rig.pose();

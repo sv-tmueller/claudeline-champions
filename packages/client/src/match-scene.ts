@@ -449,7 +449,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       const anim = anims[i];
       if (!anim) continue;
       if (rig) poseChampion(rig, anim);
-      else feedback.hargrim[i]?.draw(frame, drawnPoses[i]!, i);
+      else feedback.realistic[i]?.draw(frame, drawnPoses[i]!, i);
       // A champion the team does not see reads `x`, not its clip; the clip itself is still maintained.
       const code = marks !== undefined && marks[i] !== 1 ? HIDDEN_ANIM_CODE : anim.code;
       if (code !== wroteAnim[i]) {
@@ -492,12 +492,17 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       };
       win.addEventListener('pagehide', onHide);
     }
-    if (loaded.hargrimRigs?.size) canvas.setAttribute('data-hargrim-views', String(loaded.hargrimRigs.size));
+    if (loaded.realistic?.size) {
+      const rigs = [...loaded.realistic];
+      canvas.setAttribute('data-realistic', rigs.map(([id, rig]) => `${id}:${rig.id}`).join(' '));
+      const hargrims = rigs.filter(([, rig]) => rig.id === 'hargrim').length;
+      if (hargrims) canvas.setAttribute('data-hargrim-views', String(hargrims));
+    }
     if (loaded.arena) page.scene.add(loaded.arena);
     // One view per champion in id order, so champions.children[i] is champion i.
     for (const view of loaded.champions) champions.add(view);
-    loaded.hargrimRigs?.forEach((rig, id) => {
-      feedback.hargrim[id] = rig.motion;
+    loaded.realistic?.forEach((rig, id) => {
+      feedback.realistic[id] = rig.motion;
     });
     rigs.push(...loaded.rigs);
     looks = createChampionLooks(champions.children);

@@ -35,14 +35,18 @@ const parentRot = new Quaternion(),
 /** A constraint for a rig, skipped during the clip's `left_hand_free_ticks`. */
 export function handOnShaft(joints: ShaftJoints): (rig: Rig) => Constraint {
   return (rig) => {
-    const I = rig.index,
-      U = I[joints.upper]!,
-      F = I[joints.fore]!,
-      H = I[joints.hand]!,
-      T = I[joints.target]!,
-      palm = I[joints.palm]!,
-      grip = I[joints.grip]!,
-      shaft = I[joints.shaft]!;
+    const joint = (name: string) => {
+      const index = rig.index[name];
+      if (index === undefined) throw new Error(`missing joint ${name}`);
+      return index;
+    };
+    const U = joint(joints.upper),
+      F = joint(joints.fore),
+      H = joint(joints.hand),
+      T = joint(joints.target),
+      palm = joint(joints.palm),
+      grip = joint(joints.grip),
+      shaft = joint(joints.shaft);
     const solve = (o: Pose) => {
       const S = rig.modelP(o, U, v0),
         E = rig.modelP(o, F, v1),
