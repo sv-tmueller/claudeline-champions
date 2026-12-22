@@ -80,16 +80,22 @@ def animated_fixture():
         data.extend(blob)
     doc['buffers'][0]['byteLength'] = len(data)
     clips = {}
-    events = dict(BasicAttack=dict(hit=9), HeavyAttack=dict(hit=24), Rally=dict(release=12),
-                  Hook=dict(release=18), Shield=dict(activate=0), Dash=dict(launch=0, land=15),
+    events = dict(BasicAttack=dict(strike=9, ready=36), HeavyAttack=dict(strike=24), Rally=dict(release=12),
+                  Hook=dict(release=18), Shield=dict(active=0), Dash=dict(launch=0, land=15),
                   Ultimate=dict(launch=30, land=48))
     names = 'Guard Run Backpedal StrafeLeft StrafeRight BasicAttack HeavyAttack Rally Hook Shield Dash Ultimate Hit Death'.split()
     doc['animations'] = []
     for i, name in enumerate(names):
         doc['animations'].append(dict(name=name, samplers=[dict(input=6, output=7)],
                                       channels=[dict(sampler=0, target=dict(node=1, path='translation'))]))
-        clips[name] = dict(duration=1, loop=i < 5, events=events.get(name, {}))
-    return doc, data, dict(clips=clips, upperBodyMask=['hand.L'], grips=dict(left='hand.L', right='hand.R'))
+        clips[name] = dict(duration_s=1, duration_ticks=60, loop=i < 5, events=events.get(name, {}),
+                           key_ticks=ticks, sections={"landing": [events[name]["land"], 60]} if name in ("Dash", "Ultimate") else {})
+    doc['nodes'].extend([dict(name='grip.L'), dict(name='grip.R')])
+    doc['skins'][0]['joints'].extend([3, 4])
+    mask = ['hand.L', 'hand.R', 'grip.L', 'grip.R']
+    grips = dict(left=['hand.L', 'grip.L'], right=['hand.R', 'grip.R'])
+    return doc, data, dict(clips=clips, ticks_per_second=60, upper_body_mask=mask,
+                           blending=dict(upper_body_mask=mask), joints=dict(grip_check=grips))
 
 
 class MotionTests(unittest.TestCase):
@@ -110,13 +116,13 @@ class MotionTests(unittest.TestCase):
                 elif case == 'empty':
                     doc['animations'][0]['channels'].clear()
                 elif case == 'duration':
-                    manifest['clips']['Run']['duration'] = 1.1
+                    manifest['clips']['Run']['duration_s'] = 1.1
                 elif case == 'times':
                     struct.pack_into('<f', data, doc['bufferViews'][-2]['byteOffset']+4, 0)
                 elif case == 'mask':
-                    manifest['upperBodyMask'] = ['unknown']
+                    manifest['upper_body_mask'] = ['unknown']
                 elif case == 'grips':
-                    del manifest['grips']['left']
+                    del manifest['joints']['grip_check']['left']
                 elif case == 'release':
                     manifest['clips']['Rally']['events']['release'] += 1
                 else:

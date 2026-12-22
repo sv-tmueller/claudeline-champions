@@ -155,8 +155,8 @@ def validate_resources(blob):
 
 LOOPS = {'Guard', 'Run', 'Backpedal', 'StrafeLeft', 'StrafeRight'}
 EVENTS = {
-    'BasicAttack': {'hit': 9}, 'HeavyAttack': {'hit': 24},
-    'Rally': {'release': 12}, 'Hook': {'release': 18}, 'Shield': {'activate': 0},
+    'BasicAttack': {'strike': 9, 'ready': 36}, 'HeavyAttack': {'strike': 24},
+    'Rally': {'release': 12}, 'Hook': {'release': 18}, 'Shield': {'active': 0},
     'Dash': {'launch': 0, 'land': 15}, 'Ultimate': {'launch': 30, 'land': 48},
 }
 CLIPS = LOOPS | EVENTS.keys() | {'Hit', 'Death'}
@@ -203,9 +203,15 @@ def validate_clip(asset, animation, clip, joints):
                 f'{name}: sampler output count mismatch')
         require(all(all(map(math.isfinite, row)) for row in values), f'{name}: invalid animation values')
     require(len(used_samplers) == len(samplers), f'{name}: unused sampler')
-    require(0 in keyed_ticks and duration > 0 and type(clip['duration']) in (int, float)
-            and abs(duration-clip['duration']) <= 0.00001, f'{name}: duration mismatch')
-    require(set(events.values()) <= keyed_ticks, f'{name}: missing event key')
+    require(0 in keyed_ticks and duration > 0 and type(clip['duration_s']) in (int, float)
+            and abs(duration-clip['duration_s']) <= 0.00001, f'{name}: duration mismatch')
+    ticks = clip['duration_ticks']
+    require(integer(ticks, 1) and abs(duration*60-ticks) < 0.0001, f'{name}: tick duration mismatch')
+    declared = clip['key_ticks']
+    require(isinstance(declared, list) and all(integer(t) for t in declared)
+            and set(events.values()) | {0, ticks} <= set(declared) <= keyed_ticks, f'{name}: invalid key ticks')
+    if name in ('Dash', 'Ultimate'):
+        require(clip['sections']['landing'] == [events['land'], ticks], f'{name}: invalid landing section')
 
 
 def validate(blob, manifest):
@@ -214,14 +220,21 @@ def validate(blob, manifest):
         animations = asset.doc['animations']
         require(len(animations) == len(CLIPS) and {a['name'] for a in animations} == CLIPS,
                 'expected all 14 named animations exactly once')
+        require(manifest['ticks_per_second'] == 60, 'expected 60 Hz')
         clips = manifest['clips']
         require(set(clips) == CLIPS, 'manifest clip names mismatch')
         joints = asset.doc['skins'][0]['joints']
         names = [asset.doc['nodes'][i].get('name') for i in joints]
-        mask, grips = manifest['upperBodyMask'], manifest['grips']
+        mask = manifest['upper_body_mask']
+        require(mask == manifest['blending']['upper_body_mask'], 'inconsistent upper-body mask')
+        grips = manifest['joints']['grip_check']
         require(isinstance(mask, list) and mask and len(set(mask)) == len(mask), 'invalid upper-body mask')
-        anchors = [grips['left'], grips['right']]
-        require(len(set(anchors)) == 2, 'expected distinct grip joints')
+        anchors = []
+        for side in ('left', 'right'):
+            pair = grips[side]
+            require(isinstance(pair, list) and len(pair) == 2, f'invalid {side} grip pair')
+            anchors.extend(pair)
+        require(len(set(anchors)) == 4 and set(anchors) <= set(mask), 'invalid grip anchors')
         for joint in mask + anchors:
             require(isinstance(joint, str) and joint and names.count(joint) == 1, f'invalid joint name {joint}')
         for animation in animations:
