@@ -602,10 +602,37 @@ timeouts stand.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
   and responds to input; each spec writes its screenshots to the test output
   for human review (the live probe spec has no picture).
-- Asset validation: `validate_glb.py` over `assets/models/`. See
-  [assets](assets.md).
+- Asset validation: `validate_glb.py` over `assets/models/` and
+  `validate_realistic.py` over `assets/realistic/`. See [assets](assets.md).
 - Strict TypeScript, ESLint with the dependency-boundary rule. See
   [packages](packages.md).
+
+### Realistic roster coverage
+
+The test list of the realistic roster milestone (`docs/superpowers/specs/2026-12-22-realistic-roster.md`). `C` is
+`packages/client/src`. The `realistic.spec.ts` tests that step the match pause the clock before the page loads and run
+frames through `__runProbeFrames` with the GPU left out, so the same input gives the same match; they compare the drawn
+skeleton with the export's own clips, loaded in the test.
+
+| Item | Tests |
+| --- | --- |
+| Existing classic rendering | `e2e/realistic.spec.ts` "the default address downloads nothing realistic", and the classic e2e specs (`scene`, `match`, `combat`, `walk`) |
+| Existing realistic Hargrim rendering | `e2e/hargrim.spec.ts`, `C/realistic/pose-fixture.test.ts`, `C/realistic/animator.test.ts` |
+| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with both realistic champions" |
+| Combined realistic rendering | `realistic.spec.ts` "the select keeps the setting ...", `realistic-probe.spec.ts` (Quillon with Hargrim) |
+| Duplicate champion instances | `C/load-views.test.ts` "binds duplicate ... slots with one asset request", `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
+| Independent skeleton animation | `C/realistic/load.test.ts` ("loads the pinned pair once and gives duplicates their own skeletons over shared resources", "gives two clones of one champion their own poses at the same time"), `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
+| Shared resources | `load.test.ts` "loads the pinned pair once and gives duplicates their own skeletons over shared resources" |
+| Missing and malformed asset fallback | `load.test.ts` ("releases an asset that parses but lacks ...", "falls back before parsing unrecognized bytes"), `load-views.test.ts`, `realistic.spec.ts` "... costs only that champion its realistic look" |
+| All ability mappings and EX variants | `profile-quillon.test.ts` "each cast plays its clip", `animator.test.ts` ("plays from event ticks ...", "an EX without its own clip uses the slot clip"), `realistic.spec.ts` "every cast of a realistic Quillon plays its clip ..." (all nine in the browser) |
+| Moving casts | `animator.test.ts` "keeps both palms on the hammer through moving strikes ...", `profile-quillon.test.ts` ("the legs run again after a locked cast", "over every clip, direction and interrupt"), `realistic-probe.spec.ts` |
+| Projectile release timing | `profile-quillon.test.ts` ("each cast plays its clip", "the launch anchor is where the manifest says ..."), `C/launch-flash.test.ts` ("the place of a flash", "fades and shrinks within a tick"), `realistic.spec.ts` "every cast ... flashes on its release tick" |
+| Teleportation | `profile-quillon.test.ts` "Skip leaves the root alone", `realistic.spec.ts` "Skip puts the view where the simulation is from the next tick on ..." (whole ticks; a frame inside the tick of the cast still slides, see `docs/realistic-roster-playtest.md`) |
+| Interruptions | `animator.test.ts` ("a dead champion ignores a cast and an interrupt", "stopping a moving champion's full-body clip ..."), `profile-quillon.test.ts` ("a cut-off cast does not twirl the rod", "an interrupt returns to guard or run", "a hit does not replace a cast") |
+| Death and round restart | `profile-quillon.test.ts` ("death holds its last pose", "a round reset clears a cast in progress"), `realistic.spec.ts` "... the dead hold their last pose and the next round starts in guard" |
+| Fog visibility | `launch-flash.test.ts` ("ends for good when its champion goes into the fog", "a champion the team does not see"), `realistic.spec.ts` "an unseen realistic enemy has no view or bar ..." (no enemy fires while unseen there, so the flash is left to the unit tests) |
+| Health-bar readability | `C/realistic/bar-sweep.test.ts`, `C/health-bars.test.ts`, `realistic.spec.ts` ("a mixed match shows the realistic and the classic bar ...") |
+| Resource cleanup | `load.test.ts` "releases each shared resource once and every clone's skeleton ...", `load-views.test.ts` "releases every realistic asset once when a classic model fails to load", `realistic.spec.ts` "leaving the page releases every realistic geometry ..." |
 
 ## Balance reproduction
 
@@ -1385,6 +1412,32 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   before the first shot ends at 162. The end assertions prove the casting ran
   (the M1 icon is on cooldown) and that nothing else happened (the round, one
   death, the bot at 100, no flash).
+- The realistic scene (`realistic-probe.spec.ts`): the sandbox with
+  `?hargrim=realistic`, M1 held and the champion walking diagonally, south-east
+  and north-west in turn, with the pointer west of him so that the arc hurts
+  nobody. A second scene does the same as Quillon
+  (`champion=quillon&graphics=realistic`), where Hargrim, her ally, is drawn
+  realistic too and stands idle: two rigs, so it has its own limit,
+  `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local
+  attempts; Quillon alone read 3696 to 4272 B with Hargrim left out by a
+  temporary edit). A third scene plays her alone, with Hargrim's manifest
+  answered by a 404, under the one-champion limit (the asserted figure read
+  3804 to 3864 B in four attempts; the limit is so far above that one small
+  escaping object a frame passes, about 4750 B, and two arrays a frame fail,
+  6940 B). 24 warm-up windows, then five measured ones, asserted with
+  `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
+  counted files are the sandbox's plus the player's per-frame ones
+  (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed
+  doubles of its maths. Measured locally, one worker, on a shared 6-core host at
+  a 1-minute load of 5 to 7, the new player and the Hargrim-only code it
+  replaced (`a51a01d`, its three `hargrim-*.ts` files counted instead), ten
+  attempts each in a row and ten each in turns: the asserted figure read 4896 to
+  5376 B and 4824 to 5304 B new, 4872 to 5328 B and 4968 to 5592 B old. So the
+  player allocates what the old code did; a single set of ten can read higher on
+  either side (the first set's largest was 48 B above the old one's). The limit is
+  100 B above the largest clean new value, 5424 B, read in one of the five attempts
+  after `held` was added (4944 to 5424 B). An escaping `{ dt }` in every
+  `Animator.update` read 5748, 5776 and 5792 B and failed 3 of 3 attempts.
 - The preview key window (#436, V4; `combat.spec.ts`, its second test): the sandbox with Quillon
   as the human (`/?scene=sandbox&champion=quillon&zoom=1&fog=off`), because the two scenes above hold M1
   and never draw a teleport marker, and Hargrim has no teleport. Quillon's SPACE is one with no windup, so
@@ -1630,7 +1683,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   is event code and is not counted), the kill feed, the champion names, the
   result screen's writer (`result-screen.ts`), the text tables of the hooks and
   the HUD (`hook-text.ts`), the client's bot-driving glue
-  (`bot-driver.ts`), the sound (`audio.ts`: `routeSounds` and `play` run on
+  (`bot-driver.ts`), the realistic player's per-frame files (`realistic/`:
+  `animator.ts`, `rig.ts`, `hand-constraint.ts`, `motion.ts` and each
+  champion's profile file), the sound (`audio.ts`: `routeSounds` and `play` run on
   every step's events, and both probe specs unlock the audio with a real
   gesture before the first measured window, so the counted calls reach real
   Web Audio), the champions' clips (`champion-anim.ts`, the state machine, and

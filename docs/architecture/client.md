@@ -998,6 +998,66 @@ The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 a stop) and are written only on a change. With the fog on, the hook of a champion whose view is not drawn
 reads `x` instead (a tenth text), as its `data-barN` does.
 
+## Realistic champions
+
+A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
+[assets](assets.md)) in place of its classic model, offline and only when asked
+for. Hargrim and Quillon have one. The canvas then reads `data-realistic`, such
+as `0:quillon 1:hargrim 3:hargrim 4:quillon` (and `data-hargrim-views`, the
+count of Hargrims).
+
+- **The setting.** `?graphics=realistic`, that exact value, draws every champion
+  of the match that has an export with it. It is part of the launch
+  (`Launch.graphics`), not a launch key: a bare address with it opens the select,
+  and every link of the select, the menu and the result panel writes it on
+  (`relaunch`). `?hargrim=realistic` is the older key, Hargrim's alone: it skips
+  the select and no link keeps it. No other champion has such a key, and an
+  online match is always classic.
+
+- **Files** (`packages/client/src/realistic/`): `rig.ts` samples and mixes poses,
+  `animator.ts` is the player (one locomotion layer, one action layer, fades),
+  `hand-constraint.ts` keeps the off hand on a two-handed haft, `motion.ts`
+  steps the action clock to each sim event, `load.ts` loads and releases,
+  `roster.ts` picks the profiles of a match, and `profile.ts` is the type of a
+  champion's file, such as `profile-hargrim.ts`. No shared file names a
+  champion, a clip other than Guard, Run, Backpedal, StrafeLeft, StrafeRight,
+  Hit and Death, or an arm or weapon joint.
+- **A profile** holds what is special about one champion: the export's two
+  fingerprints, the joint that turns the legs and the first joint of the upper
+  body, the full-body clips, the clip of each slot and EX (the manifest's
+  `actions` with the profile's on top, an EX without its own using the slot's),
+  an optional constraint applied after blending and an optional rule for how an
+  action starts, runs and lands (Hargrim's two dashes). A profile may name a held
+  weapon (`held`), whose direction is then blended in model space like the upper
+  body's: Quillon turns the hand half a turn on the rod in Lance and Sunspear, and
+  without it the rod twirls when such a cast is cut off. A profile may also name,
+  per full-body clip, the tick from which the legs follow movement again
+  (`legsFree`, Quillon's four locked casts, whose release frees her in the
+  simulation while the clip runs on). They hand over across the usual move fade.
+- **Fallback.** The profiles of a match load together. `loadRealistic` never
+  rejects: unknown bytes, a parse error, a missing map, clip or joint, or a
+  manifest that does not fit the skeleton (one rig is built at load) leaves that
+  champion alone on its classic model.
+- **Health bar.** The bar, pip row and recovery band of a champion whose export
+  loaded sit 1.6 m up and 1.4 m north of it (`HealthBars.anchor`), clear of the
+  weapon at release. A classic champion's stay 2.1 m up over it, in a mixed
+  match and after a fallback too. `bar-sweep.test.ts` projects every launching
+  or striking cast of both exports through the client's camera over the arena.
+- **Launch flash.** A profile lists the casts that flash (`flashes`, Quillon's
+  seven shots). On the sim's `castFired`, gated by the fog like the other
+  events, `launch-flash.ts` puts a soft sprite in the team's projectile
+  colour on the clip's `launch.anchor` joint of the drawn pose, over the bar.
+  It lasts 8 ticks and ends with a death, a new round or the fog.
+  `data-flashes` counts those showing.
+- **Release.** A failed asset releases whatever the parsed scene held. A loaded
+  one releases its geometry, material, textures, images and every clone's
+  skeleton once, when the page is left or a classic model fails to load.
+- **Pose proof.** `test-pose-script.ts` drives the player through every clip,
+  direction and event, and `pose-fixture.test.ts` replays 46 of its poses,
+  recorded from the sampler this player replaced (`a51a01d`), within 1e-6. At
+  the move, both ran the whole script in one process and every one of the
+  818958 numbers was identical.
+
 ## HUD
 
 An HTML and CSS overlay under `#hud`, built once at startup by `hud-dom.ts`.
@@ -1192,8 +1252,8 @@ before any renderer, match, HUD or model exists. On a bare address it awaits
 (`data-select="panel"`, `data-visible="true"`): a title, the select of the
 result panel and the menu (`buildSelect` in `result-dom.ts`, so there is no
 third copy of the rows, with the label "Play as") and a Start link
-(`data-action="start"`). The first choice is `parseLaunch('', ...)`: Hargrim,
-normal, arena01, 2v2. The champion row is `selectEntries`, that is the roster
+(`data-action="start"`). The first choice is `selectLaunch`: Hargrim,
+normal, arena01, 2v2, plus the graphics setting of the address. The champion row is `selectEntries`, that is the roster
 ids in roster order, each available once its kit file loads; it lists every
 registered id, and a kit file the client has not registered is not on it.
 

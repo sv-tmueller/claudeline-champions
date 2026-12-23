@@ -50,7 +50,8 @@ export function runSelect(
     rows.replaceChildren();
     buildSelect(rows, kitIds, arenas, choice, 'Play as');
     buildKitPanel(make(rows, 'div', { 'data-part': 'kit' }), choice.champion, kits);
-    start.setAttribute('href', relaunch(choice.champion, choice.difficulty, choice.arena, choice.teamSize));
+    const { champion, difficulty, arena, teamSize, graphics } = choice;
+    start.setAttribute('href', relaunch(champion, difficulty, arena, teamSize, graphics));
   }
   show();
 

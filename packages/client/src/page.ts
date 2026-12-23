@@ -2,13 +2,13 @@ import type { ArenaDef, ChampionState, KitDef } from '@claudeline/sim';
 import type { Camera, Object3D, PerspectiveCamera, Scene } from 'three';
 import type { CameraRig, CanvasRect } from './camera';
 import type { ClipRig } from './clip-sampler';
-import type { HargrimRig } from './hargrim-view';
 import type { HudDom } from './hud-dom';
 import type { TooltipModel } from './hud-tooltip';
 import type { InputCore, InputTarget } from './input';
 import type { MenuButtons } from './menu-dom';
 import type { MenuHandles } from './menu';
 import type { Platform, Settings } from './platform';
+import type { RealisticRig } from './realistic/load';
 import type { ResultHandles } from './result-screen';
 import type { ScoreboardHandles } from './scoreboard';
 
@@ -49,7 +49,8 @@ export interface LoadedViews {
   champions: Object3D[];
   /** One rig per champion view, in id order: empty for a view with no clips. */
   rigs: (ClipRig | null)[];
-  hargrimRigs?: Map<number, HargrimRig>;
+  /** The champions drawn with a realistic export, by champion id. */
+  realistic?: Map<number, RealisticRig>;
   dispose?(): void;
 }
 

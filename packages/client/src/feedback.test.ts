@@ -43,6 +43,7 @@ function recorder(): { handlers: FeedbackHandlers; calls: Call[]; records: SimEv
   const handlers: FeedbackHandlers = {
     damage: (tick, targetId, sourceId) => calls.push({ kind: 'damage', args: [tick, targetId, sourceId] }),
     cast: (tick, event) => calls.push({ kind: 'cast', args: [tick, event.championId, event.slot === 'M1' ? 1 : 2] }),
+    fired: (tick, event) => calls.push({ kind: 'fired', args: [tick, event.championId] }),
     interrupt: (tick, event) => calls.push({ kind: 'interrupt', args: [tick, event.championId] }),
     dash: (tick, championId, active) => calls.push({ kind: 'dash', args: [tick, championId, active] }),
     roundStarted: (tick) => calls.push({ kind: 'roundStarted', args: [tick] }),
@@ -246,6 +247,16 @@ describe('combat feedback', () => {
       feedback.roundEnded();
       feedback.roundStarted();
     }).not.toThrow();
+  });
+
+  it('resets every realistic champion on roundStarted', () => {
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), createAnims(4));
+    const resets: number[] = [];
+    for (const id of [0, 2, 3]) {
+      feedback.realistic[id] = { reset: (tick: number) => resets.push(id * 1000 + tick) } as never;
+    }
+    feedback.roundStarted(7);
+    expect(resets).toEqual([7, 2007, 3007]);
   });
 
   it('calls the round-start hook once for each roundStarted, and for nothing else', () => {

@@ -1,7 +1,7 @@
 import { createBot } from '@claudeline/bots';
 import { describe, expect, it } from 'vitest';
 import { DEV_LAUNCH_KEYS } from './dev-launch';
-import { DIFFICULTIES, opensSelect, parseLaunch, relaunch } from './launch';
+import { DIFFICULTIES, opensSelect, parseLaunch, relaunch, selectLaunch } from './launch';
 
 const KITS = ['hargrim', 'quillon'];
 const ARENAS = ['arena01', 'arena02'];
@@ -204,5 +204,35 @@ describe('relaunch', () => {
     expect(relaunch('hargrim', 'normal', 'arena01', 2)).toBe(
       '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
     );
+  });
+});
+
+describe('the graphics setting', () => {
+  it('is read for the exact value realistic only, and is absent otherwise', () => {
+    expect(parseLaunch('?graphics=realistic', KITS, ARENAS, false).graphics).toBe('realistic');
+    for (const search of ['', '?graphics=', '?graphics', '?graphics=Realistic', '?graphics=classic', '?Graphics=realistic']) {
+      expect('graphics' in parseLaunch(search, KITS, ARENAS, false), search).toBe(false);
+    }
+  });
+
+  it('is not a launch key, so the select opens with it', () => {
+    expect(opensSelect('?graphics=realistic', [])).toBe(true);
+  });
+
+  it('is written last by relaunch, and nothing is written without it', () => {
+    expect(relaunch('hargrim', 'normal', 'arena01', 2, 'realistic')).toBe(
+      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2&graphics=realistic',
+    );
+    expect(relaunch('hargrim', 'normal', 'arena01', 2, undefined)).toBe(
+      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
+    );
+  });
+
+  it('is all the select takes from the address it opens on', () => {
+    expect(selectLaunch('?graphics=realistic&utm=1', KITS, ARENAS)).toEqual({
+      ...parseLaunch('', KITS, ARENAS, false),
+      graphics: 'realistic',
+    });
+    expect(selectLaunch('?graphics=Realistic', KITS, ARENAS)).toEqual(parseLaunch('', KITS, ARENAS, false));
   });
 });

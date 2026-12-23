@@ -322,6 +322,87 @@ has `animations` or `skins`.
   `startRadius > endRadius > 0`, and exact mirror symmetry across `x = 0`.
 - It exits 1 if any file fails, and also if it finds no glb at all.
 
+## Realistic champion packages
+
+A realistic champion is a textured export made outside this repo. It sits next
+to the classic model and does not replace it. `validate_realistic.py` uses only
+the Python standard library, and `npm run assets:validate` runs it as
+`validate_realistic.py assets/realistic data/kits`.
+
+### Layout
+
+```
+assets/realistic/<id>/<id>.glb    the model, self-contained
+assets/realistic/<id>/<id>.json   its manifest
+data/kits/<id>.json               the kit it is checked against
+```
+
+A package folder holds exactly those two files, and `assets/realistic` holds
+only package folders. Anything else, a `.DS_Store` included, fails the check.
+
+### Budgets
+
+The GLB is at most 8 MiB, with at most 60,000 triangles, 64 joints and three
+WebP images of at most 2048 by 2048. The only extension allowed is
+`EXT_texture_webp`.
+
+### What the validator proves
+
+- The GLB is one skinned mesh with embedded buffers and images, inside the
+  budgets.
+- The manifest's `id`, `triangles` and `glb_bytes`, when present, match the kit
+  and the file.
+- The clips are the five loops, `Hit`, `Death` and the clips `actions` maps,
+  in both the GLB and the manifest.
+- `actions` names every kit slot and EX, and each clip's `fire` tick is that
+  ability's `windupTicks`. A `land` tick belongs to a dash.
+- Clip lengths, key ticks and animation values are consistent and finite, and
+  only joints are animated.
+- The upper-body mask, launch anchors, attachment parents, grip pairs, hand
+  target and left-hand free ticks are consistent with the skeleton and clips.
+
+It does not judge visual quality, whether the hands stay on the weapon between
+keys, or how two clips look blended. Those need eyes on the game.
+
+Two rules go beyond the asset queue's own checker, because the client needs
+them. A clip with a `land` event also has `sections.landing`, which is
+`[land, duration_ticks]`. A clip that lets the left hand go has
+`left_hand_free_ticks`, equal to its left-hand entry in `hand_release_ranges`.
+`grip_check` has one pair per hand that holds something, and a champion without
+a held weapon leaves it out.
+
+Hargrim's manifest predates this format. The validator converts a copy of it
+(`normalise`) and leaves the file alone. A new package uses Quillon's format.
+
+### Importing a package
+
+Treat the delivered archive as untrusted. Never run a script from it. A
+manifest that was generated there is checked, not trusted.
+
+1. Compare the archive's SHA256 (`sha256sum <archive>`) with the one in its
+   review.
+2. List it without extracting (`unzip -l <archive>`).
+3. Extract only the GLB and the manifest into a new empty directory outside the
+   repo (`unzip <archive> <glb path> <manifest path> -d <dir>`).
+4. Check the pair there. The validator takes a folder of packages, so put the
+   two files in `<staging>/<id>/` and run
+   `python3 -B tools/blender/validate_realistic.py <staging> data/kits`.
+5. Copy the two files into `assets/realistic/<id>/`.
+6. Compare the SHA256 of each copy with the reviewed values.
+7. Run `npm run assets:validate` and commit.
+
+Then add the client profile that puts the champion in the game:
+
+1. Compute the two fingerprints (FNV-1a, 32 bit) from the reviewed files:
+   `node -e "let h=2166136261;for(const b of require('fs').readFileSync(process.argv[1]))h=Math.imul(h^b,16777619);console.log(h>>>0)" <file>`.
+2. Write `packages/client/src/realistic/profile-<id>.ts`
+   ([client](client.md), "Realistic champions").
+3. Add it to `REALISTIC_PROFILES` in `roster.ts`, and its name to `COMBAT_CODE`
+   in `e2e/heap-probe.ts` and to the test in `tests/heap-probe.test.ts`.
+4. Run `npx vitest run packages/client/src/realistic tests/heap-probe`, with a
+   test on the real export like `profile-quillon.test.ts`, then
+   `npx playwright test e2e/realistic.spec.ts e2e/realistic-probe.spec.ts`.
+
 ## Arena definition
 
 File: `data/arenas/<id>.json`. The sim reads it for collision and the Blender
