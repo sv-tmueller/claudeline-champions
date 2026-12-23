@@ -34,6 +34,8 @@ const HALF_Y = arena.size.height / 2 - CHAMPION_RADIUS;
 const COLUMNS = 25;
 const ROWS = 41;
 const MOST_COVERED = 0.25;
+// Every sweep checks hundreds of thousands of points: seconds alone, more beside the rest of the suite.
+const SWEEP_MS = 30_000;
 
 /** What a bar may not hide: the vertices its joints carry. */
 interface Cue {
@@ -233,14 +235,10 @@ const report = (name: string, r: ReturnType<typeof sweep>) =>
 
 describe('the bar over the weapon tip', () => {
   it('covers more than a quarter of some tip at the classic anchor', () => {
-    // Champion by champion until one shows it: all of them in one sweep take longer than a test may.
-    const shown = CHAMPIONS.some(({ profile }) => {
-      const result = sweep(tips.filter((tip) => tip.id === profile.id));
-      report(`classic ${profile.id}`, result);
-      return result.worst > MOST_COVERED;
-    });
-    expect(shown).toBe(true);
-  });
+    const result = sweep(tips);
+    report('classic', result);
+    expect(result.worst).toBeGreaterThan(MOST_COVERED);
+  }, SWEEP_MS);
 
   it.each(CHAMPIONS)('covers at most a quarter of every tip of $profile.id at its anchor', ({ profile }) => {
     const own = tips.filter((tip) => tip.id === profile.id);
@@ -249,5 +247,5 @@ describe('the bar over the weapon tip', () => {
     expect(result.positions).toBe(ZOOMS.length * COLUMNS * ROWS);
     expect(result.checks).toBe(result.positions * own.length);
     expect(result.worst, result.at).toBeLessThanOrEqual(MOST_COVERED);
-  });
+  }, SWEEP_MS);
 });
