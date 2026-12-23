@@ -15,6 +15,7 @@ import type { RealisticProfile } from './profile';
 import { BRIMWICK } from './profile-brimwick';
 import { HARGRIM } from './profile-hargrim';
 import { LUMETH } from './profile-lumeth';
+import { ONDREL } from './profile-ondrel';
 import { QUILLON } from './profile-quillon';
 import { SKERROW } from './profile-skerrow';
 import { Rig, type Manifest } from './rig';
@@ -82,6 +83,12 @@ const CHAMPIONS: readonly Champion[] = [
     // She casts with her right hand: the striker stays in the left.
     cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
     casts: [['SparkFlick', 'fire'], ['Firecracker', 'fire'], ['FirecrackerEX', 'fire'], ['FlashPowder', 'fire'], ['Starshell', 'fire'], ['StarshellEX', 'fire'], ['GrandFinale', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: ONDREL,
+    // He casts with his right hand: the left holds the harness loop.
+    cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
+    casts: [['ClodToss', 'fire'], ['Mire', 'fire'], ['MireEX', 'fire'], ['ReedStep', 'land'], ['ReedFence', 'fire'], ['Undertow', 'fire'], ['UndertowEX', 'fire'], ['ReedScreen', 'fire'], ['DrownedGround', 'fire'], ['Guard', '']],
   },
 ];
 
@@ -219,9 +226,13 @@ const report = (name: string, r: ReturnType<typeof sweep>) =>
 
 describe('the bar over the weapon tip', () => {
   it('covers more than a quarter of some tip at the classic anchor', () => {
-    const result = sweep(tips);
-    report('classic', result);
-    expect(result.worst).toBeGreaterThan(MOST_COVERED);
+    // Champion by champion until one shows it: all of them in one sweep take longer than a test may.
+    const shown = CHAMPIONS.some(({ profile }) => {
+      const result = sweep(tips.filter((tip) => tip.id === profile.id));
+      report(`classic ${profile.id}`, result);
+      return result.worst > MOST_COVERED;
+    });
+    expect(shown).toBe(true);
   });
 
   it.each(CHAMPIONS)('covers at most a quarter of every tip of $profile.id at its anchor', ({ profile }) => {

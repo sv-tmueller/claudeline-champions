@@ -83,6 +83,20 @@ test('a realistic Brimwick is at the destination, in the first tick of her clip,
   expect(problems).toEqual([]);
 });
 
+const ONDREL: CastingChampion = {
+  id: 'ondrel',
+  casts: [['M1', 'ClodToss'], ['M2', 'Mire'], ['Q', 'ReedFence'], ['E', 'Undertow'], ['R', 'ReedScreen'], ['SPACE', 'ReedStep']],
+  ex: [['M2', 'MireEX'], ['E', 'UndertowEX']],
+  ultimate: 'DrownedGround',
+  flashless: ['Mire', 'ReedFence', 'ReedScreen', 'ReedStep', 'MireEX', 'DrownedGround'],
+  westward: ['ClodToss', 'Mire', 'ReedFence', 'Undertow', 'ReedScreen', 'ReedStep', 'MireEX', 'UndertowEX', 'DrownedGround'],
+};
+
+test('every cast of a realistic Ondrel plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
+  test.setTimeout(STEPPED_TIMEOUT_MS);
+  await releasesEveryCast(page, ONDREL);
+});
+
 test('every cast of a realistic Lumeth plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
   await releasesEveryCast(page, LUMETH);
