@@ -15,6 +15,7 @@ import type { RealisticProfile } from './profile';
 import { HARGRIM } from './profile-hargrim';
 import { LUMETH } from './profile-lumeth';
 import { QUILLON } from './profile-quillon';
+import { SKERROW } from './profile-skerrow';
 import { Rig, type Manifest } from './rig';
 import { parseWithoutImages } from './test-asset';
 
@@ -36,6 +37,8 @@ interface Cue {
   joints: readonly string[];
   /** For a weapon, the length of its far end that counts, metres, along its longest axis. Without it all counts. */
   length?: number;
+  /** Every how many of them is swept, 5 unless the cue has too few for that. */
+  every?: number;
 }
 
 interface Champion {
@@ -61,6 +64,17 @@ const CHAMPIONS: readonly Champion[] = [
     // She casts with her right hand: the lantern stays in the left.
     cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
     casts: [['MendBolt', 'fire'], ['SoothingSurge', 'fire'], ['SoothingSurgeEX', 'fire'], ['BindingSigil', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: SKERROW,
+    // Both blades' ends, and the left hand, which throws the knife.
+    cues: [
+      // A blade's end is a few dozen vertices: all of them.
+      { joints: ['bladeR'], length: 0.3, every: 1 },
+      { joints: ['bladeL'], length: 0.3, every: 1 },
+      { joints: ['handL', 'fingAL', 'fingBL', 'thumbL'] },
+    ],
+    casts: [['TwinCut', 'fire'], ['TwinCut', 'second_cut'], ['ThrowingKnife', 'fire'], ['QuietDart', 'fire'], ['Lunge', 'land'], ['LungeEX', 'land'], ['LungeEX', 'second_cut'], ['Rend', 'fire'], ['RendEX', 'fire'], ['RendEX', 'tear'], ['ReapersDance', 'fire'], ['Guard', '']],
   },
 ];
 
@@ -110,7 +124,7 @@ beforeAll(async () => {
     const rig = new Rig(gltf, manifest);
     const mesh = gltf.scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
     const sets = cues.map((cue) => {
-      const points = vertices(mesh, cue).filter((_, i) => i % 5 === 0);
+      const points = vertices(mesh, cue).filter((_, i) => i % (cue.every ?? 5) === 0);
       expect(points.length, `${profile.id} ${cue.joints.join()}`).toBeGreaterThan(20);
       return points;
     });
