@@ -68,7 +68,7 @@ A realistic champion's bar, pips and recovery band sit 1.6 m up and 1.4 m north 
 
 **Measured**
 - The committed sweep checks 2,050 camera positions and 229,600 weapon tips with the client's camera: up to 100 percent covered at the old anchor, 0 percent at the new one. The reviewer got 0 percent at other zooms, window shapes and with moving poses, and 15 percent with the camera on another champion.
-- No anchor nearer to the champion passes. Of 56 tried, from 1.6 to 3.3 m up and 0 to 1.4 m north, the chosen one floats lowest: 51 pixels above a 1.8 m head in the follow view, where a classic bar floats 10.
+- Of 117 anchors tried, from 0.6 to 3.3 m up and 0 to 2 m north, none that hides nothing floats lower than the chosen one: 51 pixels above a 1.8 m head in the follow view, where a classic bar floats 10. Three that stay within the 25 percent limit float 1 to 3 pixels lower, too little to matter.
 - The flash is on the drawn joint, also while running (difference under 1e-14 m).
 - Allocation per 30-frame window in the final check: 4,200 bytes for Hargrim (limit 5,524) and 8,864 for Hargrim with Quillon (limit 9,368). Both limits are unchanged.
 
@@ -81,7 +81,7 @@ A realistic champion's bar, pips and recovery band sit 1.6 m up and 1.4 m north 
 - This plan asked for an additive sprite and for the team's colour. The colour is the acceptance point, so the blending changed.
 - `castFired` passes the fog gate. `castStarted` does not today, and that stays.
 - An export without the launch joint of a flashing cast falls back to the classic model, as for a missing clip.
-- The fallback of the bar is proven in the browser, because no unit test builds the match scene.
+- The fallback of the bar is proven in the browser, because no unit test builds the match scene with realistic models.
 
 **Review.** One separate Claude reviewer on the session model passed 90caf05 without a required fix, and then eb15c33 with the colour fix. This is not the independent review. That is Astra's, on the whole milestone.
 
