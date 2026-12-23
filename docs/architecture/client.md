@@ -9,6 +9,12 @@ Fixed-step accumulator. The sim steps at 60 Hz, rendering runs at the display
 rate and interpolates positions between the last two ticks. Rendering never
 steps the sim.
 
+A teleport has no way between its ends: after each step the offline start puts
+the champion's previous place at the destination of its `teleport` event
+(`snapTeleports` in `interpolate.ts`), so the view, its bar and the camera are
+there from that tick on. A blocked teleport moved nobody. The online start does
+not call it.
+
 `createFixedStepClock(scale)` takes an integer time scale, 1 by default, which
 multiplies the elapsed time and the step cap (5 steps per frame, times the
 scale). Only the dev-only launch sets it, from `?timescale=<n>` (1 to 200, see
@@ -1008,7 +1014,8 @@ reads `x` instead (a tenth text), as its `data-barN` does.
 
 A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
 [assets](assets.md)) in place of its classic model, offline and only when asked
-for. Hargrim, Quillon and Lumeth have one. The canvas then reads `data-realistic`, such
+for. Hargrim, Quillon, Lumeth, Skerrow, Brimwick, Ondrel, Ysmeer and Durnhal have
+one. The canvas then reads `data-realistic`, such
 as `0:quillon 1:hargrim 3:hargrim 4:quillon` (and `data-hargrim-views`, the
 count of Hargrims).
 
@@ -1033,7 +1040,9 @@ count of Hargrims).
   body, the full-body clips, the clip of each slot and EX (the manifest's
   `actions` with the profile's on top, an EX without its own using the slot's),
   an optional constraint applied after blending and an optional rule for how an
-  action starts, runs and lands (Hargrim's two dashes). A profile may name a held
+  action starts, runs and lands (Hargrim's two dashes; Durnhal's Last Bastion,
+  which a walk ordered before he has risen ends with the interrupt fade, while a
+  knockback does not). A profile may name a held
   weapon (`held`), whose direction is then blended in model space like the upper
   body's: Quillon turns the hand half a turn on the rod in Lance and Sunspear, and
   without it the rod twirls when such a cast is cut off. A profile may also name,
@@ -1063,7 +1072,9 @@ count of Hargrims).
   loaded sit 1.6 m up and 1.4 m north of it (`HealthBars.anchor`), clear of the
   weapon at release, or where its profile's `bar` puts it. A classic champion's
   stay 2.1 m up over it, in a mixed match and after a fallback too. `bar-sweep.test.ts` projects every launching
-  or striking cast of both exports through the client's camera over the arena.
+  or striking cast of every export through the client's camera over the arena.
+  Durnhal's sits 1.6 m north: at 1.4 m it covers over a quarter of the hammer
+  head he throws northward near the north edge.
 - **Launch flash.** A profile lists the casts that flash (`flashes`, Quillon's
   seven shots). On the sim's `castFired`, gated by the fog like the other
   events, `launch-flash.ts` puts a soft sprite in the team's projectile

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { HARGRIM } from './profile-hargrim';
 import { LUMETH } from './profile-lumeth';
 import { QUILLON } from './profile-quillon';
+import { SKERROW } from './profile-skerrow';
 import { profilesFor } from './roster';
 
 const BOTH = ['hargrim', 'quillon', 'hargrim'];
@@ -10,13 +11,14 @@ const THREE = ['hargrim', 'quillon', 'lumeth', 'hargrim'];
 it('graphics=realistic gives every profile whose champion is in the match', () => {
   expect(profilesFor('?graphics=realistic', false, BOTH)).toEqual([HARGRIM, QUILLON]);
   expect(profilesFor('?graphics=realistic', false, THREE)).toEqual([HARGRIM, QUILLON, LUMETH]);
-  expect(profilesFor('?graphics=realistic', false, ['quillon', 'ysmeer'])).toEqual([QUILLON]);
-  expect(profilesFor('?graphics=realistic', false, ['ysmeer'])).toEqual([]);
+  expect(profilesFor('?graphics=realistic', false, ['quillon', 'wrenna'])).toEqual([QUILLON]);
+  expect(profilesFor('?graphics=realistic', false, ['skerrow', 'hargrim'])).toEqual([HARGRIM, SKERROW]);
+  expect(profilesFor('?graphics=realistic', false, ['wrenna'])).toEqual([]);
 });
 
 it('hargrim=realistic gives Hargrim alone, and no other champion has such a key', () => {
   expect(profilesFor('?hargrim=realistic', false, THREE)).toEqual([HARGRIM]);
-  expect(profilesFor('?hargrim=realistic', false, ['ysmeer'])).toEqual([]);
+  expect(profilesFor('?hargrim=realistic', false, ['wrenna'])).toEqual([]);
   expect(profilesFor('?quillon=realistic', false, BOTH)).toEqual([]);
   expect(profilesFor('?hargrim=realistic&graphics=realistic', false, BOTH)).toEqual([HARGRIM, QUILLON]);
 });

@@ -292,8 +292,7 @@ test('Skip puts the view where the simulation is from the next tick on, with no 
   expect(to.y).toBeGreaterThan(5.5);
   const root = rig.index.root!;
   const rest = [...rig.restQ.slice(4 * root, 4 * root + 4), ...rig.restP.slice(3 * root, 3 * root + 3)];
-  // Whole ticks only. Between two ticks the shared interpolation still draws her on the way, as it does a classic
-  // champion: docs/realistic-roster-playtest.md.
+  // Whole ticks here; teleport.spec.ts reads the frames between two ticks.
   for (let tick = 1; tick <= 30; tick++) {
     await frames(page);
     const view = await drawn(page, 0);

@@ -2,7 +2,7 @@ import { step, type ArenaDef, type KitDef, type OrbPoint, type PlayerInput } fro
 import { createBotDriver, createBotSights, updateBotSights } from './bot-driver';
 import type { DevLaunch } from './dev-launch';
 import { Fog } from './fog';
-import { capturePoses } from './interpolate';
+import { capturePoses, snapTeleports } from './interpolate';
 import type { Launch } from './launch';
 import { createFixedStepClock, STEP_MS } from './loop';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
@@ -78,6 +78,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
       // The bots read the sights written after the last step, which are the sights of this state.
       bots.think(state, inputs, botSights);
       step(state, inputs);
+      snapTeleports(state.events, scene.previousPoses);
       // Every step: what the local team sees of the state after it (a dead local champion adds none, her living
       // allies do), then the events, which are routed by it: an unseen enemy makes no ring, flash or sound.
       fog.update(state);

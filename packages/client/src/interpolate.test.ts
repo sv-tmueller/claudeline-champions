@@ -1,6 +1,10 @@
+import { Button, createMatch, parseArenaDef, step, type GameState, type PlayerInput, type SimEvent, type Slot } from '@claudeline/sim';
 import { describe, expect, it, vi } from 'vitest';
 import { Object3D } from 'three';
-import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, type Pose } from './interpolate';
+import arena01Json from '../../../data/arenas/arena01.json';
+import { Fog, showChampions } from './fog';
+import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, snapTeleports, type Pose } from './interpolate';
+import { BRIMWICK_KIT, HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
 
 const DEG = Math.PI / 180;
 
@@ -146,5 +150,206 @@ describe('placeChampion', () => {
     placeChampion(view, champion(1, 2, 3));
     expect(set).not.toHaveBeenCalled();
     expect(setY).not.toHaveBeenCalled();
+  });
+});
+
+describe('snapTeleports', () => {
+  const arena = parseArenaDef(arena01Json);
+  const ALPHAS = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1 - Number.EPSILON, 1];
+  type Point = readonly [number, number];
+
+  /** Champion 0 is the caster; the others stand far off unless a test moves them. */
+  function match(caster: string, at: Point = [-4, 3], roundsToWin?: number): GameState {
+    const ids = [caster, 'hargrim', 'hargrim', 'skerrow'];
+    const state = createMatch(
+      { teamSize: 2, players: ids.map((championId, i) => ({ championId, team: i < 2 ? 'A' : 'B' })), roundsToWin },
+      arena,
+      1,
+      [QUILLON_KIT, HARGRIM_KIT, SKERROW_KIT, BRIMWICK_KIT],
+    );
+    place(state, 0, at);
+    return state;
+  }
+
+  function place(state: GameState, id: number, [x, y]: Point): void {
+    const champion = state.champions[id]!;
+    champion.x = x;
+    champion.y = y;
+  }
+
+  const cast = (slot: Slot, [x, y]: Point): PlayerInput => ({
+    moveX: 0,
+    moveY: 0,
+    aimX: Math.round(x * 100),
+    aimY: Math.round(y * 100),
+    buttons: Button[slot],
+  });
+
+  /** One tick as the offline loop plays it. */
+  function tick(state: GameState, inputs: (PlayerInput | undefined)[], previous: Pose[]): void {
+    capturePoses(state.champions, previous);
+    step(state, inputs);
+    snapTeleports(state.events, previous);
+  }
+
+  function teleportOf(state: GameState, id: number): Extract<SimEvent, { type: 'teleport' }> {
+    const event = state.events.find((e) => e.type === 'teleport' && e.championId === id);
+    if (event?.type !== 'teleport') throw new Error(`champion ${id} did not teleport`);
+    return event;
+  }
+
+  function drawnAt(state: GameState, previous: Pose[], alpha: number, id = 0): Pose {
+    const out = createPoses(state.champions.length);
+    interpolatePoses(previous, state.champions, { alpha }, out);
+    return out[id]!;
+  }
+
+  const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  /** At every alpha the drawn place lies between the resolved destination and the place after the tick. */
+  function expectFromDestination(state: GameState, previous: Pose[]): void {
+    const event = teleportOf(state, 0);
+    const to = { x: event.toX, y: event.toY };
+    const after = state.champions[0]!;
+    for (const alpha of ALPHAS) {
+      const drawn = drawnAt(state, previous, alpha);
+      expect(distance(drawn, to) + distance(drawn, after), `alpha ${alpha}`).toBeCloseTo(distance(to, after), 9);
+    }
+  }
+
+  const CASTS = [
+    { name: "Quillon's Skip", id: 'quillon', slot: 'SPACE', windup: 0 },
+    { name: "Skerrow's Vanishing Step", id: 'skerrow', slot: 'R', windup: 0 },
+    { name: "Skerrow's Reaper's Dance", id: 'skerrow', slot: 'F', windup: 18 },
+    { name: "Brimwick's Flare Step", id: 'brimwick', slot: 'SPACE', windup: 0 },
+  ] as const;
+
+  /** Presses the cast and plays up to and with the tick that teleports. */
+  function castTeleport(state: GameState, slot: Slot, windup: number, aim: Point, previous: Pose[]): void {
+    state.champions[0]!.energy = 100;
+    tick(state, [cast(slot, aim)], previous);
+    for (let i = 0; i < windup; i++) tick(state, [], previous);
+  }
+
+  it.each(CASTS)('draws $name at its destination from its own tick on', ({ id, slot, windup }) => {
+    const state = match(id);
+    const previous = createPoses(4);
+    castTeleport(state, slot, windup, [0, 3], previous);
+    const event = teleportOf(state, 0);
+    expect(event.blocked).toBe(false);
+    expect(Math.hypot(event.toX - event.fromX, event.toY - event.fromY), 'she went').toBeGreaterThan(3);
+    expectFromDestination(state, previous);
+    expect(previous[0]!.facing, 'the facing stays').toBe(Math.atan2(0, 1));
+  });
+
+  it.each([
+    { into: 'a body', id: 'skerrow', from: [-4, 3], aim: [0, 3], body: [0, 3] },
+    { into: 'a low wall', id: 'skerrow', from: [-6, 2], aim: [-6, 4.8], body: undefined },
+  ] as const)('draws a teleport into $into at the place it was pushed to', ({ id, from, aim, body }) => {
+    const state = match(id, from);
+    if (body) place(state, 2, body);
+    const previous = createPoses(4);
+    castTeleport(state, 'R', 0, aim, previous);
+    const event = teleportOf(state, 0);
+    expect(event.blocked).toBe(false);
+    expect(Math.hypot(event.toX - aim[0], event.toY - aim[1]), 'pushed out').toBeGreaterThan(0.3);
+    expect(previous[0]).toMatchObject({ x: event.toX, y: event.toY });
+    expectFromDestination(state, previous);
+  });
+
+  it('leaves a blocked teleport and the walk of its tick alone', () => {
+    // Across the pillar in the middle.
+    const state = match('quillon', [-2.5, 0]);
+    const previous = createPoses(4);
+    const before = createPoses(4);
+    capturePoses(state.champions, before);
+    tick(state, [{ ...cast('SPACE', [2.5, 0]), moveY: 1 }], previous);
+    expect(teleportOf(state, 0).blocked).toBe(true);
+    expect(previous).toEqual(before);
+    expect(drawnAt(state, previous, 0.5).y).toBeCloseTo((state.champions[0]!.y + 0) / 2, 9);
+    // The sim's blocked event carries the start, so only a made-up one shows that it is not read.
+    snapTeleports([{ type: 'teleport', championId: 0, fromX: 0, fromY: 0, toX: 9, toY: 9, blocked: true }], previous);
+    expect(previous).toEqual(before);
+  });
+
+  it("interpolates others that walk, dash and are knocked back in the tick of one's teleport as before", () => {
+    const state = match('quillon');
+    place(state, 1, [-4, -3]);
+    place(state, 2, [4, -3]);
+    place(state, 3, [4, 3]);
+    knockBack(state, 2);
+    const previous = createPoses(4);
+    const before = createPoses(4);
+    capturePoses(state.champions, before);
+    // Champion 1 walks, champion 3 starts her dash.
+    tick(state, [cast('SPACE', [0, 3]), { ...cast('M1', [0, -3]), moveX: 1, buttons: 0 }, undefined, cast('SPACE', [4, 8])], previous);
+    teleportOf(state, 0);
+    expect(previous.slice(1)).toEqual(before.slice(1));
+    for (const id of [1, 2, 3]) {
+      expect(distance(state.champions[id]!, before[id]!), `champion ${id} moved`).toBeGreaterThan(0.05);
+    }
+  });
+
+  function knockBack(state: GameState, id: number): void {
+    state.champions[id]!.statuses.push({
+      type: 'knockback',
+      dirX: 0,
+      dirY: -1,
+      distance: 2,
+      totalTicks: 10,
+      remainingTicks: 10,
+      sourceId: 3,
+      slot: null,
+      castId: null,
+    } as GameState['champions'][number]['statuses'][number]);
+  }
+
+  it("draws a knockback in the tick of one's own teleport from the destination on", () => {
+    const state = match('quillon');
+    knockBack(state, 0);
+    const previous = createPoses(4);
+    tick(state, [cast('SPACE', [0, 3])], previous);
+    const event = teleportOf(state, 0);
+    expect(distance(state.champions[0]!, { x: event.toX, y: event.toY }), 'pushed on').toBeGreaterThan(0.1);
+    expectFromDestination(state, previous);
+  });
+
+  it('never draws an enemy that teleports out of sight on the way there', () => {
+    // The fog applies in a round alone, so this one has a match flow, past its warmup.
+    const state = match('quillon', [-6, 0], 2);
+    state.match!.phase = 'round';
+    place(state, 1, [-6, -0.5]);
+    place(state, 2, [12, -8]);
+    place(state, 3, [3, 3]);
+    const fog = new Fog('A', true);
+    const views = state.champions.map(() => ({ visible: true }));
+    const previous = createPoses(4);
+    tick(state, [], previous);
+    fog.update(state);
+    expect(state.champions[3]!.championId).toBe('skerrow');
+    showChampions(views, fog.championMarks());
+    expect(views[3]!.visible, 'seen before').toBe(true);
+    // Behind the pillar in the middle.
+    tick(state, [undefined, undefined, undefined, cast('R', [3, 0])], previous);
+    fog.update(state);
+    showChampions(views, fog.championMarks());
+    const { toX, toY } = teleportOf(state, 3);
+    expect(views[3]!.visible, 'gone').toBe(false);
+    for (const alpha of ALPHAS) expect(drawnAt(state, previous, alpha, 3)).toMatchObject({ x: toX, y: toY });
+  });
+
+  it('keeps the drawn place over two steps in one frame', () => {
+    // The teleport in the first of the two, then in the second.
+    const first = match('quillon');
+    const previous = createPoses(4);
+    tick(first, [cast('SPACE', [0, 3])], previous);
+    const { toX, toY } = teleportOf(first, 0);
+    tick(first, [], previous);
+    for (const alpha of ALPHAS) expect(drawnAt(first, previous, alpha)).toMatchObject({ x: toX, y: toY });
+
+    const second = match('quillon');
+    tick(second, [], previous);
+    tick(second, [cast('SPACE', [0, 3])], previous);
+    expectFromDestination(second, previous);
   });
 });

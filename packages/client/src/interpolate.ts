@@ -1,3 +1,4 @@
+import type { SimEvent } from '@claudeline/sim';
 import type { Object3D } from 'three';
 
 const TAU = Math.PI * 2;
@@ -22,6 +23,22 @@ export function capturePoses(champions: readonly Pose[], into: Pose[]): void {
     pose.x = champion.x;
     pose.y = champion.y;
     pose.facing = champion.facing;
+  }
+}
+
+/**
+ * Puts the previous place of every champion that teleported at the destination, so the draw never shows it on the way
+ * there: a teleport has no way between its ends. Call right after `step`, which clears the events of the tick before.
+ * A blocked teleport moved nobody. It takes the event records, so no raw double crosses a call.
+ */
+export function snapTeleports(events: readonly SimEvent[], previous: Pose[]): void {
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i] as SimEvent;
+    if (event.type !== 'teleport' || event.blocked) continue;
+    const pose = previous[event.championId];
+    if (!pose) continue;
+    pose.x = event.toX;
+    pose.y = event.toY;
   }
 }
 

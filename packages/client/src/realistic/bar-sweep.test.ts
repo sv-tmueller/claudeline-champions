@@ -12,9 +12,14 @@ import { createHealthBars, REALISTIC_BAR_NORTH, REALISTIC_BAR_UP } from '../heal
 import { placeChampion, type Pose } from '../interpolate';
 import { TPS } from './animator';
 import type { RealisticProfile } from './profile';
+import { BRIMWICK } from './profile-brimwick';
+import { DURNHAL } from './profile-durnhal';
 import { HARGRIM } from './profile-hargrim';
 import { LUMETH } from './profile-lumeth';
+import { ONDREL } from './profile-ondrel';
 import { QUILLON } from './profile-quillon';
+import { SKERROW } from './profile-skerrow';
+import { YSMEER } from './profile-ysmeer';
 import { Rig, type Manifest } from './rig';
 import { parseWithoutImages } from './test-asset';
 
@@ -30,12 +35,16 @@ const HALF_Y = arena.size.height / 2 - CHAMPION_RADIUS;
 const COLUMNS = 25;
 const ROWS = 41;
 const MOST_COVERED = 0.25;
+// Every sweep checks hundreds of thousands of points: seconds alone, more beside the rest of the suite.
+const SWEEP_MS = 30_000;
 
 /** What a bar may not hide: the vertices its joints carry. */
 interface Cue {
   joints: readonly string[];
   /** For a weapon, the length of its far end that counts, metres, along its longest axis. Without it all counts. */
   length?: number;
+  /** Every how many of them is swept, 5 unless the cue has too few for that. */
+  every?: number;
 }
 
 interface Champion {
@@ -61,6 +70,41 @@ const CHAMPIONS: readonly Champion[] = [
     // She casts with her right hand: the lantern stays in the left.
     cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
     casts: [['MendBolt', 'fire'], ['SoothingSurge', 'fire'], ['SoothingSurgeEX', 'fire'], ['BindingSigil', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: SKERROW,
+    // Both blades' ends, and the left hand, which throws the knife.
+    cues: [
+      // A blade's end is a few dozen vertices: all of them.
+      { joints: ['bladeR'], length: 0.3, every: 1 },
+      { joints: ['bladeL'], length: 0.3, every: 1 },
+      { joints: ['handL', 'fingAL', 'fingBL', 'thumbL'] },
+    ],
+    casts: [['TwinCut', 'fire'], ['TwinCut', 'second_cut'], ['ThrowingKnife', 'fire'], ['QuietDart', 'fire'], ['Lunge', 'land'], ['LungeEX', 'land'], ['LungeEX', 'second_cut'], ['Rend', 'fire'], ['RendEX', 'fire'], ['RendEX', 'tear'], ['ReapersDance', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: BRIMWICK,
+    // She casts with her right hand: the striker stays in the left.
+    cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
+    casts: [['SparkFlick', 'fire'], ['Firecracker', 'fire'], ['FirecrackerEX', 'fire'], ['FlashPowder', 'fire'], ['Starshell', 'fire'], ['StarshellEX', 'fire'], ['GrandFinale', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: ONDREL,
+    // He casts with his right hand: the left holds the harness loop.
+    cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
+    casts: [['ClodToss', 'fire'], ['Mire', 'fire'], ['MireEX', 'fire'], ['ReedStep', 'land'], ['ReedFence', 'fire'], ['Undertow', 'fire'], ['UndertowEX', 'fire'], ['ReedScreen', 'fire'], ['DrownedGround', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: YSMEER,
+    // Her right hand: she holds nothing.
+    cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
+    casts: [['Starbolt', 'fire'], ['FallingStar', 'fire'], ['FallingStarEX', 'fire'], ['Drift', 'land'], ['GravityWell', 'fire'], ['Comet', 'fire'], ['CometEX', 'fire'], ['Supernova', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: DURNHAL,
+    // The hammer's head, and the shield.
+    cues: [{ joints: ['hammer'], length: 0.3 }, { joints: ['shield'] }],
+    casts: [['Warhammer', 'fire'], ['SunderingBlow', 'fire'], ['SunderingBlowEX', 'fire'], ['BulwarkCharge', 'land'], ['GroundingSlam', 'fire'], ['BreakerThrow', 'fire'], ['BreakerThrowEX', 'fire'], ['AegisLine', 'raised'], ['LastBastion', 'fire'], ['Guard', '']],
   },
 ];
 
@@ -110,7 +154,7 @@ beforeAll(async () => {
     const rig = new Rig(gltf, manifest);
     const mesh = gltf.scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
     const sets = cues.map((cue) => {
-      const points = vertices(mesh, cue).filter((_, i) => i % 5 === 0);
+      const points = vertices(mesh, cue).filter((_, i) => i % (cue.every ?? 5) === 0);
       expect(points.length, `${profile.id} ${cue.joints.join()}`).toBeGreaterThan(20);
       return points;
     });
@@ -201,7 +245,7 @@ describe('the bar over the weapon tip', () => {
     const result = sweep(tips);
     report('classic', result);
     expect(result.worst).toBeGreaterThan(MOST_COVERED);
-  });
+  }, SWEEP_MS);
 
   it.each(CHAMPIONS)('covers at most a quarter of every tip of $profile.id at its anchor', ({ profile }) => {
     const own = tips.filter((tip) => tip.id === profile.id);
@@ -210,5 +254,17 @@ describe('the bar over the weapon tip', () => {
     expect(result.positions).toBe(ZOOMS.length * COLUMNS * ROWS);
     expect(result.checks).toBe(result.positions * own.length);
     expect(result.worst, result.at).toBeLessThanOrEqual(MOST_COVERED);
-  });
+  }, SWEEP_MS);
+
+  // Why his bar is farther north than the others'.
+  it("covers more than a quarter of Durnhal's hammer head in a throw to the north at the usual anchor", () => {
+    const head = tips.filter((tip) => tip.label.startsWith('durnhal hammer BreakerThrow facing 90'));
+    expect(head).toHaveLength(1);
+    const usual = sweep(head, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+    report('durnhal at the usual anchor', usual);
+    expect(usual.worst).toBeGreaterThan(MOST_COVERED);
+    const own = sweep(head, DURNHAL.bar!.up, DURNHAL.bar!.north);
+    report('durnhal at his own', own);
+    expect(own.worst).toBe(0);
+  }, SWEEP_MS);
 });

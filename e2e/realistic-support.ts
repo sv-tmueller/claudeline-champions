@@ -164,11 +164,11 @@ export async function walkTo(page: Page, key: string, hook: 'p0x' | 'p0y', done:
 
 /**
  * Fires everything at the nearest living enemy until the energy reaches `wanted`. It walks towards an enemy that is
- * out of the bolts' range.
+ * out of the bolts' range, along the row alone, or towards one that is farther than `reach`, for a champion who strikes.
  */
-export async function gainEnergy(page: Page, wanted: number): Promise<void> {
+export async function gainEnergy(page: Page, wanted: number, reach?: number): Promise<void> {
   const held = ['KeyQ', 'KeyE'];
-  let walking: string | null = null;
+  let walking: string[] = [];
   await page.mouse.down();
   await page.mouse.down({ button: 'right' });
   for (const key of held) await page.keyboard.down(key);
@@ -179,19 +179,23 @@ export async function gainEnergy(page: Page, wanted: number): Promise<void> {
     const enemies = [];
     for (const id of [2, 3]) if (h[`bar${id}`] !== 'x') enemies.push(await drawn(page, id));
     const target = enemies.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    let next: string | null = null;
+    const next: string[] = [];
     if (target) {
       await aimAt(page, target.x, target.y);
-      if (Math.hypot(target.x - me.x, target.y - me.y) > 9) next = target.x > me.x ? 'KeyD' : 'KeyA';
+      if (Math.hypot(target.x - me.x, target.y - me.y) > (reach ?? 9)) {
+        if (reach === undefined) next.push(target.x > me.x ? 'KeyD' : 'KeyA');
+        else {
+          if (Math.abs(target.x - me.x) > 0.5) next.push(target.x > me.x ? 'KeyD' : 'KeyA');
+          if (Math.abs(target.y - me.y) > 0.5) next.push(target.y > me.y ? 'KeyW' : 'KeyS');
+        }
+      }
     }
-    if (next !== walking) {
-      if (walking) await page.keyboard.up(walking);
-      if (next) await page.keyboard.down(next);
-      walking = next;
-    }
+    for (const key of walking) if (!next.includes(key)) await page.keyboard.up(key);
+    for (const key of next) if (!walking.includes(key)) await page.keyboard.down(key);
+    walking = next;
     await frames(page, 6);
   }
-  if (walking) await page.keyboard.up(walking);
+  for (const key of walking) await page.keyboard.up(key);
   for (const key of held) await page.keyboard.up(key);
   await page.mouse.up({ button: 'right' });
   await page.mouse.up();
@@ -210,6 +214,8 @@ export interface CastingChampion {
    * landing, off the tick this reads.
    */
   westward?: readonly string[];
+  /** How near an enemy she has to stand to gain energy, when her bolts do not carry it. */
+  reach?: number;
 }
 
 /**
@@ -278,9 +284,16 @@ export async function releasesEveryCast(page: Page, champion: CastingChampion): 
   // Within range of the enemy who stands at (12, 2), on the open row.
   await walkTo(page, 'KeyD', 'p0x', (cm) => cm >= -200);
   for (const [slot, clip] of champion.casts) await release(slot, false, clip);
-  await gainEnergy(page, 50);
+  await gainEnergy(page, 50, champion.reach);
   for (const [slot, clip] of champion.ex) await release(slot, true, clip);
-  await gainEnergy(page, 100);
+  // The fire that fills the meter may win the round, then or once its lingering areas have run, and a new round
+  // empties the meter: then once more, against full enemies.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await gainEnergy(page, 100, champion.reach);
+    await frames(page, 180);
+    if ((await hooks(page))['phase'] === 'round') break;
+    await toRound(page);
+  }
   await expect(page.locator('[data-mark="ultimate"]')).toHaveAttribute('data-ready', 'true');
   await release('F', false, champion.ultimate);
   console.log(seen.join('; '));
