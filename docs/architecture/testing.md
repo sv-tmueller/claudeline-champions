@@ -1421,10 +1421,10 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local
   attempts; Quillon alone read 3696 to 4272 B with Hargrim left out by a
   temporary edit). A third scene plays her alone, with Hargrim's manifest
-  answered by a 404, under the one-champion limit (3768 to 4200 B in the
-  asserted windows of three attempts; the limit is so far above that one
-  small escaping object a frame passes, two arrays a frame read 6940 B and
-  fail). 24 warm-up windows, then five measured ones, asserted with
+  answered by a 404, under the one-champion limit (the asserted figure read
+  3804 to 3864 B in four attempts; the limit is so far above that one small
+  escaping object a frame passes, about 4750 B, and two arrays a frame fail,
+  6940 B). 24 warm-up windows, then five measured ones, asserted with
   `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
   counted files are the sandbox's plus the player's per-frame ones
   (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed
