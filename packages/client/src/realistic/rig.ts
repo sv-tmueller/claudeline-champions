@@ -6,7 +6,13 @@ export interface Manifest {
   upper_body_mask: string[];
   clips: Record<
     string,
-    { nominal_speed_mps?: number; sections: Record<string, number[]>; left_hand_free_ticks?: number[] }
+    {
+      nominal_speed_mps?: number;
+      sections: Record<string, number[]>;
+      left_hand_free_ticks?: number[];
+      /** The joint a shot leaves from. */
+      launch?: { anchor: string };
+    }
   >;
   actions?: Record<string, string>;
 }

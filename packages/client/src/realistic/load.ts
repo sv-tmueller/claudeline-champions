@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Animator } from './animator';
 import { RealisticMotion } from './motion';
-import type { RealisticProfile } from './profile';
+import type { ActionKey, RealisticProfile } from './profile';
 import { Rig, type Manifest } from './rig';
 
 export interface RealisticRig {
@@ -113,7 +113,14 @@ export async function loadRealistic(
       const rig = new Rig({ scene: root, animations }, manifest);
       const missing = manifest.upper_body_mask.find((joint) => rig.index[joint] === undefined);
       if (missing !== undefined) throw new Error(`${id}: missing joint ${missing}`);
-      return { root, mesh, animator: new Animator(rig, profile) };
+      const flashes: Partial<Record<ActionKey, number>> = {};
+      for (const key of profile.flashes ?? []) {
+        const anchor = manifest.clips[actions[key] ?? '']?.launch?.anchor;
+        const joint = rig.index[anchor ?? ''];
+        if (joint === undefined) throw new Error(`${id}: no launch joint for ${key}`);
+        flashes[key] = joint;
+      }
+      return { root, mesh, animator: new Animator(rig, profile), flashes };
     }
     // One rig now, so a manifest that does not fit the skeleton falls back here instead of throwing in the match.
     build().animator.update(0);
@@ -121,8 +128,8 @@ export async function loadRealistic(
     return {
       id,
       clone() {
-        const { root, mesh, animator } = build();
-        return { id, root, mesh, motion: new RealisticMotion(animator, actions) };
+        const { root, mesh, animator, flashes } = build();
+        return { id, root, mesh, motion: new RealisticMotion(animator, actions, flashes) };
       },
       dispose: release,
     };

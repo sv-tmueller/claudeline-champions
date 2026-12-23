@@ -12,6 +12,8 @@ import {
   PIP_GAP,
   PIP_SIZE,
   PIP_Y,
+  REALISTIC_BAR_NORTH,
+  REALISTIC_BAR_UP,
   createHealthBars,
 } from './health-bars';
 import type { Pose } from './interpolate';
@@ -479,5 +481,78 @@ describe('world counter pips', () => {
     setCounter(champions, 0, 1);
     expect(bars.update(champions, poses(champions))).toBe(true);
     expect(bars.update(champions, poses(champions))).toBe(false);
+  });
+});
+
+describe('the anchor of a realistic bar', () => {
+  /** Two bars over the same match: one anchored at champion 0, one as built. */
+  function pair() {
+    const champions = four();
+    setCounter(champions, 0, 2);
+    setCounter(champions, 1, 1);
+    const first = champions[0] as ChampionState;
+    first.health = first.maxHealth / 2;
+    first.recoverable = first.maxHealth / 4;
+    const caps = capList(4, [[0, 3], [1, 3]]);
+    const anchored = createHealthBars(champions, 'A', caps);
+    const classic = createHealthBars(champions, 'A', caps);
+    const drawn = poses(champions);
+    return { champions, caps, anchored, classic, drawn };
+  }
+  const at = (sprite: Sprite) => sprite.position.toArray();
+  const own = (bars: { group: { children: readonly unknown[] } }) => {
+    const all = sprites(bars.group);
+    // Back, fill, the three pips of champion 0 (after the 8 bar sprites), its band (after the 6 pips).
+    return [all[0], all[1], all[8], all[9], all[10], all[14]] as Sprite[];
+  };
+
+  it('is 1.6 m up and 1.4 m north', () => {
+    expect([REALISTIC_BAR_UP, REALISTIC_BAR_NORTH]).toEqual([1.6, 1.4]);
+  });
+
+  it('moves the back, the fill, the pips and the band together and keeps their sizes, order and visibility', () => {
+    const { champions, anchored, classic, drawn } = pair();
+    anchored.anchor(0, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+    anchored.update(champions, drawn);
+    classic.update(champions, drawn);
+    const moved = own(anchored);
+    const still = own(classic);
+    expect(still[5]!.visible).toBe(true);
+    for (let i = 0; i < moved.length; i++) {
+      const [x, y, z] = at(still[i]!);
+      expect(moved[i]!.position.x, `x of ${i}`).toBe(x);
+      expect(moved[i]!.position.y - y!, `up of ${i}`).toBeCloseTo(REALISTIC_BAR_UP - BAR_Y, 12);
+      // North on screen is world -z.
+      expect(moved[i]!.position.z - z!, `north of ${i}`).toBeCloseTo(-REALISTIC_BAR_NORTH, 12);
+      expect(moved[i]!.scale.toArray()).toEqual(still[i]!.scale.toArray());
+      expect(moved[i]!.renderOrder).toBe(still[i]!.renderOrder);
+      expect(moved[i]!.visible).toBe(still[i]!.visible);
+    }
+    expect(moved[0]!.position.y).toBe(REALISTIC_BAR_UP);
+    expect(moved[2]!.position.y).toBeCloseTo(REALISTIC_BAR_UP - BAR_HEIGHT / 2 - PIP_GAP, 12);
+    // Dead, everything of it hides as before.
+    (champions[0] as ChampionState).alive = false;
+    anchored.update(champions, drawn);
+    expect(own(anchored).map((sprite) => sprite.visible)).toEqual([false, false, false, false, false, false]);
+  });
+
+  it('leaves every other champion exactly where the classic bars are', () => {
+    const { champions, anchored, classic, drawn } = pair();
+    anchored.anchor(0, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+    anchored.update(champions, drawn);
+    classic.update(champions, drawn);
+    const others = (bars: typeof anchored) => sprites(bars.group).filter((s) => !own(bars).includes(s)).map(at);
+    expect(others(anchored)).toEqual(others(classic));
+    expect(at(backOf(anchored.group, 1))).toEqual([drawn[1]!.x, BAR_Y, -drawn[1]!.y]);
+    expect(at(sprites(anchored.group)[11]!)[1]).toBe(PIP_Y);
+  });
+
+  it('changes nothing for an id it has no champion for', () => {
+    const { champions, anchored, classic, drawn } = pair();
+    anchored.anchor(4, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+    anchored.anchor(-1, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+    anchored.update(champions, drawn);
+    classic.update(champions, drawn);
+    expect(sprites(anchored.group).map(at)).toEqual(sprites(classic.group).map(at));
   });
 });

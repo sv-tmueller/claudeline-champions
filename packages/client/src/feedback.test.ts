@@ -43,6 +43,7 @@ function recorder(): { handlers: FeedbackHandlers; calls: Call[]; records: SimEv
   const handlers: FeedbackHandlers = {
     damage: (tick, targetId, sourceId) => calls.push({ kind: 'damage', args: [tick, targetId, sourceId] }),
     cast: (tick, event) => calls.push({ kind: 'cast', args: [tick, event.championId, event.slot === 'M1' ? 1 : 2] }),
+    fired: (tick, event) => calls.push({ kind: 'fired', args: [tick, event.championId] }),
     interrupt: (tick, event) => calls.push({ kind: 'interrupt', args: [tick, event.championId] }),
     dash: (tick, championId, active) => calls.push({ kind: 'dash', args: [tick, championId, active] }),
     roundStarted: (tick) => calls.push({ kind: 'roundStarted', args: [tick] }),
