@@ -12,6 +12,7 @@ import { createHealthBars, REALISTIC_BAR_NORTH, REALISTIC_BAR_UP } from '../heal
 import { placeChampion, type Pose } from '../interpolate';
 import { TPS } from './animator';
 import type { RealisticProfile } from './profile';
+import { BRIMWICK } from './profile-brimwick';
 import { HARGRIM } from './profile-hargrim';
 import { LUMETH } from './profile-lumeth';
 import { QUILLON } from './profile-quillon';
@@ -75,6 +76,12 @@ const CHAMPIONS: readonly Champion[] = [
       { joints: ['handL', 'fingAL', 'fingBL', 'thumbL'] },
     ],
     casts: [['TwinCut', 'fire'], ['TwinCut', 'second_cut'], ['ThrowingKnife', 'fire'], ['QuietDart', 'fire'], ['Lunge', 'land'], ['LungeEX', 'land'], ['LungeEX', 'second_cut'], ['Rend', 'fire'], ['RendEX', 'fire'], ['RendEX', 'tear'], ['ReapersDance', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: BRIMWICK,
+    // She casts with her right hand: the striker stays in the left.
+    cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
+    casts: [['SparkFlick', 'fire'], ['Firecracker', 'fire'], ['FirecrackerEX', 'fire'], ['FlashPowder', 'fire'], ['Starshell', 'fire'], ['StarshellEX', 'fire'], ['GrandFinale', 'fire'], ['Guard', '']],
   },
 ];
 
