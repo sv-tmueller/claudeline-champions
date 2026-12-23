@@ -286,7 +286,14 @@ export async function releasesEveryCast(page: Page, champion: CastingChampion): 
   for (const [slot, clip] of champion.casts) await release(slot, false, clip);
   await gainEnergy(page, 50, champion.reach);
   for (const [slot, clip] of champion.ex) await release(slot, true, clip);
-  await gainEnergy(page, 100, champion.reach);
+  // The fire that fills the meter may win the round, then or once its lingering areas have run, and a new round
+  // empties the meter: then once more, against full enemies.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await gainEnergy(page, 100, champion.reach);
+    await frames(page, 180);
+    if ((await hooks(page))['phase'] === 'round') break;
+    await toRound(page);
+  }
   await expect(page.locator('[data-mark="ultimate"]')).toHaveAttribute('data-ready', 'true');
   await release('F', false, champion.ultimate);
   console.log(seen.join('; '));
