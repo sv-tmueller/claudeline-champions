@@ -29,4 +29,4 @@ The "Hargrim realistic" column is the roster with Quillon's export withheld. Two
 - **Shots leave the simulated position, not the weapon tip.** Only the launch flash sits on the tip. A large projectile covers Quillon on the release tick (`09b-ex-bind-shot.png`, `11-sunspear.png`, and 6 ticks later `11-sunspear-after.png`).
 - **A raised health bar can lie over a champion further north** in a crowd (`14b-wall-north-quillon-cast.png`: the dummy's bar over her legs), and at the top centre of the arena it can slip under the round timer (Outcome of `docs/superpowers/plans/2026-12-22-bar-readability.md`).
 - **The left hand moves up to 22 cm in the first tick** after Snare Orb or Hush Ward is cut off, on its way back to the rod (hard to see at strip size in `strip-snare-orb-stun.png`; measured in the Outcome of `docs/superpowers/plans/2026-12-22-quillon-play.md`).
-- **Offline only.**
+- **Offline only.** An online match draws the classic models (`docs/superpowers/specs/2026-12-22-realistic-roster.md`, "Not now").
