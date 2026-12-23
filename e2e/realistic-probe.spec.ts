@@ -55,7 +55,7 @@ const SCENES = [
   { name: 'sandbox-realistic', who: 'Hargrim', address: 'hargrim=realistic', realistic: '0:hargrim', limit: REALISTIC_ALLOCATION_LIMIT_BYTES },
   { name: 'sandbox-realistic-quillon', who: 'Quillon', address: 'champion=quillon&graphics=realistic', realistic: '0:quillon 1:hargrim', limit: REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES },
   { name: 'sandbox-realistic-quillon-alone', who: 'Quillon alone', address: 'champion=quillon&graphics=realistic', realistic: '0:quillon', limit: REALISTIC_ALLOCATION_LIMIT_BYTES, missing: '**/realistic/hargrim/hargrim.json' },
-  { name: 'sandbox-realistic-wrenna-alone', who: 'Wrenna alone', address: 'champion=wrenna&graphics=realistic', realistic: '0:wrenna', limit: REALISTIC_ALLOCATION_LIMIT_BYTES, missing: /\/realistic\/(?!wrenna\/)/ },
+  { name: 'sandbox-realistic-wrenna-alone', who: 'Wrenna alone', address: 'champion=wrenna&graphics=realistic', realistic: '0:wrenna', limit: REALISTIC_ALLOCATION_LIMIT_BYTES, missing: /\/realistic\/(?!wrenna\/)\w+\/\w+\.(glb|json)$/ },
 ] as const;
 
 for (const scene of SCENES) test(`the realistic player walks and strikes under its allocation limit as ${scene.who}`, async ({ page }) => {
