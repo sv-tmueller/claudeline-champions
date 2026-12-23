@@ -92,3 +92,35 @@ Wrenna, the per-champion fallback tests, the benchmark, online drawing, round st
 ### Last step
 
 - [ ] In the outside worktree at the final commit: lint, typecheck, unit tests, asset checks and build side by side, then Playwright alone. Report every failure and rerun as it happened. Stop after the last ledger entry and report. Leave review, `## Outcome` and cleanup to the lead.
+
+## Outcome
+
+Skerrow, Brimwick, Ondrel, Ysmeer and Durnhal are playable with their realistic look, and offline no champion slides through a teleport any more, classic or realistic.
+
+| Done means | Proof |
+|---|---|
+| Shared checks, bar sweep and browser test for all five | `profile-*.test.ts`, `bar-sweep.test.ts` (0% covered at their anchors), `realistic-roster.spec.ts`. Launch points at most 0.7 mm off, grips 0.00 mm |
+| A teleport is drawn at its resolved destination (R3) | `interpolate.test.ts` on real matches: all four teleports, pushed out of a body and a wall, blocked, others walking, dashing or knocked back in the same tick, two steps in a frame, fog. `teleport.spec.ts`: view, bar and camera, both looks. A Skip was drawn up to 176 cm off both its ends before, 0 now |
+| Durnhal's hammer (R1) | `profile-durnhal.test.ts`: exact ticks, every hidden tick cut off by every cast and by death at 60 and 144 Hz, round reset. In the browser the bone reads 1, 0.001 and 1 at ticks 18, 20 and 39 |
+| Last Bastion both ways, Reaper's Dance at 30 (R4) | `profile-durnhal.test.ts` (ends at a walk from ticks 31 to 57, not at a knockback), "the legs run again" |
+| Ysmeer's exception (R4) | Eclipse, `handR`, third tick of the cast from standing: 89.8 degrees against 88.3. The clip alone turns the hand 73.3 and 67.1 degrees on ticks 2 and 3. Strip and numbers in the evidence directory, `checkpoints/ysmeer-eclipse/` |
+
+**Checks** at 0aa190d: lint, typecheck, build, 5,736 unit tests (23 skipped), nine packages valid, 227 asset tests (3 skipped), 108 of 108 Playwright tests in one run without a retry, pose comparison 0 of 890,358 different. Allocation, limits unchanged: Hargrim 5,208 of 5,524 bytes, Quillon and Hargrim 9,064 of 9,368, Quillon alone 3,984 of 5,524. Only this file was added afterwards.
+
+**Checkpoints:** the lead read the code, ran the tests and looked at the pictures after Brimwick, after Ysmeer and after Durnhal. All three were accepted without a change.
+
+**Review** (one independent reviewer, Opus 5.6, medium effort, cd4d1b1..0aa190d): ready, no Critical or Important finding, so nothing was changed. About 20 values were broken in a copy and every one was caught. The reviewer also played Durnhal for 60,000 random ticks through the real simulation without a planted glide or a missing hammer.
+
+**Rulings**
+- The bar sweeps may take 30 s instead of 5 s, those of the older champions too, because they grow with every champion. The 25% limit, the grid and the sample floor are unchanged. An early stop at the first covered tip, tried before, was taken back.
+- Brimwick's Flare Step is a hard cut in the package (`teleport` 0), so the frame that enters it is exempt from the joint limit. A test pins that frame to the clip's first pose.
+- The fog case and the interrupted Reaper's Dance are unit tests on the real fog and simulation: nothing in the sandbox can make an enemy teleport or stun.
+- The bar at the usual 1.4 m covers 31% of Durnhal's hammer head on the test's sample and 34 to 35% with every vertex.
+
+**Failures on the way:** lint failed on an unused import that c94511f had already pushed (3f6f7b8 fixed it). Ondrel's browser test failed while the energy shots had won the round, so the support now fills the meter again. The rest were mistakes in new tests before their first commit.
+
+**Left alone (Minor):** no unit test pins the one-tick fades of Vanishing Step and Aegis Line. Lowering the tick from which Last Bastion may end fails no test, because the simulation holds Durnhal until then. The browser support could fail, but never pass, wrongly if a round ends right as the meter fills.
+
+**Not verified:** a real graphics card, browsers other than Chromium. No allocation scene plays these five, plan 4 reads them once by hand.
+
+**Trial measurements:** one developer (Sonnet 5.6, medium effort, four stints), one reviewer (Opus 5.6, medium effort), no fix pass, no stop. Added lines: source 132, tests 952, docs 109.
