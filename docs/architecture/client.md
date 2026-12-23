@@ -1008,7 +1008,7 @@ reads `x` instead (a tenth text), as its `data-barN` does.
 
 A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
 [assets](assets.md)) in place of its classic model, offline and only when asked
-for. Hargrim and Quillon have one. The canvas then reads `data-realistic`, such
+for. Hargrim, Quillon and Lumeth have one. The canvas then reads `data-realistic`, such
 as `0:quillon 1:hargrim 3:hargrim 4:quillon` (and `data-hargrim-views`, the
 count of Hargrims).
 

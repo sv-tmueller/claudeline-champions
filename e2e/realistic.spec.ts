@@ -1,39 +1,39 @@
-import { readFile } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
-import { Quaternion, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Scene, type SkinnedMesh, type Sprite } from 'three';
-import { Rig, type Manifest, type Pose } from '../packages/client/src/realistic/rig';
-import { parseWithoutImages } from '../packages/client/src/realistic/test-asset';
-import { FOG_OFF, orFail, readKit, watchProblems } from './support';
+import type { MeshStandardMaterial, Object3D, Scene, SkinnedMesh, Sprite } from 'three';
+import type { Rig, Pose } from '../packages/client/src/realistic/rig';
+import {
+  STEPPED_TIMEOUT_MS,
+  aimAt,
+  drawn,
+  exportOf,
+  frames,
+  framesUntil,
+  fromClip,
+  hooks,
+  observe,
+  off,
+  open,
+  poseOf,
+  releasesEveryCast,
+  toRound,
+  walkTo,
+  type CastingChampion,
+} from './realistic-support';
+import { FOG_OFF, watchProblems } from './support';
 
 // `?graphics=realistic`: every finished realistic champion of the match, kept through the select, and a fallback per
-// champion. The 3v3 of the Quillon pick holds two Quillons (0 and 4) and two Hargrims (1 and 3).
+// champion. The 3v3 of the Quillon pick holds two Quillons (0 and 4), two Hargrims (1 and 3) and two Lumeths (2 and 5).
+// The tests about a mixed match answer Lumeth's files with a 404, so that she stays classic in them.
 
 const TEST_TIMEOUT_MS = 180_000;
-const BOTH = '0:quillon 1:hargrim 3:hargrim 4:quillon';
-const ASSETS = ['/realistic/hargrim/hargrim.glb', '/realistic/hargrim/hargrim.json', '/realistic/quillon/quillon.glb', '/realistic/quillon/quillon.json'];
+/** The match as players get it. */
+const ALL = '0:quillon 1:hargrim 2:lumeth 3:hargrim 4:quillon 5:lumeth';
+const ASSETS = ['hargrim', 'lumeth', 'quillon'].flatMap((id) => [`/realistic/${id}/${id}.glb`, `/realistic/${id}/${id}.json`]);
 const MATCH = '/?graphics=realistic&champion=quillon&teamsize=3';
 
-/** Records the scenes three builds, and every model and manifest asked for. */
-async function observe(page: Page): Promise<string[]> {
-  const files: string[] = [];
-  page.on('request', (request) => {
-    const { pathname } = new URL(request.url());
-    if (pathname.startsWith('/realistic/') || pathname.startsWith('/models/champions/')) files.push(pathname);
-  });
-  await page.addInitScript(() => {
-    const events = new EventTarget();
-    const scenes: Scene[] = [];
-    Object.assign(window, { __THREE_DEVTOOLS__: events, observedScenes: scenes });
-    events.addEventListener('observe', (event) => {
-      const object = (event as CustomEvent<Scene>).detail;
-      if (object.isScene) scenes.push(object);
-    });
-  });
-  await page.setViewportSize({ width: 640, height: 360 });
-  return files;
-}
+const withoutLumeth = (page: Page) => page.route('**/realistic/lumeth/*', (route) => route.fulfill({ status: 404 }));
 
 /** The realistic skins in the match, and their root bones: a clone with a skeleton of its own adds one to each. */
 const skins = (page: Page) =>
@@ -84,7 +84,7 @@ async function cast(page: Page, slot: string, down: () => Promise<void>, up: () 
   await up();
 }
 
-test('the select keeps the setting into a 3v3 with both realistic champions', async ({ page }) => {
+test('the select keeps the setting into a 3v3 with every realistic champion', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems } = watchProblems(page);
   const files = await observe(page);
@@ -96,11 +96,11 @@ test('the select keeps the setting into a 3v3 with both realistic champions', as
   await canvas.waitFor();
 
   expect(new URL(page.url()).searchParams.get('graphics')).toBe('realistic');
-  expect(await canvas.getAttribute('data-realistic')).toBe(BOTH);
+  expect(await canvas.getAttribute('data-realistic')).toBe(ALL);
   expect(await canvas.getAttribute('data-hargrim-views')).toBe('2');
-  expect(await skins(page)).toEqual([4, 4]);
-  // Once each, and no classic model for either of the two.
-  expect(files.filter((file) => /(hargrim|quillon)\.(glb|json)$/.test(file)).sort()).toEqual(ASSETS);
+  expect(await skins(page)).toEqual([6, 6]);
+  // Once each, and no classic model for any of the three.
+  expect(files.filter((file) => /(hargrim|lumeth|quillon)\.(glb|json)$/.test(file)).sort()).toEqual(ASSETS);
   // The menu's and the result panel's links are built at the start and keep the setting.
   const links = await page.locator('[data-menu] a[href], [data-result] a[href]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!));
   expect(links.length).toBeGreaterThan(10);
@@ -137,6 +137,7 @@ for (const broken of BROKEN) {
     test.setTimeout(TEST_TIMEOUT_MS);
     const { problems } = watchProblems(page);
     const files = await observe(page);
+    await withoutLumeth(page);
     for (const file of broken.files) {
       await page.route(`**/realistic/*/${file}`, (route) =>
         route.fulfill(file.endsWith('.json') ? { status: 404 } : { body: 'invalid' }),
@@ -176,6 +177,7 @@ for (const stalled of ['answer', 'body'] as const) {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
       const { port } = server.address() as AddressInfo;
+      await withoutLumeth(page);
       await page.route('**/realistic/quillon/quillon.glb', (route) => route.continue({ url: `http://127.0.0.1:${port}/` }));
       await page.goto(MATCH + FOG_OFF);
       await expect.poll(() => open.size).toBe(1);
@@ -189,7 +191,7 @@ for (const stalled of ['answer', 'body'] as const) {
       expect(files).not.toContain('/models/champions/hargrim.glb');
       const tick = Number(await canvas.getAttribute('data-tick'));
       await expect.poll(async () => Number(await page.locator('canvas').getAttribute('data-tick')), { timeout: 60_000 }).toBeGreaterThan(tick);
-      expect(problems).toEqual([]);
+      expect(problems.filter((problem) => !problem.includes('status of 404'))).toEqual([]);
     } finally {
       server.closeAllConnections();
       server.close();
@@ -250,242 +252,17 @@ test('the default address downloads nothing realistic', async ({ page }) => {
 // hook runs a frame, and the same input gives the same match. Nothing is drawn while they step, except when a test
 // reads what a draw writes to the GPU, which none does.
 
-const STEPPED_TIMEOUT_MS = 420_000;
-const PAUSE_AT_MS = 60_000;
-
-/** `observe`, and the camera of the match, which the aim needs, with the GPU left out of every frame. */
-async function open(page: Page, address: string): Promise<{ failed: Promise<never> }> {
-  const { failed } = watchProblems(page);
-  await observe(page);
-  await page.addInitScript(() => {
-    const w = window as unknown as { __THREE_DEVTOOLS__: EventTarget; observedCamera?: unknown };
-    w.__THREE_DEVTOOLS__.addEventListener('observe', (event) => {
-      const renderer = (event as CustomEvent<{ isWebGLRenderer?: boolean; render(s: unknown, c: unknown): void }>).detail;
-      if (!renderer.isWebGLRenderer) return;
-      renderer.render = (scene, camera) => {
-        w.observedCamera = camera;
-        (scene as { updateMatrixWorld(): void }).updateMatrixWorld();
-        (camera as { updateMatrixWorld(): void }).updateMatrixWorld();
-      };
-    });
-  });
-  await page.clock.install({ time: 0 });
-  await page.clock.pauseAt(PAUSE_AT_MS);
-  await page.goto(address);
-  await orFail(page.waitForSelector('canvas[data-arena][data-tick]', { timeout: 120_000 }), failed);
-  return { failed };
-}
-
-/** Runs `count` frames, one sim tick apart. */
-const frames = (page: Page, count = 1) =>
-  page.evaluate((n) => (window as unknown as { __runProbeFrames: (frames: number) => void }).__runProbeFrames(n), count);
-
-const hooks = (page: Page) => page.locator('canvas').evaluate((c) => ({ ...(c as HTMLElement).dataset }) as Record<string, string | undefined>);
-const tickOf = async (page: Page) => Number((await hooks(page))['tick']);
-
-async function framesUntil(page: Page, label: string, budget: number, done: () => Promise<boolean>, step = 1): Promise<void> {
-  for (let run = 0; !(await done()); run += step) {
-    expect(run, label).toBeLessThan(budget);
-    await frames(page, step);
-  }
-}
-
-const toRound = (page: Page) => framesUntil(page, 'the round', 400, async () => (await hooks(page))['phase'] === 'round', 10);
-
-interface Drawn {
-  visible: boolean;
-  /** The view's place, in sim metres. */
-  x: number;
-  y: number;
-  /** The local pose of every joint of the realistic skin, by name; empty for a classic champion. */
-  joints: Record<string, number[]>;
-}
-
-/** What the last draw left in champion `id`'s view. */
-const drawn = (page: Page, id: number): Promise<Drawn> =>
-  page.evaluate((index) => {
-    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
-      const view = scene.children.find((child) => child.name === 'Champions')?.children[index];
-      if (!view) continue;
-      // By the canvas hook, since a hit flash swaps the material of the skin.
-      const realistic = (document.querySelector('canvas')!.dataset['realistic'] ?? '').split(' ').some((entry) => Number(entry.split(':')[0]) === index && entry !== '');
-      const joints: Record<string, number[]> = {};
-      if (realistic) {
-        view.traverse((object) => {
-          if ((object as { isBone?: boolean }).isBone) joints[object.name] = [...object.quaternion.toArray(), ...object.position.toArray()];
-        });
-      }
-      return { visible: view.visible, x: view.position.x, y: -view.position.z, joints };
-    }
-    throw new Error('no champions');
-  }, id);
-
-async function exportOf(id: string): Promise<Rig> {
-  const base = new URL(`../assets/realistic/${id}/`, import.meta.url);
-  const manifest = JSON.parse(await readFile(new URL(`${id}.json`, base), 'utf8')) as Manifest;
-  return new Rig(await parseWithoutImages(await readFile(new URL(`${id}.glb`, base))), manifest);
-}
-
-function poseOf(rig: Rig, joints: Drawn['joints']): Pose {
-  const pose = rig.pose();
-  rig.bones.forEach((bone, j) => {
-    const value = joints[bone.name];
-    if (!value) throw new Error(`the drawn skin has no ${bone.name}`);
-    pose.q.set(value.slice(0, 4), 4 * j);
-    pose.p.set(value.slice(4), 3 * j);
-  });
-  return pose;
-}
-
-/** The joints a test compares: the upper body without the left arm, which the constraint moves off the clip. */
-const upperRight = (rig: Rig) => rig.manifest.upper_body_mask.filter((name) => !/L$|_L|handL/.test(name));
-
-/** The largest model-space angle, in degrees, between two poses over the named joints. */
-function off(rig: Rig, a: Pose, b: Pose, joints: readonly string[]): number {
-  const first = new Quaternion(),
-    second = new Quaternion();
-  let worst = 0;
-  for (const name of joints) {
-    const j = rig.index[name]!;
-    worst = Math.max(worst, rig.modelQ(a, j, first).angleTo(rig.modelQ(b, j, second)));
-  }
-  return (worst * 180) / Math.PI;
-}
-
-/** How far a pose is from a clip somewhere within a tick of `tick`, over the named joints. */
-function fromClip(rig: Rig, pose: Pose, clip: string, tick: number, joints = upperRight(rig)): number {
-  const sample = rig.pose();
-  let best = Infinity;
-  for (let step = 0; step <= 100; step++) best = Math.min(best, off(rig, pose, rig.sample(clip, (tick + step / 100) / 60, sample), joints));
-  return best;
-}
-
-const QUILLON_CLIPS = ['RodBolt', 'BindShot', 'BindShotHeavy', 'Skip', 'SnareOrb', 'Lance', 'LanceFast', 'HushWard', 'Sunspear'];
-
-const energy = (page: Page) =>
-  page.locator('[data-hud="energy-bar"] [data-part="fill"]').evaluate((fill) => Math.round(100 * Number(/scaleX\(([\d.]+)\)/.exec((fill as HTMLElement).style.transform)?.[1] ?? 0)));
-
-/** Points the mouse at a ground point. */
-async function aimAt(page: Page, x: number, y: number): Promise<void> {
-  const [px, py] = await page.evaluate(
-    ([gx, gy]) => {
-      const camera = (window as unknown as { observedCamera: PerspectiveCamera }).observedCamera;
-      const point = camera.position.clone().set(gx!, 0, -gy!).project(camera);
-      return [((point.x + 1) * innerWidth) / 2, ((1 - point.y) * innerHeight) / 2];
-    },
-    [x, y],
-  );
-  await page.mouse.move(px!, py!);
-}
-
-/** Walks with one key until the local champion passes a coordinate, in centimetres. */
-async function walkTo(page: Page, key: string, hook: 'p0x' | 'p0y', done: (cm: number) => boolean): Promise<void> {
-  await page.keyboard.down(key);
-  await framesUntil(page, `walking ${key}`, 600, async () => done(Number((await hooks(page))[hook])), 2);
-  await page.keyboard.up(key);
-  await frames(page);
-}
-
-/**
- * Fires everything at the nearest living enemy until the energy reaches `wanted`. It walks towards an enemy that is
- * out of the bolts' range.
- */
-async function gainEnergy(page: Page, wanted: number): Promise<void> {
-  const held = ['KeyQ', 'KeyE'];
-  let walking: string | null = null;
-  await page.mouse.down();
-  await page.mouse.down({ button: 'right' });
-  for (const key of held) await page.keyboard.down(key);
-  for (let run = 0; (await energy(page)) < wanted; run += 6) {
-    expect(run, `energy ${wanted}, at ${await energy(page)}`).toBeLessThan(6000);
-    const h = await hooks(page);
-    const me = { x: Number(h['p0x']) / 100, y: Number(h['p0y']) / 100 };
-    const enemies = [];
-    for (const id of [2, 3]) if (h[`bar${id}`] !== 'x') enemies.push(await drawn(page, id));
-    const target = enemies.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    let next: string | null = null;
-    if (target) {
-      await aimAt(page, target.x, target.y);
-      if (Math.hypot(target.x - me.x, target.y - me.y) > 9) next = target.x > me.x ? 'KeyD' : 'KeyA';
-    }
-    if (next !== walking) {
-      if (walking) await page.keyboard.up(walking);
-      if (next) await page.keyboard.down(next);
-      walking = next;
-    }
-    await frames(page, 6);
-  }
-  if (walking) await page.keyboard.up(walking);
-  for (const key of held) await page.keyboard.up(key);
-  await page.mouse.up({ button: 'right' });
-  await page.mouse.up();
-}
+const QUILLON: CastingChampion = {
+  id: 'quillon',
+  casts: [['M1', 'RodBolt'], ['M2', 'BindShot'], ['Q', 'SnareOrb'], ['E', 'Lance'], ['R', 'HushWard'], ['SPACE', 'Skip']],
+  ex: [['M2', 'BindShotHeavy'], ['E', 'LanceFast']],
+  ultimate: 'Sunspear',
+  flashless: ['Skip', 'HushWard'],
+};
 
 test('every cast of a realistic Quillon plays its clip and flashes on its release tick, EX and Sunspear included', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
-  const { problems } = watchProblems(page);
-  await open(page, `/?scene=sandbox&champion=quillon&graphics=realistic&zoom=1${FOG_OFF}`);
-  const rig = await exportOf('quillon');
-  const kit = readKit('quillon');
-  await toRound(page);
-  const seen: string[] = [];
-
-  /** Presses one cast, standing, and reads the skeleton on its release tick. */
-  async function release(slot: 'M1' | 'M2' | 'SPACE' | 'Q' | 'E' | 'R' | 'F', ex: boolean, clip: string): Promise<void> {
-    const icon = page.locator(`[data-slot="${slot}"]`);
-    // Past the clip before, and past the cooldown.
-    await frames(page, 90);
-    await framesUntil(page, `${clip} ready`, 900, async () => (await icon.getAttribute('data-ready')) === 'true', 10);
-    const key = { SPACE: 'Space', Q: 'KeyQ', E: 'KeyE', R: 'KeyR', F: 'KeyF' }[slot as 'Q'];
-    const button = slot === 'M2' ? ('right' as const) : ('left' as const);
-    if (ex) await page.keyboard.down('ShiftLeft');
-    await (key ? page.keyboard.down(key) : page.mouse.down({ button }));
-    await framesUntil(page, `${clip} starts`, 10, async () => (await icon.getAttribute('data-ready')) === 'false');
-    const start = await tickOf(page);
-    await (key ? page.keyboard.up(key) : page.mouse.up({ button }));
-    if (ex) await page.keyboard.up('ShiftLeft');
-    const windup = ex ? kit.slots[slot].ex!.windupTicks : kit.slots[slot].windupTicks;
-    // A cast without a windup fires at once and its clip fades in from the guard: read it once it is in.
-    const at = windup || 8;
-    let flashed = (await hooks(page))['flashes'] === '1';
-    if (windup > 0) {
-      expect(flashed, `${clip} flashes before its release`).toBe(false);
-      await frames(page, at - 1);
-      expect((await hooks(page))['flashes'] ?? '0', `${clip} flashes before its release`).toBe('0');
-      await frames(page);
-      flashed = (await hooks(page))['flashes'] === '1';
-    } else await frames(page, at);
-    expect((await tickOf(page)) - start).toBe(at);
-    expect(flashed, `${clip} flash`).toBe(clip !== 'Skip' && clip !== 'HushWard');
-    const pose = poseOf(rig, (await drawn(page, 0)).joints);
-    const distances = QUILLON_CLIPS.map((name) => [name, fromClip(rig, pose, name, at)] as const);
-    const own = distances.find(([name]) => name === clip)![1];
-    const other = Math.min(...distances.filter(([name]) => name !== clip).map(([, value]) => value));
-    seen.push(`${clip} tick ${at}: ${own.toFixed(2)} deg, next clip ${other.toFixed(1)} deg`);
-    expect(own, `${clip} at tick ${at}`).toBeLessThan(0.5);
-    expect(other, `${clip} against the next nearest clip`).toBeGreaterThan(2);
-  }
-
-  // Within range of Lumeth, who stands at (12, 2), on the open row.
-  await walkTo(page, 'KeyD', 'p0x', (cm) => cm >= -200);
-  await aimAt(page, 12, 2);
-  await release('M1', false, 'RodBolt');
-  await release('M2', false, 'BindShot');
-  await release('Q', false, 'SnareOrb');
-  await release('E', false, 'Lance');
-  await release('R', false, 'HushWard');
-  await release('SPACE', false, 'Skip');
-  await gainEnergy(page, 50);
-  await aimAt(page, 12, 2);
-  await release('M2', true, 'BindShotHeavy');
-  await release('E', true, 'LanceFast');
-  await gainEnergy(page, 100);
-  await expect(page.locator('[data-mark="ultimate"]')).toHaveAttribute('data-ready', 'true');
-  await aimAt(page, 12, 2);
-  await release('F', false, 'Sunspear');
-  console.log(seen.join('; '));
-  expect(seen).toHaveLength(QUILLON_CLIPS.length);
-  expect(problems).toEqual([]);
+  await releasesEveryCast(page, QUILLON);
 });
 
 test('Skip puts the view where the simulation is from the next tick on, with no root motion', async ({ page }) => {
@@ -539,7 +316,7 @@ test('in 3v3 two Quillons pose apart, the dead hold their last pose and the next
     [4, 'quillon'],
   ] as const;
   await toRound(page);
-  expect((await hooks(page))['realistic']).toBe(BOTH);
+  expect((await hooks(page))['realistic']).toBe(ALL);
 
   // Two clones of one champion at the same time: the human casts Lance, the other Quillon is far away.
   await page.keyboard.down('KeyE');
@@ -666,9 +443,9 @@ test('leaving the page releases every realistic geometry, material, texture and 
     hide(false);
     return { kept, gone: read() };
   });
-  // Two champions: a geometry, a material and three maps each. Four clones: a skeleton each.
+  // Three champions: a geometry, a material and three maps each. Six clones: a skeleton each.
   const all = (times: number) =>
-    ['geometry', 'geometry', 'material', 'material', ...Array<string>(6).fill('texture'), ...Array<string>(4).fill('skeleton')]
+    [...Array<string>(3).fill('geometry'), ...Array<string>(3).fill('material'), ...Array<string>(9).fill('texture'), ...Array<string>(6).fill('skeleton')]
       .map((kind) => `${kind} ${times}`)
       .sort();
   expect(released.kept).toEqual(all(0));

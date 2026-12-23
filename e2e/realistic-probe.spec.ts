@@ -13,13 +13,14 @@ import {
   startSampling,
   stopSampling,
 } from './heap-probe';
-import { FOG_OFF, orFail, watchProblems } from './support';
+import { FOG_OFF, watchProblems } from './support';
 
 // The realistic player in the sandbox: the champion drawn with its realistic export, M1 held and walking diagonally, so
 // every measured frame samples, blends, turns the hips and solves the left hand. The pointer stands east of the
 // champion, so each walking direction is 45 degrees from a gait's own. The second scene plays Quillon, with Hargrim,
 // her ally in the sandbox, drawn realistic beside her: `graphics=realistic` has no narrower form for her. The third
 // plays her alone, with Hargrim's manifest answered by a 404, so that her own profile holds the one-champion limit.
+// In every scene Lumeth's and Skerrow's manifests are answered by a 404: the limits were set with them drawn classic.
 
 // Far ahead of the page's own clock, which starts at 0 (see combat.spec.ts).
 const PAUSE_AT_MS = 60_000;
@@ -56,14 +57,15 @@ const SCENES = [
 
 for (const scene of SCENES) test(`the realistic player walks and strikes under its allocation limit as ${scene.who}`, async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
-  const { problems, failed } = watchProblems(page);
+  const { problems } = watchProblems(page);
 
-  if ('missing' in scene) await page.route(scene.missing, (route) => route.fulfill({ status: 404 }));
+  const missing = ['**/realistic/lumeth/lumeth.json', '**/realistic/skerrow/skerrow.json', ...('missing' in scene ? [scene.missing] : [])];
+  for (const file of missing) await page.route(file, (route) => route.fulfill({ status: 404 }));
   await page.clock.install({ time: 0 });
   await page.goto(`/?scene=sandbox&${scene.address}&zoom=1${FOG_OFF}`);
   const ready = page.waitForSelector('canvas[data-arena][data-tick]');
-  // The 404 is a console error, which would end a wait that watches for problems.
-  await ('missing' in scene ? ready : orFail(ready, failed));
+  // Not against `failed`: a 404 is a console error, which would end such a wait.
+  await ready;
   const canvas = page.locator('canvas');
   expect(await canvas.getAttribute('data-realistic'), 'the realistic export loaded').toBe(scene.realistic);
   await page.clock.pauseAt(PAUSE_AT_MS);
@@ -108,5 +110,5 @@ for (const scene of SCENES) test(`the realistic player walks and strikes under i
     scene.limit,
   );
   // Chromium reports the 404 itself; nothing else may.
-  expect('missing' in scene ? problems.filter((problem) => !problem.includes('status of 404')) : problems).toEqual([]);
+  expect(problems.filter((problem) => !problem.includes('status of 404'))).toEqual([]);
 });
