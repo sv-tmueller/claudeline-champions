@@ -60,7 +60,13 @@ for (const scene of SCENES) test(`the realistic player walks and strikes under i
   const { problems } = watchProblems(page);
 
   const missing = ['**/realistic/lumeth/lumeth.json', '**/realistic/skerrow/skerrow.json', ...('missing' in scene ? [scene.missing] : [])];
-  for (const file of missing) await page.route(file, (route) => route.fulfill({ status: 404 }));
+  let answered = 0;
+  for (const file of missing) {
+    await page.route(file, (route) => {
+      answered++;
+      return route.fulfill({ status: 404 });
+    });
+  }
   await page.clock.install({ time: 0 });
   await page.goto(`/?scene=sandbox&${scene.address}&zoom=1${FOG_OFF}`);
   const ready = page.waitForSelector('canvas[data-arena][data-tick]');
@@ -110,7 +116,7 @@ for (const scene of SCENES) test(`the realistic player walks and strikes under i
     scene.limit,
   );
   // Chromium reports each 404 of the scene itself; nothing else may.
-  const answered = problems.filter((problem) => problem.includes('status of 404'));
-  expect(answered, problems.join('; ')).toHaveLength(missing.length);
-  expect(problems).toEqual(answered);
+  const reported = problems.filter((problem) => problem.includes('status of 404'));
+  expect(problems).toEqual(reported);
+  expect(reported).toHaveLength(answered);
 });

@@ -83,6 +83,8 @@ export class Animator {
   private readonly weight = new Float64Array(1);
   private readonly fadeIn: Readonly<Record<string, number>>;
   private readonly holdGait: boolean;
+  /** The ticks of the running update. As an argument V8 would box them on every frame (issue #89). */
+  private step = 0;
   constructor(
     readonly rig: Rig,
     profile: RealisticProfile,
@@ -192,7 +194,8 @@ export class Animator {
       this.dir[1] = this.dir[1]! + (this.vy / s - this.dir[1]!) * k;
       this.last = s;
     }
-    this.gaitStep(dt);
+    this.step = dt * TPS;
+    this.gaitStep();
     this.rate = (this.last) / this.speed0;
     const d = this.rig.clips.Run?.duration ?? 1;
     if (this.move > 0) this.phase = (this.phase + (dt * this.rate) / d) % 1;
@@ -214,14 +217,14 @@ export class Animator {
   }
   /** picks the gait whose own direction is nearest, with 8 degrees of hysteresis; the rest of the angle is a turn of the hips (at most 53 for
    *  the chosen gait; a fading one keeps its last turn if the profile holds it, else it follows the direction on) */
-  gaitStep(dt: number) {
+  gaitStep() {
     const a = Math.atan2(this.dir[1]!, this.dir[0]!) / (Math.PI / 2);
     if (Math.abs(gaitOffset(a, this.gait)) > 0.5 + 8 / 90 || this.move === 0) {
       this.gait = 0;
       for (let i = 1; i < 4; i++) if (Math.abs(gaitOffset(a, i)) < Math.abs(gaitOffset(a, this.gait))) this.gait = i;
       if (this.move === 0) this.gw.fill(0);
     }
-    const st = (dt * TPS) / FADE.gait;
+    const st = this.step / FADE.gait;
     for (let i = 0; i < 4; i++) this.gw[i] = Math.max(0, Math.min(1, this.gw[i]! + (i === this.gait ? st : -st)));
     if (!(this.gw[0]! || this.gw[1]! || this.gw[2]! || this.gw[3]!)) this.gw[this.gait] = 1;
     for (let i = 0; i < 4; i++) {
