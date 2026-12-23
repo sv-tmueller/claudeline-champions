@@ -35,6 +35,13 @@ export interface RealisticProfile {
    * direction on, and a reversal spins the hips round.
    */
   holdGait?: boolean;
+  /**
+   * A hand that some clips take off its hold: the manifest field with the ticks a clip has it off, and the length of the
+   * fades that start with it off, into the next clip and after an interrupt. A clip with its own `fadeIn` keeps that.
+   */
+  release?: { ticks: 'string_free_ticks'; in: number; stop: number };
+  /** Ticks of the fade into a landing when it is not the usual 2. */
+  fadeLand?: number;
   /** Where the health bar sits, metres up and north, when it is not `REALISTIC_BAR_UP` and `REALISTIC_BAR_NORTH`. */
   bar?: { up: number; north: number };
   constrain?: (rig: Rig) => Constraint;

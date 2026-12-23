@@ -2,8 +2,9 @@ import { Button, createMatch, parseArenaDef, step, type GameState, type PlayerIn
 import { describe, expect, it, vi } from 'vitest';
 import { Object3D } from 'three';
 import arena01Json from '../../../data/arenas/arena01.json';
+import { routeEvents, type FeedbackHandlers } from './feedback';
 import { Fog, showChampions } from './fog';
-import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, snapTeleports, type Pose } from './interpolate';
+import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, type Pose } from './interpolate';
 import { BRIMWICK_KIT, HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
 
 const DEG = Math.PI / 180;
@@ -153,7 +154,7 @@ describe('placeChampion', () => {
   });
 });
 
-describe('snapTeleports', () => {
+describe('a teleport of an offline match', () => {
   const arena = parseArenaDef(arena01Json);
   const ALPHAS = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1 - Number.EPSILON, 1];
   type Point = readonly [number, number];
@@ -185,11 +186,14 @@ describe('snapTeleports', () => {
     buttons: Button[slot],
   });
 
+  const nobody = new Proxy({}, { get: () => () => undefined }) as FeedbackHandlers;
+
   /** One tick as the offline loop plays it. */
-  function tick(state: GameState, inputs: (PlayerInput | undefined)[], previous: Pose[]): void {
+  function tick(state: GameState, inputs: (PlayerInput | undefined)[], previous: Pose[], fog?: Fog): void {
     capturePoses(state.champions, previous);
     step(state, inputs);
-    snapTeleports(state.events, previous);
+    fog?.update(state);
+    routeEvents(state, nobody, fog, previous);
   }
 
   function teleportOf(state: GameState, id: number): Extract<SimEvent, { type: 'teleport' }> {
@@ -268,7 +272,8 @@ describe('snapTeleports', () => {
     expect(previous).toEqual(before);
     expect(drawnAt(state, previous, 0.5).y).toBeCloseTo((state.champions[0]!.y + 0) / 2, 9);
     // The sim's blocked event carries the start, so only a made-up one shows that it is not read.
-    snapTeleports([{ type: 'teleport', championId: 0, fromX: 0, fromY: 0, toX: 9, toY: 9, blocked: true }], previous);
+    state.events = [{ type: 'teleport', championId: 0, fromX: 0, fromY: 0, toX: 9, toY: 9, blocked: true }];
+    routeEvents(state, nobody, undefined, previous);
     expect(previous).toEqual(before);
   });
 
@@ -324,14 +329,12 @@ describe('snapTeleports', () => {
     const fog = new Fog('A', true);
     const views = state.champions.map(() => ({ visible: true }));
     const previous = createPoses(4);
-    tick(state, [], previous);
-    fog.update(state);
+    tick(state, [], previous, fog);
     expect(state.champions[3]!.championId).toBe('skerrow');
     showChampions(views, fog.championMarks());
     expect(views[3]!.visible, 'seen before').toBe(true);
     // Behind the pillar in the middle.
-    tick(state, [undefined, undefined, undefined, cast('R', [3, 0])], previous);
-    fog.update(state);
+    tick(state, [undefined, undefined, undefined, cast('R', [3, 0])], previous, fog);
     showChampions(views, fog.championMarks());
     const { toX, toY } = teleportOf(state, 3);
     expect(views[3]!.visible, 'gone').toBe(false);

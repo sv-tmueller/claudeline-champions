@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Scene } from 'three';
+import type { DataTexture, Scene, Sprite } from 'three';
 import {
   STEPPED_TIMEOUT_MS,
   aimAt,
@@ -154,6 +154,73 @@ test("a realistic Durnhal's thrown hammer is gone from his skin, and the next on
     await frames(page, start + tick - (await tickOf(page)));
     expect(await hammer(), `tick ${tick}`).toBeCloseTo(scale, 5);
   }
+  expect(problems).toEqual([]);
+});
+
+const WRENNA: CastingChampion = {
+  id: 'wrenna',
+  casts: [['M1', 'Longbow'], ['M2', 'BarbedArrow'], ['Q', 'PinningShot'], ['E', 'Heartseeker'], ['R', 'FadeStep'], ['SPACE', 'Tumble']],
+  ex: [['M2', 'BarbedArrowEX'], ['E', 'HeartseekerEX']],
+  ultimate: 'ArrowStorm',
+  flashless: ['FadeStep', 'Tumble', 'ArrowStorm'],
+  westward: ['Tumble'],
+};
+
+test('every cast of a realistic Wrenna plays its clip, and her shots flash on their release tick', async ({ page }) => {
+  test.setTimeout(STEPPED_TIMEOUT_MS);
+  await releasesEveryCast(page, WRENNA);
+});
+
+test("a realistic Wrenna's arrow is gone as Heartseeker flashes at its tip, and is back on its tick", async ({ page }) => {
+  test.setTimeout(STEPPED_TIMEOUT_MS);
+  const { problems } = watchProblems(page);
+  await open(page, `/?scene=sandbox&champion=wrenna&graphics=realistic&zoom=1${FOG_OFF}`);
+  const [from, to] = (await exportOf('wrenna')).manifest.clips['Heartseeker']!.arrow_hidden_ticks!;
+  await toRound(page);
+  /** The scale the drawn skin of champion 0 has its arrow at, and how far the flash stands from the arrow's tip. */
+  const read = () =>
+    page.evaluate(() => {
+      const scenes = (window as unknown as { observedScenes: Scene[] }).observedScenes;
+      const view = scenes.flatMap((scene) => scene.children.filter((child) => child.name === 'Champions'))[0]?.children[0];
+      const arrow = view?.getObjectByName('arrow');
+      const tip = view?.getObjectByName('arrow_tip');
+      if (!arrow || !tip) throw new Error('no arrow');
+      const scale = arrow.scale.x;
+      // Where the tip is with the arrow at full size: hidden, the skin's own bone is pulled to the arrow's joint.
+      arrow.scale.setScalar(1);
+      arrow.updateWorldMatrix(true, true);
+      const at = tip.getWorldPosition(tip.position.clone());
+      arrow.scale.setScalar(scale);
+      arrow.updateWorldMatrix(true, true);
+      let off = null as number | null;
+      for (const scene of scenes) {
+        scene.traverse((object) => {
+          const sprite = object as Sprite;
+          // The flash is the one sprite with a map of its own that is drawn over everything.
+          if (sprite.isSprite && sprite.visible && !sprite.material.depthTest && (sprite.material.map as DataTexture | null)?.isDataTexture) {
+            off = sprite.position.distanceTo(at);
+          }
+        });
+      }
+      return { scale, off };
+    });
+  expect((await read()).scale).toBeCloseTo(1, 5);
+  await aimAt(page, -8, 2);
+  await page.keyboard.down('KeyE');
+  await framesUntil(page, 'the shot', 10, async () => (await page.locator('[data-slot="E"]').getAttribute('data-ready')) === 'false');
+  const start = await tickOf(page);
+  await page.keyboard.up('KeyE');
+  const at = async (tick: number) => {
+    await frames(page, start + tick - (await tickOf(page)));
+    return read();
+  };
+  expect((await at(from! - 1)).scale, `tick ${from! - 1}`).toBeCloseTo(1, 5);
+  const released = await at(from!);
+  expect(released.scale, `tick ${from}`).toBeCloseTo(0.001, 5);
+  expect(released.off, 'metres from the flash to the tip').not.toBeNull();
+  expect(released.off!).toBeLessThan(0.01);
+  expect((await at(to! - 1)).scale, `tick ${to! - 1}`).toBeCloseTo(0.001, 5);
+  expect((await at(to!)).scale, `tick ${to}`).toBeCloseTo(1, 5);
   expect(problems).toEqual([]);
 });
 

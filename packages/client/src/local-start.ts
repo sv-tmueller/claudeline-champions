@@ -2,7 +2,7 @@ import { step, type ArenaDef, type KitDef, type OrbPoint, type PlayerInput } fro
 import { createBotDriver, createBotSights, updateBotSights } from './bot-driver';
 import type { DevLaunch } from './dev-launch';
 import { Fog } from './fog';
-import { capturePoses, snapTeleports } from './interpolate';
+import { capturePoses } from './interpolate';
 import type { Launch } from './launch';
 import { createFixedStepClock, STEP_MS } from './loop';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
@@ -78,7 +78,6 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
       // The bots read the sights written after the last step, which are the sights of this state.
       bots.think(state, inputs, botSights);
       step(state, inputs);
-      snapTeleports(state.events, scene.previousPoses);
       // Every step: what the local team sees of the state after it (a dead local champion adds none, her living
       // allies do), then the events, which are routed by it: an unseen enemy makes no ring, flash or sound.
       fog.update(state);
@@ -89,7 +88,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
       if (botSights) updateBotSights(state, botSights, localChampion.team);
       // Every step: the sim clears its events at the start of the next one. The feedback, the sounds and the orb
       // (after the events: the warning becomes the orb when the state reads 1200 ticks of the round).
-      scene.routeEvents(state);
+      scene.routeEvents(state, scene.previousPoses);
     }
     // `step` replaces the projectile and area arrays, so read them fresh here.
     scene.projectileViews.sync(state.projectiles, fog.projectileMarks());

@@ -116,8 +116,11 @@ export interface MatchScene {
   writeCombatHooks(): void;
   /** The HUD, the scoreboard and the result panel, from `frame.state`. */
   updateUi(): void;
-  /** The event pass of one tick: the feedback, the sounds and the orb. `state.events` is what it routes. */
-  routeEvents(state: GameState): void;
+  /**
+   * The event pass of one tick: the feedback, the sounds and the orb. `state.events` is what it routes. `previous`:
+   * the poses a teleport moves to its destination, given by the offline start only.
+   */
+  routeEvents(state: GameState, previous?: Pose[]): void;
   /** Draws the poses between `frame.previous` and `frame.state`, the views and the camera. Never steps anything. */
   draw(): void;
   render(): void;
@@ -566,8 +569,8 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       scoreboard.update(frame.state);
       result.update(frame.state);
     },
-    routeEvents(state) {
-      routeEvents(state, feedback, fog);
+    routeEvents(state, previous) {
+      routeEvents(state, feedback, fog, previous);
       routeSounds(state, platform.sound, localId, fog);
       // After the events: the warning becomes the orb when the state reads 1200 ticks of the round.
       orbView.sync(state);

@@ -49,7 +49,9 @@ export class Animator {
   vx = 0;
   vy = 0;
   move = 0;
-  readonly dir = [1, 0];
+  // Typed arrays, so that a champion that never walked has the same kind as one that did: with plain ones the first holds
+  // whole numbers, and V8's Maglev boxes every double loaded at a place that has seen both.
+  readonly dir = new Float64Array([1, 0]);
   phase = 0;
   guardT = 0;
   action: string | null = null;
@@ -60,8 +62,8 @@ export class Animator {
   snapLower = false;
   rate = 1;
   gait = 0;
-  readonly gw = [0, 0, 0, 0];
-  readonly turn = [0, 0, 0, 0];
+  readonly gw = new Float64Array(4);
+  readonly turn = new Float64Array(4);
   started = false;
   last = 0;
   private readonly fullBody: ReadonlySet<string>;
@@ -83,6 +85,11 @@ export class Animator {
   private readonly weight = new Float64Array(1);
   private readonly fadeIn: Readonly<Record<string, number>>;
   private readonly holdGait: boolean;
+  private readonly release: RealisticProfile['release'];
+  private readonly fadeLand: number;
+  /** Whether the last composed pose had the hand on its hold, and whether the frozen pose of the running fade had. */
+  private onHold = true;
+  private snapOnHold = true;
   /** The ticks of the running update. As an argument V8 would box them on every frame (issue #89). */
   private step = 0;
   constructor(
@@ -93,6 +100,8 @@ export class Animator {
     this.legsFree = profile.legsFree ?? {};
     this.fadeIn = profile.fadeIn ?? {};
     this.holdGait = profile.holdGait ?? false;
+    this.release = profile.release;
+    this.fadeLand = profile.fadeLand ?? FADE.land;
     this.constraint = profile.constrain?.(rig);
     this.rule = profile.rule?.(this);
     const joint = (name: string) => {
@@ -128,6 +137,7 @@ export class Animator {
     this.fade = 0;
     this.fadeN = 0;
     this.sided = false;
+    this.onHold = this.snapOnHold = true;
     this.snapLower = false;
     this.rate = 1;
     this.gait = 0;
@@ -143,7 +153,8 @@ export class Animator {
   /** A Hit does not replace a running action (the game's rule). */
   play(name: string, ex = false) {
     if (name === 'Hit' && this.action) return;
-    this.freeze(this.fadeIn[name] ?? (name === 'Death' ? FADE.death : FADE.in), true);
+    const usual = this.onHold ? FADE.in : this.release!.in;
+    this.freeze(this.fadeIn[name] ?? (name === 'Death' ? FADE.death : usual), true);
     this.action = name;
     this.t = 0;
     this.warp = 1;
@@ -157,10 +168,10 @@ export class Animator {
     const k = this.t * TPS,
       at = sec.landing[0]!;
     if (k >= at) return;
-    this.freeze(FADE.land, true);
+    this.freeze(this.fadeLand, true);
     this.t = at / TPS;
   }
-  stop(fade = FADE.interrupt) {
+  stop(fade = this.onHold ? FADE.interrupt : this.release!.stop) {
     if (!this.action) return;
     this.freeze(fade, this.legsHeld() > 0 || this.move < 0.5);
     this.action = null;
@@ -180,6 +191,7 @@ export class Animator {
     this.fade = this.fadeN = this.started ? n : 0;
     this.sided = false;
     this.snapLower = lower;
+    this.snapOnHold = this.onHold;
   }
   update(dt: number) {
     this.started = true;
@@ -304,7 +316,16 @@ export class Animator {
         for (let i = 0; i < out.s.length; i++) out.s[i] = this.snap.s[i]! < 0.5 || out.s[i]! < 0.5 ? HIDDEN : 1;
       }
     }
-    this.constraint?.(out, this.action, this.t * TPS);
+    this.onHold = (this.fade <= 1e-9 || this.snapOnHold) && this.clipHolds();
+    this.constraint?.(out, this.action, this.t * TPS, this.onHold);
+  }
+  /** Whether the playing clip has the hand on its hold: it is off between the two ticks the clip names, not on them. */
+  private clipHolds() {
+    if (!this.release || !this.action) return true;
+    const free = this.rig.manifest.clips[this.action]![this.release.ticks];
+    const tick = this.t * TPS;
+    // The margin takes the rounding of the action clock.
+    return !free || tick < free[0]! + 1e-4 || tick > free[1]! - 1e-4;
   }
   /** Marks what the running fade turns the long way, from the frozen pose `from` to the live target `to`. Its first
    *  frame takes the shortest arc, and each later one continues the target's sign from the frame before. */

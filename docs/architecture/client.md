@@ -9,11 +9,11 @@ Fixed-step accumulator. The sim steps at 60 Hz, rendering runs at the display
 rate and interpolates positions between the last two ticks. Rendering never
 steps the sim.
 
-A teleport has no way between its ends: after each step the offline start puts
-the champion's previous place at the destination of its `teleport` event
-(`snapTeleports` in `interpolate.ts`), so the view, its bar and the camera are
-there from that tick on. A blocked teleport moved nobody. The online start does
-not call it.
+A teleport has no way between its ends: in the event pass of each tick the
+offline start puts the champion's previous place at the destination of its
+`teleport` event (`snapTeleport` in `interpolate.ts`), seen or not, so the view,
+its bar and the camera are there from that tick on. A blocked teleport moved
+nobody. The online start does not ask for it.
 
 `createFixedStepClock(scale)` takes an integer time scale, 1 by default, which
 multiplies the elapsed time and the step cap (5 steps per frame, times the
@@ -1001,7 +1001,9 @@ representation, and boxes it: 12 to 16 B per call, 150 KB in a bench of 12 000
 calls. So no double in the frame path of these modules is a merge of a branch
 with an integer: a branch stores into the `Float64Array`, and a choice between
 two values is arithmetic on a 0 or 1. The probe counts it: a regression reads
-over 1 KB a window.
+over 1 KB a window. The same tier boxes every double it loads at a place that
+has seen objects of two shapes. Wrenna's champion has a key of its own
+(`counter`), so `stepRun` reads each shape in a function of its own.
 
 The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 `Idle`, `Run`, `Idle+Attack`, `Run+Attack`, `Idle+Cast`, `Run+Cast`,
@@ -1014,8 +1016,7 @@ reads `x` instead (a tenth text), as its `data-barN` does.
 
 A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
 [assets](assets.md)) in place of its classic model, offline and only when asked
-for. Hargrim, Quillon, Lumeth, Skerrow, Brimwick, Ondrel, Ysmeer and Durnhal have
-one. The canvas then reads `data-realistic`, such
+for. All nine champions have one. The canvas then reads `data-realistic`, such
 as `0:quillon 1:hargrim 3:hargrim 4:quillon` (and `data-hargrim-views`, the
 count of Hargrims).
 
@@ -1029,7 +1030,8 @@ count of Hargrims).
 
 - **Files** (`packages/client/src/realistic/`): `rig.ts` samples and mixes poses,
   `animator.ts` is the player (one locomotion layer, one action layer, fades),
-  `hand-constraint.ts` keeps the off hand on a two-handed haft, `motion.ts`
+  `hand-constraint.ts` keeps the off hand on a two-handed haft, `string-hand.ts`
+  keeps a drawing hand on a bowstring, `motion.ts`
   steps the action clock to each sim event, `load.ts` loads and releases,
   `roster.ts` picks the profiles of a match, and `profile.ts` is the type of a
   champion's file, such as `profile-hargrim.ts`. No shared file names a
@@ -1049,9 +1051,20 @@ count of Hargrims).
   per full-body clip, the tick from which the legs follow movement again
   (`legsFree`, Quillon's four locked casts, whose release frees her in the
   simulation while the clip runs on). They hand over across the usual move fade.
-  Three more fields are optional: `fadeIn` (ticks of the fade into a clip when
+  Five more fields are optional: `fadeIn` (ticks of the fade into a clip when
   it is not 3, 0 cuts), `holdGait` (a gait that fades out keeps its last turn of
-  the hips, so a reversal does not spin them) and `bar` (the champion's own place for the health bar).
+  the hips, so a reversal does not spin them), `bar` (the champion's own place
+  for the health bar), `fadeLand` (ticks of the fade into a landing when it is
+  not 2) and `release`, for a hand that some clips take off its hold.
+- **A hand off its hold** (Wrenna). `release` names the manifest field with the
+  ticks a clip has the hand off, `string_free_ticks`, and two fade lengths: a
+  fade into a clip (`in`, 6 in place of 3) or after an interrupt (`stop`, 10 in
+  place of 6) that starts with the hand off. A clip's own `fadeIn` and Death's
+  fade stay. The constraint is told whether the hand is held: the playing clip
+  has it on, and so had the frozen pose of a running fade. Held, `string-hand.ts`
+  turns `upperR` and `foreR` (the elbow's skinning joint takes half of the
+  forearm's extra bend) so that `pinch_R` meets `nock`, keeps the hand's turn,
+  and turns the arrow's +Y axis to `rest`. Else it changes nothing.
 - **A fade keeps its arc side.** Its first frame takes the shortest arc from the
   frozen pose, and later frames continue that side while the live target moves,
   the long way once it has passed 180 degrees. Otherwise a joint frozen half a
