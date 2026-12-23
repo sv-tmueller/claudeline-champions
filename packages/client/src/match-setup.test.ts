@@ -271,7 +271,9 @@ describe('createLocalMatch', () => {
         [enemies[0], 'B'],
         [enemies[1], 'B'],
       ]);
-      expect(state.kits.map((kit) => kit.id)).toEqual(['hargrim', 'quillon', pick]);
+      // Quillon's kit is named too, and the sim keeps only the kits its players use.
+      expect(state.kits.map((kit) => kit.id)).toEqual(['hargrim', pick]);
+      expect(state.champions[0]!.maxHealth).toBe(ROSTER.find((kit) => kit.id === pick)!.maxHealth);
       for (const enemy of enemies) expect(state.kits.map((kit) => kit.id)).not.toContain(enemy);
       expect(botIds).toEqual([3]);
     });
