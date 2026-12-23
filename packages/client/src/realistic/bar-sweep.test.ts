@@ -13,6 +13,7 @@ import { placeChampion, type Pose } from '../interpolate';
 import { TPS } from './animator';
 import type { RealisticProfile } from './profile';
 import { BRIMWICK } from './profile-brimwick';
+import { DURNHAL } from './profile-durnhal';
 import { HARGRIM } from './profile-hargrim';
 import { LUMETH } from './profile-lumeth';
 import { ONDREL } from './profile-ondrel';
@@ -98,6 +99,12 @@ const CHAMPIONS: readonly Champion[] = [
     // Her right hand: she holds nothing.
     cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
     casts: [['Starbolt', 'fire'], ['FallingStar', 'fire'], ['FallingStarEX', 'fire'], ['Drift', 'land'], ['GravityWell', 'fire'], ['Comet', 'fire'], ['CometEX', 'fire'], ['Supernova', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: DURNHAL,
+    // The hammer's head, and the shield.
+    cues: [{ joints: ['hammer'], length: 0.3 }, { joints: ['shield'] }],
+    casts: [['Warhammer', 'fire'], ['SunderingBlow', 'fire'], ['SunderingBlowEX', 'fire'], ['BulwarkCharge', 'land'], ['GroundingSlam', 'fire'], ['BreakerThrow', 'fire'], ['BreakerThrowEX', 'fire'], ['AegisLine', 'raised'], ['LastBastion', 'fire'], ['Guard', '']],
   },
 ];
 
@@ -247,5 +254,17 @@ describe('the bar over the weapon tip', () => {
     expect(result.positions).toBe(ZOOMS.length * COLUMNS * ROWS);
     expect(result.checks).toBe(result.positions * own.length);
     expect(result.worst, result.at).toBeLessThanOrEqual(MOST_COVERED);
+  }, SWEEP_MS);
+
+  // Why his bar is farther north than the others'.
+  it("covers more than a quarter of Durnhal's hammer head in a throw to the north at the usual anchor", () => {
+    const head = tips.filter((tip) => tip.label.startsWith('durnhal hammer BreakerThrow facing 90'));
+    expect(head).toHaveLength(1);
+    const usual = sweep(head, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+    report('durnhal at the usual anchor', usual);
+    expect(usual.worst).toBeGreaterThan(MOST_COVERED);
+    const own = sweep(head, DURNHAL.bar!.up, DURNHAL.bar!.north);
+    report('durnhal at his own', own);
+    expect(own.worst).toBe(0);
   }, SWEEP_MS);
 });

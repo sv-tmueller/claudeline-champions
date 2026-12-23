@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Scene } from 'three';
 import {
   STEPPED_TIMEOUT_MS,
   aimAt,
@@ -11,6 +12,7 @@ import {
   open,
   poseOf,
   releasesEveryCast,
+  tickOf,
   toRound,
   type CastingChampion,
 } from './realistic-support';
@@ -109,6 +111,50 @@ const YSMEER: CastingChampion = {
 test('every cast of a realistic Ysmeer plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
   await releasesEveryCast(page, YSMEER);
+});
+
+const DURNHAL: CastingChampion = {
+  id: 'durnhal',
+  casts: [['M1', 'Warhammer'], ['M2', 'SunderingBlow'], ['Q', 'GroundingSlam'], ['E', 'BreakerThrow'], ['R', 'AegisLine'], ['SPACE', 'BulwarkCharge']],
+  ex: [['M2', 'SunderingBlowEX'], ['E', 'BreakerThrowEX']],
+  ultimate: 'LastBastion',
+  flashless: ['Warhammer', 'SunderingBlow', 'GroundingSlam', 'AegisLine', 'BulwarkCharge', 'SunderingBlowEX', 'LastBastion'],
+  westward: ['Warhammer', 'SunderingBlow', 'GroundingSlam', 'BreakerThrow', 'AegisLine', 'BulwarkCharge', 'SunderingBlowEX', 'BreakerThrowEX', 'LastBastion'],
+  // His hammer reaches 2 m.
+  reach: 1.8,
+};
+
+test('every cast of a realistic Durnhal plays its clip, and his throws flash on their release tick', async ({ page }) => {
+  test.setTimeout(STEPPED_TIMEOUT_MS);
+  await releasesEveryCast(page, DURNHAL);
+});
+
+test("a realistic Durnhal's thrown hammer is gone from his skin, and the next one is in it", async ({ page }) => {
+  test.setTimeout(STEPPED_TIMEOUT_MS);
+  const { problems } = watchProblems(page);
+  await open(page, `/?scene=sandbox&champion=durnhal&graphics=realistic&zoom=1${FOG_OFF}`);
+  await toRound(page);
+  /** The scale the drawn skin of champion 0 has its hammer at. */
+  const hammer = () =>
+    page.evaluate(() => {
+      for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
+        const view = scene.children.find((child) => child.name === 'Champions')?.children[0];
+        const bone = view?.getObjectByName('hammer');
+        if (bone) return bone.scale.x;
+      }
+      throw new Error('no hammer');
+    });
+  expect(await hammer()).toBeCloseTo(1, 5);
+  await aimAt(page, -8, 2);
+  await page.keyboard.down('KeyE');
+  await framesUntil(page, 'the throw', 10, async () => (await page.locator('[data-slot="E"]').getAttribute('data-ready')) === 'false');
+  const start = await tickOf(page);
+  await page.keyboard.up('KeyE');
+  for (const [tick, scale] of [[18, 1], [20, 0.001], [39, 1]] as const) {
+    await frames(page, start + tick - (await tickOf(page)));
+    expect(await hammer(), `tick ${tick}`).toBeCloseTo(scale, 5);
+  }
+  expect(problems).toEqual([]);
 });
 
 test('every cast of a realistic Lumeth plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
