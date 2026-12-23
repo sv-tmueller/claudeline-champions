@@ -205,6 +205,11 @@ export interface CastingChampion {
   ultimate: string;
   /** The clips that fire no projectile: they show no flash. */
   flashless: readonly string[];
+  /**
+   * Cast aiming west, where the row is clear: a dash aimed at the enemy is stopped short, and its clip then jumps to the
+   * landing, off the tick this reads.
+   */
+  westward?: readonly string[];
 }
 
 /**
@@ -224,6 +229,7 @@ export async function releasesEveryCast(page: Page, champion: CastingChampion): 
   /** Presses one cast, standing, and reads the skeleton on its release tick. */
   async function release(slot: Slot, ex: boolean, clip: string): Promise<void> {
     const icon = page.locator(`[data-slot="${slot}"]`);
+    await aimAt(page, champion.westward?.includes(clip) ? -8 : 12, 2);
     // Past the clip before, and past the cooldown.
     await frames(page, 90);
     await framesUntil(page, `${clip} ready`, 900, async () => (await icon.getAttribute('data-ready')) === 'true', 10);
@@ -271,14 +277,11 @@ export async function releasesEveryCast(page: Page, champion: CastingChampion): 
 
   // Within range of the enemy who stands at (12, 2), on the open row.
   await walkTo(page, 'KeyD', 'p0x', (cm) => cm >= -200);
-  await aimAt(page, 12, 2);
   for (const [slot, clip] of champion.casts) await release(slot, false, clip);
   await gainEnergy(page, 50);
-  await aimAt(page, 12, 2);
   for (const [slot, clip] of champion.ex) await release(slot, true, clip);
   await gainEnergy(page, 100);
   await expect(page.locator('[data-mark="ultimate"]')).toHaveAttribute('data-ready', 'true');
-  await aimAt(page, 12, 2);
   await release('F', false, champion.ultimate);
   console.log(seen.join('; '));
   expect(seen).toHaveLength(clips.length);

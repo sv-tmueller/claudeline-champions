@@ -9,6 +9,7 @@ const LUMETH: CastingChampion = {
   ex: [['M2', 'SoothingSurgeEX'], ['R', 'AegisVeilEX']],
   ultimate: 'Dawnbloom',
   flashless: ['BindingSigil', 'LanternBurst', 'AegisVeil', 'Glide', 'AegisVeilEX', 'Dawnbloom'],
+  westward: ['Glide'],
 };
 
 test('every cast of a realistic Lumeth plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
