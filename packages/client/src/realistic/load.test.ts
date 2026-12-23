@@ -61,6 +61,44 @@ it('loads the pinned pair once and gives duplicates their own skeletons over sha
   released(1);
 });
 
+it('gives two clones of one champion their own poses at the same time', async () => {
+  const { parse } = await parsed();
+  const asset = await loadRealistic(HARGRIM, read, parse);
+  const [striking, standing] = [asset!.clone(), asset!.clone()];
+  const bones = (rig: typeof striking) => rig.mesh.skeleton.bones.flatMap((bone) => bone.quaternion.toArray() as number[]);
+  const draw = (tick: number) => {
+    for (const rig of [striking, standing]) {
+      rig.motion.advance(tick);
+    }
+    return [striking, standing].map((rig) => {
+      (rig.motion as unknown as { animator: { write(): void } }).animator.write();
+      return bones(rig);
+    });
+  };
+  const [guardA, guardB] = draw(1);
+  expect(guardA).toEqual(guardB);
+  striking.motion.cast(2, 'M1', false);
+  const [strike, idle] = draw(11);
+  expect(strike).not.toEqual(idle);
+  // The idle one is where a champion that nobody struck beside stands.
+  const alone = asset!.clone();
+  alone.motion.advance(1);
+  alone.motion.advance(11);
+  (alone.motion as unknown as { animator: { write(): void } }).animator.write();
+  expect(bones(alone)).toEqual(idle);
+  asset!.dispose();
+});
+
+it("releases each shared resource once and every clone's skeleton, however often it is called", async () => {
+  const { parse, released } = await parsed();
+  const asset = await loadRealistic(HARGRIM, read, parse);
+  const skeletons = [asset!.clone(), asset!.clone(), asset!.clone()].map((rig) => vi.spyOn(rig.mesh.skeleton, 'dispose'));
+  asset!.dispose();
+  asset!.dispose();
+  released(1);
+  for (const skeleton of skeletons) expect(skeleton).toHaveBeenCalledTimes(1);
+});
+
 it.each([
   ['a map', () => parsed((material) => (material.normalMap = null)), HARGRIM],
   ['a common clip', () => parsed(undefined, 'Death'), HARGRIM],
