@@ -618,7 +618,7 @@ skeleton with the export's own clips, loaded in the test.
 | --- | --- |
 | Existing classic rendering | `e2e/realistic.spec.ts` "the default address downloads nothing realistic", and the classic e2e specs (`scene`, `match`, `combat`, `walk`) |
 | Existing realistic Hargrim rendering | `e2e/hargrim.spec.ts`, `C/realistic/pose-fixture.test.ts`, `C/realistic/animator.test.ts` |
-| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with both realistic champions" |
+| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with every realistic champion" |
 | Combined realistic rendering | `realistic.spec.ts` "the select keeps the setting ...", `realistic-probe.spec.ts` (Quillon with Hargrim) |
 | Duplicate champion instances | `C/load-views.test.ts` "binds duplicate ... slots with one asset request", `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
 | Independent skeleton animation | `C/realistic/load.test.ts` ("loads the pinned pair once and gives duplicates their own skeletons over shared resources", "gives two clones of one champion their own poses at the same time"), `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |

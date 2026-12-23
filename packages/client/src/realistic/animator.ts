@@ -326,15 +326,14 @@ export class Animator {
     keepSide(ends, 4, sides, first ? at : at + 4, sides, at + 4);
     this.longModel[at === SPLIT ? 0 : 1] = apart(sides, at, sides, at + 4) ? 1 : 0;
   }
-  /** `a` towards `b` by `weight[0]` in model space, the long way if this fade turns it so. The weight travels in the
-   *  array, not as an argument, which would box a double on every frame (issue #89). */
-  private turnModel(a: Quaternion, b: Quaternion, long: boolean) {
+  /** `a` towards `b` by `weight[0]` in model space, the long way round. The weight travels in the array, not as an
+   *  argument, which would box a double (issue #89). */
+  private turnLong(a: Quaternion, b: Quaternion) {
     const { ends, weight } = this;
-    if (!long || weight[0]! >= 1) return a.slerp(b, weight[0]!);
     a.toArray(ends, 0);
     b.toArray(ends, 4);
     slerpLong(ends, 0, ends, 4, weight);
-    return a.fromArray(ends);
+    a.fromArray(ends);
   }
   /** upper and lower half of b over a, with the spine turned in model space, and a held weapon too: the joint that carries
    *  it turns to match, so a changed grip turns the hand on the weapon and does not swing the weapon. `fading` is the
@@ -344,13 +343,19 @@ export class Animator {
       s = this.split,
       held = this.held;
     this.weight[0] = wu;
-    if (held >= 0) this.turnModel(rig.modelQ(a, held, weapon), rig.modelQ(b, held, qc), fading && this.longModel[1] === 1);
+    if (held >= 0) {
+      const from = rig.modelQ(a, held, weapon),
+        to = rig.modelQ(b, held, qc);
+      if (fading && this.longModel[1] === 1 && wu < 1) this.turnLong(from, to);
+      else from.slerp(to, wu);
+    }
     const x = rig.modelQ(a, s, keep),
       y = rig.modelQ(b, s, qc);
     const long = fading ? this.long : undefined;
     rig.mix(a, b, wl, 0, long);
     rig.mix(a, b, wu, 1, long);
-    this.turnModel(x, y, fading && this.longModel[0] === 1);
+    if (fading && this.longModel[0] === 1 && wu < 1) this.turnLong(x, y);
+    else x.slerp(y, wu);
     rig
       .modelQ(a, rig.parent[s]!, qa)
       .invert()
