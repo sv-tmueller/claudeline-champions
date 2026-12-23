@@ -400,18 +400,33 @@ def check_joints(asset, manifest):
 
 
 def check_clip_extras(name, clip, manifest_joints):
-    """Check a clip's launch point and left-hand release range."""
+    """Check a clip's launch point and the ranges in which a hand or the string is free."""
     if 'launch' in clip:
         anchor = clip['launch']['anchor']
         require(anchor in manifest_joints, f'{name}: launch anchor {anchor} is not a joint')
         require(clip['launch']['tick'] == clip['events'].get('fire'), f'{name}: launch tick must equal fire')
+        if 'midpoint_of' in clip['launch']:
+            pair = clip['launch']['midpoint_of']
+            require(isinstance(pair, list) and len(pair) == 2 and pair[0] != pair[1],
+                    f'{name}: midpoint_of must name two different joints, not {pair}')
+            for joint in pair:
+                require(joint in manifest_joints, f'{name}: midpoint_of {joint} is not a joint')
     if 'left_hand_free_ticks' in clip:
         check_range(clip['left_hand_free_ticks'], clip, f'{name}: invalid left_hand_free_ticks')
+    if 'string_free_ticks' in clip:
+        # Death holds its last pose and the hand never goes back, which a package says by ending one tick past the clip.
+        held = 1 if name == 'Death' else 0
+        check_range(clip['string_free_ticks'], clip, f'{name}: invalid string_free_ticks', held)
+    if 'hand_free_ticks' in clip:
+        hands = clip['hand_free_ticks']
+        require(isinstance(hands, dict), f'{name}: hand_free_ticks must hold ranges by hand, not {hands}')
+        for hand, pair in hands.items():
+            check_range(pair, clip, f'{name}: invalid hand_free_ticks of {hand}')
 
 
-def check_range(pair, clip, message):
+def check_range(pair, clip, message, past=0):
     require(isinstance(pair, list) and len(pair) == 2 and all(type(t) in (int, float) for t in pair)
-            and 0 <= pair[0] < pair[1] <= clip['duration_ticks'], f'{message} {pair}')
+            and 0 <= pair[0] < pair[1] <= clip['duration_ticks'] + past, f'{message} {pair}')
 
 
 def check_releases(releases, clips):

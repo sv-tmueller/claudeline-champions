@@ -1,0 +1,1277 @@
+{
+ "asset": "durnhal.glb",
+ "version": "1",
+ "id": "durnhal",
+ "kit": "durnhal",
+ "kit_commit": "a51a01d",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 31988,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 3538420,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5
+ },
+ "creature_height_m": {
+  "guard": 1.69,
+  "note": "top of the helm crown, skinned mesh; the raised hammer and shield reach higher"
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "dash": {
+   "SPACE": {
+    "distance_m": 5,
+    "ticks": 15,
+    "speed_mps": 20
+   }
+  },
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "scale": "BreakerThrow and BreakerThrowEX scale the joint hammer (1 to 0.001 and back); no other joint is ever scaled. Blend it like the translation.",
+  "root": "root and model node are never animated; dash and knockback belong to the client",
+  "weapons": "hammer is a child of handR and shield of foreL; no hand solve is needed"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.5,
+   "duration_ticks": 150,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    150
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.27
+    ],
+    "R": [
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.27
+    ],
+    "R": [
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.26
+    ],
+    "R": [
+     0.5,
+     0.76
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.26
+    ],
+    "R": [
+     0.5,
+     0.76
+    ]
+   }
+  },
+  "Warhammer": {
+   "role": "cast M1",
+   "duration_s": 0.5666666626930237,
+   "duration_ticks": 34,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 9
+   },
+   "key_ticks": [
+    0,
+    9,
+    34
+   ],
+   "sections": {
+    "open_the_gate": [
+     0,
+     4
+    ],
+    "sweep": [
+     4,
+     12
+    ],
+    "recover": [
+     12,
+     34
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "meleeArc"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 9,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the arc is measured from his position; the hammer head crosses the aim line on this tick"
+   },
+   "weapons_model_space": {
+    "tick": 9,
+    "hammer_head": [
+     0.974,
+     1.452,
+     0.09
+    ],
+    "shield_face": [
+     0.311,
+     0.946,
+     -0.538
+    ]
+   }
+  },
+  "SunderingBlow": {
+   "role": "cast M2",
+   "duration_s": 1.0,
+   "duration_ticks": 60,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    24,
+    60
+   ],
+   "sections": {
+    "raise_hammer": [
+     0,
+     16
+    ],
+    "fall": [
+     16,
+     24
+    ],
+    "hold": [
+     24,
+     32
+    ],
+    "recover": [
+     32,
+     60
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "area"
+   ],
+   "launch": {
+    "anchor": "head_R",
+    "tick": 24,
+    "position_model_space": [
+     1.046,
+     0.177,
+     0.381
+    ],
+    "note": "the head meets the ground beside his leading foot on this tick; the area (2 m radius, centred 2 m ahead) belongs to the client"
+   },
+   "weapons_model_space": {
+    "tick": 24,
+    "hammer_head": [
+     1.046,
+     0.177,
+     0.381
+    ],
+    "shield_face": [
+     0.364,
+     0.83,
+     -0.548
+    ]
+   }
+  },
+  "SunderingBlowEX": {
+   "role": "cast EX_M2",
+   "duration_s": 1.2000000476837158,
+   "duration_ticks": 72,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    24,
+    72
+   ],
+   "sections": {
+    "circle": [
+     0,
+     17
+    ],
+    "fall": [
+     17,
+     24
+    ],
+    "hold": [
+     24,
+     36
+    ],
+    "recover": [
+     36,
+     72
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "area"
+   ],
+   "launch": {
+    "anchor": "head_R",
+    "tick": 24,
+    "position_model_space": [
+     1.244,
+     0.164,
+     0.35
+    ],
+    "note": "as the base blow, further out and deeper; same area as the base blow"
+   },
+   "weapons_model_space": {
+    "tick": 24,
+    "hammer_head": [
+     1.244,
+     0.164,
+     0.35
+    ],
+    "shield_face": [
+     0.475,
+     0.747,
+     -0.571
+    ]
+   }
+  },
+  "BulwarkCharge": {
+   "role": "cast SPACE",
+   "duration_s": 0.6333333253860474,
+   "duration_ticks": 38,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "land": 15
+   },
+   "key_ticks": [
+    0,
+    15,
+    38
+   ],
+   "sections": {
+    "launch": [
+     0,
+     5
+    ],
+    "carry": [
+     5,
+     14
+    ],
+    "shield_punch": [
+     15,
+     23
+    ],
+    "recover": [
+     23,
+     38
+    ],
+    "landing": [
+     15,
+     38
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "dash"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves him from this tick; the asset has no root motion. The shove belongs to the landing (event land)"
+   },
+   "weapons_model_space": {
+    "tick": 15,
+    "hammer_head": [
+     -0.708,
+     0.976,
+     0.846
+    ],
+    "shield_face": [
+     0.764,
+     1.036,
+     -0.122
+    ]
+   }
+  },
+  "GroundingSlam": {
+   "role": "cast Q",
+   "duration_s": 0.8333333134651184,
+   "duration_ticks": 50,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    50
+   ],
+   "sections": {
+    "lift": [
+     0,
+     12
+    ],
+    "drive": [
+     12,
+     18
+    ],
+    "hold": [
+     18,
+     27
+    ],
+    "recover": [
+     27,
+     50
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "area"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 18,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the lower rim of the shield meets the ground on this tick; area of 2.5 m around him"
+   },
+   "weapons_model_space": {
+    "tick": 18,
+    "hammer_head": [
+     0.286,
+     0.95,
+     1.028
+    ],
+    "shield_face": [
+     0.554,
+     0.562,
+     -0.099
+    ]
+   }
+  },
+  "BreakerThrow": {
+   "role": "cast E",
+   "duration_s": 0.9333333373069763,
+   "duration_ticks": 56,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18,
+    "redraw": 39
+   },
+   "key_ticks": [
+    0,
+    18,
+    39,
+    56
+   ],
+   "sections": {
+    "cock": [
+     0,
+     13
+    ],
+    "throw": [
+     13,
+     18
+    ],
+    "empty_hand": [
+     18,
+     36
+    ],
+    "draw_next_hammer": [
+     36,
+     46
+    ],
+    "recover": [
+     46,
+     56
+    ]
+   },
+   "hand_free_ticks": {
+    "right": [
+     18,
+     39
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "throw_R",
+    "tick": 18,
+    "position_model_space": [
+     0.575,
+     1.499,
+     0.0
+    ],
+    "note": "spawn the flying hammer at this point on this tick; the clip shrinks the held one to nothing half a tick later"
+   },
+   "weapons_model_space": {
+    "tick": 18,
+    "hammer_head": [
+     0.976,
+     1.739,
+     -0.019
+    ],
+    "shield_face": [
+     0.208,
+     0.908,
+     -0.556
+    ]
+   }
+  },
+  "BreakerThrowEX": {
+   "role": "cast EX_E",
+   "duration_s": 1.0666667222976685,
+   "duration_ticks": 64,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18,
+    "redraw": 43
+   },
+   "key_ticks": [
+    0,
+    18,
+    43,
+    64
+   ],
+   "sections": {
+    "turn_away": [
+     0,
+     7
+    ],
+    "cock": [
+     7,
+     13
+    ],
+    "throw": [
+     13,
+     18
+    ],
+    "empty_hand": [
+     18,
+     40
+    ],
+    "draw_next_hammer": [
+     40,
+     51
+    ],
+    "recover": [
+     51,
+     64
+    ]
+   },
+   "hand_free_ticks": {
+    "right": [
+     18,
+     43
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "throw_R",
+    "tick": 18,
+    "position_model_space": [
+     0.709,
+     1.379,
+     -0.0
+    ],
+    "note": "spawn the flying hammer at this point on this tick; the clip shrinks the held one to nothing half a tick later"
+   },
+   "weapons_model_space": {
+    "tick": 18,
+    "hammer_head": [
+     1.119,
+     1.604,
+     -0.01
+    ],
+    "shield_face": [
+     0.162,
+     0.837,
+     -0.603
+    ]
+   }
+  },
+  "AegisLine": {
+   "role": "cast R",
+   "duration_s": 0.5666666626930237,
+   "duration_ticks": 34,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "raised": 7
+   },
+   "key_ticks": [
+    0,
+    7,
+    34
+   ],
+   "sections": {
+    "raise_gate": [
+     0,
+     7
+    ],
+    "hold": [
+     7,
+     16
+    ],
+    "recover": [
+     16,
+     34
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "area"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the shields appear on this tick; the gate is fully raised at tick 7. Allies within 4 m are covered on every side; the pose shows the sheltered side, socket shelter"
+   },
+   "weapons_model_space": {
+    "tick": 0,
+    "hammer_head": [
+     0.397,
+     1.445,
+     0.753
+    ],
+    "shield_face": [
+     0.488,
+     1.01,
+     -0.121
+    ]
+   }
+  },
+  "LastBastion": {
+   "role": "cast F",
+   "duration_s": 1.4666666984558105,
+   "duration_ticks": 88,
+   "loop": false,
+   "layer": "full body until he rises (tick 58), then upper body over locomotion",
+   "events": {
+    "fire": 30
+   },
+   "key_ticks": [
+    0,
+    30,
+    88
+   ],
+   "sections": {
+    "wind_up": [
+     0,
+     25
+    ],
+    "slam": [
+     25,
+     30
+    ],
+    "planted": [
+     30,
+     58
+    ],
+    "rise": [
+     58,
+     88
+    ]
+   },
+   "movement": "locked",
+   "effects": [
+    "area",
+    "shield"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 30,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "hammer and shield rim meet the ground on this tick; radius 4.5 m around him, his own shield starts here"
+   },
+   "weapons_model_space": {
+    "tick": 30,
+    "hammer_head": [
+     0.671,
+     0.146,
+     0.677
+    ],
+    "shield_face": [
+     0.483,
+     0.557,
+     -0.105
+    ]
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2999999523162842,
+   "duration_ticks": 78,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "hammer_drop": 16,
+    "settled": 54
+   },
+   "key_ticks": [
+    0,
+    16,
+    54,
+    78
+   ],
+   "sections": {
+    "fall": [
+     0,
+     54
+    ],
+    "held": [
+     54,
+     78
+    ]
+   },
+   "hand_free_ticks": {
+    "right": [
+     7,
+     78
+    ]
+   }
+  }
+ },
+ "actions": {
+  "M1": "Warhammer",
+  "M2": "SunderingBlow",
+  "EX_M2": "SunderingBlowEX",
+  "SPACE": "BulwarkCharge",
+  "Q": "GroundingSlam",
+  "E": "BreakerThrow",
+  "EX_E": "BreakerThrowEX",
+  "R": "AegisLine",
+  "F": "LastBastion"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "Warhammer",
+   "name": "Warhammer",
+   "movement": "slowed",
+   "anchor": "root",
+   "fire_tick": 9
+  },
+  "M2": {
+   "clip": "SunderingBlow",
+   "name": "Sundering Blow",
+   "movement": "slowed",
+   "anchor": "head_R",
+   "fire_tick": 24
+  },
+  "EX_M2": {
+   "clip": "SunderingBlowEX",
+   "name": "Sundering Blow (EX)",
+   "movement": "slowed",
+   "anchor": "head_R",
+   "fire_tick": 24
+  },
+  "SPACE": {
+   "clip": "BulwarkCharge",
+   "name": "Bulwark Charge",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "GroundingSlam",
+   "name": "Grounding Slam",
+   "movement": "slowed",
+   "anchor": "root",
+   "fire_tick": 18
+  },
+  "E": {
+   "clip": "BreakerThrow",
+   "name": "Breaker Throw",
+   "movement": "slowed",
+   "anchor": "throw_R",
+   "fire_tick": 18
+  },
+  "EX_E": {
+   "clip": "BreakerThrowEX",
+   "name": "Breaker Throw (EX)",
+   "movement": "slowed",
+   "anchor": "throw_R",
+   "fire_tick": 18
+  },
+  "R": {
+   "clip": "AegisLine",
+   "name": "Aegis Line",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "LastBastion",
+   "name": "Last Bastion",
+   "movement": "locked",
+   "anchor": "root",
+   "fire_tick": 30
+  }
+ },
+ "weapons": {
+  "hammer": {
+   "joint": "hammer",
+   "hand": "right",
+   "grip_to_head_m": 0.49,
+   "length_m": 0.56
+  },
+  "shield": {
+   "joint": "shield",
+   "arm": "left",
+   "width_m": 0.66,
+   "height_m": 1.1,
+   "facing_axis": "local +X of the joints shield and face_L points out of the face"
+  },
+  "shield_facing": "the shield covers his front and left; the gap is at the hammer arm (right). M1, M2 and E swing it aside to the left before the blow, SPACE, Q, R and F close it"
+ },
+ "upper_body_mask": [
+  "keys",
+  "spine",
+  "chest",
+  "backL0",
+  "backL1",
+  "backL2",
+  "backR0",
+  "backR1",
+  "backR2",
+  "clavL",
+  "clavR",
+  "neck",
+  "head",
+  "pauldL",
+  "pauldR",
+  "shelter",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "fingAL",
+  "fingBL",
+  "palm_L",
+  "thumbL",
+  "shield",
+  "face_L",
+  "grip_L",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "fingAR",
+  "fingBR",
+  "hammer",
+  "grip_R",
+  "head_R",
+  "palm_R",
+  "throw_R",
+  "thumbR"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "Death"
+  ],
+  "full_body_until_tick": {
+   "BulwarkCharge": 15,
+   "LastBastion": 58
+  },
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "moving_casts": "Casts and Hit: upper body from the action; the lower body follows the action only while standing (weight 1 - locomotion weight). M1, M2, Q, E and both EX slow him to 2.75 m/s: play the gait at half rate. LastBastion locks movement until its fire tick and keeps the whole body until tick 58; if he is ordered to walk before that, stop() it with the interrupt fade.",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. Rate = speed / 5.5.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_out": 6,
+   "interrupt": 6,
+   "dash_landing": 2,
+   "raise_in": 1,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade 6 ticks to locomotion or guard; nothing after the interrupted tick is shown. An interrupted throw after tick 18 grows the hammer back during the fade.",
+  "dash": "Play BulwarkCharge from 0 with the sim dash. Hold tick 14 until the sim reports dashEnded.",
+  "dash_ended": "On dashEnded, early (wall, stun) or on time, freeze the pose, jump to tick 15 (land) and fade over 2 ticks: the shield punch belongs to the shove. While moving the legs return to the gait within 8 ticks of landing."
+ },
+ "attachment": {
+  "head_R": {
+   "parent": "hammer",
+   "use": "M1 trail and hit cue, M2 impact"
+  },
+  "throw_R": {
+   "parent": "handR",
+   "use": "E: the flying hammer starts here"
+  },
+  "face_L": {
+   "parent": "shield",
+   "use": "SPACE shove, R and F shield effect; +X points out of the face"
+  },
+  "shelter": {
+   "parent": "chest",
+   "use": "R: where an ally stands in cover, behind his hammer side"
+  },
+  "grip_L": {
+   "parent": "shield",
+   "use": "grip check"
+  },
+  "grip_R": {
+   "parent": "hammer",
+   "use": "grip check"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "grip check"
+  },
+  "palm_R": {
+   "parent": "handR",
+   "use": "grip check"
+  },
+  "root": {
+   "use": "M1, SPACE, Q, R, F: effects centred on him"
+  },
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "right": [
+    "palm_R",
+    "grip_R"
+   ],
+   "limit_mm": 5
+  }
+ },
+ "hand_release_ranges": {
+  "Death": {
+   "hand": "right",
+   "free_ticks": [
+    7,
+    78
+   ],
+   "right": {
+    "free_ticks": [
+     7,
+     78
+    ],
+    "regrip": null
+   },
+   "note": "the hammer slips from tick 7 and lies on the ground by tick 31; the shield stays strapped to the arm; a reset puts the hammer back"
+  },
+  "BreakerThrow": {
+   "hand": "right",
+   "free_ticks": [
+    18,
+    39
+   ],
+   "right": {
+    "free_ticks": [
+     18,
+     39
+    ],
+    "regrip": 39
+   },
+   "note": "the hammer leaves the hand on tick 18; the next one is drawn from behind the right hip"
+  },
+  "BreakerThrowEX": {
+   "hand": "right",
+   "free_ticks": [
+    18,
+    43
+   ],
+   "right": {
+    "free_ticks": [
+     18,
+     43
+    ],
+    "regrip": 43
+   },
+   "note": "the hammer leaves the hand on tick 18; the next one is drawn from behind the right hip"
+  }
+ },
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk and head joints: local +Y up, +X front. Hammer, grip_R, head_R: local +Y from the grip to the head, +X toward the striking face. Shield, grip_L, face_L: local +Y toward the upper rim, +X out of the face. Limb, finger and cloth joints: local +Y from the joint to its child, +X front.",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "keys": {
+    "parent": "pelvis"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "backL0": {
+    "parent": "chest"
+   },
+   "backL1": {
+    "parent": "backL0"
+   },
+   "backL2": {
+    "parent": "backL1"
+   },
+   "backR0": {
+    "parent": "chest"
+   },
+   "backR1": {
+    "parent": "backR0"
+   },
+   "backR2": {
+    "parent": "backR1"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "pauldL": {
+    "parent": "chest"
+   },
+   "pauldR": {
+    "parent": "chest"
+   },
+   "shelter": {
+    "parent": "chest"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "shield": {
+    "parent": "foreL"
+   },
+   "face_L": {
+    "parent": "shield"
+   },
+   "grip_L": {
+    "parent": "shield"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "hammer": {
+    "parent": "handR"
+   },
+   "grip_R": {
+    "parent": "hammer"
+   },
+   "head_R": {
+    "parent": "hammer"
+   },
+   "palm_R": {
+    "parent": "handR"
+   },
+   "throw_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "cloth": [
+   "keys",
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "grip_R",
+   "head_R",
+   "palm_R",
+   "throw_R",
+   "grip_L",
+   "palm_L",
+   "face_L",
+   "shelter"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "Hammer and shield, each on its own joint, instead of one two-handed weapon. The shield is strapped to the left forearm and never released. No hand solve.",
+  "Fingers: two joints for the four fingers and one for the thumb on each hand, so the throwing hand can open.",
+  "The two throw clips scale the hammer joint: the flying hammer is a client object, the asset hides its own from the release until the next one is drawn.",
+  "The skirt panels follow the thighs, the back panel hangs in two bone chains and the keys on one, all baked per clip; the client needs no cloth simulation.",
+  "Stride is 28 ticks instead of 30."
+ ]
+}
