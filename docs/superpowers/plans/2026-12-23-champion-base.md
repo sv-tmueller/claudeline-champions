@@ -113,3 +113,56 @@ Lumeth: `glb: 4081592186`, `json: 191888779`, hips `pelvis`, split `spine`, full
 ### Last step
 
 - [ ] In the outside worktree at the final commit: lint, typecheck, unit tests, asset checks and build side by side, then Playwright alone. Report every failure and rerun as it happened. Stop after the last ledger entry and report. Leave review, `## Outcome` and cleanup to the lead.
+
+## Outcome
+
+All seven packages are in, the shared player has the additions of the design, and Lumeth is playable with her realistic look. Hargrim and Quillon keep theirs: 890,358 pose values of Hargrim compared with the code before, 0 different.
+
+| Done means | Proof |
+|---|---|
+| Seven packages, hashes as in Astra's log, one validator | 14 SHA256, `npm run assets:validate` (nine OK), `test_launch_and_free_ticks` |
+| Launch from an anchor or a midpoint, missing joints refused (R2) | `launch-flash.test.ts`, `load.test.ts`; Lumeth's three shots at most 0.6 mm from the manifest's point |
+| A weapon is drawn whole or not at all (R1) | `animator.test.ts` "a blend never scales a weapon", "a round reset shows a hidden prop at once" |
+| Any champion in the developer sandbox | `launch.test.ts`, `match-setup.test.ts` |
+| Lumeth passes the shared checks | `profile-lumeth.test.ts`, `bar-sweep.test.ts` (0% covered), `realistic-roster.spec.ts` |
+
+**Added during the plan, by the lead**
+- **A fade keeps the side of the arc it started on** (983c243). Binding Sigil, cut off at tick 18 or 19 while walking, turned Lumeth's hand 137 degrees in one tick, because the frozen hand stood half a turn from the live one. This changes 23 of 48,000 random frames of Quillon and 14 of Hargrim, none of them in the recorded poses.
+- **A gait that fades out keeps its turn of the hips** (`holdGait`, 95efabe), in place of the limit of 53 degrees the packages ask for. With the limit, a reversed diagonal walk still turned the hips 103 degrees in one tick. The turn stays within the 53 degrees. Off for Hargrim and Quillon.
+
+**Review** (one independent reviewer, Opus 5.6, medium effort, on 6f6a926..4ad1c01): ready after fixes, four Important findings, all confirmed and fixed in one pass.
+
+| Finding | Fix | Red before, green after |
+|---|---|---|
+| The weapon check never asked whether a weapon was hidden or came back | Every frame is compared with the clip and the frozen pose | Three broken players on Durnhal's export |
+| A clip missing from `fullBody` removed its own check | The list comes from each clip's `layer` in the package | Lumeth without Glide, without Death |
+| Some clips had a joint limit over 180 degrees | Each joint has its own limit: its own largest step, 15 degrees and the speed of the running blend | Her head turned 172 degrees for one tick; Glide and Death without a fade |
+| The hips jumped 103 degrees in a reversed diagonal walk | `holdGait`, and the runs reverse from every direction | "no joint jumps" |
+
+The limit of the last milestone (the clip's largest step plus 15) stays for every run it covered. A cast cut off by the next and a reversed walk are new runs and are judged by the limit per joint alone, because a fade of 3 ticks between two far poses is faster than any clip.
+
+**Allocation (R6), limits unchanged**
+
+| Second-lowest of four windows, bytes | Before the plan (5 runs) | Reviewed commit 4ad1c01 (5 runs) | Final f3add58 (4 runs alone, then the full suite) | Limit |
+|---|---|---|---|---|
+| Hargrim | 4848 to 5184 | 4944 to 5472 | 4824 to 5088, 5160 | 5524 |
+| Quillon and Hargrim | 8600 to 9112 | 8536 to 9308 | 8600 to 9104, 8944 | 9368 |
+| Quillon alone | 3768 to 3984 | 3816 to 4272 | 3936 to 4008, 3984 | 5524 |
+
+The fade's arc side first boxed the blend weight on every frame (4ad1c01 removed that). f3add58 passes the frame time through a field. The readings are back in the old range, but which of the last changes did it is not proven: the profile still shows about 1,670 bytes in `gaitStep` with two champions, as before the milestone. A turn the long way round still boxes a few numbers while such a fade runs.
+
+**Checks**
+- 95efabe, first full run after the fixes: everything passed except three of 99 Playwright tests, all in `realistic-probe.spec.ts`. Two were a wrong assumption in the lead's own tightening (not every scene asks for every blocked file). The third was real: Quillon and Hargrim read 9,480 bytes against 9,368.
+- f3add58, final: lint, typecheck, 5,640 unit tests (23 skipped), 227 asset tests (3 skipped), nine packages valid, production build, 99 of 99 Playwright tests in one run without a retry. Only this file was added afterwards.
+
+**Rulings**
+- Wrenna's manifest lets the string go until tick 79 in a Death of 78 ticks. The validator allows one tick more for Death alone. The manifest stays as it is.
+- The test of PR #488 that expected a weapon at half its size halfway through an interrupt now expects it hidden (R1).
+- `champion-checks.ts` reads files with `node:fs`, so `packages/client/tsconfig.json` leaves it out. `tsconfig.tools.json` still checks it.
+- In the sandbox the probe scenes answer Lumeth's and Skerrow's manifests with a 404, so that the limits keep measuring what they were set for.
+
+**Deferred:** `bar-sweep.test.ts` leaves out Lumeth's area casts, dash and veils (the reviewer measured them: 0% covered).
+
+**Not verified:** a real graphics card, browsers other than Chromium.
+
+**Trial measurements:** one developer (Sonnet 5.6, medium effort, 3 stints: the blocker, the plan, the allocation), one reviewer (Opus 5.6, medium effort), fixes by the lead. One stop by the repository's rule. Added lines: source 242, tests 1,448, docs 252, manifests 9,016.
