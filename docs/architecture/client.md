@@ -9,6 +9,12 @@ Fixed-step accumulator. The sim steps at 60 Hz, rendering runs at the display
 rate and interpolates positions between the last two ticks. Rendering never
 steps the sim.
 
+A teleport has no way between its ends: after each step the offline start puts
+the champion's previous place at the destination of its `teleport` event
+(`snapTeleports` in `interpolate.ts`), so the view, its bar and the camera are
+there from that tick on. A blocked teleport moved nobody. The online start does
+not call it.
+
 `createFixedStepClock(scale)` takes an integer time scale, 1 by default, which
 multiplies the elapsed time and the step cap (5 steps per frame, times the
 scale). Only the dev-only launch sets it, from `?timescale=<n>` (1 to 200, see
