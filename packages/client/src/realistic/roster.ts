@@ -1,9 +1,10 @@
 // The champions that have a realistic export.
 import type { RealisticProfile } from './profile';
 import { HARGRIM } from './profile-hargrim';
+import { LUMETH } from './profile-lumeth';
 import { QUILLON } from './profile-quillon';
 
-export const REALISTIC_PROFILES: readonly RealisticProfile[] = [HARGRIM, QUILLON];
+export const REALISTIC_PROFILES: readonly RealisticProfile[] = [HARGRIM, QUILLON, LUMETH];
 
 /** The profiles a match loads: offline, those in the line-up, asked for by `?graphics=realistic` (all of them) or by
  *  `?hargrim=realistic` (Hargrim's alone, the first champion's own key). */
