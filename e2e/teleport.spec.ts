@@ -3,7 +3,7 @@
 // its end: with a whole tick per frame the place on the way there is never drawn.
 import { expect, test, type Page } from '@playwright/test';
 import type { PerspectiveCamera, Scene, Sprite } from 'three';
-import { STEPPED_TIMEOUT_MS, aimAt, drawn, frames, framesUntil, hooks, open, tickOf, toRound, walkTo } from './realistic-support';
+import { STEPPED_TIMEOUT_MS, aimAt, drawn, frames, hooks, open, tickOf, toRound, walkTo } from './realistic-support';
 import { FOG_OFF, watchProblems } from './support';
 
 /** Where champion 0's health bar and the camera stand, in three's frame (sim y is -z). */
