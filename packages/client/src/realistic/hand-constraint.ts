@@ -3,8 +3,12 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Pose, Rig } from './rig';
 
-/** Corrects a composed pose. `tick` is the time in the action's clip, meaningless when there is none. */
-export type Constraint = (pose: Pose, action: string | null, tick: number) => void;
+/**
+ * Corrects a composed pose. `tick` is the time in the action's clip, meaningless when there is none. `held` says that the
+ * playing clip has the hand on its hold and that the pose a running fade comes from had it too (the profile's `release`;
+ * always true without one).
+ */
+export type Constraint = (pose: Pose, action: string | null, tick: number, held: boolean) => void;
 
 export interface ShaftJoints {
   upper: string;

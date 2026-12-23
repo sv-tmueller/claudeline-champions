@@ -486,3 +486,108 @@ it('a second cast in the middle of such a fade starts afresh, the short way', ()
   }
   expect(before).toBeCloseTo(0, 3);
 });
+
+/** The bare rig with a hold that Strike lets go from tick 6 to tick 18, and what the constraint was last told of it. */
+function holding(more: Partial<RealisticProfile> = {}) {
+  const rig = bare();
+  rig.manifest.clips.Strike!.string_free_ticks = [5.5, 18];
+  const seen: boolean[] = [];
+  const anim = new Animator(rig, {
+    ...BARE,
+    release: { ticks: 'string_free_ticks', in: 6, stop: 10 },
+    ...more,
+    constrain: () => (_pose, _action, _tick, held) => void seen.push(held),
+  });
+  const ticks = (count: number) => Array.from({ length: count }, () => (anim.update(1 / 60), seen.at(-1)!));
+  ticks(1);
+  return { anim, ticks };
+}
+const times = (count: number, held: boolean) => Array<boolean>(count).fill(held);
+
+it('the hand is off its hold inside the free ticks of its clip, not at their ends', () => {
+  const { anim, ticks } = holding();
+  anim.play('Strike');
+  expect(ticks(20)).toEqual([...times(5, true), ...times(12, false), ...times(3, true)]);
+});
+
+it('a fade that starts with the hand off its hold is longer and leaves it off until it ends', () => {
+  for (const [what, act, fade] of [
+    ['cast', (anim: Animator) => anim.play('StrikeEx'), 6],
+    ['interrupt', (anim: Animator) => anim.stop(), 10],
+    ['death', (anim: Animator) => anim.play('Death'), FADE.death],
+  ] as const) {
+    const { anim, ticks } = holding();
+    anim.play('Strike');
+    ticks(9);
+    act(anim);
+    expect(anim.fadeN, what).toBe(fade);
+    expect(ticks(fade), what).toEqual([...times(fade - 1, false), true]);
+  }
+});
+
+it('a fade that starts with the hand on its hold keeps its usual length and the hand on it', () => {
+  for (const at of [5, 19]) {
+    for (const [act, fade] of [
+      [(anim: Animator) => anim.play('StrikeEx'), FADE.in],
+      [(anim: Animator) => anim.stop(), FADE.interrupt],
+    ] as const) {
+      const { anim, ticks } = holding();
+      anim.play('Strike');
+      ticks(at);
+      act(anim);
+      expect(anim.fadeN, `at ${at}`).toBe(fade);
+      expect(ticks(fade), `at ${at}`).toEqual(times(fade, true));
+    }
+  }
+});
+
+it('a clip with its own fade keeps it from a free hand, and the clip fading in can still let go', () => {
+  const { anim, ticks } = holding({ fadeIn: { StrikeEx: 2 } });
+  anim.play('Strike');
+  ticks(9);
+  anim.play('StrikeEx');
+  expect(anim.fadeN).toBe(2);
+  expect(ticks(2)).toEqual([false, true]);
+  // Strike lets go inside its own fade in: on the blend the hand is off from then on.
+  anim.play('Strike');
+  expect(ticks(7)).toEqual([...times(5, true), false, false]);
+});
+
+it('casts in a row, each before the last fade has ended, hand the free hand on', () => {
+  const { anim, ticks } = holding();
+  anim.play('Strike');
+  ticks(9);
+  for (const name of ['StrikeEx', 'StrikeEx', 'StrikeEx']) {
+    anim.play(name);
+    expect(anim.fadeN).toBe(6);
+    expect(ticks(3)).toEqual(times(3, false));
+  }
+  expect(ticks(3)).toEqual([false, false, true]);
+});
+
+it('a reset puts the hand back on its hold, after death too', () => {
+  const { anim, ticks } = holding();
+  anim.play('Strike');
+  ticks(9);
+  anim.reset();
+  expect(ticks(1)).toEqual([true]);
+  anim.play('StrikeEx');
+  expect(anim.fadeN).toBe(FADE.in);
+  anim.play('Strike');
+  ticks(9);
+  anim.play('Death');
+  ticks(60);
+  anim.reset();
+  expect(ticks(1)).toEqual([true]);
+  anim.play('StrikeEx');
+  expect(anim.fadeN).toBe(FADE.in);
+});
+
+it('a landing may fade for longer than usual', () => {
+  const { anim } = holding({ fadeLand: 3 });
+  anim.rig.manifest.clips.Strike!.sections.landing = [20, 30];
+  anim.play('Strike');
+  anim.update(4 / 60);
+  anim.land();
+  expect(anim.fadeN).toBe(3);
+});
