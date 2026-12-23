@@ -607,6 +607,33 @@ timeouts stand.
 - Strict TypeScript, ESLint with the dependency-boundary rule. See
   [packages](packages.md).
 
+### Realistic roster coverage
+
+The test list of the realistic roster milestone (`docs/superpowers/specs/2026-12-22-realistic-roster.md`). `C` is
+`packages/client/src`. The `realistic.spec.ts` tests that step the match pause the clock before the page loads and run
+frames through `__runProbeFrames` with the GPU left out, so the same input gives the same match; they compare the drawn
+skeleton with the export's own clips, loaded in the test.
+
+| Item | Tests |
+| --- | --- |
+| Existing classic rendering | `e2e/realistic.spec.ts` "the default address downloads nothing realistic", and the classic e2e specs (`scene`, `match`, `combat`, `walk`) |
+| Existing realistic Hargrim rendering | `e2e/hargrim.spec.ts`, `C/realistic/pose-fixture.test.ts`, `C/realistic/animator.test.ts` |
+| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with both realistic champions" |
+| Combined realistic rendering | `realistic.spec.ts` "the select keeps the setting ...", `realistic-probe.spec.ts` (Quillon with Hargrim) |
+| Duplicate champion instances | `C/load-views.test.ts` "binds duplicate ... slots with one asset request", `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
+| Independent skeleton animation | `C/realistic/load.test.ts` ("loads the pinned pair once and gives duplicates their own skeletons over shared resources", "gives two clones of one champion their own poses at the same time"), `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
+| Shared resources | `load.test.ts` "loads the pinned pair once and gives duplicates their own skeletons over shared resources" |
+| Missing and malformed asset fallback | `load.test.ts` ("releases an asset that parses but lacks ...", "falls back before parsing unrecognized bytes"), `load-views.test.ts`, `realistic.spec.ts` "... costs only that champion its realistic look" |
+| All ability mappings and EX variants | `profile-quillon.test.ts` "each cast plays its clip", `animator.test.ts` ("plays from event ticks ...", "an EX without its own clip uses the slot clip"), `realistic.spec.ts` "every cast of a realistic Quillon plays its clip ..." (all nine in the browser) |
+| Moving casts | `animator.test.ts` "keeps both palms on the hammer through moving strikes ...", `profile-quillon.test.ts` ("the legs run again after a locked cast", "over every clip, direction and interrupt"), `realistic-probe.spec.ts` |
+| Projectile release timing | `profile-quillon.test.ts` ("each cast plays its clip", "the launch anchor is where the manifest says ..."), `C/launch-flash.test.ts` ("the place of a flash", "fades and shrinks within a tick"), `realistic.spec.ts` "every cast ... flashes on its release tick" |
+| Teleportation | `profile-quillon.test.ts` "Skip leaves the root alone", `realistic.spec.ts` "Skip puts the view where the simulation is from the next tick on ..." (whole ticks; a frame inside the tick of the cast still slides, see `docs/realistic-roster-playtest.md`) |
+| Interruptions | `animator.test.ts` ("a dead champion ignores a cast and an interrupt", "stopping a moving champion's full-body clip ..."), `profile-quillon.test.ts` ("a cut-off cast does not twirl the rod", "an interrupt returns to guard or run", "a hit does not replace a cast") |
+| Death and round restart | `profile-quillon.test.ts` ("death holds its last pose", "a round reset clears a cast in progress"), `realistic.spec.ts` "... the dead hold their last pose and the next round starts in guard" |
+| Fog visibility | `launch-flash.test.ts` ("ends for good when its champion goes into the fog", "a champion the team does not see"), `realistic.spec.ts` "an unseen realistic enemy has no view or bar ..." (no enemy fires while unseen there, so the flash is left to the unit tests) |
+| Health-bar readability | `C/realistic/bar-sweep.test.ts`, `C/health-bars.test.ts`, `realistic.spec.ts` ("a mixed match shows the realistic and the classic bar ...") |
+| Resource cleanup | `load.test.ts` "releases each shared resource once and every clone's skeleton ...", `load-views.test.ts` "releases every realistic asset once when a classic model fails to load", `realistic.spec.ts` "leaving the page releases every realistic geometry ..." |
+
 ## Balance reproduction
 
 `npm run balance` plays all 39 312 matches of the nine listed kits for the report in
@@ -1393,7 +1420,11 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   realistic too and stands idle: two rigs, so it has its own limit,
   `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local
   attempts; Quillon alone read 3696 to 4272 B with Hargrim left out by a
-  temporary edit). 24 warm-up windows, then five measured ones, asserted with
+  temporary edit). A third scene plays her alone, with Hargrim's manifest
+  answered by a 404, under the one-champion limit (the asserted figure read
+  3804 to 3864 B in four attempts; the limit is so far above that one small
+  escaping object a frame passes, about 4750 B, and two arrays a frame fail,
+  6940 B). 24 warm-up windows, then five measured ones, asserted with
   `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
   counted files are the sandbox's plus the player's per-frame ones
   (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed

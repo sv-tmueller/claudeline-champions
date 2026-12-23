@@ -124,6 +124,20 @@ describe('the life of a flash', () => {
     expect(sprite(0).visible).toBe(false);
   });
 
+  it('fades and shrinks within a tick, not in whole ticks', () => {
+    const { route, sprite, draw } = setup();
+    route(20, [fired(0, 'M1')]);
+    draw(20);
+    const material = sprite(0).material as SpriteMaterial;
+    const start = sprite(0).scale.x;
+    draw(20, 0.5);
+    expect(material.opacity).toBeCloseTo(1 - 0.5 / LAUNCH_FLASH_TICKS, 12);
+    const half = sprite(0).scale.x;
+    expect(half).toBeLessThan(start);
+    draw(21);
+    expect(sprite(0).scale.x).toBeLessThan(half);
+  });
+
   it('starts again on a new cast', () => {
     const { route, sprite, draw, flashes } = setup();
     route(20, [fired(0, 'M1')]);
@@ -187,6 +201,35 @@ describe('the life of a flash', () => {
       expect(material.blending).toBe(NormalBlending);
       expect(sprite(id).renderOrder).toBeGreaterThan(PIP_ORDER);
     }
+  });
+});
+
+describe('a champion the team does not see', () => {
+  it('keeps its pose moving through cast and interrupt, so it shows the right one when seen again', () => {
+    const fog = { team: 'A', sight: { fog: true, champions: Uint8Array.of(1, 0), projectiles: new Uint8Array(0), areas: new Uint8Array(0) } } as unknown as FogView;
+    const hidden = setup();
+    const seen = setup();
+    const pose: Pose = { x: 0, y: 0, facing: 0 };
+    const frame = (tick: number) => ({ state: { tick, champions: [{ vx: 0, vy: 0 }, { vx: 0, vy: 0 }] }, alpha: { alpha: 0 } }) as unknown as DrawFrame;
+    const bones = (rig: RealisticRig) => rig.mesh.skeleton.bones.flatMap((bone) => bone.quaternion.toArray() as number[]);
+    /** The same events for both, one of them under the fog that hides champion 1. Neither is drawn until `tick`. */
+    const both = (tick: number, events: SimEvent[]) => {
+      hidden.route(tick, events, fog);
+      seen.route(tick, events);
+    };
+    const shown = (tick: number) => [hidden, seen].map(({ rigs }) => {
+      rigs[1]!.motion.draw(frame(tick), pose, 1);
+      return bones(rigs[1]!);
+    });
+    const [guard] = shown(1);
+    both(2, [started(1, 'F')]);
+    const [mid, control] = shown(30);
+    expect(mid).toEqual(control);
+    expect(mid).not.toEqual(guard);
+    both(31, [{ type: 'castInterrupted', championId: 1, castId: 1, slot: 'F' } as SimEvent]);
+    const [after, afterControl] = shown(50);
+    expect(after).toEqual(afterControl);
+    expect(after).not.toEqual(mid);
   });
 });
 
