@@ -32,6 +32,8 @@ for (const look of ['classic', 'realistic'] as const) {
     await aimAt(page, Number((await hooks(page))['p0x']) / 100, from + 8);
     await frames(page);
     for (let k = 0; k < 11; k++) await page.clock.runFor(16);
+    // Standing, before the press.
+    const start = { view: (await drawn(page, 0)).y, ...(await barAndCamera(page)) };
     await page.keyboard.down('Space');
     const seen: { tick: number; sim: number; view: number; barZ: number; cameraZ: number }[] = [];
     for (let k = 0; k < 8; k++) {
@@ -41,18 +43,17 @@ for (const look of ['classic', 'realistic'] as const) {
     await page.keyboard.up('Space');
     const last = seen.at(-1)!;
     expect(last.sim - from, 'she skipped').toBeGreaterThan(3);
-    const skipped = seen.findIndex((frame) => frame.sim !== from);
-    expect(skipped, 'a frame before the skip').toBeGreaterThan(0);
     let worst = 0;
-    for (const [i, frame] of seen.entries()) {
+    for (const frame of seen) {
       // Before the tick of the skip everything stands at the start, from it on at the landing.
-      const at = i < skipped ? seen[0]! : last;
+      const at = frame.sim === from ? start : last;
       for (const key of ['view', 'barZ', 'cameraZ'] as const) {
         worst = Math.max(worst, Math.abs(frame[key] - at[key]));
-        expect(Math.abs(frame[key] - at[key]), `${key} at tick ${frame.tick}`).toBeLessThan(0.02);
       }
+      console.log(`${look} tick ${frame.tick}: simulation y ${frame.sim.toFixed(2)}, drawn y ${frame.view.toFixed(2)}, bar z ${frame.barZ.toFixed(2)}, camera z ${frame.cameraZ.toFixed(2)}`);
     }
     console.log(`${look} skip from y ${from} to ${last.sim}: farthest from start or landing ${(worst * 100).toFixed(2)} cm`);
+    expect(worst, 'metres from the start or the landing').toBeLessThan(0.02);
     expect(problems).toEqual([]);
   });
 }
