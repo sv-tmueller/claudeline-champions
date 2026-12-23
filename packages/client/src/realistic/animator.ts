@@ -4,7 +4,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Constraint } from './hand-constraint';
 import type { RealisticProfile } from './profile';
-import type { Pose, Rig } from './rig';
+import { apart, keepSide, slerpLong, type Pose, type Rig } from './rig';
 
 export const TPS = 60;
 const qa = new Quaternion(),
@@ -18,6 +18,9 @@ const parentPos = new Vector3(),
   hipPos = new Vector3();
 const LOOP = ['Run', 'StrafeLeft', 'Backpedal', 'StrafeRight']; // travel angle 0, 90, 180, 270 degrees from the facing
 const UP = new Vector3(0, 1, 0);
+/** Where the split joint and a held weapon stand in `sides`: the two ends of their model-space blends. */
+const SPLIT = 0,
+  HELD = 8;
 /** The scale of a hidden prop during a fade. */
 const HIDDEN = 0.001;
 const smooth = (x: number) => {
@@ -69,6 +72,15 @@ export class Animator {
   private readonly split: number;
   /** The weapon joint of a profile that names one, else -1. */
   private readonly held: number;
+  // Which side of the arc the running fade turns each joint (rig.ts). `fadeTo` is last frame's target of each joint and
+  // `sides` the two ends of the model-space blends, `long` and `longModel` mark what now turns the long way.
+  private sided = false;
+  private readonly fadeTo: Float64Array;
+  private readonly long: Uint8Array;
+  private readonly sides = new Float64Array(16);
+  private readonly ends = new Float64Array(8);
+  private readonly longModel = new Uint8Array(2);
+  private readonly weight = new Float64Array(1);
   private readonly fadeIn: Readonly<Record<string, number>>;
   /** Radians. */
   private readonly gaitTurn: number;
@@ -95,6 +107,8 @@ export class Animator {
     this.C = rig.pose();
     this.snap = rig.pose();
     this.out = rig.pose();
+    this.fadeTo = new Float64Array(4 * rig.n);
+    this.long = new Uint8Array(rig.n);
     this.speed0 = rig.manifest?.clips?.Run?.nominal_speed_mps ?? 5.5;
     this.reset();
   }
@@ -112,6 +126,7 @@ export class Animator {
     this.warp = 1;
     this.fade = 0;
     this.fadeN = 0;
+    this.sided = false;
     this.snapLower = false;
     this.rate = 1;
     this.gait = 0;
@@ -162,6 +177,7 @@ export class Animator {
     this.snap.q.set(this.out.q);
     this.snap.s.set(this.out.s);
     this.fade = this.fadeN = this.started ? n : 0;
+    this.sided = false;
     this.snapLower = lower;
   }
   update(dt: number) {
@@ -278,7 +294,8 @@ export class Animator {
       if (!this.snapLower) {
         rig.mix(out, t, 1, 0);
       }
-      this.over(out, t, w, this.snapLower ? w : 1);
+      this.takeSides(out, t);
+      this.over(out, t, w, this.snapLower ? w : 1, true);
       // A prop is drawn whole or not at all, and one the frozen pose hides stays hidden until the fade ends. `out.s`
       // already holds the new scale, which stands once the fade is over; the margin takes the fade clock's rounding.
       if (this.fade > 1e-9) {
@@ -287,18 +304,53 @@ export class Animator {
     }
     this.constraint?.(out, this.action, this.t * TPS);
   }
+  /** Marks what the running fade turns the long way, from the frozen pose `from` to the live target `to`. Its first
+   *  frame takes the shortest arc, and each later one continues the target's sign from the frame before. */
+  private takeSides(from: Pose, to: Pose) {
+    const first = !this.sided;
+    this.sided = true;
+    for (let j = 0; j < this.rig.n; j++) {
+      const o = 4 * j;
+      keepSide(to.q, o, first ? from.q : this.fadeTo, o, this.fadeTo, o);
+      this.long[j] = apart(from.q, o, this.fadeTo, o) ? 1 : 0;
+    }
+    this.takeModelSides(from, to, this.split, SPLIT, first);
+    if (this.held >= 0) this.takeModelSides(from, to, this.held, HELD, first);
+  }
+  /** The same for a blend in model space, where the frozen end can move under it: both ends continue their sign. */
+  private takeModelSides(from: Pose, to: Pose, joint: number, at: number, first: boolean) {
+    const { ends, sides } = this;
+    this.rig.modelQ(from, joint, qa).toArray(ends, 0);
+    this.rig.modelQ(to, joint, qc).toArray(ends, 4);
+    keepSide(ends, 0, first ? ends : sides, first ? 0 : at, sides, at);
+    keepSide(ends, 4, sides, first ? at : at + 4, sides, at + 4);
+    this.longModel[at === SPLIT ? 0 : 1] = apart(sides, at, sides, at + 4) ? 1 : 0;
+  }
+  /** `a` towards `b` by `weight[0]` in model space, the long way if this fade turns it so. The weight travels in the
+   *  array, not as an argument, which would box a double on every frame (issue #89). */
+  private turnModel(a: Quaternion, b: Quaternion, long: boolean) {
+    const { ends, weight } = this;
+    if (!long || weight[0]! >= 1) return a.slerp(b, weight[0]!);
+    a.toArray(ends, 0);
+    b.toArray(ends, 4);
+    slerpLong(ends, 0, ends, 4, weight);
+    return a.fromArray(ends);
+  }
   /** upper and lower half of b over a, with the spine turned in model space, and a held weapon too: the joint that carries
-   *  it turns to match, so a changed grip turns the hand on the weapon and does not swing the weapon */
-  over(a: Pose, b: Pose, wu: number, wl: number) {
+   *  it turns to match, so a changed grip turns the hand on the weapon and does not swing the weapon. `fading` is the
+   *  blend from the frozen pose, which keeps its arc side. */
+  over(a: Pose, b: Pose, wu: number, wl: number, fading = false) {
     const rig = this.rig,
       s = this.split,
       held = this.held;
-    if (held >= 0) rig.modelQ(a, held, weapon).slerp(rig.modelQ(b, held, qc), wu);
+    this.weight[0] = wu;
+    if (held >= 0) this.turnModel(rig.modelQ(a, held, weapon), rig.modelQ(b, held, qc), fading && this.longModel[1] === 1);
     const x = rig.modelQ(a, s, keep),
       y = rig.modelQ(b, s, qc);
-    rig.mix(a, b, wl, 0);
-    rig.mix(a, b, wu, 1);
-    x.slerp(y, wu);
+    const long = fading ? this.long : undefined;
+    rig.mix(a, b, wl, 0, long);
+    rig.mix(a, b, wu, 1, long);
+    this.turnModel(x, y, fading && this.longModel[0] === 1);
     rig
       .modelQ(a, rig.parent[s]!, qa)
       .invert()

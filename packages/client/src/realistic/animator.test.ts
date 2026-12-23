@@ -393,3 +393,83 @@ it("stopping a moving champion's full-body clip fades the legs from the frozen p
   // The first faded tick is still near the frozen pose, far from where the legs end up.
   expect(next.angleTo(held)).toBeLessThan(turn(anim.out.q).angleTo(held) / 2);
 });
+
+// The bare rig whose Guard turns legL and the waist about X from 150 to 210 degrees in half a second, 2 degrees a tick,
+// while every other clip leaves them at rest. A cast cut off then fades towards a target that passes 180 degrees from it.
+function turning(profile: RealisticProfile = BARE) {
+  const rig = bare();
+  const about = (angle: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (angle * Math.PI) / 180);
+  const animations = Object.entries(rig.clips).map(
+    ([name, { duration }]) =>
+      new AnimationClip(
+        name,
+        duration,
+        ['legL', 'waist'].map(
+          (bone) =>
+            new QuaternionKeyframeTrack(
+              `${bone}.quaternion`,
+              [0, duration],
+              [...about(name === 'Guard' ? 150 : 0).toArray(), ...about(name === 'Guard' ? 210 : 0).toArray()],
+            ),
+        ),
+      ),
+  );
+  const anim = new Animator(new Rig({ scene: rig.bones[0]!.parent!, animations }, rig.manifest), profile);
+  /** The turn of a joint about X in the composed pose, in (-180, 180] degrees. Model space is the same here: nothing
+   *  above either joint turns. */
+  const turn = (name: string) => {
+    const q = anim.out.q;
+    const o = 4 * anim.rig.index[name]!;
+    const angle = (2 * Math.atan2(q[o]!, q[o + 3]!) * 180) / Math.PI;
+    return angle > 180 ? angle - 360 : angle <= -180 ? angle + 360 : angle;
+  };
+  /** Cuts off a cast on the tick Guard reads about 178 degrees. */
+  const cut = () => {
+    anim.update(1 / 60);
+    anim.play('Strike');
+    for (let i = 0; i < 13; i++) anim.update(1 / 60);
+    anim.stop();
+  };
+  return { anim, turn, cut };
+}
+
+it.each([
+  ['a joint', 'legL', BARE],
+  ['the split joint', 'waist', BARE],
+  ['a held weapon', 'legL', { ...BARE, held: 'legL' }],
+] as const)('a fade keeps its arc side when the target passes 180 degrees: %s', (_what, joint, profile) => {
+  const { anim, turn, cut } = turning(profile);
+  cut();
+  let before = turn(joint);
+  expect(before).toBeCloseTo(0, 3);
+  for (let i = 1; i <= FADE.interrupt; i++) {
+    anim.update(1 / 60);
+    // Unwrapped, since the target itself ends past 180.
+    const now = turn(joint) < -90 ? turn(joint) + 360 : turn(joint);
+    expect(now - before, `tick ${i}`).toBeGreaterThan(0);
+    expect(now - before, `tick ${i}`).toBeLessThan(60);
+    before = now;
+  }
+  // The last tick of the fade is the target exactly.
+  const target = anim.rig.sample('Guard', anim.guardT, anim.rig.pose());
+  const o = 4 * anim.rig.index[joint]!;
+  const is = new Quaternion().fromArray(anim.out.q, o).normalize();
+  expect(is.angleTo(new Quaternion().fromArray(target.q, o).normalize())).toBeLessThan(1e-6);
+  expect(before).toBeGreaterThan(180);
+});
+
+it('a second cast in the middle of such a fade starts afresh, the short way', () => {
+  const { anim, turn, cut } = turning();
+  cut();
+  for (let i = 0; i < 4; i++) anim.update(1 / 60);
+  let before = turn('legL');
+  expect(before).toBeGreaterThan(90);
+  anim.play('StrikeEx');
+  for (let i = 1; i <= FADE.in; i++) {
+    anim.update(1 / 60);
+    for (const joint of ['legL', 'waist']) expect(turn(joint), `${joint} tick ${i}`).toBeGreaterThanOrEqual(-1e-3);
+    expect(turn('legL'), `tick ${i}`).toBeLessThan(before);
+    before = turn('legL');
+  }
+  expect(before).toBeCloseTo(0, 3);
+});
