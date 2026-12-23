@@ -155,6 +155,49 @@ it('a rig without arms, weapon or constraint plays', () => {
   expect(rig.bones[rig.index.hips!]!.position.y).toBe(hips());
 });
 
+it('hides a prop its clip scales away and fades it back in when the cast is cut off', () => {
+  const rig = bare();
+  const { waist } = Object.fromEntries(rig.bones.map((bone) => [bone.name, bone]));
+  const prop = Object.assign(new Bone(), { name: 'prop' });
+  const tip = Object.assign(new Bone(), { name: 'tip' });
+  prop.position.set(0.2, 0, 0);
+  tip.position.set(0, 0.7, 0);
+  waist!.add(prop.add(tip));
+  // Strike with its prop: seen until 0.1 s, gone from 0.2 s on.
+  const animations = Object.entries(rig.clips).map(
+    ([name, { duration }]) =>
+      new AnimationClip(name, duration, [
+        new VectorKeyframeTrack('hips.position', [0, duration], [0, 1, 0, 0, 1, 0]),
+        ...(name === 'Strike'
+          ? [new VectorKeyframeTrack('prop.scale', [0, 0.1, 0.2, 0.5], [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0])]
+          : []),
+      ]),
+  );
+  const scene = rig.bones[0]!.parent!;
+  const mask = ['waist', 'prop', 'tip'];
+  const anim = new Animator(new Rig({ scene, animations }, { ...rig.manifest, upper_body_mask: mask }), BARE);
+  const shown = () => {
+    anim.write();
+    return prop.scale.toArray();
+  };
+  anim.update(1 / 60);
+  anim.play('Strike');
+  anim.update(0.1);
+  expect(shown()).toEqual([1, 1, 1]);
+  anim.update(0.05);
+  for (const value of shown()) expect(value).toBeCloseTo(0.5);
+  anim.update(0.1);
+  expect(shown()).toEqual([0, 0, 0]);
+  expect(waist!.scale.toArray()).toEqual([1, 1, 1]);
+  // A launch flash sits on the tip: hidden or not, it is where the prop would be.
+  expect(anim.rig.modelP(anim.out, anim.rig.index.tip!, new Vector3()).toArray()).toEqual([0.2, 1.7, 0]);
+  anim.stop();
+  anim.update(3 / 60);
+  for (const value of shown()) expect(value).toBeCloseTo(0.5);
+  anim.update(3 / 60);
+  expect(shown()).toEqual([1, 1, 1]);
+});
+
 it('an EX without its own clip uses the slot clip', () => {
   const anim = new Animator(bare(), BARE);
   const motion = new RealisticMotion(anim, { M1: 'Strike', M2: 'Strike', EX_M2: 'StrikeEx' });

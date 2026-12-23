@@ -16,8 +16,10 @@ export interface Manifest {
   >;
   actions?: Record<string, string>;
 }
-export type Pose = { p: Float64Array; q: Float64Array };
-type Track = { j: number; pos: boolean; times: Float32Array; values: Float32Array };
+/** Per joint: position, rotation and scale. */
+export type Pose = { p: Float64Array; q: Float64Array; s: Float64Array };
+type Track = { j: number; part: keyof Pose; times: Float32Array; values: Float32Array };
+const PARTS: Readonly<Record<string, keyof Pose>> = { position: 'p', quaternion: 'q', scale: 's' };
 function slerp(
   out: Float64Array,
   offset: number,
@@ -40,6 +42,7 @@ export class Rig {
   readonly upper: Uint8Array;
   readonly restP: Float64Array;
   readonly restQ: Float64Array;
+  readonly restS: Float64Array;
   readonly n: number;
   readonly clips: Record<string, { duration: number; tracks: Track[] }> = {};
   constructor(
@@ -56,38 +59,42 @@ export class Rig {
     this.parent = this.bones.map((b) => this.index[b.parent?.name ?? ''] ?? -1);
     this.restP = new Float64Array(3 * this.n);
     this.restQ = new Float64Array(4 * this.n);
+    this.restS = new Float64Array(3 * this.n);
     this.upper = Uint8Array.from(this.bones, (b) => Number(manifest.upper_body_mask.includes(b.name)));
     this.bones.forEach((b, i) => {
       b.position.toArray(this.restP, 3 * i);
       b.quaternion.toArray(this.restQ, 4 * i);
+      b.scale.toArray(this.restS, 3 * i);
     });
     for (const clip of gltf.animations) {
       const tracks: Track[] = [];
       for (const track of clip.tracks) {
         const [bone, property] = track.name.split('.');
         const j = this.index[bone!];
-        if (j !== undefined && (property === 'quaternion' || property === 'position'))
-          tracks.push({ j, pos: property === 'position', times: track.times, values: track.values });
+        const part = PARTS[property!];
+        if (j !== undefined && part) tracks.push({ j, part, times: track.times, values: track.values });
       }
       this.clips[clip.name] = { duration: clip.duration, tracks };
     }
   }
   pose(): Pose {
-    return { p: new Float64Array(3 * this.n), q: new Float64Array(4 * this.n) };
+    return { p: new Float64Array(3 * this.n), q: new Float64Array(4 * this.n), s: new Float64Array(3 * this.n) };
   }
   /** linear sampling of every track at t seconds; joints without a track take their rest value */
   sample(name: string, t: number, o: Pose) {
     o.p.set(this.restP);
     o.q.set(this.restQ);
+    o.s.set(this.restS);
     const c = this.clips[name]!;
     for (let trackIndex = 0; trackIndex < c.tracks.length; trackIndex++) {
       const k = c.tracks[trackIndex]!;
       const T = k.times;
       let a = 0,
         b = T.length - 1;
-      const w = k.pos ? 3 : 4,
+      const turns = k.part === 'q',
+        w = turns ? 4 : 3,
         V = k.values,
-        D = k.pos ? o.p : o.q,
+        D = o[k.part],
         d = w * k.j;
       if (t <= T[0]!) b = 0;
       else if (t >= T[b]!) a = b;
@@ -98,8 +105,8 @@ export class Rig {
           else b = m;
         }
       const f = b === a ? 0 : (t - T[a]!) / (T[b]! - T[a]!);
-      if (k.pos) for (let i = 0; i < 3; i++) D[d + i] = V[a * 3 + i]! + (V[b * 3 + i]! - V[a * 3 + i]!) * f;
-      else slerp(D, d, V, a * 4, V, b * 4, f);
+      if (turns) slerp(D, d, V, a * 4, V, b * 4, f);
+      else for (let i = 0; i < 3; i++) D[d + i] = V[a * 3 + i]! + (V[b * 3 + i]! - V[a * 3 + i]!) * f;
     }
     return o;
   }
@@ -108,7 +115,10 @@ export class Rig {
     if (w <= 0) return;
     for (let j = 0; j < this.n; j++) {
       if (half !== 2 && this.upper[j]! !== half) continue;
-      for (let i = 3 * j; i < 3 * j + 3; i++) a.p[i] = a.p[i]! + (b.p[i]! - a.p[i]!) * w;
+      for (let i = 3 * j; i < 3 * j + 3; i++) {
+        a.p[i] = a.p[i]! + (b.p[i]! - a.p[i]!) * w;
+        a.s[i] = a.s[i]! + (b.s[i]! - a.s[i]!) * w;
+      }
       slerp(a.q, 4 * j, a.q, 4 * j, b.q, 4 * j, w);
     }
   }
@@ -118,6 +128,7 @@ export class Rig {
     for (let k = this.parent[j]!; k >= 0; k = this.parent[k]!) out.premultiply(qd.fromArray(o.q, 4 * k));
     return out;
   }
+  /** model-space position of a joint. It leaves scale out: a hidden prop's joints stay where the prop would be. */
   modelP(o: Pose, j: number, out: Vector3) {
     out.fromArray(o.p, 3 * j);
     for (let k = this.parent[j]!; k >= 0; k = this.parent[k]!)

@@ -51,7 +51,7 @@ const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => (k * Math.PI) / 4);
 const angle = (a: Pose, b: Pose, j: number) =>
   new Quaternion().fromArray(a.q, 4 * j).angleTo(new Quaternion().fromArray(b.q, 4 * j));
 const degrees = (radians: number) => (radians * 180) / Math.PI;
-const copy = (pose: Pose): Pose => ({ p: pose.p.slice(), q: pose.q.slice() });
+const copy = (pose: Pose): Pose => ({ p: pose.p.slice(), q: pose.q.slice(), s: pose.s.slice() });
 const gap = (pose: Pose) =>
   rig
     .modelP(pose, rig.index.palm_L!, new Vector3())

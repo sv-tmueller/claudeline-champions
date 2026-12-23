@@ -153,6 +153,7 @@ export class Animator {
   freeze(n: number, lower: boolean) {
     this.snap.p.set(this.out.p);
     this.snap.q.set(this.out.q);
+    this.snap.s.set(this.out.s);
     this.fade = this.fadeN = this.started ? n : 0;
     this.snapLower = lower;
   }
@@ -254,13 +255,16 @@ export class Animator {
     }
     out.p.set(A.p);
     out.q.set(A.q);
+    out.s.set(A.s);
     if (this.fade > 0) {
       const w = smooth(1 - this.fade / this.fadeN);
       const t = B;
       t.p.set(out.p);
       t.q.set(out.q);
+      t.s.set(out.s);
       out.p.set(this.snap.p);
       out.q.set(this.snap.q);
+      out.s.set(this.snap.s);
       if (!this.snapLower) {
         rig.mix(out, t, 1, 0);
       }
@@ -299,6 +303,7 @@ export class Animator {
     for (let j = 0; j < bones.length; j++) {
       bones[j]!.position.fromArray(o.p, 3 * j);
       bones[j]!.quaternion.fromArray(o.q, 4 * j);
+      bones[j]!.scale.fromArray(o.s, 3 * j);
     }
   }
 }

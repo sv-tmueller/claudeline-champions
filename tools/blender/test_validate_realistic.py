@@ -307,8 +307,8 @@ class RealPackageTests(unittest.TestCase):
                       'KHR_draco_mesh_compression'),
             'not_a_joint': (not_a_joint, 'Lance'),
             'non_finite': (non_finite, 'Lance'),
-            'scale_track': (guard_translation(lambda d, b, channel, s: channel['target'].__setitem__('path', 'scale')),
-                            'Guard: .*scale'),
+            'weights_track': (guard_translation(lambda d, b, channel, s: channel['target'].__setitem__('path', 'weights')),
+                              'Guard: .*weights'),
             'step': (guard_translation(lambda d, b, c, sampler: sampler.__setitem__('interpolation', 'STEP')),
                      'Guard: .*STEP'),
             'cubic_spline': (guard_translation(cubic), 'Guard: .*CUBICSPLINE'),
@@ -318,6 +318,16 @@ class RealPackageTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     validate(rewrite(blob, edit), copy.deepcopy(quillon), kit)
         validate(rewrite(blob, lambda d, b: None), quillon, kit)
+
+    def test_scale_track(self):
+        # A clip may scale a prop away, such as an arrow in flight.
+        blob, manifest = real('quillon')
+
+        def edit(doc, data):
+            guard = next(a for a in doc['animations'] if a['name'] == 'Guard')
+            next(c for c in guard['channels'] if c['target']['path'] == 'translation')['target']['path'] = 'scale'
+        del manifest['glb_bytes']
+        validate(rewrite(blob, edit), manifest, load_kit('quillon'))
 
     def test_no_hand_constraint(self):
         blob, manifest = real('quillon')
