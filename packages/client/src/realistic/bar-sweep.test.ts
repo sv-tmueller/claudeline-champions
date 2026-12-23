@@ -18,6 +18,7 @@ import { LUMETH } from './profile-lumeth';
 import { ONDREL } from './profile-ondrel';
 import { QUILLON } from './profile-quillon';
 import { SKERROW } from './profile-skerrow';
+import { YSMEER } from './profile-ysmeer';
 import { Rig, type Manifest } from './rig';
 import { parseWithoutImages } from './test-asset';
 
@@ -89,6 +90,12 @@ const CHAMPIONS: readonly Champion[] = [
     // He casts with his right hand: the left holds the harness loop.
     cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
     casts: [['ClodToss', 'fire'], ['Mire', 'fire'], ['MireEX', 'fire'], ['ReedStep', 'land'], ['ReedFence', 'fire'], ['Undertow', 'fire'], ['UndertowEX', 'fire'], ['ReedScreen', 'fire'], ['DrownedGround', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: YSMEER,
+    // Her right hand: she holds nothing.
+    cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
+    casts: [['Starbolt', 'fire'], ['FallingStar', 'fire'], ['FallingStarEX', 'fire'], ['Drift', 'land'], ['GravityWell', 'fire'], ['Comet', 'fire'], ['CometEX', 'fire'], ['Supernova', 'fire'], ['Guard', '']],
   },
 ];
 

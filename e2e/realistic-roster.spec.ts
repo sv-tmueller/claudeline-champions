@@ -97,6 +97,20 @@ test('every cast of a realistic Ondrel plays its clip and flashes on its release
   await releasesEveryCast(page, ONDREL);
 });
 
+const YSMEER: CastingChampion = {
+  id: 'ysmeer',
+  casts: [['M1', 'Starbolt'], ['M2', 'FallingStar'], ['Q', 'GravityWell'], ['E', 'Comet'], ['R', 'Eclipse'], ['SPACE', 'Drift']],
+  ex: [['M2', 'FallingStarEX'], ['E', 'CometEX']],
+  ultimate: 'Supernova',
+  flashless: ['FallingStar', 'Eclipse', 'Drift', 'FallingStarEX', 'Supernova'],
+  westward: ['Starbolt', 'FallingStar', 'GravityWell', 'Comet', 'Eclipse', 'Drift', 'FallingStarEX', 'CometEX', 'Supernova'],
+};
+
+test('every cast of a realistic Ysmeer plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
+  test.setTimeout(STEPPED_TIMEOUT_MS);
+  await releasesEveryCast(page, YSMEER);
+});
+
 test('every cast of a realistic Lumeth plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
   await releasesEveryCast(page, LUMETH);
