@@ -279,14 +279,18 @@ def validate_clip(asset, animation, clip, joints):
     for channel in channels:
         target = channel['target']
         node, path = target['node'], target['path']
-        require(node in joints and integer(node) and path in ('translation', 'rotation', 'scale'),
-                f'{name}: invalid animation target')
+        require(node in joints and integer(node), f'{name}: invalid animation target')
+        # The client's sampler (packages/client/src/realistic/rig.ts) plays translations and rotations, linear between
+        # keys. It would drop or misread anything else without an error.
+        label = asset.doc['nodes'][node].get('name')
+        require(path in ('translation', 'rotation'),
+                f'{name}: {path} track on {label}, only translation and rotation are played')
         require((node, path) not in seen, f'{name}: duplicate channel')
         seen.add((node, path))
         sampler = ref(samplers, channel['sampler'], 'animation sampler')
         used_samplers.add(channel['sampler'])
         mode = sampler.get('interpolation', 'LINEAR')
-        require(mode in ('STEP', 'LINEAR', 'CUBICSPLINE'), f'{name}: invalid interpolation')
+        require(mode == 'LINEAR', f'{name}: {mode} interpolation on {label}, only LINEAR is played')
         previous = -1
         count = 0
         for time, in asset.rows(sampler['input'], 'SCALAR', [5126]):
@@ -299,8 +303,7 @@ def validate_clip(asset, animation, clip, joints):
         duration = max(duration, previous)
         kind = 'VEC4' if path == 'rotation' else 'VEC3'
         values = asset.rows(sampler['output'], kind, [5126])
-        require(asset.doc['accessors'][sampler['output']]['count'] == count * (3 if mode == 'CUBICSPLINE' else 1),
-                f'{name}: sampler output count mismatch')
+        require(asset.doc['accessors'][sampler['output']]['count'] == count, f'{name}: sampler output count mismatch')
         require(all(all(map(math.isfinite, row)) for row in values), f'{name}: invalid animation values')
     require(len(used_samplers) == len(samplers), f'{name}: unused sampler')
     require(0 in keyed_ticks and duration > 0 and type(clip['duration_s']) in (int, float)

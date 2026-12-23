@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { MeshStandardMaterial, SkinnedMesh, Texture } from 'three';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { loadRealistic } from './load';
 import { HARGRIM } from './profile-hargrim';
 import { handOnShaft } from './hand-constraint';
@@ -9,6 +11,11 @@ import { parseWithoutImages } from './test-asset';
 const read = vi.fn(async (url: string) =>
   Uint8Array.from(await readFile(new URL('../../../../assets/' + url, import.meta.url))).buffer,
 );
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 /** The reviewed export with stand-in maps, since Node decodes no images, and a spy on everything it holds. */
 async function parsed(change?: (material: MeshStandardMaterial) => void, without?: string) {
@@ -126,4 +133,48 @@ it('falls back before parsing unrecognized bytes, and never rejects', async () =
   expect(parse).not.toHaveBeenCalled();
   expect(await loadRealistic(HARGRIM, async () => Promise.reject(new Error('404')), parse)).toBeUndefined();
   expect(await loadRealistic(HARGRIM, read, async () => Promise.reject(new Error('bad glb')))).toBeUndefined();
+});
+
+it.each(['answer', 'body'])('gives up on a GLB whose %s stalls when the download limit ends, and closes the request', async (stalled) => {
+  // A real server and the real download: the manifest arrives, the GLB never does, or stops after its first bytes.
+  const open = new Set<ServerResponse>();
+  const server = createServer((request, response) => {
+    if (request.url!.endsWith('.json')) {
+      void read(request.url!.slice(1)).then((bytes) => response.end(new Uint8Array(bytes)));
+      return;
+    }
+    open.add(response);
+    response.on('close', () => open.delete(response));
+    if (stalled === 'body') response.writeHead(200, { 'content-length': 4358004 }).write('glTF');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const real = fetch;
+    const answered: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const response = await real(`http://127.0.0.1:${port}/${url}`, init);
+      answered.push(url.split('.').pop()!);
+      return response;
+    });
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    const parse = vi.fn();
+    let settled = false;
+    const done = loadRealistic(HARGRIM, undefined, parse).finally(() => (settled = true));
+    await vi.waitFor(() => {
+      expect(open.size).toBe(1);
+      expect(answered.sort()).toEqual(stalled === 'body' ? ['glb', 'json'] : ['json']);
+    });
+    expect(settled).toBe(false);
+    limit.abort();
+    expect(await done).toBeUndefined();
+    await vi.waitFor(() => expect(open.size).toBe(0));
+    // One limit for the pair, not one per file.
+    expect(timeout.mock.calls).toEqual([[20_000]]);
+    expect(parse).not.toHaveBeenCalled();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });

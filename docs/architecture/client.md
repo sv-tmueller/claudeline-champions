@@ -1037,7 +1037,9 @@ count of Hargrims).
 - **Fallback.** The profiles of a match load together. `loadRealistic` never
   rejects: unknown bytes, a parse error, a missing map, clip or joint, or a
   manifest that does not fit the skeleton (one rig is built at load) leaves that
-  champion alone on its classic model.
+  champion alone on its classic model. So does a download that takes longer than
+  20 s (`DOWNLOAD_LIMIT_MS`, one limit for the champion's two files, bodies
+  included): the match waits for these files, so open requests are then aborted.
 - **Health bar.** The bar, pip row and recovery band of a champion whose export
   loaded sit 1.6 m up and 1.4 m north of it (`HealthBars.anchor`), clear of the
   weapon at release. A classic champion's stay 2.1 m up over it, in a mixed

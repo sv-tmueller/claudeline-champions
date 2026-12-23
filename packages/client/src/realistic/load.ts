@@ -24,16 +24,28 @@ export interface RealisticAsset {
 /** The clips every export carries, whatever its kit. */
 const COMMON_CLIPS = ['Guard', 'Run', 'Backpedal', 'StrafeLeft', 'StrafeRight', 'Hit', 'Death'];
 
-async function download(url: string): Promise<ArrayBuffer> {
-  const response = await fetch(url);
+/**
+ * How long one champion's two files may take, bodies included. The match waits for them, so a stalled download is ended
+ * here and the champion keeps its classic model.
+ */
+const DOWNLOAD_LIMIT_MS = 20_000;
+
+async function download(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`asset unavailable: ${url}`);
   return response.arrayBuffer();
 }
 
 // Check the fingerprint before decoding, so malformed GLBs (including external resource references) never reach the
 // loader.
-async function pinned(read: typeof download, id: string, extension: string, expected: number): Promise<ArrayBuffer> {
-  const bytes = await read(`realistic/${id}/${id}.${extension}`);
+async function pinned(
+  read: typeof download,
+  signal: AbortSignal,
+  id: string,
+  extension: string,
+  expected: number,
+): Promise<ArrayBuffer> {
+  const bytes = await read(`realistic/${id}/${id}.${extension}`, signal);
   let hash = 2166136261;
   for (const byte of new Uint8Array(bytes)) hash = Math.imul(hash ^ byte, 16777619);
   if (hash >>> 0 !== expected) throw new Error(`unknown ${id} export`);
@@ -85,9 +97,10 @@ export async function loadRealistic(
   let held: ReturnType<typeof holdings> | undefined;
   try {
     const { id } = profile;
+    const signal = AbortSignal.timeout(DOWNLOAD_LIMIT_MS);
     const [bytes, manifestBytes] = await Promise.all([
-      pinned(read, id, 'glb', profile.glb),
-      pinned(read, id, 'json', profile.json),
+      pinned(read, signal, id, 'glb', profile.glb),
+      pinned(read, signal, id, 'json', profile.json),
     ]);
     const { scene, animations } = await parse(bytes);
     const { parts, release } = (held = holdings(scene));

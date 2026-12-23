@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { Quaternion, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Scene, type SkinnedMesh, type Sprite } from 'three';
 import { Rig, type Manifest, type Pose } from '../packages/client/src/realistic/rig';
@@ -156,6 +158,42 @@ for (const broken of BROKEN) {
     }
     // Chromium reports the 404 itself; nothing else may.
     expect(problems.filter((problem) => !problem.includes('status of 404'))).toEqual([]);
+  });
+}
+
+for (const stalled of ['answer', 'body'] as const) {
+  test(`a Quillon GLB whose ${stalled} stalls costs only her realistic look, and the round starts`, async ({ page }) => {
+    test.setTimeout(TEST_TIMEOUT_MS);
+    const { problems } = watchProblems(page);
+    const files = await observe(page);
+    // Her GLB comes from a server that never answers, or that stops after the first bytes of the body.
+    const open = new Set<ServerResponse>();
+    const server = createServer((_request, response) => {
+      open.add(response);
+      response.on('close', () => open.delete(response));
+      if (stalled === 'body') response.writeHead(200, { 'content-length': 4045456 }).write('glTF');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      await page.route('**/realistic/quillon/quillon.glb', (route) => route.continue({ url: `http://127.0.0.1:${port}/` }));
+      await page.goto(MATCH + FOG_OFF);
+      await expect.poll(() => open.size).toBe(1);
+      const canvas = page.locator('canvas[data-phase="round"]');
+      // The limit is 20 s; the rest is for a busy machine.
+      await canvas.waitFor({ timeout: 60_000 });
+      expect(open.size, 'the stalled request is closed').toBe(0);
+      expect(await canvas.getAttribute('data-realistic')).toBe('1:hargrim 3:hargrim');
+      await expectBars(page, '1:hargrim 3:hargrim');
+      expect(files).toContain('/models/champions/quillon.glb');
+      expect(files).not.toContain('/models/champions/hargrim.glb');
+      const tick = Number(await canvas.getAttribute('data-tick'));
+      await expect.poll(async () => Number(await page.locator('canvas').getAttribute('data-tick')), { timeout: 60_000 }).toBeGreaterThan(tick);
+      expect(problems).toEqual([]);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 }
 

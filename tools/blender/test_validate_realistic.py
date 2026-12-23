@@ -269,6 +269,26 @@ class RealPackageTests(unittest.TestCase):
             accessor['byteOffset'] = accessor.get('byteOffset', 0) + 2
             accessor['count'] -= 1
 
+        def guard_translation(edit):
+            def change(doc, data):
+                guard = animation(doc, 'Guard')
+                channel = next(c for c in guard['channels'] if c['target']['path'] == 'translation')
+                edit(doc, data, channel, guard['samplers'][channel['sampler']])
+            return change
+
+        def cubic(doc, data, channel, sampler):
+            # A valid spline: every key's value between two zero tangents.
+            values = doc['accessors'][sampler['output']]
+            start = doc['bufferViews'][values['bufferView']].get('byteOffset', 0) + values.get('byteOffset', 0)
+            data.extend(bytes(-len(data) % 4))
+            rows = b''.join(bytes(12) + data[i:i+12] + bytes(12) for i in range(start, start + 12*values['count'], 12))
+            sampler.update(interpolation='CUBICSPLINE', output=len(doc['accessors']))
+            doc['accessors'].append(dict(type='VEC3', componentType=5126, count=3*values['count'],
+                                         bufferView=len(doc['bufferViews'])))
+            doc['bufferViews'].append(dict(buffer=0, byteOffset=len(data), byteLength=len(rows)))
+            data.extend(rows)
+            doc['buffers'][0]['byteLength'] = len(data)
+
         def node(key, value):
             return lambda doc, data: doc['nodes'][doc['skins'][0]['joints'][3]].__setitem__(key, value)
 
@@ -287,6 +307,11 @@ class RealPackageTests(unittest.TestCase):
                       'KHR_draco_mesh_compression'),
             'not_a_joint': (not_a_joint, 'Lance'),
             'non_finite': (non_finite, 'Lance'),
+            'scale_track': (guard_translation(lambda d, b, channel, s: channel['target'].__setitem__('path', 'scale')),
+                            'Guard: .*scale'),
+            'step': (guard_translation(lambda d, b, c, sampler: sampler.__setitem__('interpolation', 'STEP')),
+                     'Guard: .*STEP'),
+            'cubic_spline': (guard_translation(cubic), 'Guard: .*CUBICSPLINE'),
         }
         for case, (edit, message) in cases.items():
             with self.subTest(case=case):
