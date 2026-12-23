@@ -49,7 +49,9 @@ export class Animator {
   vx = 0;
   vy = 0;
   move = 0;
-  readonly dir = [1, 0];
+  // Typed arrays, so that a champion that never walked has the same kind as one that did: with plain ones the first holds
+  // whole numbers, and V8's Maglev boxes every double loaded at a place that has seen both.
+  readonly dir = new Float64Array([1, 0]);
   phase = 0;
   guardT = 0;
   action: string | null = null;
@@ -60,8 +62,8 @@ export class Animator {
   snapLower = false;
   rate = 1;
   gait = 0;
-  readonly gw = [0, 0, 0, 0];
-  readonly turn = [0, 0, 0, 0];
+  readonly gw = new Float64Array(4);
+  readonly turn = new Float64Array(4);
   started = false;
   last = 0;
   private readonly fullBody: ReadonlySet<string>;
