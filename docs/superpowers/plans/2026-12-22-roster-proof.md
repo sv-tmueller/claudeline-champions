@@ -63,3 +63,52 @@ New features, fixes to cloth, walls or foot sliding, optimisations, committed sc
 **Files:** `docs/realistic-roster-playtest.md`, in the form of `docs/hargrim-playtest.md`.
 
 - [ ] One screen: how to try it, the measurements in one table, and the known limits (walls, cloth, foot sliding, shots leaving the simulated position instead of the weapon tip, a raised bar lying over a champion further north in a crowd or under the round timer at the top centre, the left hand moving up to 22 cm in the first tick after a cut-off Snare Orb or Hush Ward, offline only), each with its evidence file. Commit and push.
+
+## Outcome
+
+Every item of the brief's test list names the tests that cover it (`docs/architecture/testing.md`, "Realistic roster coverage"). The three setups are measured, the 15 subjects are captured, and the known limits are in `docs/realistic-roster-playtest.md`. No shipped code changed. One defect was found that is older than this milestone: a teleport slides for part of one tick (below).
+
+**Tests added**
+- In the browser: Skip stands where the simulation is from the next tick on, all nine Quillon casts with both EX and a full-meter Sunspear, 3v3 with two Quillons posing apart, death and the next round, an unseen enemy without view or bar, the release of every realistic resource on leaving, and Quillon alone under the one-champion allocation limit.
+- Unit tests: two clones in different poses, the release of every clone's skeleton, a flash that fades within a tick, and the pose of an unseen champion that goes on through a cast and an interrupt.
+- Each was seen to fail with the behaviour broken by hand.
+
+**Measured** on ea612af, offline 3v3, the same 240 frames, three runs each in rotating order, software rendering on a busy shared machine:
+
+| | Classic | Hargrim | Hargrim and Quillon |
+|---|---|---|---|
+| Median frame interval | 50 ms | 117 ms | 183 ms |
+| 95th percentile | 67 ms | 133 to 150 ms | 200 ms |
+| Triangles per frame | 5,584 | 85,998 | 159,727 |
+
+These numbers say nothing about a real graphics card. The intervals are multiples of 16.7 ms. The full table is in `measurements.md` in the evidence directory. Only tests and docs changed after ea612af.
+
+**Checks** on 1744eb3, in a clean worktree outside `.git`: lint, typecheck, 5,603 unit tests (23 skipped), both asset validators, 224 asset tests (3 skipped), 96 Playwright tests without a retry and the production build all pass. The parts of `npm run check` ran side by side, Playwright alone at the end.
+
+**The teleport slide.** A frame drawn inside the tick of a Skip shows Quillon between start and landing: at 5.52 m when the simulation already had her at 7.28 m. The classic Quillon does exactly the same, and `interpolate.ts` is unchanged in this milestone. It is not fixed here, because the fix would change the classic game. The failing test and its output are in `skip-slide/` in the evidence directory.
+
+**Rulings**
+- This plan expected "no slide through the wall" on the frame after the cast. That holds from the next tick on, and the test's title now says so.
+- "Skip through a wall" is tested over the low wall. The simulation needs line of sight for a teleport, so no champion can Skip through a high block.
+- The right pose of a champion that is seen again is proven by a unit test. The browser test shows that nothing is drawn while it is unseen and that its pose keeps moving.
+- The strip of Snare Orb cut off by a stun comes from a client altered for the capture: Hargrim's M1 also stuns there, and the white hit flash is off. It would hide the pose.
+
+**Seen in the tick strips**
+- Lance then Rod Bolt shows no snap.
+- Lance then Skip turns the body and rod about half a turn in one tick. A Skip out of guard does the same, so it is the clip's own spin. A launch flash that is still fading follows the rod tip through it.
+- The 22 cm step of the left hand after a cut-off Snare Orb cannot be seen at strip size.
+
+**Review.** One separate Claude reviewer on the session model failed 4255f57 with three findings, all right, and passed 1744eb3 after one correction pass in tests, docs and evidence:
+- a test claimed that Skip has no slide, and could not see it, because it steps whole ticks,
+- `frames.json` gave wrong ticks for two strips, because a later capture run had stopped early,
+- the raised bar was shown with a picture of a classic champion's bar.
+
+A fourth point is corrected too: the browser test of the unseen enemy named the flash without testing it. The unit tests do. This is not the independent review. That is Astra's, on the whole milestone.
+
+**Deferred**
+- Drawing a teleport without the slide, for classic and realistic champions alike.
+- One small object allocated per frame with Quillon alone still passes the one-champion limit, because she reads about 1,500 bytes below it. Two arrays per frame fail.
+
+**Not verified:** a real graphics card, and how anything looks in motion: gait, foot sliding, cloth against limbs, and the turn of the wrist.
+
+**Measurements:** one Sonnet 5.6 developer at medium effort (270,737 tokens, 210 tool calls, 72 minutes), one Claude Opus 5.6 reviewer at medium effort (reported as 217,846 and 234,814 tokens, 57 tool calls, 13 minutes in two passes). No interruption by Thomas. Added and removed lines without this plan: source 0 and 0, tests 525 and 5, docs 65 and 1.
