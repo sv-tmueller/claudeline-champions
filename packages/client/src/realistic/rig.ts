@@ -11,6 +11,8 @@ export interface Manifest {
       sections: Record<string, number[]>;
       left_hand_free_ticks?: number[];
       string_free_ticks?: number[];
+      /** From the first tick up to the one before the second the export has its arrow scaled away. */
+      arrow_hidden_ticks?: number[];
       /** The joint a shot leaves from, or the two it leaves from midway between. */
       launch?: { anchor: string; midpoint_of?: readonly string[] };
     }
