@@ -280,11 +280,11 @@ def validate_clip(asset, animation, clip, joints):
         target = channel['target']
         node, path = target['node'], target['path']
         require(node in joints and integer(node), f'{name}: invalid animation target')
-        # The client's sampler (packages/client/src/realistic/rig.ts) plays translations and rotations, linear between
-        # keys. It would drop or misread anything else without an error.
+        # The client's sampler (packages/client/src/realistic/rig.ts) plays translations, rotations and scales, linear
+        # between keys. It would drop or misread anything else without an error.
         label = asset.doc['nodes'][node].get('name')
-        require(path in ('translation', 'rotation'),
-                f'{name}: {path} track on {label}, only translation and rotation are played')
+        require(path in ('translation', 'rotation', 'scale'),
+                f'{name}: {path} track on {label}, only translation, rotation and scale are played')
         require((node, path) not in seen, f'{name}: duplicate channel')
         seen.add((node, path))
         sampler = ref(samplers, channel['sampler'], 'animation sampler')

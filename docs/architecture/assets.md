@@ -358,10 +358,10 @@ WebP images of at most 2048 by 2048. The only extension allowed is
   ability's `windupTicks`. A `land` tick belongs to a dash.
 - Clip lengths, key ticks and animation values are consistent and finite, and
   only joints are animated.
-- Every animation track is a joint's translation or rotation with LINEAR
+- Every animation track is a joint's translation, rotation or scale with LINEAR
   interpolation (the glTF default when none is named). The client's sampler
-  plays nothing else. An exporter that writes scale tracks, constant ones
-  included, must drop them.
+  plays nothing else. Scale is for a prop that a clip hides, such as a thrown
+  hammer: launch points and the hand constraint leave it out.
 - The upper-body mask, launch anchors, attachment parents, grip pairs, hand
   target and left-hand free ticks are consistent with the skeleton and clips.
 
