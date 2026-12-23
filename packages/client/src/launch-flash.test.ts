@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { GameState, SimEvent, Slot, TeamId } from '@claudeline/sim';
-import { MeshStandardMaterial, Sprite, SpriteMaterial, Texture, Vector3, type SkinnedMesh } from 'three';
+import { MeshStandardMaterial, NormalBlending, Sprite, SpriteMaterial, Texture, Vector3, type SkinnedMesh } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChampionAnim } from './champion-anim';
 import { createAnims } from './champion-anim';
@@ -177,13 +177,14 @@ describe('the life of a flash', () => {
     expect(flashes.visibleCount).toBe(1);
   });
 
-  it('is in the team projectile colour, additive, over the bar and never behind the scene', () => {
+  it('is in the team projectile colour, over the bar and never behind the scene', () => {
     const { sprite } = setup();
     for (const [id, colour] of [[0, PROJECTILE_ALLY_COLOUR], [1, PROJECTILE_ENEMY_COLOUR]] as const) {
       const material = sprite(id).material as SpriteMaterial;
       expect(`#${material.color.getHexString()}`).toBe(colour);
       expect(material.depthTest).toBe(false);
-      expect(material.blending).toBe(2); // AdditiveBlending
+      // Added to the light floor, either colour ends near white.
+      expect(material.blending).toBe(NormalBlending);
       expect(sprite(id).renderOrder).toBeGreaterThan(PIP_ORDER);
     }
   });

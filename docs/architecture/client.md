@@ -1045,7 +1045,7 @@ count of Hargrims).
   or striking cast of both exports through the client's camera over the arena.
 - **Launch flash.** A profile lists the casts that flash (`flashes`, Quillon's
   seven shots). On the sim's `castFired`, gated by the fog like the other
-  events, `launch-flash.ts` puts an additive sprite in the team's projectile
+  events, `launch-flash.ts` puts a soft sprite in the team's projectile
   colour on the clip's `launch.anchor` joint of the drawn pose, over the bar.
   It lasts 8 ticks and ends with a death, a new round or the fog.
   `data-flashes` counts those showing.

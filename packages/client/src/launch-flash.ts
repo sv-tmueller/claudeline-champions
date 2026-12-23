@@ -1,7 +1,7 @@
 // The short flash at the launch point of a realistic champion's shot (spec, "Launch flash"). It sits on a joint of the
 // drawn rig, over the health bar, so the release reads even where the bar is near the weapon.
 import type { TeamId } from '@claudeline/sim';
-import { AdditiveBlending, DataTexture, Group, LinearFilter, type Object3D, Sprite, SpriteMaterial, Vector3 } from 'three';
+import { DataTexture, Group, LinearFilter, type Object3D, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { PROJECTILE_ALLY_COLOUR, PROJECTILE_ENEMY_COLOUR } from './entity-views';
 import { PIP_ORDER } from './health-bars';
 import type { AlphaClock } from './interpolate';
@@ -55,11 +55,11 @@ export class LaunchFlashes {
   constructor(champions: readonly { readonly team: TeamId }[], localTeam: TeamId) {
     const map = spot();
     for (const champion of champions) {
-      // Each flash fades on its own, so each has its own material. No depth test, as the bars it is drawn over.
+      // Each flash fades on its own, so each has its own material. No depth test, as the bars it is drawn over. Normal
+      // blending: added to the light floor, the enemy's orange and the ally's blue both end near white.
       const material = new SpriteMaterial({
         map,
         color: champion.team === localTeam ? PROJECTILE_ALLY_COLOUR : PROJECTILE_ENEMY_COLOUR,
-        blending: AdditiveBlending,
         transparent: true,
         depthTest: false,
         depthWrite: false,
