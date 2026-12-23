@@ -192,7 +192,7 @@ test("a realistic Wrenna's arrow is gone as Heartseeker flashes at its tip, and 
       const at = tip.getWorldPosition(tip.position.clone());
       arrow.scale.setScalar(scale);
       arrow.updateWorldMatrix(true, true);
-      let off: number | null = null;
+      let off = null as number | null;
       for (const scene of scenes) {
         scene.traverse((object) => {
           const sprite = object as Sprite;
