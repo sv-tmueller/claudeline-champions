@@ -1,0 +1,1114 @@
+{
+ "asset": "lumeth.glb",
+ "version": "1",
+ "id": "lumeth",
+ "kit": "lumeth",
+ "kit_commit": "a51a01d",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 31712,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 4003168,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5
+ },
+ "creature_height_m": {
+  "guard_bun_top": 1.62,
+  "highest_reach_in_a_cast": 1.78
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "haste_percent": 30,
+  "dash": {
+   "distance_m": 4,
+   "ticks": 12,
+   "speed_mps": 20
+  },
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "root": "root and model node are never animated; the dash and knockback belong to the client",
+  "lantern": "the lantern joint (bar and bail) is a child of handL; the lamp joint below it swings on the bar and is baked",
+  "halo": "the halo joint is a child of neck, hinged at the back of the collar"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.5,
+   "duration_ticks": 150,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    150
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3
+    ],
+    "R": [
+     0.5,
+     0.8
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.29
+    ],
+    "R": [
+     0.5,
+     0.79
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.28
+    ],
+    "R": [
+     0.5,
+     0.78
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.28
+    ],
+    "R": [
+     0.5,
+     0.78
+    ]
+   }
+  },
+  "MendBolt": {
+   "role": "cast M1",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 6
+   },
+   "key_ticks": [
+    0,
+    6,
+    26
+   ],
+   "sections": {
+    "cock": [
+     0,
+     3
+    ],
+    "throw": [
+     3,
+     6
+    ],
+    "recover": [
+     6,
+     26
+    ]
+   },
+   "movement": "free",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 6,
+    "position_model_space": [
+     0.672,
+     1.267,
+     0.017
+    ],
+    "note": "the bolt leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "SoothingSurge": {
+   "role": "cast M2",
+   "duration_s": 0.7333333492279053,
+   "duration_ticks": 44,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    44
+   ],
+   "sections": {
+    "scoop": [
+     0,
+     13
+    ],
+    "offer": [
+     13,
+     18
+    ],
+    "follow": [
+     18,
+     33
+    ],
+    "recover": [
+     33,
+     44
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 18,
+    "position_model_space": [
+     0.698,
+     1.194,
+     0.011
+    ],
+    "note": "the bolt leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "SoothingSurgeEX": {
+   "role": "cast EX_M2",
+   "duration_s": 0.9333333373069763,
+   "duration_ticks": 56,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    56
+   ],
+   "sections": {
+    "take_light": [
+     0,
+     6
+    ],
+    "coil": [
+     6,
+     13
+    ],
+    "offer": [
+     13,
+     18
+    ],
+    "hold": [
+     18,
+     28
+    ],
+    "recover": [
+     28,
+     56
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 18,
+    "position_model_space": [
+     0.774,
+     1.157,
+     0.008
+    ],
+    "note": "the bolt leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "Glide": {
+   "role": "cast SPACE",
+   "duration_s": 0.5333333611488342,
+   "duration_ticks": 32,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "land": 12
+   },
+   "key_ticks": [
+    0,
+    12,
+    32
+   ],
+   "sections": {
+    "launch": [
+     0,
+     5
+    ],
+    "carry": [
+     5,
+     11
+    ],
+    "land": [
+     12,
+     32
+    ],
+    "landing": [
+     12,
+     32
+    ]
+   },
+   "movement": "free",
+   "target": "dash",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves her on this tick; the asset has no root motion"
+   }
+  },
+  "BindingSigil": {
+   "role": "cast Q",
+   "duration_s": 1.0333333015441895,
+   "duration_ticks": 62,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 30
+   },
+   "key_ticks": [
+    0,
+    30,
+    62
+   ],
+   "sections": {
+    "draw_ring": [
+     0,
+     20
+    ],
+    "lift": [
+     20,
+     25
+    ],
+    "press": [
+     25,
+     30
+    ],
+    "hold": [
+     30,
+     39
+    ],
+    "recover": [
+     39,
+     62
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 30,
+    "position_model_space": [
+     0.706,
+     0.967,
+     0.012
+    ],
+    "note": "cue at the palm on this tick; the circle itself belongs to the client, at the aimed ground point up to 9 m away"
+   }
+  },
+  "LanternBurst": {
+   "role": "cast E",
+   "duration_s": 0.6666666865348816,
+   "duration_ticks": 40,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 12
+   },
+   "key_ticks": [
+    0,
+    12,
+    40
+   ],
+   "sections": {
+    "gather": [
+     0,
+     9
+    ],
+    "open": [
+     9,
+     12
+    ],
+    "hold": [
+     12,
+     18
+    ],
+    "recover": [
+     18,
+     40
+    ]
+   },
+   "movement": "slowed",
+   "target": "self",
+   "launch": {
+    "anchor": "lamp_light",
+    "tick": 12,
+    "position_model_space": [
+     0.189,
+     1.316,
+     -0.754
+    ],
+    "note": "ring of light starts at the lantern; the 3 m area is centred on her"
+   }
+  },
+  "AegisVeil": {
+   "role": "cast R",
+   "duration_s": 0.5666666626930237,
+   "duration_ticks": 34,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "open": 10
+   },
+   "key_ticks": [
+    0,
+    10,
+    34
+   ],
+   "sections": {
+    "raise_veil": [
+     0,
+     10
+    ],
+    "settle": [
+     10,
+     34
+    ]
+   },
+   "movement": "free",
+   "target": "self",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the shield exists on this tick; the gesture follows and is open at tick 10"
+   }
+  },
+  "AegisVeilEX": {
+   "role": "cast EX_R",
+   "duration_s": 0.6666666865348816,
+   "duration_ticks": 40,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "open": 10
+   },
+   "key_ticks": [
+    0,
+    10,
+    40
+   ],
+   "sections": {
+    "coil": [
+     0,
+     4
+    ],
+    "whirl": [
+     4,
+     10
+    ],
+    "recover": [
+     10,
+     40
+    ]
+   },
+   "movement": "free",
+   "target": "self",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "shield and haste start on this tick; the gesture follows"
+   }
+  },
+  "Dawnbloom": {
+   "role": "cast F",
+   "duration_s": 1.3333333730697632,
+   "duration_ticks": 80,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "closed": 24,
+    "fire": 36
+   },
+   "key_ticks": [
+    0,
+    24,
+    36,
+    80
+   ],
+   "sections": {
+    "close": [
+     0,
+     24
+    ],
+    "open": [
+     24,
+     36
+    ],
+    "hold": [
+     36,
+     50
+    ],
+    "recover": [
+     50,
+     80
+    ]
+   },
+   "movement": "slowed",
+   "target": "self",
+   "launch": {
+    "anchor": "lamp_light",
+    "tick": 36,
+    "position_model_space": [
+     0.22,
+     1.449,
+     -0.651
+    ],
+    "note": "light starts at the lantern; the 5 m area is centred on her"
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2999999523162842,
+   "duration_ticks": 78,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "lantern_release": 20,
+    "settled": 54
+   },
+   "key_ticks": [
+    0,
+    20,
+    54,
+    78
+   ],
+   "sections": {
+    "fall": [
+     0,
+     54
+    ],
+    "held": [
+     54,
+     78
+    ]
+   },
+   "left_hand_free_ticks": [
+    7,
+    78
+   ]
+  }
+ },
+ "actions": {
+  "M1": "MendBolt",
+  "M2": "SoothingSurge",
+  "EX_M2": "SoothingSurgeEX",
+  "SPACE": "Glide",
+  "Q": "BindingSigil",
+  "E": "LanternBurst",
+  "R": "AegisVeil",
+  "EX_R": "AegisVeilEX",
+  "F": "Dawnbloom"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "MendBolt",
+   "name": "Mend Bolt",
+   "movement": "free",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 6
+  },
+  "M2": {
+   "clip": "SoothingSurge",
+   "name": "Soothing Surge",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 18
+  },
+  "EX_M2": {
+   "clip": "SoothingSurgeEX",
+   "name": "Soothing Surge (EX)",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 18
+  },
+  "SPACE": {
+   "clip": "Glide",
+   "name": "Glide",
+   "movement": "free",
+   "target": "dash",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "BindingSigil",
+   "name": "Binding Sigil",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 30
+  },
+  "E": {
+   "clip": "LanternBurst",
+   "name": "Lantern Burst",
+   "movement": "slowed",
+   "target": "self",
+   "anchor": "lamp_light",
+   "fire_tick": 12
+  },
+  "R": {
+   "clip": "AegisVeil",
+   "name": "Aegis Veil",
+   "movement": "free",
+   "target": "self",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "EX_R": {
+   "clip": "AegisVeilEX",
+   "name": "Aegis Veil (EX)",
+   "movement": "free",
+   "target": "self",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "Dawnbloom",
+   "name": "Dawnbloom",
+   "movement": "slowed",
+   "target": "self",
+   "anchor": "lamp_light",
+   "fire_tick": 36
+  }
+ },
+ "telling_casts_apart": {
+  "aimed": {
+   "clips": [
+    "MendBolt",
+    "SoothingSurge",
+    "SoothingSurgeEX",
+    "BindingSigil"
+   ],
+   "sign": "right arm on the aim line, palm ahead of everything else; lantern low, behind the left hip"
+  },
+  "self": {
+   "clips": [
+    "LanternBurst",
+    "AegisVeil",
+    "AegisVeilEX",
+    "Dawnbloom"
+   ],
+   "sign": "lantern lifted; both arms opened sideways; right hand off the aim line"
+  }
+ },
+ "upper_body_mask": [
+  "spine",
+  "chest",
+  "clavL",
+  "clavR",
+  "neck",
+  "halo",
+  "head",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "fingAL",
+  "fingBL",
+  "lantern",
+  "grip_L",
+  "lamp",
+  "lamp_light",
+  "palm_L",
+  "thumbL",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "fingAR",
+  "fingBR",
+  "palm_R",
+  "thumbR",
+  "sleeveR0",
+  "sleeveR1",
+  "veil0",
+  "veil1"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2",
+   "frontL0",
+   "frontL1",
+   "frontL2",
+   "frontR0",
+   "frontR1",
+   "frontR2",
+   "sideL0",
+   "sideL1",
+   "sideL2",
+   "sideR0",
+   "sideR1",
+   "sideR2",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "Death"
+  ],
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "moving_casts": "No cast locks movement. All casts and Hit: upper body from the action; the lower body follows the action only while standing (weight 1 - locomotion weight).",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. While a gait fades out keep its hip turn within 53 degrees, otherwise the skirt spins round in a reversal. Rate = speed / 5.5.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_out": 6,
+   "interrupt": 6,
+   "dash_landing": 2,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "left_hand": "No solve needed: the lantern is a child of the left hand and stays in it through every blend.",
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade 6 ticks to locomotion or guard; nothing after the interrupted tick is shown",
+  "dash": "Play Glide from 0 with the sim dash. Hold tick 11 until the sim reports dashEnded.",
+  "dash_ended": "On dashEnded, early (wall, stun) or on time, freeze the pose, jump to tick 12 (land) and fade over 2 ticks. While moving the legs return to the gait within 8 ticks of landing.",
+  "attack_vs_spawn": "spawn the bolt at the launch anchor on the fire tick; the aim direction is the facing, not the finger direction"
+ },
+ "attachment": {
+  "palm_R": {
+   "parent": "handR",
+   "use": "M1, M2, EX_M2, Q: bolts start here"
+  },
+  "lamp_light": {
+   "parent": "lamp",
+   "use": "centre of the lantern glass; E and F start here; also the place for a small glow"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "grip check"
+  },
+  "grip_L": {
+   "parent": "lantern",
+   "use": "grip check"
+  },
+  "root": {
+   "use": "SPACE, R, EX_R"
+  },
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "limit_mm": 5
+  }
+ },
+ "hand_release_ranges": {
+  "Death": {
+   "hand": "left",
+   "free_ticks": [
+    7,
+    78
+   ],
+   "regrip": null,
+   "note": "the lantern slips from tick 7, is out of the hand at 20 and lies on the ground; a reset puts it back"
+  }
+ },
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk, head, halo and lamp joints: local +Y up, +X front. Limb, finger and cloth joints: local +Y from the joint to its child, +X front.",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "backL0": {
+    "parent": "pelvis"
+   },
+   "backL1": {
+    "parent": "backL0"
+   },
+   "backL2": {
+    "parent": "backL1"
+   },
+   "backR0": {
+    "parent": "pelvis"
+   },
+   "backR1": {
+    "parent": "backR0"
+   },
+   "backR2": {
+    "parent": "backR1"
+   },
+   "frontL0": {
+    "parent": "pelvis"
+   },
+   "frontL1": {
+    "parent": "frontL0"
+   },
+   "frontL2": {
+    "parent": "frontL1"
+   },
+   "frontR0": {
+    "parent": "pelvis"
+   },
+   "frontR1": {
+    "parent": "frontR0"
+   },
+   "frontR2": {
+    "parent": "frontR1"
+   },
+   "sideL0": {
+    "parent": "pelvis"
+   },
+   "sideL1": {
+    "parent": "sideL0"
+   },
+   "sideL2": {
+    "parent": "sideL1"
+   },
+   "sideR0": {
+    "parent": "pelvis"
+   },
+   "sideR1": {
+    "parent": "sideR0"
+   },
+   "sideR2": {
+    "parent": "sideR1"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "halo": {
+    "parent": "neck"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "lantern": {
+    "parent": "handL"
+   },
+   "grip_L": {
+    "parent": "lantern"
+   },
+   "lamp": {
+    "parent": "lantern"
+   },
+   "lamp_light": {
+    "parent": "lamp"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "palm_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "sleeveR0": {
+    "parent": "foreR"
+   },
+   "sleeveR1": {
+    "parent": "sleeveR0"
+   },
+   "veil0": {
+    "parent": "chest"
+   },
+   "veil1": {
+    "parent": "veil0"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "cloth": [
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2",
+   "frontL0",
+   "frontL1",
+   "frontL2",
+   "frontR0",
+   "frontR1",
+   "frontR2",
+   "sideL0",
+   "sideL1",
+   "sideL2",
+   "sideR0",
+   "sideR1",
+   "sideR2",
+   "sleeveR0",
+   "sleeveR1",
+   "veil0",
+   "veil1"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "grip_L",
+   "palm_L",
+   "palm_R",
+   "lamp_light"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "Fingers: two joints for the four fingers and one for the thumb on each hand, so the casting palm can open.",
+  "The halo has its own hinge joint. It tilts at most a few degrees in casts and falls back onto the mantle in Death.",
+  "The lantern is held in one fist and hangs from its own joint, so there is no two-handed weapon and no hand solve.",
+  "Skirt, stole and bell sleeve are bone chains baked per clip; the client needs no cloth simulation.",
+  "Stride is 24 ticks instead of 30: short quick steps under a long robe."
+ ]
+}

@@ -229,8 +229,12 @@ must not reach a production file (the dist grep).
 `parseLaunch` reads these keys:
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
-  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
-  and keeps it only for Quillon, so the pick shown is the pick played (see Launch and match, the sandbox).
+  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it
+  too, so the pick shown is the pick played. Hargrim (or no pick) and Quillon
+  play the sandbox's four with its two kits. Any other pick is champion 0 beside
+  Hargrim, against Lumeth and Skerrow, with its own kit added; when it is Lumeth
+  or Skerrow, Ysmeer takes that enemy's place, so no enemy has a kit and none
+  deals damage.
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
@@ -329,10 +333,12 @@ orb's view is `orb-view.ts` (see Scene):
   reads local against enemy. (The HUD reads the local team first whichever team she is on, since an
   online player can be on B: see HUD.)
 - The sandbox is the old roster (Hargrim and Quillon against Lumeth and Skerrow)
-  with match flow and exactly the Hargrim and Quillon kits, named in the code, so
-  a later kit file never changes it. `?champion=quillon` swaps the two on team A, so
+  with match flow and the Hargrim and Quillon kits, named in the code, so a later
+  kit file never changes it. `?champion=quillon` swaps the two on team A, so
   Quillon is champion 0 and the human (the probe of the preview key needs a teleport
-  slot, and Hargrim has none; #436); any other pick, or none, is Hargrim.
+  slot, and Hargrim has none; #436). Any other loaded kit is champion 0 beside
+  Hargrim and brings its kit; Ysmeer stands in for Lumeth or Skerrow when the pick
+  is one of them.
   Champions 0 to 2 stand and champion 3 is a
   bot without a kit, which deals no damage. It is the heap probe's steady-state
   scene, since a match of bots is never in one (see the frame path below);
@@ -1002,7 +1008,7 @@ reads `x` instead (a tenth text), as its `data-barN` does.
 
 A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
 [assets](assets.md)) in place of its classic model, offline and only when asked
-for. Hargrim and Quillon have one. The canvas then reads `data-realistic`, such
+for. Hargrim, Quillon and Lumeth have one. The canvas then reads `data-realistic`, such
 as `0:quillon 1:hargrim 3:hargrim 4:quillon` (and `data-hargrim-views`, the
 count of Hargrims).
 
@@ -1034,21 +1040,36 @@ count of Hargrims).
   per full-body clip, the tick from which the legs follow movement again
   (`legsFree`, Quillon's four locked casts, whose release frees her in the
   simulation while the clip runs on). They hand over across the usual move fade.
+  Three more fields are optional: `fadeIn` (ticks of the fade into a clip when
+  it is not 3, 0 cuts), `holdGait` (a gait that fades out keeps its last turn of
+  the hips, so a reversal does not spin them) and `bar` (the champion's own place for the health bar).
+- **A fade keeps its arc side.** Its first frame takes the shortest arc from the
+  frozen pose, and later frames continue that side while the live target moves,
+  the long way once it has passed 180 degrees. Otherwise a joint frozen half a
+  turn from the target flips sides in one tick. The gait blend and an action's
+  own fade out are unchanged.
+- **Scale** hides a prop, so it is never mixed by weight. A clip that plays an
+  action gives its own scale, ramps included. While a fade runs, a joint is
+  drawn whole or hidden (0.001): one the frozen pose hides (below 0.5) stays
+  hidden until the fade ends.
 - **Fallback.** The profiles of a match load together. `loadRealistic` never
   rejects: unknown bytes, a parse error, a missing map, clip or joint, or a
-  manifest that does not fit the skeleton (one rig is built at load) leaves that
+  manifest that does not fit the skeleton (one rig is built at load, and every
+  launch joint it names has to exist) leaves that
   champion alone on its classic model. So does a download that takes longer than
   20 s (`DOWNLOAD_LIMIT_MS`, one limit for the champion's two files, bodies
   included): the match waits for these files, so open requests are then aborted.
 - **Health bar.** The bar, pip row and recovery band of a champion whose export
   loaded sit 1.6 m up and 1.4 m north of it (`HealthBars.anchor`), clear of the
-  weapon at release. A classic champion's stay 2.1 m up over it, in a mixed
-  match and after a fallback too. `bar-sweep.test.ts` projects every launching
+  weapon at release, or where its profile's `bar` puts it. A classic champion's
+  stay 2.1 m up over it, in a mixed match and after a fallback too. `bar-sweep.test.ts` projects every launching
   or striking cast of both exports through the client's camera over the arena.
 - **Launch flash.** A profile lists the casts that flash (`flashes`, Quillon's
   seven shots). On the sim's `castFired`, gated by the fog like the other
   events, `launch-flash.ts` puts a soft sprite in the team's projectile
-  colour on the clip's `launch.anchor` joint of the drawn pose, over the bar.
+  colour on the drawn pose, over the bar: midway between the clip's
+  `launch.midpoint_of` joints when the manifest names them, else on its
+  `launch.anchor` joint.
   It lasts 8 ticks and ends with a death, a new round or the fog.
   `data-flashes` counts those showing.
 - **Release.** A failed asset releases whatever the parsed scene held. A loaded

@@ -1,0 +1,1261 @@
+{
+ "asset": "ondrel.glb",
+ "version": "1",
+ "id": "ondrel",
+ "kit": "ondrel",
+ "kit_commit": "a51a01d",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 26887,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 4006112,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5,
+  "read_from_above": "tall copper hat plate in front, reed fan on her left, bare casting arm on her right"
+ },
+ "creature_height_m": {
+  "guard_hat_top": 1.761,
+  "guard_tallest_reed": 1.761
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "dash": {
+   "distance_m": 4.5,
+   "ticks": 15,
+   "speed_mps": 18
+  },
+  "locked": [
+   "DrownedGround"
+  ],
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "root": "root and model node are never animated; the dash and knockback belong to the client",
+  "hat": "the hat joint is a child of head and leaves it only in Death",
+  "reeds": "three two-joint chains on the chest; the fan and its sway are baked"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.799999952316284,
+   "duration_ticks": 168,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    168
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3
+    ],
+    "R": [
+     0.5,
+     0.8
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.29
+    ],
+    "R": [
+     0.5,
+     0.79
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.28
+    ],
+    "R": [
+     0.5,
+     0.78
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    12,
+    24
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.2,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 12
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.28
+    ],
+    "R": [
+     0.5,
+     0.78
+    ]
+   }
+  },
+  "ClodToss": {
+   "role": "cast M1",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "scoop": 4,
+    "fire": 9
+   },
+   "key_ticks": [
+    0,
+    4,
+    9,
+    30
+   ],
+   "sections": {
+    "scoop": [
+     0,
+     4
+    ],
+    "sling": [
+     4,
+     9
+    ],
+    "recover": [
+     9,
+     30
+    ]
+   },
+   "movement": "free",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 9,
+    "position_model_space": [
+     0.611,
+     1.02,
+     0.029
+    ],
+    "note": "the clod leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "Mire": {
+   "role": "cast M2",
+   "duration_s": 0.8999999761581421,
+   "duration_ticks": 54,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    24,
+    54
+   ],
+   "sections": {
+    "stir": [
+     0,
+     19
+    ],
+    "press": [
+     19,
+     24
+    ],
+    "hold": [
+     24,
+     34
+    ],
+    "recover": [
+     34,
+     54
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed ground point",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 24,
+    "position_model_space": [
+     0.673,
+     0.778,
+     0.018
+    ],
+    "note": "the mire appears at the aimed ground point (up to 8 m away) on this tick; the palm only shows the direction"
+   }
+  },
+  "MireEX": {
+   "role": "cast EX_M2",
+   "duration_s": 1.100000023841858,
+   "duration_ticks": 66,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    24,
+    66
+   ],
+   "sections": {
+    "scoop": [
+     0,
+     8
+    ],
+    "heave": [
+     8,
+     17
+    ],
+    "drop": [
+     17,
+     24
+    ],
+    "widen": [
+     24,
+     38
+    ],
+    "recover": [
+     38,
+     66
+    ]
+   },
+   "left_hand_free_ticks": [
+    1,
+    64
+   ],
+   "movement": "slowed",
+   "target": "aimed ground point",
+   "launch": {
+    "anchor": "palm_R",
+    "midpoint_of": [
+     "palm_L",
+     "palm_R"
+    ],
+    "tick": 24,
+    "position_model_space": [
+     0.624,
+     0.651,
+     -0.0
+    ],
+    "note": "the wider mire appears at the aimed ground point on this tick"
+   }
+  },
+  "ReedStep": {
+   "role": "cast SPACE",
+   "duration_s": 0.6000000238418579,
+   "duration_ticks": 36,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "land": 15
+   },
+   "key_ticks": [
+    0,
+    15,
+    36
+   ],
+   "sections": {
+    "launch": [
+     0,
+     5
+    ],
+    "carry": [
+     5,
+     14
+    ],
+    "land": [
+     15,
+     36
+    ],
+    "landing": [
+     15,
+     36
+    ]
+   },
+   "movement": "free",
+   "target": "dash",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves her on this tick and leaves the reeds at the start point; both belong to the client, the asset has no root motion and no zone geometry"
+   }
+  },
+  "ReedFence": {
+   "role": "cast Q",
+   "duration_s": 0.8333333134651184,
+   "duration_ticks": 50,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    50
+   ],
+   "sections": {
+    "grip": [
+     0,
+     13
+    ],
+    "tear_up": [
+     13,
+     18
+    ],
+    "hold": [
+     18,
+     27
+    ],
+    "recover": [
+     27,
+     50
+    ]
+   },
+   "left_hand_free_ticks": [
+    1,
+    48
+   ],
+   "movement": "slowed",
+   "target": "self",
+   "launch": {
+    "anchor": "root",
+    "tick": 18,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the ring of reeds rises around her on this tick"
+   }
+  },
+  "Undertow": {
+   "role": "cast E",
+   "duration_s": 0.9666666388511658,
+   "duration_ticks": 58,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24,
+    "haul": 37
+   },
+   "key_ticks": [
+    0,
+    24,
+    37,
+    58
+   ],
+   "sections": {
+    "coil": [
+     0,
+     16
+    ],
+    "shove": [
+     16,
+     24
+    ],
+    "close_fists": [
+     24,
+     29
+    ],
+    "haul": [
+     29,
+     37
+    ],
+    "recover": [
+     37,
+     58
+    ]
+   },
+   "left_hand_free_ticks": [
+    1,
+    56
+   ],
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 24,
+    "position_model_space": [
+     0.67,
+     1.016,
+     0.03
+    ],
+    "note": "the current starts here; `haul` is a gesture at a fixed tick, the real pull happens when the current hits"
+   }
+  },
+  "UndertowEX": {
+   "role": "cast EX_E",
+   "duration_s": 1.1333333253860474,
+   "duration_ticks": 68,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24,
+    "haul": 42
+   },
+   "key_ticks": [
+    0,
+    24,
+    42,
+    68
+   ],
+   "sections": {
+    "coil": [
+     0,
+     16
+    ],
+    "sling": [
+     16,
+     24
+    ],
+    "close_fist": [
+     24,
+     31
+    ],
+    "haul": [
+     31,
+     42
+    ],
+    "recover": [
+     42,
+     68
+    ]
+   },
+   "left_hand_free_ticks": [
+    1,
+    66
+   ],
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 24,
+    "position_model_space": [
+     0.748,
+     0.829,
+     0.024
+    ],
+    "note": "the current starts here; `haul` is a gesture at a fixed tick, the real pull happens when the current hits"
+   }
+  },
+  "ReedScreen": {
+   "role": "cast R",
+   "duration_s": 0.699999988079071,
+   "duration_ticks": 42,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "closed": 9
+   },
+   "key_ticks": [
+    0,
+    9,
+    42
+   ],
+   "sections": {
+    "cross": [
+     0,
+     9
+    ],
+    "hold": [
+     9,
+     20
+    ],
+    "recover": [
+     20,
+     42
+    ]
+   },
+   "left_hand_free_ticks": [
+    0,
+    40
+   ],
+   "movement": "free",
+   "target": "self",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "shield and reeds exist on this tick; the gesture follows and is closed at tick 9"
+   }
+  },
+  "DrownedGround": {
+   "role": "cast F",
+   "duration_s": 1.5333333015441895,
+   "duration_ticks": 92,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "gather": 12,
+    "fire": 42
+   },
+   "key_ticks": [
+    0,
+    12,
+    42,
+    92
+   ],
+   "sections": {
+    "gather": [
+     0,
+     12
+    ],
+    "draw_up": [
+     12,
+     35
+    ],
+    "drop": [
+     35,
+     42
+    ],
+    "hold": [
+     42,
+     58
+    ],
+    "recover": [
+     58,
+     92
+    ]
+   },
+   "left_hand_free_ticks": [
+    1,
+    90
+   ],
+   "movement": "locked",
+   "target": "aimed ground point",
+   "launch": {
+    "anchor": "palm_R",
+    "midpoint_of": [
+     "palm_L",
+     "palm_R"
+    ],
+    "tick": 42,
+    "position_model_space": [
+     0.613,
+     0.338,
+     -0.003
+    ],
+    "note": "the flood appears at the aimed ground point on this tick, not at her palms"
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2999999523162842,
+   "duration_ticks": 78,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "hat_off": 26,
+    "settled": 54
+   },
+   "key_ticks": [
+    0,
+    26,
+    54,
+    78
+   ],
+   "sections": {
+    "fall": [
+     0,
+     54
+    ],
+    "held": [
+     54,
+     78
+    ]
+   },
+   "left_hand_free_ticks": [
+    8,
+    78
+   ]
+  }
+ },
+ "actions": {
+  "M1": "ClodToss",
+  "M2": "Mire",
+  "EX_M2": "MireEX",
+  "SPACE": "ReedStep",
+  "Q": "ReedFence",
+  "E": "Undertow",
+  "EX_E": "UndertowEX",
+  "R": "ReedScreen",
+  "F": "DrownedGround"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "ClodToss",
+   "name": "Clod Toss",
+   "movement": "free",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 9
+  },
+  "M2": {
+   "clip": "Mire",
+   "name": "Mire",
+   "movement": "slowed",
+   "target": "aimed ground point",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "EX_M2": {
+   "clip": "MireEX",
+   "name": "Mire (EX)",
+   "movement": "slowed",
+   "target": "aimed ground point",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "SPACE": {
+   "clip": "ReedStep",
+   "name": "Reed Step",
+   "movement": "free",
+   "target": "dash",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "ReedFence",
+   "name": "Reed Fence",
+   "movement": "slowed",
+   "target": "self",
+   "anchor": "root",
+   "fire_tick": 18
+  },
+  "E": {
+   "clip": "Undertow",
+   "name": "Undertow",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "EX_E": {
+   "clip": "UndertowEX",
+   "name": "Undertow (EX)",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "R": {
+   "clip": "ReedScreen",
+   "name": "Reed Screen",
+   "movement": "free",
+   "target": "self",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "DrownedGround",
+   "name": "Drowned Ground",
+   "movement": "locked",
+   "target": "aimed ground point",
+   "anchor": "palm_R",
+   "fire_tick": 42
+  }
+ },
+ "telling_casts_apart": {
+  "placed": {
+   "clips": [
+    "Mire",
+    "MireEX",
+    "DrownedGround"
+   ],
+   "sign": "flat palm(s) pressed down low over the ground ahead, on the aim line"
+  },
+  "thrown": {
+   "clips": [
+    "ClodToss",
+    "Undertow",
+    "UndertowEX"
+   ],
+   "sign": "arm swings forward along the aim line; Undertow then hauls back"
+  },
+  "self": {
+   "clips": [
+    "ReedFence",
+    "ReedScreen"
+   ],
+   "sign": "Reed Fence: both arms thrown open sideways; Reed Screen: forearms crossed before the chest; the reeds flare in both"
+  }
+ },
+ "upper_body_mask": [
+  "spine",
+  "chest",
+  "clavL",
+  "clavR",
+  "grip_L",
+  "neck",
+  "head",
+  "hat",
+  "reed00",
+  "reed01",
+  "reed10",
+  "reed11",
+  "reed20",
+  "reed21",
+  "reed_bind",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "fingAL",
+  "fingBL",
+  "palm_L",
+  "thumbL",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "fingAR",
+  "fingBR",
+  "palm_R",
+  "thumbR"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2",
+   "frontL0",
+   "frontL1",
+   "frontL2",
+   "frontR0",
+   "frontR1",
+   "frontR2",
+   "sideL0",
+   "sideL1",
+   "sideL2",
+   "sideR0",
+   "sideR1",
+   "sideR2",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "Death",
+   "DrownedGround"
+  ],
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "moving_casts": "Drowned Ground locks movement and plays on the full body. Every other cast and Hit: upper body from the action; the lower body follows the action only while standing (weight 1 - locomotion weight).",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. While a gait fades out keep its hip turn within 53 degrees, otherwise the coat spins round in a reversal. Rate = speed / 5.5.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_out": 6,
+   "interrupt": 6,
+   "dash_landing": 2,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "left_hand": "No solve needed: loop and left arm both hang from the chest and hold the same pose in every clip that grips, so a blend of two gripping poses stays closed. While a clip in hand_release_ranges fades, the hand travels back to the loop.",
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade 6 ticks to locomotion or guard; nothing after the interrupted tick is shown",
+  "dash": "Play ReedStep from 0 with the sim dash. Hold tick 14 until the sim reports dashEnded.",
+  "dash_ended": "On dashEnded, early (wall, stun) or on time, freeze the pose, jump to tick 15 (land) and fade over 2 ticks. While moving the legs return to the gait within 8 ticks of landing.",
+  "attack_vs_spawn": "projectiles start at the launch anchor on the fire tick along the facing; ground zones appear at the aim point, not at the hand"
+ },
+ "attachment": {
+  "palm_R": {
+   "parent": "handR",
+   "use": "M1, M2, E, EX_E; one of the two palms of EX_M2 and F"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "grip check; the other palm of EX_M2 and F"
+  },
+  "grip_L": {
+   "parent": "chest",
+   "use": "centre of the harness loop; grip check"
+  },
+  "reed_bind": {
+   "parent": "chest",
+   "use": "copper binding of the reeds; place for a small ward glow in R and Q"
+  },
+  "root": {
+   "use": "SPACE, Q, R"
+  },
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "limit_mm": 5
+  }
+ },
+ "hand_release_ranges": {
+  "MireEX": {
+   "hand": "left",
+   "free_ticks": [
+    1,
+    64
+   ],
+   "clear_of_loop": 5,
+   "regrip": [
+    55,
+    64
+   ],
+   "note": "opens, casts with both hands, closes on the loop again before the clip ends"
+  },
+  "ReedFence": {
+   "hand": "left",
+   "free_ticks": [
+    1,
+    48
+   ],
+   "clear_of_loop": 5,
+   "regrip": [
+    39,
+    48
+   ],
+   "note": "opens, casts with both hands, closes on the loop again before the clip ends"
+  },
+  "Undertow": {
+   "hand": "left",
+   "free_ticks": [
+    1,
+    56
+   ],
+   "clear_of_loop": 6,
+   "regrip": [
+    46,
+    56
+   ],
+   "note": "opens, casts with both hands, closes on the loop again before the clip ends"
+  },
+  "UndertowEX": {
+   "hand": "left",
+   "free_ticks": [
+    1,
+    66
+   ],
+   "clear_of_loop": 6,
+   "regrip": [
+    54,
+    66
+   ],
+   "note": "opens, casts with both hands, closes on the loop again before the clip ends"
+  },
+  "ReedScreen": {
+   "hand": "left",
+   "free_ticks": [
+    0,
+    40
+   ],
+   "clear_of_loop": 3,
+   "regrip": [
+    31,
+    40
+   ],
+   "note": "opens, casts with both hands, closes on the loop again before the clip ends"
+  },
+  "DrownedGround": {
+   "hand": "left",
+   "free_ticks": [
+    1,
+    90
+   ],
+   "clear_of_loop": 7,
+   "regrip": [
+    78,
+    90
+   ],
+   "note": "opens, casts with both hands, closes on the loop again before the clip ends"
+  },
+  "Death": {
+   "hand": "left",
+   "free_ticks": [
+    8,
+    78
+   ],
+   "clear_of_loop": 16,
+   "regrip": null,
+   "note": "lets go of the harness loop and does not take it again"
+  }
+ },
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk, head and hat joints: local +Y up, +X front. Limb, finger, coat and reed joints: local +Y from the joint to its child, +X front (coat: outward, reeds: back).",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "backL0": {
+    "parent": "pelvis"
+   },
+   "backL1": {
+    "parent": "backL0"
+   },
+   "backL2": {
+    "parent": "backL1"
+   },
+   "backR0": {
+    "parent": "pelvis"
+   },
+   "backR1": {
+    "parent": "backR0"
+   },
+   "backR2": {
+    "parent": "backR1"
+   },
+   "frontL0": {
+    "parent": "pelvis"
+   },
+   "frontL1": {
+    "parent": "frontL0"
+   },
+   "frontL2": {
+    "parent": "frontL1"
+   },
+   "frontR0": {
+    "parent": "pelvis"
+   },
+   "frontR1": {
+    "parent": "frontR0"
+   },
+   "frontR2": {
+    "parent": "frontR1"
+   },
+   "sideL0": {
+    "parent": "pelvis"
+   },
+   "sideL1": {
+    "parent": "sideL0"
+   },
+   "sideL2": {
+    "parent": "sideL1"
+   },
+   "sideR0": {
+    "parent": "pelvis"
+   },
+   "sideR1": {
+    "parent": "sideR0"
+   },
+   "sideR2": {
+    "parent": "sideR1"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "grip_L": {
+    "parent": "chest"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "hat": {
+    "parent": "head"
+   },
+   "reed00": {
+    "parent": "chest"
+   },
+   "reed01": {
+    "parent": "reed00"
+   },
+   "reed10": {
+    "parent": "chest"
+   },
+   "reed11": {
+    "parent": "reed10"
+   },
+   "reed20": {
+    "parent": "chest"
+   },
+   "reed21": {
+    "parent": "reed20"
+   },
+   "reed_bind": {
+    "parent": "chest"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "palm_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "coat": [
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2",
+   "frontL0",
+   "frontL1",
+   "frontL2",
+   "frontR0",
+   "frontR1",
+   "frontR2",
+   "sideL0",
+   "sideL1",
+   "sideL2",
+   "sideR0",
+   "sideR1",
+   "sideR2"
+  ],
+  "reeds": [
+   "reed00",
+   "reed01",
+   "reed10",
+   "reed11",
+   "reed20",
+   "reed21"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "grip_L",
+   "palm_L",
+   "palm_R",
+   "reed_bind"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "No weapon: both hands are bare. The left fist rests on a loop of the reed harness and lets go in the clips listed under hand_release_ranges.",
+  "Three reeds with two joints each on the chest; casts open, close and tip the fan.",
+  "The hat has its own joint so that it can fall off in Death.",
+  "Fingers: two joints for the four fingers and one for the thumb on each hand.",
+  "Coat panels are bone chains baked per clip; the client needs no cloth simulation.",
+  "Stride is 24 ticks instead of 30: short legs, driving steps.",
+  "No zone, water, mud or ward geometry is baked into the mesh or the clips."
+ ]
+}

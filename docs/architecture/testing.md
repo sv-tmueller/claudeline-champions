@@ -618,7 +618,7 @@ skeleton with the export's own clips, loaded in the test.
 | --- | --- |
 | Existing classic rendering | `e2e/realistic.spec.ts` "the default address downloads nothing realistic", and the classic e2e specs (`scene`, `match`, `combat`, `walk`) |
 | Existing realistic Hargrim rendering | `e2e/hargrim.spec.ts`, `C/realistic/pose-fixture.test.ts`, `C/realistic/animator.test.ts` |
-| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with both realistic champions" |
+| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with every realistic champion" |
 | Combined realistic rendering | `realistic.spec.ts` "the select keeps the setting ...", `realistic-probe.spec.ts` (Quillon with Hargrim) |
 | Duplicate champion instances | `C/load-views.test.ts` "binds duplicate ... slots with one asset request", `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
 | Independent skeleton animation | `C/realistic/load.test.ts` ("loads the pinned pair once and gives duplicates their own skeletons over shared resources", "gives two clones of one champion their own poses at the same time"), `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
@@ -634,6 +634,21 @@ skeleton with the export's own clips, loaded in the test.
 | Fog visibility | `launch-flash.test.ts` ("ends for good when its champion goes into the fog", "a champion the team does not see"), `realistic.spec.ts` "an unseen realistic enemy has no view or bar ..." (no enemy fires while unseen there, so the flash is left to the unit tests) |
 | Health-bar readability | `C/realistic/bar-sweep.test.ts`, `C/health-bars.test.ts`, `realistic.spec.ts` ("a mixed match shows the realistic and the classic bar ...") |
 | Resource cleanup | `load.test.ts` "releases each shared resource once and every clone's skeleton ...", `load-views.test.ts` "releases every realistic asset once when a classic model fails to load", `realistic.spec.ts` "leaving the page releases every realistic geometry ..." |
+
+### Nine realistic champions
+
+`C/realistic/champion-checks.ts` declares what every champion on the shared
+player must pass, against its real export, manifest and kit: the pinned export
+loads, each cast and EX plays its clip on the kit's tick, the flashes are
+exactly the casts that fire a projectile, the launch point, the grips, the
+largest joint step (reversals and a cast cutting off the last one included),
+landing, interrupt, the legs after a locked cast or a dash, hit, death, round
+reset and weapon scale. A champion's own test file calls it once
+(`profile-lumeth.test.ts`), with its named exceptions. `bar-sweep.test.ts` has one
+test per champion for what its bar may not hide. `e2e/realistic-roster.spec.ts`
+plays every cast of each in the sandbox, and `e2e/realistic-support.ts` holds
+what it shares with `realistic.spec.ts`. In `realistic.spec.ts` the tests about
+a mixed match answer Lumeth's files with a 404.
 
 ## Balance reproduction
 
@@ -1416,7 +1431,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
 - The realistic scene (`realistic-probe.spec.ts`): the sandbox with
   `?hargrim=realistic`, M1 held and the champion walking diagonally, south-east
   and north-west in turn, with the pointer west of him so that the arc hurts
-  nobody. A second scene does the same as Quillon
+  nobody. In every scene Lumeth's and Skerrow's manifests are answered with a
+  404, so that they are drawn classic, as when the limits were set. A second scene does the same as Quillon
   (`champion=quillon&graphics=realistic`), where Hargrim, her ally, is drawn
   realistic too and stands idle: two rigs, so it has its own limit,
   `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local

@@ -10,8 +10,8 @@ export interface Manifest {
       nominal_speed_mps?: number;
       sections: Record<string, number[]>;
       left_hand_free_ticks?: number[];
-      /** The joint a shot leaves from. */
-      launch?: { anchor: string };
+      /** The joint a shot leaves from, or the two it leaves from midway between. */
+      launch?: { anchor: string; midpoint_of?: readonly string[] };
     }
   >;
   actions?: Record<string, string>;
@@ -31,6 +31,32 @@ function slerp(
 ) {
   qa.fromArray(a, ai).slerp(qb.fromArray(b, bi), t).toArray(out, offset);
 }
+// A fade keeps the side of the arc it started on. Once its target has turned past 180 degrees from the frozen pose, the
+// shortest arc would jump to the other side in one tick, so the fade goes the long way instead.
+
+/** Whether quaternions `i` of `a` and `j` of `b` are more than half a turn apart on the sides given. */
+export function apart(a: Float64Array, i: number, b: Float64Array, j: number) {
+  return a[i]! * b[j]! + a[i + 1]! * b[j + 1]! + a[i + 2]! * b[j + 2]! + a[i + 3]! * b[j + 3]! < 0;
+}
+/** Stores quaternion `i` of `q` at `to` of `store`, with the sign that continues quaternion `j` of `near`, which may be
+ *  the one it overwrites. */
+export function keepSide(q: Float64Array, i: number, near: Float64Array, j: number, store: Float64Array, to: number) {
+  const sign = apart(q, i, near, j) ? -1 : 1;
+  for (let k = 0; k < 4; k++) store[to + k] = sign * q[i + k]!;
+}
+/** Turns quaternion `i` of `a` towards quaternion `j` of `b` by `w[0]`, the long way round. */
+export function slerpLong(a: Float64Array, i: number, b: Float32Array | Float64Array, j: number, w: Float64Array) {
+  let dot = a[i]! * b[j]! + a[i + 1]! * b[j + 1]! + a[i + 2]! * b[j + 2]! + a[i + 3]! * b[j + 3]!;
+  // The long way is the sign of the target that is more than a quarter turn away as a quaternion.
+  const sign = dot > 0 ? -1 : 1;
+  dot *= sign;
+  const angle = Math.acos(Math.max(-1, dot)),
+    sine = Math.sin(angle);
+  const from = sine > 1e-6 ? Math.sin((1 - w[0]!) * angle) / sine : 1 - w[0]!,
+    towards = sign * (sine > 1e-6 ? Math.sin(w[0]! * angle) / sine : w[0]!);
+  for (let k = 0; k < 4; k++) a[i + k] = from * a[i + k]! + towards * b[j + k]!;
+}
+const weight = new Float64Array(1);
 const qa = new Quaternion(),
   qb = new Quaternion(),
   qd = new Quaternion();
@@ -110,16 +136,17 @@ export class Rig {
     }
     return o;
   }
-  /** a <- mix(a, b, w) for the joints of one half: half 1 upper, 0 lower, 2 all */
-  mix(a: Pose, b: Pose, w: number, half: number) {
+  /** a <- mix(a, b, w) for the joints of one half: half 1 upper, 0 lower, 2 all. Scale is never mixed: it hides a prop,
+   *  and a weighted mix would draw the prop partly there. A joint marked in `long` turns the long way (a fade only). */
+  mix(a: Pose, b: Pose, w: number, half: number, long?: Uint8Array) {
     if (w <= 0) return;
     for (let j = 0; j < this.n; j++) {
       if (half !== 2 && this.upper[j]! !== half) continue;
-      for (let i = 3 * j; i < 3 * j + 3; i++) {
-        a.p[i] = a.p[i]! + (b.p[i]! - a.p[i]!) * w;
-        a.s[i] = a.s[i]! + (b.s[i]! - a.s[i]!) * w;
-      }
-      slerp(a.q, 4 * j, a.q, 4 * j, b.q, 4 * j, w);
+      for (let i = 3 * j; i < 3 * j + 3; i++) a.p[i] = a.p[i]! + (b.p[i]! - a.p[i]!) * w;
+      if (long?.[j] && w < 1) {
+        weight[0] = w;
+        slerpLong(a.q, 4 * j, b.q, 4 * j, weight);
+      } else slerp(a.q, 4 * j, a.q, 4 * j, b.q, 4 * j, w);
     }
   }
   /** model-space rotation of a joint */

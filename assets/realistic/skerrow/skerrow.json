@@ -1,0 +1,1337 @@
+{
+ "asset": "skerrow.glb",
+ "version": "1",
+ "id": "skerrow",
+ "kit": "skerrow",
+ "kit_commit": "a51a01d",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 31706,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 3561568,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5
+ },
+ "creature_height_m": {
+  "bind_pose": 1.67,
+  "guard": 1.52
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "haste_percent": {
+   "SPACE": 20,
+   "EX_SPACE": 30
+  },
+  "dash": {
+   "SPACE": {
+    "distance_m": 6,
+    "ticks": 12,
+    "speed_mps": 30
+   },
+   "EX_SPACE": {
+    "distance_m": 8,
+    "ticks": 12,
+    "speed_mps": 40
+   }
+  },
+  "teleport": {
+   "R": {
+    "range_m": 5,
+    "tick": 0
+   },
+   "F": {
+    "range_m": 8,
+    "tick": 18
+   }
+  },
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "root": "root and model node are never animated; dash, teleport and knockback belong to the client",
+  "blades": "bladeL is a child of handL and bladeR of handR; no hand solve is needed"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.5,
+   "duration_ticks": 150,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    150
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.27
+    ],
+    "R": [
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.27
+    ],
+    "R": [
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.26
+    ],
+    "R": [
+     0.5,
+     0.76
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.26
+    ],
+    "R": [
+     0.5,
+     0.76
+    ]
+   }
+  },
+  "TwinCut": {
+   "role": "cast M1",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 6,
+    "second_cut": 11
+   },
+   "key_ticks": [
+    0,
+    6,
+    11,
+    24
+   ],
+   "sections": {
+    "cock": [
+     0,
+     3
+    ],
+    "long_blade_cut": [
+     3,
+     8
+    ],
+    "short_blade_cut": [
+     8,
+     15
+    ],
+    "recover": [
+     15,
+     24
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "meleeArc"
+   ],
+   "launch": {
+    "anchor": "tip_R",
+    "tick": 6,
+    "position_model_space": [
+     0.946,
+     1.518,
+     -0.018
+    ],
+    "note": "the arc is measured from her position; the long blade is on the aim line on this tick"
+   },
+   "blade_tips_model_space": {
+    "tick": 6,
+    "short_left": [
+     0.456,
+     1.172,
+     -0.516
+    ],
+    "long_right": [
+     0.946,
+     1.518,
+     -0.018
+    ]
+   }
+  },
+  "ThrowingKnife": {
+   "role": "cast M2",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 6
+   },
+   "key_ticks": [
+    0,
+    6,
+    26
+   ],
+   "sections": {
+    "cock": [
+     0,
+     3
+    ],
+    "throw": [
+     3,
+     6
+    ],
+    "follow": [
+     6,
+     9
+    ],
+    "recover": [
+     9,
+     26
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "throw_L",
+    "tick": 6,
+    "position_model_space": [
+     0.696,
+     1.247,
+     -0.013
+    ],
+    "note": "spawn the knife between the open fingertips; its flight and impact come later and belong to the client"
+   },
+   "blade_tips_model_space": {
+    "tick": 6,
+    "short_left": [
+     0.543,
+     0.912,
+     -0.108
+    ],
+    "long_right": [
+     0.239,
+     0.872,
+     0.928
+    ]
+   }
+  },
+  "Lunge": {
+   "role": "cast SPACE",
+   "duration_s": 0.5333333611488342,
+   "duration_ticks": 32,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "land": 12
+   },
+   "key_ticks": [
+    0,
+    12,
+    32
+   ],
+   "sections": {
+    "launch": [
+     0,
+     5
+    ],
+    "carry": [
+     5,
+     11
+    ],
+    "land": [
+     12,
+     32
+    ],
+    "landing": [
+     12,
+     32
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "dash",
+    "applyStatus"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves her from this tick; the asset has no root motion"
+   },
+   "blade_tips_model_space": {
+    "tick": 12,
+    "short_left": [
+     0.844,
+     1.132,
+     -0.175
+    ],
+    "long_right": [
+     0.294,
+     0.956,
+     0.961
+    ]
+   }
+  },
+  "LungeEX": {
+   "role": "cast EX_SPACE",
+   "duration_s": 0.699999988079071,
+   "duration_ticks": 42,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "land": 12,
+    "second_cut": 18
+   },
+   "key_ticks": [
+    0,
+    12,
+    18,
+    42
+   ],
+   "sections": {
+    "launch": [
+     0,
+     5
+    ],
+    "carry": [
+     5,
+     11
+    ],
+    "land_and_cut": [
+     12,
+     15
+    ],
+    "short_blade_cut": [
+     15,
+     24
+    ],
+    "recover": [
+     24,
+     42
+    ],
+    "landing": [
+     12,
+     42
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "dash",
+    "applyStatus"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves her from this tick; the cut belongs to the landing (event land), when the sim reports the end of the dash"
+   },
+   "blade_tips_model_space": {
+    "tick": 12,
+    "short_left": [
+     0.497,
+     1.204,
+     -0.519
+    ],
+    "long_right": [
+     0.966,
+     1.4,
+     0.014
+    ]
+   }
+  },
+  "QuietDart": {
+   "role": "cast Q",
+   "duration_s": 0.5666666626930237,
+   "duration_ticks": 34,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 12
+   },
+   "key_ticks": [
+    0,
+    12,
+    34
+   ],
+   "sections": {
+    "raise_arm": [
+     0,
+     9
+    ],
+    "aim": [
+     9,
+     12
+    ],
+    "recoil": [
+     12,
+     14
+    ],
+    "recover": [
+     14,
+     34
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "dart_L",
+    "tick": 12,
+    "position_model_space": [
+     0.494,
+     1.282,
+     -0.029
+    ],
+    "note": "spawn the dart at the mouth of the left bracer tube"
+   },
+   "blade_tips_model_space": {
+    "tick": 12,
+    "short_left": [
+     0.486,
+     0.952,
+     0.119
+    ],
+    "long_right": [
+     0.276,
+     0.831,
+     0.914
+    ]
+   }
+  },
+  "Rend": {
+   "role": "cast E",
+   "duration_s": 0.7666666507720947,
+   "duration_ticks": 46,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 15
+   },
+   "key_ticks": [
+    0,
+    15,
+    46
+   ],
+   "sections": {
+    "open": [
+     0,
+     11
+    ],
+    "close": [
+     11,
+     18
+    ],
+    "hold": [
+     18,
+     25
+    ],
+    "recover": [
+     25,
+     46
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "meleeArc"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 15,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "both blades cross on the aim line on this tick"
+   },
+   "blade_tips_model_space": {
+    "tick": 15,
+    "short_left": [
+     0.731,
+     1.458,
+     0.071
+    ],
+    "long_right": [
+     0.928,
+     1.523,
+     -0.111
+    ]
+   }
+  },
+  "RendEX": {
+   "role": "cast EX_E",
+   "duration_s": 0.9666666388511658,
+   "duration_ticks": 58,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 15,
+    "tear": 19
+   },
+   "key_ticks": [
+    0,
+    15,
+    19,
+    58
+   ],
+   "sections": {
+    "cross": [
+     0,
+     11
+    ],
+    "bite": [
+     11,
+     15
+    ],
+    "tear": [
+     15,
+     19
+    ],
+    "hold": [
+     19,
+     28
+    ],
+    "recover": [
+     28,
+     58
+    ]
+   },
+   "movement": "slowed",
+   "effects": [
+    "meleeArc"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 15,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "both tips are ahead on this tick, then tear apart until tick 19"
+   },
+   "blade_tips_model_space": {
+    "tick": 15,
+    "short_left": [
+     0.858,
+     1.27,
+     -0.119
+    ],
+    "long_right": [
+     1.067,
+     1.352,
+     0.153
+    ]
+   }
+  },
+  "VanishStep": {
+   "role": "cast R",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "folded": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    30
+   ],
+   "sections": {
+    "fold": [
+     0,
+     3
+    ],
+    "hold": [
+     3,
+     9
+    ],
+    "uncoil": [
+     9,
+     30
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "teleport",
+    "applyStatus"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the teleport and the invulnerability happen on this tick; she is already at the new place when the clip starts"
+   },
+   "blade_tips_model_space": {
+    "tick": 0,
+    "short_left": [
+     0.731,
+     1.171,
+     -0.1
+    ],
+    "long_right": [
+     0.632,
+     0.956,
+     0.617
+    ]
+   }
+  },
+  "ReapersDance": {
+   "role": "cast F",
+   "duration_s": 1.100000023841858,
+   "duration_ticks": 66,
+   "loop": false,
+   "layer": "full body until the turn ends (tick 30), then upper body over locomotion",
+   "events": {
+    "coiled": 17,
+    "fire": 18,
+    "turned": 30
+   },
+   "key_ticks": [
+    0,
+    17,
+    18,
+    30,
+    66
+   ],
+   "sections": {
+    "wind_up": [
+     0,
+     17
+    ],
+    "snap": [
+     17,
+     18
+    ],
+    "turn": [
+     18,
+     30
+    ],
+    "hold": [
+     30,
+     40
+    ],
+    "recover": [
+     40,
+     66
+    ]
+   },
+   "movement": "locked",
+   "effects": [
+    "teleport",
+    "meleeArc"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 18,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the teleport and the hit share this tick: place her at the destination first, then show this pose and resolve the hit around her"
+   },
+   "blade_tips_model_space": {
+    "tick": 18,
+    "short_left": [
+     0.13,
+     1.17,
+     -0.844
+    ],
+    "long_right": [
+     0.968,
+     1.539,
+     -0.001
+    ]
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2999999523162842,
+   "duration_ticks": 78,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "long_blade_drop": 18,
+    "short_blade_drop": 25,
+    "settled": 54
+   },
+   "key_ticks": [
+    0,
+    18,
+    25,
+    54,
+    78
+   ],
+   "sections": {
+    "fall": [
+     0,
+     54
+    ],
+    "held": [
+     54,
+     78
+    ]
+   },
+   "hand_free_ticks": {
+    "right": [
+     7,
+     78
+    ],
+    "left": [
+     18,
+     78
+    ]
+   },
+   "left_hand_free_ticks": [
+    18,
+    78
+   ]
+  }
+ },
+ "actions": {
+  "M1": "TwinCut",
+  "M2": "ThrowingKnife",
+  "SPACE": "Lunge",
+  "EX_SPACE": "LungeEX",
+  "Q": "QuietDart",
+  "E": "Rend",
+  "EX_E": "RendEX",
+  "R": "VanishStep",
+  "F": "ReapersDance"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "TwinCut",
+   "name": "Twin Cut",
+   "movement": "free",
+   "anchor": "tip_R",
+   "fire_tick": 6
+  },
+  "M2": {
+   "clip": "ThrowingKnife",
+   "name": "Throwing Knife",
+   "movement": "free",
+   "anchor": "throw_L",
+   "fire_tick": 6
+  },
+  "SPACE": {
+   "clip": "Lunge",
+   "name": "Lunge",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "EX_SPACE": {
+   "clip": "LungeEX",
+   "name": "Lunge (EX)",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "QuietDart",
+   "name": "Quiet Dart",
+   "movement": "free",
+   "anchor": "dart_L",
+   "fire_tick": 12
+  },
+  "E": {
+   "clip": "Rend",
+   "name": "Rend",
+   "movement": "slowed",
+   "anchor": "root",
+   "fire_tick": 15
+  },
+  "EX_E": {
+   "clip": "RendEX",
+   "name": "Rend (EX)",
+   "movement": "slowed",
+   "anchor": "root",
+   "fire_tick": 15
+  },
+  "R": {
+   "clip": "VanishStep",
+   "name": "Vanish Step",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "ReapersDance",
+   "name": "Reaper's Dance",
+   "movement": "locked",
+   "anchor": "root",
+   "fire_tick": 18
+  }
+ },
+ "blades": {
+  "long": {
+   "joint": "bladeR",
+   "hand": "right",
+   "grip_to_tip_m": 0.56
+  },
+  "short": {
+   "joint": "bladeL",
+   "hand": "left",
+   "grip_to_tip_m": 0.33
+  },
+  "leading": {
+   "guard": "short",
+   "dash_launch": "short",
+   "dash_landing": "long",
+   "first_strike": "long, then short",
+   "reapers_dance": "long on the aim line at the hit and after the turn"
+  },
+  "short_blade_reversed_ticks": {
+   "ThrowingKnife": [
+    3,
+    9
+   ],
+   "QuietDart": [
+    9,
+    14
+   ],
+   "note": "turned along the forearm inside the fist so the fingertips and the bracer tube are free; the grip point does not move"
+  }
+ },
+ "upper_body_mask": [
+  "spine",
+  "chest",
+  "clavL",
+  "clavR",
+  "cloakA0",
+  "cloakA1",
+  "cloakA2",
+  "cloakB0",
+  "cloakB1",
+  "cloakB2",
+  "cloakC0",
+  "cloakC1",
+  "cloakC2",
+  "cloakD0",
+  "cloakD1",
+  "cloakD2",
+  "neck",
+  "head",
+  "hood0",
+  "scarf0",
+  "scarf1",
+  "scarf2",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "dart_L",
+  "handL",
+  "bladeL",
+  "grip_L",
+  "tip_L",
+  "fingAL",
+  "fingBL",
+  "palm_L",
+  "throw_L",
+  "thumbL",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "bladeR",
+  "grip_R",
+  "tip_R",
+  "fingAR",
+  "fingBR",
+  "palm_R",
+  "thumbR"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "Death"
+  ],
+  "full_body_until_tick": {
+   "Lunge": 12,
+   "LungeEX": 12,
+   "ReapersDance": 30
+  },
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "moving_casts": "Casts and Hit: upper body from the action; the lower body follows the action only while standing (weight 1 - locomotion weight). Rend and its EX slow her to 2.75 m/s: play the gait at half rate. ReapersDance locks movement until its fire tick and keeps the whole body until tick 30.",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. Rate = speed / 5.5.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_out": 6,
+   "interrupt": 6,
+   "dash_landing": 2,
+   "vanish_in": 1,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade 6 ticks to locomotion or guard; nothing after the interrupted tick is shown",
+  "dash": "Play Lunge or LungeEX from 0 with the sim dash. Hold tick 11 until the sim reports dashEnded.",
+  "dash_ended": "On dashEnded, early (wall, stun) or on time, freeze the pose, jump to tick 12 (land) and fade over 2 ticks. In LungeEX the long blade cuts on that tick. While moving the legs return to the gait within 8 ticks of landing.",
+  "teleport": "Move the model root on the fire tick, in the same frame in which the fire pose is shown. Never fade the root position. If F is interrupted before tick 18 neither the teleport nor the snap is shown."
+ },
+ "attachment": {
+  "tip_R": {
+   "parent": "bladeR",
+   "use": "M1 trail and hit cue, long blade"
+  },
+  "tip_L": {
+   "parent": "bladeL",
+   "use": "trail of the short blade"
+  },
+  "throw_L": {
+   "parent": "handL",
+   "use": "M2: the knife starts here"
+  },
+  "dart_L": {
+   "parent": "foreL",
+   "use": "Q: the dart starts here"
+  },
+  "grip_L": {
+   "parent": "bladeL",
+   "use": "grip check"
+  },
+  "grip_R": {
+   "parent": "bladeR",
+   "use": "grip check"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "grip check"
+  },
+  "palm_R": {
+   "parent": "handR",
+   "use": "grip check"
+  },
+  "root": {
+   "use": "SPACE, EX_SPACE, E, EX_E, R, F: effects centred on her"
+  },
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "right": [
+    "palm_R",
+    "grip_R"
+   ],
+   "limit_mm": 5
+  }
+ },
+ "hand_release_ranges": {
+  "Death": {
+   "hand": "left",
+   "free_ticks": [
+    18,
+    78
+   ],
+   "right": {
+    "free_ticks": [
+     7,
+     78
+    ],
+    "regrip": null
+   },
+   "left": {
+    "free_ticks": [
+     18,
+     78
+    ],
+    "regrip": null
+   },
+   "note": "the long blade slips from tick 7 and is on the ground by 25, the short one from 18 and by 32; a reset puts both back"
+  }
+ },
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk and head joints: local +Y up, +X front. Blade, grip and tip joints: local +Y from the grip to the tip, +X toward the cutting edge. Limb, finger and cloth joints: local +Y from the joint to its child, +X front.",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "cloakA0": {
+    "parent": "chest"
+   },
+   "cloakA1": {
+    "parent": "cloakA0"
+   },
+   "cloakA2": {
+    "parent": "cloakA1"
+   },
+   "cloakB0": {
+    "parent": "chest"
+   },
+   "cloakB1": {
+    "parent": "cloakB0"
+   },
+   "cloakB2": {
+    "parent": "cloakB1"
+   },
+   "cloakC0": {
+    "parent": "chest"
+   },
+   "cloakC1": {
+    "parent": "cloakC0"
+   },
+   "cloakC2": {
+    "parent": "cloakC1"
+   },
+   "cloakD0": {
+    "parent": "chest"
+   },
+   "cloakD1": {
+    "parent": "cloakD0"
+   },
+   "cloakD2": {
+    "parent": "cloakD1"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "hood0": {
+    "parent": "head"
+   },
+   "scarf0": {
+    "parent": "chest"
+   },
+   "scarf1": {
+    "parent": "scarf0"
+   },
+   "scarf2": {
+    "parent": "scarf1"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "dart_L": {
+    "parent": "foreL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "bladeL": {
+    "parent": "handL"
+   },
+   "grip_L": {
+    "parent": "bladeL"
+   },
+   "tip_L": {
+    "parent": "bladeL"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "throw_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "bladeR": {
+    "parent": "handR"
+   },
+   "grip_R": {
+    "parent": "bladeR"
+   },
+   "tip_R": {
+    "parent": "bladeR"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "palm_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "cloth": [
+   "cloakA0",
+   "cloakA1",
+   "cloakA2",
+   "cloakB0",
+   "cloakB1",
+   "cloakB2",
+   "cloakC0",
+   "cloakC1",
+   "cloakC2",
+   "cloakD0",
+   "cloakD1",
+   "cloakD2",
+   "hood0",
+   "scarf0",
+   "scarf1",
+   "scarf2"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "grip_L",
+   "grip_R",
+   "tip_L",
+   "tip_R",
+   "palm_L",
+   "palm_R",
+   "throw_L",
+   "dart_L"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "Two one-handed blades, each on its own joint under its own hand, instead of one two-handed weapon. No hand solve.",
+  "Fingers: two joints for the four fingers and one for the thumb on each hand, so the throwing hand can open.",
+  "The throwing knife and the dart are not part of the mesh; both blades stay in the hands while they are launched.",
+  "The cloak hangs in two separate tails and the scarf in one; all are bone chains baked per clip, the client needs no cloth simulation.",
+  "Stride is 26 ticks instead of 30."
+ ]
+}

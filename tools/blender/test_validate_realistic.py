@@ -244,6 +244,53 @@ class RealPackageTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     validate(blob, manifest, kit)
 
+    def test_launch_and_free_ticks(self):
+        blob, quillon = real('quillon')
+        kit = load_kit('quillon')
+        length = quillon['clips']['Lance']['duration_ticks']
+
+        def midpoint(value):
+            return lambda clip: clip['launch'].__setitem__('midpoint_of', value)
+
+        def field(key, value):
+            return lambda clip: clip.__setitem__(key, value)
+
+        cases = {
+            'midpoint_text': (midpoint('palm_L'), 'Lance.*midpoint_of'),
+            'midpoint_one': (midpoint(['palm_L']), 'Lance.*midpoint_of'),
+            'midpoint_three': (midpoint(['palm_L', 'palm_R', 'rod_tip']), 'Lance.*midpoint_of'),
+            'midpoint_same': (midpoint(['palm_L', 'palm_L']), 'Lance.*midpoint_of'),
+            'midpoint_first': (midpoint(['nowhere', 'palm_R']), 'Lance.*nowhere'),
+            'midpoint_second': (midpoint(['palm_L', 'nowhere']), 'Lance.*nowhere'),
+            'string_late': (field('string_free_ticks', [6, length + 1]), 'Lance.*string_free_ticks'),
+            'string_shape': (field('string_free_ticks', [[6, 9]]), 'Lance.*string_free_ticks'),
+            'hand_late': (field('hand_free_ticks', {'right': [6, length + 1]}), 'Lance.*hand_free_ticks'),
+            'hand_early': (field('hand_free_ticks', {'left': [-1, 6]}), 'Lance.*hand_free_ticks'),
+            'hand_list': (field('hand_free_ticks', [6, 9]), 'Lance.*hand_free_ticks'),
+        }
+        for case, (edit, message) in cases.items():
+            with self.subTest(case=case):
+                manifest = copy.deepcopy(quillon)
+                edit(manifest['clips']['Lance'])
+                with self.assertRaisesRegex(ValueError, message):
+                    validate(blob, manifest, kit)
+        good = copy.deepcopy(quillon)
+        lance = good['clips']['Lance']
+        midpoint(['palm_L', 'palm_R'])(lance)
+        lance['string_free_ticks'] = [5.5, length]
+        lance['hand_free_ticks'] = {'right': [0, 6], 'left': [6, length]}
+        validate(blob, good, kit)
+
+    def test_death_may_end_the_free_string_one_tick_past_it(self):
+        blob, quillon = real('quillon')
+        kit = load_kit('quillon')
+        death = quillon['clips']['Death']
+        death['string_free_ticks'] = [1.5, death['duration_ticks'] + 1]
+        validate(blob, quillon, kit)
+        death['string_free_ticks'] = [1.5, death['duration_ticks'] + 2]
+        with self.assertRaisesRegex(ValueError, 'Death.*string_free_ticks'):
+            validate(blob, quillon, kit)
+
     def test_broken_glb(self):
         blob, quillon = real('quillon')
         kit = load_kit('quillon')
