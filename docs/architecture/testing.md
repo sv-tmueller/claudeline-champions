@@ -635,7 +635,7 @@ skeleton with the export's own clips, loaded in the test.
 | Health-bar readability | `C/realistic/bar-sweep.test.ts`, `C/health-bars.test.ts`, `realistic.spec.ts` ("a mixed match shows the realistic and the classic bar ...") |
 | Resource cleanup | `load.test.ts` "releases each shared resource once and every clone's skeleton ...", `load-views.test.ts` "releases every realistic asset once when a classic model fails to load", `realistic.spec.ts` "leaving the page releases every realistic geometry ..." |
 
-### Nine realistic champions
+### The realistic champions
 
 `C/realistic/champion-checks.ts` declares what every champion on the shared
 player must pass, against its real export, manifest and kit: the pinned export
