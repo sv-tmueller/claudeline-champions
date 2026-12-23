@@ -5,20 +5,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Animator, TPS } from './animator';
 import type { Constraint } from './hand-constraint';
 import type { RealisticProfile } from './profile';
+import { WRENNA } from './profile-wrenna';
 import { Rig, type Manifest, type Pose } from './rig';
-import { handOnString } from './string-hand';
 import { parseWithoutImages } from './test-asset';
 
-const JOINTS = {
-  upper: 'upperR',
-  elbow: 'elbowR',
-  fore: 'foreR',
-  hand: 'handR',
-  pinch: 'pinch_R',
-  nock: 'nock',
-  arrow: 'arrow',
-  rest: 'rest',
-};
 
 let rig: Rig;
 let clips: string[];
@@ -51,15 +41,9 @@ const moved = (a: Pose, b: Pose, except: readonly string[] = []) => {
 /** An animator whose constraint is watched: the pose before it, the pose after it and what it was told. */
 function watched(each: (before: Pose, after: Pose, held: boolean, constraint: Constraint) => void) {
   const profile: RealisticProfile = {
-    id: 'wrenna',
-    glb: 0,
-    json: 0,
-    hips: 'pelvis',
-    split: 'spine',
-    fullBody: ['Tumble', 'Death'],
-    release: { ticks: 'string_free_ticks', in: 6, stop: 10 },
+    ...WRENNA,
     constrain: (of) => {
-      const solve = handOnString(JOINTS)(of);
+      const solve = WRENNA.constrain!(of);
       return (pose, action, tick, held) => {
         const before = copy(pose);
         solve(pose, action, tick, held);
@@ -162,7 +146,7 @@ describe('the hand on the string', () => {
   });
 
   it('stretches the arm towards a string out of reach', () => {
-    const solve = handOnString(JOINTS)(rig);
+    const solve = WRENNA.constrain!(rig);
     const pose = rig.sample('Guard', 0, rig.pose());
     const local = 3 * rig.index['nock']!;
     pose.p[local] = pose.p[local]! - 3;
@@ -176,7 +160,7 @@ describe('the hand on the string', () => {
   });
 
   it('keeps the elbow on its side', () => {
-    const solve = handOnString(JOINTS)(rig);
+    const solve = WRENNA.constrain!(rig);
     const pose = rig.sample('Guard', 0, rig.pose());
     const side = () => {
       const [shoulder, elbow] = ['upperR', 'foreR'].map((name) => at(pose, name));

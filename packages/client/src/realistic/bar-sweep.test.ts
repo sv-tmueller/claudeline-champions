@@ -19,6 +19,7 @@ import { LUMETH } from './profile-lumeth';
 import { ONDREL } from './profile-ondrel';
 import { QUILLON } from './profile-quillon';
 import { SKERROW } from './profile-skerrow';
+import { WRENNA } from './profile-wrenna';
 import { YSMEER } from './profile-ysmeer';
 import { Rig, type Manifest } from './rig';
 import { parseWithoutImages } from './test-asset';
@@ -99,6 +100,13 @@ const CHAMPIONS: readonly Champion[] = [
     // Her right hand: she holds nothing.
     cues: [{ joints: ['handR', 'fingAR', 'fingBR', 'thumbR'] }],
     casts: [['Starbolt', 'fire'], ['FallingStar', 'fire'], ['FallingStarEX', 'fire'], ['Drift', 'land'], ['GravityWell', 'fire'], ['Comet', 'fire'], ['CometEX', 'fire'], ['Supernova', 'fire'], ['Guard', '']],
+  },
+  {
+    profile: WRENNA,
+    // The arrow's point, and the bow's limbs.
+    // The arrow's end is a few dozen vertices: all of them.
+    cues: [{ joints: ['arrow'], length: 0.3, every: 1 }, { joints: ['limbU0', 'limbU1', 'limbL0', 'limbL1'] }],
+    casts: [['Longbow', 'fire'], ['BarbedArrow', 'fire'], ['BarbedArrowEX', 'fire'], ['Tumble', 'land'], ['PinningShot', 'fire'], ['Heartseeker', 'fire'], ['HeartseekerEX', 'fire'], ['ArrowStorm', 'fire'], ['Guard', '']],
   },
   {
     profile: DURNHAL,
