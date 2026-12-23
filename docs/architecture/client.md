@@ -230,7 +230,11 @@ must not reach a production file (the dist grep).
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
   kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
-  and keeps it only for Quillon, so the pick shown is the pick played (see Launch and match, the sandbox).
+  too, so the pick shown is the pick played. Hargrim (or no pick) and Quillon
+  play the sandbox's four with its two kits. Any other pick is champion 0 beside
+  Hargrim, against Lumeth and Skerrow, with its own kit added; when it is Lumeth
+  or Skerrow, Ysmeer takes that enemy's place, so no enemy has a kit and none
+  deals damage.
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
@@ -329,10 +333,12 @@ orb's view is `orb-view.ts` (see Scene):
   reads local against enemy. (The HUD reads the local team first whichever team she is on, since an
   online player can be on B: see HUD.)
 - The sandbox is the old roster (Hargrim and Quillon against Lumeth and Skerrow)
-  with match flow and exactly the Hargrim and Quillon kits, named in the code, so
-  a later kit file never changes it. `?champion=quillon` swaps the two on team A, so
+  with match flow and the Hargrim and Quillon kits, named in the code, so a later
+  kit file never changes it. `?champion=quillon` swaps the two on team A, so
   Quillon is champion 0 and the human (the probe of the preview key needs a teleport
-  slot, and Hargrim has none; #436); any other pick, or none, is Hargrim.
+  slot, and Hargrim has none; #436). Any other loaded kit is champion 0 beside
+  Hargrim and brings its kit; Ysmeer stands in for Lumeth or Skerrow when the pick
+  is one of them.
   Champions 0 to 2 stand and champion 3 is a
   bot without a kit, which deals no damage. It is the heap probe's steady-state
   scene, since a match of bots is never in one (see the frame path below);

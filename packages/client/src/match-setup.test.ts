@@ -17,7 +17,7 @@ import orbsJson from '../../../data/orbs.json';
 import { createBotDriver } from './bot-driver';
 import type { Launch } from './launch';
 import { LOCAL_SEED, createLocalMatch, playableTeamSize } from './match-setup';
-import { HARGRIM_KIT, LUMETH_KIT, QUILLON_KIT, TEST_KITS, WRENNA_KIT, YSMEER_KIT } from './test-kits';
+import { HARGRIM_KIT, LUMETH_KIT, QUILLON_KIT, SKERROW_KIT, TEST_KITS, WRENNA_KIT, YSMEER_KIT } from './test-kits';
 
 const arena = parseArenaDef(arena01Json);
 const arena02 = parseArenaDef(arena02Json);
@@ -32,9 +32,6 @@ function launch(champion: string, scene: Launch['scene'] = 'match'): Launch {
 function launch3(champion: string, arenaId = 'arena01'): Launch {
   return { scene: 'match', champion, difficulty: 'normal', arena: arenaId, teamSize: 3 };
 }
-
-// The kit of a roster id the test kits do not load, so a pick of it still builds a match.
-const SKERROW_KIT: KitDef = { ...QUILLON_KIT, id: 'skerrow' };
 
 // The kits of the 3v3 roster: Lumeth is in it, and `createMatch` accepts a champion with no kit, so a
 // test that leaves hers out would quietly play a Lumeth with no abilities and wrong figures.
@@ -256,10 +253,33 @@ describe('createLocalMatch', () => {
       expect(botIds).toEqual([3]);
     });
 
-    it('plays Hargrim as champion 0 for a pick it has no kit for, as for a bare address', () => {
-      const lumeth: KitDef = { ...HARGRIM_KIT, id: 'lumeth' };
-      const { state } = createLocalMatch(launch('lumeth', 'sandbox'), arena, [...TEST_KITS, lumeth]);
+    const ROSTER = [...TEST_KITS, LUMETH_KIT, SKERROW_KIT, WRENNA_KIT, YSMEER_KIT];
+    const line = (champion: string) => createLocalMatch(launch(champion, 'sandbox'), arena, ROSTER);
+
+    // Every other pick takes champion 0 with Hargrim beside it. When the pick stands in the enemy row, Ysmeer takes its
+    // place there, so no enemy has a kit and none deals damage.
+    it.each([
+      ['wrenna', ['lumeth', 'skerrow']],
+      ['ysmeer', ['lumeth', 'skerrow']],
+      ['lumeth', ['ysmeer', 'skerrow']],
+      ['skerrow', ['lumeth', 'ysmeer']],
+    ])('plays %s as champion 0 with her kit, against two champions without one', (pick, enemies) => {
+      const { state, botIds } = line(pick);
+      expect(state.champions.map((c) => [c.championId, c.team])).toEqual([
+        [pick, 'A'],
+        ['hargrim', 'A'],
+        [enemies[0], 'B'],
+        [enemies[1], 'B'],
+      ]);
+      expect(state.kits.map((kit) => kit.id)).toEqual(['hargrim', 'quillon', pick]);
+      for (const enemy of enemies) expect(state.kits.map((kit) => kit.id)).not.toContain(enemy);
+      expect(botIds).toEqual([3]);
+    });
+
+    it('plays the default for a pick that is no loaded kit', () => {
+      const { state } = line('nobody');
       expect(state.champions.map((c) => c.championId)).toEqual(['hargrim', 'quillon', 'lumeth', 'skerrow']);
+      expect(state.kits.map((kit) => kit.id)).toEqual(['hargrim', 'quillon']);
     });
 
     it('fails when a kit it needs is not loaded', () => {

@@ -20,9 +20,9 @@ export interface LocalMatch {
 }
 
 // The sandbox of the e2e specs: its roster has Lumeth and Skerrow on team B, and
-// the scene names exactly the Hargrim and Quillon kits itself, so a kit file that
-// joins the match later never changes the scene (champion 3 stays a bot without a
-// kit, which deals no damage).
+// the scene names exactly the Hargrim and Quillon kits itself, plus the pick's, so a
+// kit file that joins the match later never changes the scene (champion 3 stays a bot
+// without a kit, which deals no damage).
 const SANDBOX_PLAYERS: readonly PlayerConfig[] = [
   { championId: 'hargrim', team: 'A' },
   { championId: 'quillon', team: 'A' },
@@ -30,6 +30,8 @@ const SANDBOX_PLAYERS: readonly PlayerConfig[] = [
   { championId: 'skerrow', team: 'B' },
 ];
 const SANDBOX_KIT_IDS = ['hargrim', 'quillon'];
+/** Stands in for the enemy the pick is: it has no kit there either. */
+const SANDBOX_STAND_IN = 'ysmeer';
 const SANDBOX_BOT_IDS: readonly number[] = [3];
 
 // Team B of each size, in champion order. Team A is team B with the pick in place of its
@@ -61,8 +63,10 @@ function kitById(kits: readonly KitDef[], id: string): KitDef {
  * The match the page starts, 2v2 or 3v3 (`playableTeamSize`). Champion 0 is the pick
  * of the launch on team A, the next champions of team A are its ally bots and the
  * champions of team B are the enemy bots, by `ENEMY_ROSTER`. The local team is always
- * A. Every champion needs a kit. The scene `sandbox` is the dev-only scene of the heap probe
- * and the walk spec: the old four-champion roster with the two kits and one bot.
+ * A. Every champion needs a kit. The scene `sandbox` is the dev-only scene of the heap probe,
+ * the walk spec and the realistic specs: the old four-champion roster with the two kits and one bot.
+ * A pick other than those two takes champion 0 with Hargrim beside it and brings its own kit, so
+ * any champion can be tried; an enemy it stands in for gives its place to Ysmeer.
  * Both run the match flow, `roundsToWin` rounds to win. The standard match plays with the energy
  * orb at `energyOrb` (the arena's row of `data/orbs.json`, read by main.ts); the sandbox ignores it,
  * and a missing point leaves the `energyOrb` key out of the config.
@@ -75,11 +79,20 @@ export function createLocalMatch(
   energyOrb?: OrbPoint,
 ): LocalMatch {
   if (launch.scene === 'sandbox') {
-    const sandboxKits = SANDBOX_KIT_IDS.map((id) => kitById(kits, id));
-    // The pick is champion 0 when the sandbox has its kit, with the other of the two beside it on team A; any other pick
-    // is the default roster. The heap probe of the preview key plays Quillon, whose SPACE is a teleport (#436).
-    const players = launch.champion === 'quillon' ? [SANDBOX_PLAYERS[1], SANDBOX_PLAYERS[0], ...SANDBOX_PLAYERS.slice(2)] : SANDBOX_PLAYERS;
-    const state = createMatch({ teamSize: 2, players: [...(players as PlayerConfig[])], roundsToWin }, arena, LOCAL_SEED, sandboxKits);
+    const pick = launch.champion;
+    const other = !SANDBOX_KIT_IDS.includes(pick) && kits.some((kit) => kit.id === pick);
+    const sandboxKits = [...SANDBOX_KIT_IDS, ...(other ? [pick] : [])].map((id) => kitById(kits, id));
+    // Quillon is champion 0 with Hargrim beside her: the heap probe of the preview key plays her, whose SPACE is a
+    // teleport (#436). Hargrim, and a pick without a kit, is the roster as written.
+    let players: readonly PlayerConfig[] = SANDBOX_PLAYERS;
+    if (pick === 'quillon') players = [SANDBOX_PLAYERS[1]!, SANDBOX_PLAYERS[0]!, ...SANDBOX_PLAYERS.slice(2)];
+    else if (other) {
+      const enemies = SANDBOX_PLAYERS.slice(2).map((player) =>
+        player.championId === pick ? { ...player, championId: SANDBOX_STAND_IN } : player,
+      );
+      players = [{ championId: pick, team: 'A' }, SANDBOX_PLAYERS[0]!, ...enemies];
+    }
+    const state = createMatch({ teamSize: 2, players: [...players], roundsToWin }, arena, LOCAL_SEED, sandboxKits);
     return { state, botIds: SANDBOX_BOT_IDS };
   }
   const teamSize = playableTeamSize(launch.teamSize, arena);
