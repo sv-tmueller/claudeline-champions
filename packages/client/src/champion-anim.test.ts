@@ -203,6 +203,31 @@ describe('Idle and Run', () => {
     expect(w.anim.d[D_RUN_SCALE]).toBeCloseTo(1, 9);
   });
 
+  it('plays the same clips for a champion with an on-hit counter, which is read at a place of its own', () => {
+    const plain = world();
+    const counted = world({ counter: { count: 0, lastHitTick: 0 } });
+    for (const [vx, vy, x, y] of [
+      [3, 4, 0, 0],
+      [-5, 1, 2, 7],
+      [0, 0, 3, 1],
+    ] as const) {
+      for (const { champion, run } of [plain, counted]) {
+        Object.assign(champion, { vx, vy, x, y });
+        run(7);
+      }
+      expect(counted.anim).toEqual(plain.anim);
+    }
+    // A dash takes its direction from the displacement, so it needs x and y.
+    for (const { anim, champion, run } of [plain, counted]) {
+      triggerDash(anim, 1);
+      champion.x -= 0.4;
+      champion.y += 0.1;
+      run(1);
+    }
+    expect(plain.anim.d[D_RUN_SCALE]).toBe(-RUN_MAX_SCALE);
+    expect(counted.anim).toEqual(plain.anim);
+  });
+
   it('caps the scale', () => {
     const w = world(walking(30));
     w.run(1);

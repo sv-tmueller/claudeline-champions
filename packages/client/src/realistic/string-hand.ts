@@ -49,6 +49,15 @@ export function handOnString(joints: StringJoints): (rig: Rig) => Constraint {
       N = joint(joints.nock),
       A = joint(joints.arrow),
       R = joint(joints.rest);
+    // The bones keep their lengths in every clip. Worked out here: only a fade needs `reach`, too seldom for V8 to compile
+    // it soon, and until then every step of arithmetic on a double allocates.
+    const bone = (j: number) => Math.hypot(rig.restP[3 * j]!, rig.restP[3 * j + 1]!, rig.restP[3 * j + 2]!);
+    const upper = bone(F),
+      fore = bone(H),
+      shortest = Math.abs(upper - fore) + 1e-4,
+      longest = (upper + fore) * 0.9995,
+      upperSq = upper * upper,
+      difference = upperSq - fore * fore;
     /** Turns joint `j` by `turn` in model space, about its own origin. */
     const turn = (o: Pose, j: number, by: Quaternion) => {
       rig.modelQ(o, rig.parent[j]!, parentRot);
@@ -63,19 +72,18 @@ export function handOnString(joints: StringJoints): (rig: Rig) => Constraint {
       rig.modelP(o, H, wrist);
       rig.modelQ(o, H, handRot);
       goal.copy(wrist).add(off);
-      const a = shoulder.distanceTo(elbowAt),
-        b = elbowAt.distanceTo(wrist);
       towards.copy(goal).sub(shoulder);
-      const far = towards.length();
-      const d = Math.max(Math.abs(a - b) + 1e-4, Math.min(far, (a + b) * 0.9995));
-      towards.divideScalar(far);
+      let d = towards.length();
+      if (d > longest) d = longest;
+      else if (d < shortest) d = shortest;
+      towards.normalize();
       goal.copy(shoulder).addScaledVector(towards, d);
-      const along = (a * a - b * b + d * d) / (2 * d),
-        out = Math.sqrt(Math.max(a * a - along * along, 0));
+      const along = (difference / d + d) / 2,
+        outSq = upperSq - along * along;
       // The elbow's side of the line from shoulder to wrist, carried over to the new line.
-      pole.copy(elbowAt).sub(shoulder);
-      pole.addScaledVector(towards, -pole.dot(towards)).normalize();
-      bend.copy(shoulder).addScaledVector(towards, along).addScaledVector(pole, out);
+      pole.copy(elbowAt).sub(shoulder).projectOnPlane(towards).normalize();
+      bend.copy(shoulder).addScaledVector(towards, along);
+      if (outSq > 0) bend.addScaledVector(pole, Math.sqrt(outSq));
       from.copy(elbowAt).sub(shoulder).normalize();
       to.copy(bend).sub(shoulder).normalize();
       turn(o, U, swing.setFromUnitVectors(from, to));

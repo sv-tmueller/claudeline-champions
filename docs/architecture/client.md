@@ -1001,7 +1001,9 @@ representation, and boxes it: 12 to 16 B per call, 150 KB in a bench of 12 000
 calls. So no double in the frame path of these modules is a merge of a branch
 with an integer: a branch stores into the `Float64Array`, and a choice between
 two values is arithmetic on a 0 or 1. The probe counts it: a regression reads
-over 1 KB a window.
+over 1 KB a window. The same tier boxes every double it loads at a place that
+has seen objects of two shapes. Wrenna's champion has a key of its own
+(`counter`), so `stepRun` reads each shape in a function of its own.
 
 The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 `Idle`, `Run`, `Idle+Attack`, `Run+Attack`, `Idle+Cast`, `Run+Cast`,
