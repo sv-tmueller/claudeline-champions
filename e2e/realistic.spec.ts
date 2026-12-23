@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { Quaternion, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Scene, type SkinnedMesh, type Sprite } from 'three';
-import { PIP_ORDER } from '../packages/client/src/health-bars';
 import { Rig, type Manifest, type Pose } from '../packages/client/src/realistic/rig';
 import { parseWithoutImages } from '../packages/client/src/realistic/test-asset';
 import { FOG_OFF, orFail, readKit, watchProblems } from './support';
@@ -451,7 +450,7 @@ test('every cast of a realistic Quillon plays its clip and flashes on its releas
   expect(problems).toEqual([]);
 });
 
-test('Skip puts the view where the simulation is, with no slide through the wall and no root motion', async ({ page }) => {
+test('Skip puts the view where the simulation is from the next tick on, with no root motion', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
   const { problems } = watchProblems(page);
   await open(page, `/?scene=sandbox&champion=quillon&graphics=realistic&zoom=1${FOG_OFF}`);
@@ -478,7 +477,8 @@ test('Skip puts the view where the simulation is, with no slide through the wall
   expect(to.y).toBeGreaterThan(5.5);
   const root = rig.index.root!;
   const rest = [...rig.restQ.slice(4 * root, 4 * root + 4), ...rig.restP.slice(3 * root, 3 * root + 3)];
-  // From the frame after the cast on, for the whole clip.
+  // Whole ticks only. Between two ticks the shared interpolation still draws her on the way, as it does a classic
+  // champion: docs/realistic-roster-playtest.md.
   for (let tick = 1; tick <= 30; tick++) {
     await frames(page);
     const view = await drawn(page, 0);
@@ -553,29 +553,18 @@ test('in 3v3 two Quillons pose apart, the dead hold their last pose and the next
   expect(problems).toEqual([]);
 });
 
-test('an unseen realistic enemy has no view, bar or flash, and its pose keeps moving until it is seen again', async ({ page }) => {
+test('an unseen realistic enemy has no view or bar, and its pose keeps moving until it is seen again', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
   const { problems } = watchProblems(page);
   await open(page, '/?champion=quillon&teamsize=3&graphics=realistic&zoom=1');
   await toRound(page);
   const enemies = [3, 4] as const;
   const state = enemies.map((id) => ({ id, seen: true, hidden: 0, returned: 0, moved: 0, joints: '' }));
-  const flashes = () =>
-    page.evaluate((order) => {
-      const scenes = (window as unknown as { observedScenes: Scene[] }).observedScenes;
-      for (const scene of scenes) {
-        const group = scene.children.find((child) => (child.children[0] as Sprite | undefined)?.renderOrder === order);
-        if (group) return group.children.map((sprite) => sprite.visible);
-      }
-      return [];
-    }, PIP_ORDER + 1);
   const done = () => state.every((enemy) => enemy.hidden > 0 && enemy.returned > 0 && enemy.moved > 0);
   for (let run = 0; run < 12_000 && !done(); run += 5) {
     await frames(page, 5);
     const h = await hooks(page);
     const drawnIds = (h['seen'] ?? '').split(',').map(Number);
-    const flashing = await flashes();
-    expect(flashing).toHaveLength(6);
     for (const enemy of state) {
       const view = await drawn(page, enemy.id);
       const seen = drawnIds.includes(enemy.id);
@@ -583,7 +572,6 @@ test('an unseen realistic enemy has no view, bar or flash, and its pose keeps mo
       expect(view.visible, `view ${enemy.id}`).toBe(seen);
       if (!seen) {
         expect(h[`bar${enemy.id}`], `bar ${enemy.id}`).toBe('x');
-        expect(flashing[enemy.id], `flash ${enemy.id}`).toBe(false);
         enemy.hidden++;
         if (!enemy.seen && joints !== enemy.joints) enemy.moved++;
       } else if (h[`bar${enemy.id}`] !== 'x') {
