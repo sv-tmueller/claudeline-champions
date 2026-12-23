@@ -13,6 +13,8 @@ export interface RealisticRig {
   root: Object3D;
   mesh: SkinnedMesh;
   motion: RealisticMotion;
+  /** The profile's own place for the health bar, if it names one. */
+  bar?: RealisticProfile['bar'];
 }
 
 export interface RealisticAsset {
@@ -126,12 +128,17 @@ export async function loadRealistic(
       const rig = new Rig({ scene: root, animations }, manifest);
       const missing = manifest.upper_body_mask.find((joint) => rig.index[joint] === undefined);
       if (missing !== undefined) throw new Error(`${id}: missing joint ${missing}`);
-      const flashes: Partial<Record<ActionKey, number>> = {};
+      const flashes: Partial<Record<ActionKey, readonly number[]>> = {};
       for (const key of profile.flashes ?? []) {
-        const anchor = manifest.clips[actions[key] ?? '']?.launch?.anchor;
-        const joint = rig.index[anchor ?? ''];
-        if (joint === undefined) throw new Error(`${id}: no launch joint for ${key}`);
-        flashes[key] = joint;
+        const launch = manifest.clips[actions[key] ?? '']?.launch;
+        // Every joint the manifest names has to exist, the anchor beside a midpoint too.
+        const joint = (name: string) => {
+          const index = rig.index[name];
+          if (index === undefined) throw new Error(`${id}: no launch joint for ${key}`);
+          return index;
+        };
+        const anchor = joint(launch?.anchor ?? '');
+        flashes[key] = launch!.midpoint_of?.map(joint) ?? [anchor];
       }
       return { root, mesh, animator: new Animator(rig, profile), flashes };
     }
@@ -142,7 +149,8 @@ export async function loadRealistic(
       id,
       clone() {
         const { root, mesh, animator, flashes } = build();
-        return { id, root, mesh, motion: new RealisticMotion(animator, actions, flashes) };
+        const { bar } = profile;
+        return { id, root, mesh, motion: new RealisticMotion(animator, actions, flashes), ...(bar ? { bar } : {}) };
       },
       dispose: release,
     };

@@ -19,12 +19,21 @@ export interface RealisticProfile {
   held?: string;
   /** Clips the legs follow while moving, too. */
   fullBody: readonly string[];
-  /** The casts that flash at their launch point as they fire. The point is the `launch.anchor` joint of the clip. */
+  /**
+   * The casts that flash at their launch point as they fire. The point is the clip's `launch` in the manifest: midway
+   * between the `midpoint_of` joints when it names them, else the `anchor` joint.
+   */
   flashes?: readonly ActionKey[];
   /** Clip name to the tick after which a full-body clip lets the legs follow movement again. */
   legsFree?: Readonly<Record<string, number>>;
   /** Overrides the manifest's `actions`. An EX without its own entry uses the slot's clip. */
   actions?: Partial<Record<ActionKey, string>>;
+  /** Ticks of the fade into a clip when it is not the usual 3. 0 cuts without a fade. */
+  fadeIn?: Readonly<Record<string, number>>;
+  /** The most a fading gait may turn the hips, degrees. Without it nothing is limited. */
+  gaitTurn?: number;
+  /** Where the health bar sits, metres up and north, when it is not `REALISTIC_BAR_UP` and `REALISTIC_BAR_NORTH`. */
+  bar?: { up: number; north: number };
   constrain?: (rig: Rig) => Constraint;
   rule?: (animator: Animator) => ActionRule;
 }

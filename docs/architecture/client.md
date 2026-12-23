@@ -1034,21 +1034,31 @@ count of Hargrims).
   per full-body clip, the tick from which the legs follow movement again
   (`legsFree`, Quillon's four locked casts, whose release frees her in the
   simulation while the clip runs on). They hand over across the usual move fade.
+  Three more fields are optional: `fadeIn` (ticks of the fade into a clip when
+  it is not 3, 0 cuts), `gaitTurn` (the most a fading gait may turn the hips,
+  degrees) and `bar` (the champion's own place for the health bar).
+- **Scale** hides a prop, so it is never mixed by weight. A clip that plays an
+  action gives its own scale, ramps included. While a fade runs, a joint is
+  drawn whole or hidden (0.001): one the frozen pose hides (below 0.5) stays
+  hidden until the fade ends.
 - **Fallback.** The profiles of a match load together. `loadRealistic` never
   rejects: unknown bytes, a parse error, a missing map, clip or joint, or a
-  manifest that does not fit the skeleton (one rig is built at load) leaves that
+  manifest that does not fit the skeleton (one rig is built at load, and every
+  launch joint it names has to exist) leaves that
   champion alone on its classic model. So does a download that takes longer than
   20 s (`DOWNLOAD_LIMIT_MS`, one limit for the champion's two files, bodies
   included): the match waits for these files, so open requests are then aborted.
 - **Health bar.** The bar, pip row and recovery band of a champion whose export
   loaded sit 1.6 m up and 1.4 m north of it (`HealthBars.anchor`), clear of the
-  weapon at release. A classic champion's stay 2.1 m up over it, in a mixed
-  match and after a fallback too. `bar-sweep.test.ts` projects every launching
+  weapon at release, or where its profile's `bar` puts it. A classic champion's
+  stay 2.1 m up over it, in a mixed match and after a fallback too. `bar-sweep.test.ts` projects every launching
   or striking cast of both exports through the client's camera over the arena.
 - **Launch flash.** A profile lists the casts that flash (`flashes`, Quillon's
   seven shots). On the sim's `castFired`, gated by the fog like the other
   events, `launch-flash.ts` puts a soft sprite in the team's projectile
-  colour on the clip's `launch.anchor` joint of the drawn pose, over the bar.
+  colour on the drawn pose, over the bar: midway between the clip's
+  `launch.midpoint_of` joints when the manifest names them, else on its
+  `launch.anchor` joint.
   It lasts 8 ticks and ends with a death, a new round or the fog.
   `data-flashes` counts those showing.
 - **Release.** A failed asset releases whatever the parsed scene held. A loaded

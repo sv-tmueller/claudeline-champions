@@ -514,7 +514,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       feedback.realistic[id] = rig.motion;
       launchFlashes.bind(id, rig.root, rig.motion);
       // Only a champion whose realistic export loaded: one that fell back keeps the classic place.
-      healthBars.anchor(id, REALISTIC_BAR_UP, REALISTIC_BAR_NORTH);
+      healthBars.anchor(id, rig.bar?.up ?? REALISTIC_BAR_UP, rig.bar?.north ?? REALISTIC_BAR_NORTH);
     });
     rigs.push(...loaded.rigs);
     looks = createChampionLooks(champions.children);

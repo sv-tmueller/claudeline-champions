@@ -10,8 +10,8 @@ export interface Manifest {
       nominal_speed_mps?: number;
       sections: Record<string, number[]>;
       left_hand_free_ticks?: number[];
-      /** The joint a shot leaves from. */
-      launch?: { anchor: string };
+      /** The joint a shot leaves from, or the two it leaves from midway between. */
+      launch?: { anchor: string; midpoint_of?: readonly string[] };
     }
   >;
   actions?: Record<string, string>;
@@ -110,15 +110,13 @@ export class Rig {
     }
     return o;
   }
-  /** a <- mix(a, b, w) for the joints of one half: half 1 upper, 0 lower, 2 all */
+  /** a <- mix(a, b, w) for the joints of one half: half 1 upper, 0 lower, 2 all. Scale is never mixed: it hides a prop,
+   *  and a weighted mix would draw the prop partly there. */
   mix(a: Pose, b: Pose, w: number, half: number) {
     if (w <= 0) return;
     for (let j = 0; j < this.n; j++) {
       if (half !== 2 && this.upper[j]! !== half) continue;
-      for (let i = 3 * j; i < 3 * j + 3; i++) {
-        a.p[i] = a.p[i]! + (b.p[i]! - a.p[i]!) * w;
-        a.s[i] = a.s[i]! + (b.s[i]! - a.s[i]!) * w;
-      }
+      for (let i = 3 * j; i < 3 * j + 3; i++) a.p[i] = a.p[i]! + (b.p[i]! - a.p[i]!) * w;
       slerp(a.q, 4 * j, a.q, 4 * j, b.q, 4 * j, w);
     }
   }

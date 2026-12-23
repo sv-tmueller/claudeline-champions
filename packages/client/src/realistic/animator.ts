@@ -18,6 +18,8 @@ const parentPos = new Vector3(),
   hipPos = new Vector3();
 const LOOP = ['Run', 'StrafeLeft', 'Backpedal', 'StrafeRight']; // travel angle 0, 90, 180, 270 degrees from the facing
 const UP = new Vector3(0, 1, 0);
+/** The scale of a hidden prop during a fade. */
+const HIDDEN = 0.001;
 const smooth = (x: number) => {
   x = Math.min(1, Math.max(0, x));
   return x * x * (3 - 2 * x);
@@ -67,12 +69,17 @@ export class Animator {
   private readonly split: number;
   /** The weapon joint of a profile that names one, else -1. */
   private readonly held: number;
+  private readonly fadeIn: Readonly<Record<string, number>>;
+  /** Radians. */
+  private readonly gaitTurn: number;
   constructor(
     readonly rig: Rig,
     profile: RealisticProfile,
   ) {
     this.fullBody = new Set(profile.fullBody);
     this.legsFree = profile.legsFree ?? {};
+    this.fadeIn = profile.fadeIn ?? {};
+    this.gaitTurn = ((profile.gaitTurn ?? Infinity) * Math.PI) / 180;
     this.constraint = profile.constrain?.(rig);
     this.rule = profile.rule?.(this);
     const joint = (name: string) => {
@@ -120,7 +127,7 @@ export class Animator {
   /** A Hit does not replace a running action (the game's rule). */
   play(name: string, ex = false) {
     if (name === 'Hit' && this.action) return;
-    this.freeze(name === 'Death' ? FADE.death : FADE.in, true);
+    this.freeze(this.fadeIn[name] ?? (name === 'Death' ? FADE.death : FADE.in), true);
     this.action = name;
     this.t = 0;
     this.warp = 1;
@@ -190,7 +197,8 @@ export class Animator {
     this.compose();
     return this.out;
   }
-  /** picks the gait whose own direction is nearest, with 8 degrees of hysteresis; the rest of the angle is a turn of the hips (at most 53) */
+  /** picks the gait whose own direction is nearest, with 8 degrees of hysteresis; the rest of the angle is a turn of the hips (at most 53 for
+   *  the chosen gait; a fading one is limited by the profile's `gaitTurn`) */
   gaitStep(dt: number) {
     const a = Math.atan2(this.dir[1]!, this.dir[0]!) / (Math.PI / 2);
     if (Math.abs(gaitOffset(a, this.gait)) > 0.5 + 8 / 90 || this.move === 0) {
@@ -201,7 +209,9 @@ export class Animator {
     const st = (dt * TPS) / FADE.gait;
     for (let i = 0; i < 4; i++) this.gw[i] = Math.max(0, Math.min(1, this.gw[i]! + (i === this.gait ? st : -st)));
     if (!(this.gw[0]! || this.gw[1]! || this.gw[2]! || this.gw[3]!)) this.gw[this.gait] = 1;
-    for (let i = 0; i < 4; i++) this.turn[i] = gaitOffset(a, i) * (Math.PI / 2);
+    for (let i = 0; i < 4; i++) {
+      this.turn[i] = Math.max(-this.gaitTurn, Math.min(this.gaitTurn, gaitOffset(a, i) * (Math.PI / 2)));
+    }
   }
   /** a gait with its hips and legs turned by `turn` about the vertical; the spine keeps its model-space rotation, so the aim does not move */
   gaitPose(i: number, o: Pose) {
@@ -252,6 +262,8 @@ export class Animator {
       const wu = this.action === 'Death' ? 1 : smooth(left / FADE.out),
         wl = wu * (1 - smooth(this.move) * (1 - this.legsHeld()));
       this.over(A, C, wu, wl);
+      // The action's own scale, at full weight: a clip hides and shows its prop on its own ticks.
+      A.s.set(C.s);
     }
     out.p.set(A.p);
     out.q.set(A.q);
@@ -261,14 +273,17 @@ export class Animator {
       const t = B;
       t.p.set(out.p);
       t.q.set(out.q);
-      t.s.set(out.s);
       out.p.set(this.snap.p);
       out.q.set(this.snap.q);
-      out.s.set(this.snap.s);
       if (!this.snapLower) {
         rig.mix(out, t, 1, 0);
       }
       this.over(out, t, w, this.snapLower ? w : 1);
+      // A prop is drawn whole or not at all, and one the frozen pose hides stays hidden until the fade ends. `out.s`
+      // already holds the new scale, which stands once the fade is over; the margin takes the fade clock's rounding.
+      if (this.fade > 1e-9) {
+        for (let i = 0; i < out.s.length; i++) out.s[i] = this.snap.s[i]! < 0.5 || out.s[i]! < 0.5 ? HIDDEN : 1;
+      }
     }
     this.constraint?.(out, this.action, this.t * TPS);
   }

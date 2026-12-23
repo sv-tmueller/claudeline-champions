@@ -211,8 +211,8 @@ export class CombatFeedback implements FeedbackHandlers {
 
   fired(tick: number, event: CastFiredEvent): void {
     const id = event.championId;
-    const joint = this.realistic[id]?.flashJoint(event.slot, event.ex) ?? -1;
-    if (joint >= 0) this.launches?.fire(id, tick, joint);
+    const joints = this.realistic[id]?.launchJoints(event.slot, event.ex);
+    if (joints !== undefined) this.launches?.fire(id, tick, joints);
   }
 
   interrupt(tick: number, event: CastInterruptedEvent): void {
