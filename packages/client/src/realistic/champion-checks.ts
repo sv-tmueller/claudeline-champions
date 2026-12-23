@@ -141,8 +141,6 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       /** The clip the run is about, and whether this frame is the one that entered it. */
       clip: string;
       entered: boolean;
-      /** False where one cast cuts off another: that turns a joint from one gesture to the next, which no clip bounds. */
-      bounded: boolean;
       before: Pose;
       animator: Animator;
     }
@@ -155,18 +153,20 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       act: (frame: number, animator: Animator) => void,
       each: (frame: Frame) => void,
       label: string,
-      bounded = true,
+      /** The clip a frame is about, where the run changes it. */
+      about: (frame: number) => string = () => name,
     ) {
       const animator = ready(moving);
       const before = rig.pose();
       copy(before, animator.out);
-      const frame: Frame = { label: '', clip: name, entered: false, bounded, before, animator };
+      const frame: Frame = { label: '', clip: name, entered: false, before, animator };
       for (let i = 0; i < total; i++) {
         const action = animator.action;
         act(i, animator);
         animator.update(1 / TPS);
         frame.label = `${label}, frame ${i}`;
-        frame.entered = animator.action === name && action !== name;
+        frame.clip = about(i);
+        frame.entered = animator.action === frame.clip && action !== frame.clip;
         each(frame);
         copy(before, animator.out);
       }
@@ -213,7 +213,8 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
             if (i === 0) animator.play(first);
             if (i === cut) animator.play(next);
           };
-          run(next, null, cut + clip(next).duration_ticks + 12, act, each, `${first} cut off by ${next}`, false);
+          const about = (i: number) => (i < cut ? first : next);
+          run(next, null, cut + clip(next).duration_ticks + 12, act, each, `${first} cut off by ${next}`, about);
         }
       }
       for (const forward of [0, Math.PI / 2]) {
@@ -252,7 +253,7 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       const a = new Vector3();
       const b = new Vector3();
       const authored = rig.pose();
-      runs(({ label, clip: name, entered, bounded, before, animator }) => {
+      runs(({ label, clip: name, entered, before, animator }) => {
         result.frames++;
         const pose = animator.out;
         const tick = animator.t * TPS;
@@ -284,7 +285,7 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
         }
 
         const teleported = entered && options.teleports?.includes(name);
-        if (bounded && !teleported) {
+        if (!teleported) {
           let worst = result.steps.get(name);
           for (let j = 0; j < rig.n; j++) {
             const turn = degrees(angle(before, pose, j));
