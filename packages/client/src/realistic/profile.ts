@@ -30,8 +30,11 @@ export interface RealisticProfile {
   actions?: Partial<Record<ActionKey, string>>;
   /** Ticks of the fade into a clip when it is not the usual 3. 0 cuts without a fade. */
   fadeIn?: Readonly<Record<string, number>>;
-  /** The most a fading gait may turn the hips, degrees. Without it nothing is limited. */
-  gaitTurn?: number;
+  /**
+   * A gait that fades out keeps its last turn of the hips, which is at most 53 degrees. Without it the gait follows the
+   * direction on, and a reversal spins the hips round.
+   */
+  holdGait?: boolean;
   /** Where the health bar sits, metres up and north, when it is not `REALISTIC_BAR_UP` and `REALISTIC_BAR_NORTH`. */
   bar?: { up: number; north: number };
   constrain?: (rig: Rig) => Constraint;

@@ -229,7 +229,7 @@ must not reach a production file (the dist grep).
 `parseLaunch` reads these keys:
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
-  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
+  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it
   too, so the pick shown is the pick played. Hargrim (or no pick) and Quillon
   play the sandbox's four with its two kits. Any other pick is champion 0 beside
   Hargrim, against Lumeth and Skerrow, with its own kit added; when it is Lumeth
@@ -1041,8 +1041,8 @@ count of Hargrims).
   (`legsFree`, Quillon's four locked casts, whose release frees her in the
   simulation while the clip runs on). They hand over across the usual move fade.
   Three more fields are optional: `fadeIn` (ticks of the fade into a clip when
-  it is not 3, 0 cuts), `gaitTurn` (the most a fading gait may turn the hips,
-  degrees) and `bar` (the champion's own place for the health bar).
+  it is not 3, 0 cuts), `holdGait` (a gait that fades out keeps its last turn of
+  the hips, so a reversal does not spin them) and `bar` (the champion's own place for the health bar).
 - **A fade keeps its arc side.** Its first frame takes the shortest arc from the
   frozen pose, and later frames continue that side while the live target moves,
   the long way once it has passed 180 degrees. Otherwise a joint frozen half a

@@ -26,14 +26,23 @@ interface ClipData {
   events: { fire?: number; land?: number };
   sections: Record<string, number[]>;
   launch?: { anchor: string; midpoint_of?: string[]; tick: number; position_model_space: number[] };
+  /** Which half of the body the clip owns, in the package's words. */
+  layer: string;
+}
+
+/** The ticks a clip lets go of a grip: of one hand, or of each hand it names. */
+interface Release {
+  hand?: string;
+  free_ticks: number[];
+  left?: { free_ticks: number[] };
+  right?: { free_ticks: number[] };
 }
 
 interface Loaded {
   manifest: Manifest & {
     clips: Record<string, ClipData>;
-    blending: { full_body_until_tick?: Record<string, number> };
     attachment: { grip_check?: Record<string, unknown> };
-    hand_release_ranges?: Record<string, { hand?: string; free_ticks: number[] }>;
+    hand_release_ranges?: Record<string, Release>;
   };
   kit: KitDef;
   actions: Record<string, string>;
@@ -54,6 +63,13 @@ const DIRECTIONS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => (k * Math.PI) / 4);
 const RUNS_MS = 60_000;
 
 const degrees = (radians: number) => (radians * 180) / Math.PI;
+/** The most a blend over `ticks` ticks turns two poses half a turn apart in one tick, degrees. */
+const blendStep = (ticks: number) => {
+  const weight = (k: number) => (k / ticks) ** 2 * (3 - (2 * k) / ticks);
+  let most = 0;
+  for (let k = 1; k <= ticks; k++) most = Math.max(most, weight(k) - weight(k - 1));
+  return 180 * most;
+};
 const qa = new Quaternion(),
   qb = new Quaternion();
 /** The turn of joint `j` between two poses, radians. */
@@ -82,6 +98,10 @@ async function parse(bytes: ArrayBuffer) {
   });
   return gltf;
 }
+
+const released = (release: Release | undefined, hand: string): number[] | undefined =>
+  release?.[hand as 'left' | 'right']?.free_ticks ??
+  ((release?.hand ?? 'left') === hand ? release?.free_ticks : undefined);
 
 export function checkChampion(profile: RealisticProfile, options: ChampionExceptions = {}): void {
   describe(`${profile.id} on the shared player`, () => {
@@ -141,6 +161,10 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       /** The clip the run is about, and whether this frame is the one that entered it. */
       clip: string;
       entered: boolean;
+      /** The run blends two gestures or two gaits that may be half a turn apart, so no clip bounds its steps. */
+      blended: boolean;
+      /** The length of the fade this frame is part of, 0 without one. */
+      fading: number;
       before: Pose;
       animator: Animator;
     }
@@ -153,20 +177,23 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       act: (frame: number, animator: Animator) => void,
       each: (frame: Frame) => void,
       label: string,
-      /** The clip a frame is about, where the run changes it. */
-      about: (frame: number) => string = () => name,
+      /** The clip a frame is about, in a run that blends two gestures or gaits. */
+      about?: (frame: number) => string,
     ) {
       const animator = ready(moving);
       const before = rig.pose();
       copy(before, animator.out);
-      const frame: Frame = { label: '', clip: name, entered: false, before, animator };
+      const frame: Frame = { label: '', clip: name, entered: false, blended: about !== undefined, fading: 0, before, animator };
       for (let i = 0; i < total; i++) {
         const action = animator.action;
+        const clock = animator.t;
         act(i, animator);
+        const fading = animator.fade > 0 ? animator.fadeN : 0;
         animator.update(1 / TPS);
+        frame.fading = animator.fade > 0 ? animator.fadeN : fading;
         frame.label = `${label}, frame ${i}`;
-        frame.clip = about(i);
-        frame.entered = animator.action === frame.clip && action !== frame.clip;
+        frame.clip = about?.(i) ?? name;
+        frame.entered = animator.action === frame.clip && (action !== frame.clip || animator.t < clock);
         each(frame);
         copy(before, animator.out);
       }
@@ -217,7 +244,7 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
           run(next, null, cut + clip(next).duration_ticks + 12, act, each, `${first} cut off by ${next}`, about);
         }
       }
-      for (const forward of [0, Math.PI / 2]) {
+      for (const forward of DIRECTIONS.slice(0, 4)) {
         for (const name of ['Run', ...castClips()]) {
           const act = (i: number, animator: Animator) => {
             if (i === 0 && name !== 'Run') animator.play(name);
@@ -225,9 +252,26 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
             if (i === 4 || i === 20) walk(animator, forward + Math.PI);
             if (i === 12 || i === 22) walk(animator, forward);
           };
-          run(name, forward, 36, act, each, `${name} reversing from ${degrees(forward)}`);
+          run(name, forward, 36, act, each, `${name} reversing from ${degrees(forward)}`, () => name);
         }
       }
+    }
+
+    const steps = new Map<string, number[]>();
+    /** Per joint: its largest turn in one tick of a clip as authored, degrees. */
+    function ownSteps(name: string): number[] {
+      let most = steps.get(name);
+      if (most) return most;
+      most = rig.bones.map(() => 0);
+      const a = rig.pose(),
+        b = rig.pose();
+      for (let k = 0; k < clip(name).duration_ticks; k++) {
+        rig.sample(name, k / TPS, a);
+        rig.sample(name, (k + 1) / TPS, b);
+        for (let j = 0; j < rig.n; j++) most[j] = Math.max(most[j]!, degrees(angle(a, b, j)));
+      }
+      steps.set(name, most);
+      return most;
     }
 
     interface Measured {
@@ -235,8 +279,10 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       /** Per grip pair: the widest gap outside the releases, metres. */
       grips: Map<string, { gap: number; where: string }>;
       longestExclusions: string[];
-      /** Per clip: the largest turn of one joint in one tick, degrees. */
+      /** Per clip: the largest turn of one joint in one tick outside the blended runs, degrees. */
       steps: Map<string, { turn: number; where: string }>;
+      /** In every run: turns past what the joint itself does in the clip or the loops, plus the blend that runs. */
+      jumps: string[];
       scales: string[];
     }
     let measured: Measured | undefined;
@@ -244,30 +290,29 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
     /** The runs are played once, and every check over them reads what they showed. */
     function measure(): Measured {
       if (measured) return measured;
-      const result: Measured = { frames: 0, grips: new Map(), longestExclusions: [], steps: new Map(), scales: [] };
+      const result: Measured = { frames: 0, grips: new Map(), longestExclusions: [], steps: new Map(), jumps: [], scales: [] };
       const pairs = Object.entries(data.manifest.attachment.grip_check ?? {})
         .filter((entry): entry is [string, string[]] => Array.isArray(entry[1]))
-        .map(([hand, pair]) => ({ hand, joints: pair.map((name) => rig.index[name]!), free: 0, fade: 0 }));
+        .map(([hand, pair]) => ({ hand, joints: pair.map((name) => rig.index[name]!), free: 0, fade: 0, range: 0 }));
       for (const pair of pairs) expect(pair.joints.every((j) => j !== undefined), `${pair.hand} grip joints`).toBe(true);
       const releases = data.manifest.hand_release_ranges ?? {};
       const a = new Vector3();
       const b = new Vector3();
       const authored = rig.pose();
-      runs(({ label, clip: name, entered, before, animator }) => {
+      const props = new Set(Object.values(options.hidden ?? {}).map(({ joint }) => rig.index[joint]!));
+      const loopSteps = rig.bones.map((_, j) => Math.max(...LOOPS.map((name) => ownSteps(name)[j]!)));
+      runs(({ label, clip: name, entered, blended, fading: fadeTicks, before, animator }) => {
         result.frames++;
         const pose = animator.out;
         const tick = animator.t * TPS;
         const action = animator.action;
 
-        const release = action === null ? undefined : releases[action];
         for (const pair of pairs) {
-          const free =
-            release !== undefined &&
-            (release.hand ?? 'left') === pair.hand &&
-            tick >= release.free_ticks[0]! - 1e-6 &&
-            tick <= release.free_ticks[1]! + 1e-6;
+          const range = action === null ? undefined : released(releases[action], pair.hand);
+          const free = range !== undefined && tick >= range[0]! - 1e-6 && tick <= range[1]! + 1e-6;
           // A fade that starts inside a release range still comes back from the free hand.
-          if (label.endsWith(', frame 0')) pair.free = pair.fade = 0;
+          if (label.endsWith(', frame 0')) pair.fade = 0;
+          if (label.endsWith(', frame 0') || entered) pair.free = 0;
           const fading = animator.fade > 0 && pair.fade > 0;
           if (!free && !fading) {
             pair.free = pair.fade = 0;
@@ -275,11 +320,14 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
             if (gap > (result.grips.get(pair.hand)?.gap ?? -1)) result.grips.set(pair.hand, { gap, where: label });
             continue;
           }
-          if (free) pair.fade = animator.fadeN > 0 ? animator.fadeN : FADE.interrupt;
+          if (free) {
+            pair.fade = animator.fadeN > 0 ? animator.fadeN : FADE.interrupt;
+            pair.range = range![1]! - range![0]! + 1;
+          }
           // A held last pose is no time passing, so it does not count.
           if (action === null || tick < clip(action).duration_ticks - 1e-3) pair.free++;
-          const range = release ?? Object.values(releases).find((entry) => (entry.hand ?? 'left') === pair.hand)!;
-          if (pair.free > range.free_ticks[1]! - range.free_ticks[0]! + 1 + FADE.interrupt) {
+          // The longest a hand may be off: its range, and the fade that brings it back.
+          if (pair.free > (range ? range[1]! - range[0]! + 1 : pair.range) + FADE.interrupt) {
             result.longestExclusions.push(`${pair.hand} free for ${pair.free} ticks at ${label}`);
           }
         }
@@ -287,24 +335,31 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
         const teleported = entered && options.teleports?.includes(name);
         if (!teleported) {
           let worst = result.steps.get(name);
+          const clipSteps = ownSteps(name);
+          // The gaits and the end of a clip blend over 6 ticks or more at any time.
+          const blend = 15 + blendStep(fadeTicks > 0 ? Math.min(fadeTicks, FADE.gait) : FADE.gait);
           for (let j = 0; j < rig.n; j++) {
             const turn = degrees(angle(before, pose, j));
-            if (!worst || turn > worst.turn) {
+            if (!blended && (!worst || turn > worst.turn)) {
               result.steps.set(name, (worst = { turn, where: `${label}, ${rig.bones[j]!.name}` }));
+            }
+            const most = Math.max(clipSteps[j]!, loopSteps[j]!) + blend;
+            if (turn > most) {
+              result.jumps.push(`${rig.bones[j]!.name} turns ${turn.toFixed(1)} of ${most.toFixed(1)} at ${label}`);
             }
           }
         }
 
-        const prop = action === null ? undefined : options.hidden?.[action];
-        if (prop && animator.fade === 0) rig.sample(action!, Math.min(animator.t, clip(action!).duration_ticks / TPS), authored);
+        // Outside a fade the clip's own scale. In one, hidden while the frozen pose or the clip hides it, else whole.
+        if (action !== null) rig.sample(action, Math.min(animator.t, rig.clips[action]!.duration), authored);
         for (let i = 0; i < pose.s.length; i++) {
-          const value = pose.s[i]!;
-          if (Math.abs(value - 1) < 1e-6) continue;
-          const joint = rig.bones[Math.floor(i / 3)]!.name;
-          const excepted = Object.values(options.hidden ?? {}).some((entry) => entry.joint === joint);
-          const right =
-            excepted && (animator.fade > 0 ? value === 0.001 : prop !== undefined && value === authored.s[i]);
-          if (!right) result.scales.push(`${joint} is ${value} at ${label}`);
+          const own = action === null ? 1 : authored.s[i]!;
+          const hides = props.has(Math.floor(i / 3));
+          const faded = hides && (own < 0.5 || animator.snap.s[i]! < 0.5) ? 0.001 : 1;
+          const right = animator.fade > 1e-9 ? faded : hides ? own : 1;
+          if (Math.abs(pose.s[i]! - right) > 1e-6) {
+            result.scales.push(`${rig.bones[Math.floor(i / 3)]!.name} is ${pose.s[i]!}, not ${right}, at ${label}`);
+          }
         }
       });
       return (measured = result);
@@ -374,22 +429,7 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
     }, RUNS_MS);
 
     it('no joint jumps', () => {
-      const ownSteps = new Map<string, number>();
-      /** The largest turn of one joint in one tick of a clip as authored, degrees. */
-      const own = (name: string) => {
-        let worst = ownSteps.get(name);
-        if (worst !== undefined) return worst;
-        const a = rig.pose(),
-          b = rig.pose();
-        worst = 0;
-        for (let k = 0; k < clip(name).duration_ticks; k++) {
-          rig.sample(name, k / TPS, a);
-          rig.sample(name, (k + 1) / TPS, b);
-          for (let j = 0; j < rig.n; j++) worst = Math.max(worst, degrees(angle(a, b, j)));
-        }
-        ownSteps.set(name, worst);
-        return worst;
-      };
+      const own = (name: string) => Math.max(...ownSteps(name));
       const loop = Math.max(...LOOPS.map(own));
       const lines: string[] = [];
       const over: string[] = [];
@@ -400,6 +440,7 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
       }
       console.log(`${profile.id} largest joint step, degrees: ${lines.join(', ')}`);
       expect(over).toEqual([]);
+      expect(measure().jumps.slice(0, 5)).toEqual([]);
     }, RUNS_MS);
 
     it('lands on time and early', () => {
@@ -447,10 +488,14 @@ export function checkChampion(profile: RealisticProfile, options: ChampionExcept
     }, RUNS_MS);
 
     it('the legs run again', () => {
-      const held = profile.fullBody.filter((name) => name !== 'Death');
-      // From the release of a locked cast and from the landing of a dash, unless the package names another tick.
+      // The package says it per clip: full body throughout, or until it lands, a named tick or a number of ticks.
+      const full = Object.keys(data.manifest.clips).filter((name) => clip(name).layer.startsWith('full body'));
+      expect([...profile.fullBody].sort()).toEqual(full.sort());
+      const held = full.filter((name) => name !== 'Death');
+      // A cast that is full body throughout hands the legs over at its release, where the kit lets the champion walk.
       const free = (name: string) =>
-        data.manifest.blending.full_body_until_tick?.[name] ?? clip(name).events.land ?? clip(name).events.fire!;
+        Number(/\(tick (\d+)\)|for (\d+) ticks/.exec(clip(name).layer)?.slice(1).find(Boolean)) ||
+        (clip(name).events.land ?? clip(name).events.fire!);
       expect(profile.legsFree ?? {}).toEqual(Object.fromEntries(held.map((name) => [name, free(name)])));
       for (const name of held) {
         const cast = ready(null);

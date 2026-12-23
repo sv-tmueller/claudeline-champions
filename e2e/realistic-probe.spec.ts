@@ -109,6 +109,8 @@ for (const scene of SCENES) test(`the realistic player walks and strikes under i
   expect(asserted.combat, `combat code allocated ${JSON.stringify(asserted.combatByFunction)}`).toBeLessThan(
     scene.limit,
   );
-  // Chromium reports the 404 itself; nothing else may.
-  expect(problems.filter((problem) => !problem.includes('status of 404'))).toEqual([]);
+  // Chromium reports each 404 of the scene itself; nothing else may.
+  const answered = problems.filter((problem) => problem.includes('status of 404'));
+  expect(answered, problems.join('; ')).toHaveLength(missing.length);
+  expect(problems).toEqual(answered);
 });

@@ -82,8 +82,7 @@ export class Animator {
   private readonly longModel = new Uint8Array(2);
   private readonly weight = new Float64Array(1);
   private readonly fadeIn: Readonly<Record<string, number>>;
-  /** Radians. */
-  private readonly gaitTurn: number;
+  private readonly holdGait: boolean;
   constructor(
     readonly rig: Rig,
     profile: RealisticProfile,
@@ -91,7 +90,7 @@ export class Animator {
     this.fullBody = new Set(profile.fullBody);
     this.legsFree = profile.legsFree ?? {};
     this.fadeIn = profile.fadeIn ?? {};
-    this.gaitTurn = ((profile.gaitTurn ?? Infinity) * Math.PI) / 180;
+    this.holdGait = profile.holdGait ?? false;
     this.constraint = profile.constrain?.(rig);
     this.rule = profile.rule?.(this);
     const joint = (name: string) => {
@@ -214,7 +213,7 @@ export class Animator {
     return this.out;
   }
   /** picks the gait whose own direction is nearest, with 8 degrees of hysteresis; the rest of the angle is a turn of the hips (at most 53 for
-   *  the chosen gait; a fading one is limited by the profile's `gaitTurn`) */
+   *  the chosen gait; a fading one keeps its last turn if the profile holds it, else it follows the direction on) */
   gaitStep(dt: number) {
     const a = Math.atan2(this.dir[1]!, this.dir[0]!) / (Math.PI / 2);
     if (Math.abs(gaitOffset(a, this.gait)) > 0.5 + 8 / 90 || this.move === 0) {
@@ -226,7 +225,7 @@ export class Animator {
     for (let i = 0; i < 4; i++) this.gw[i] = Math.max(0, Math.min(1, this.gw[i]! + (i === this.gait ? st : -st)));
     if (!(this.gw[0]! || this.gw[1]! || this.gw[2]! || this.gw[3]!)) this.gw[this.gait] = 1;
     for (let i = 0; i < 4; i++) {
-      this.turn[i] = Math.max(-this.gaitTurn, Math.min(this.gaitTurn, gaitOffset(a, i) * (Math.PI / 2)));
+      if (i === this.gait || !this.holdGait) this.turn[i] = gaitOffset(a, i) * (Math.PI / 2);
     }
   }
   /** a gait with its hips and legs turned by `turn` about the vertical; the spine keeps its model-space rotation, so the aim does not move */

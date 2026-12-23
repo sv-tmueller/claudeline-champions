@@ -292,22 +292,35 @@ it('a clip with its own fade', () => {
   expect(off('Strike')).toBeLessThan(1e-6);
 });
 
-it('a reversal turns the hips at most gaitTurn degrees', () => {
-  /** The most any gait that has weight turns the hips while the champion runs forward and then back, degrees. */
-  const worst = (profile: RealisticProfile) => {
+it('a gait that fades out in a reversal keeps its turn of the hips', () => {
+  /** The largest turn and the largest change of it in one tick of a gait that has weight before and after, degrees. */
+  const worst = (profile: RealisticProfile, angle: number) => {
     const anim = new Animator(bare(), profile);
-    let most = 0;
-    for (const forward of [5.5, -5.5, 5.5]) {
-      anim.velocity(forward, 0);
+    let turn = 0;
+    let change = 0;
+    for (const sign of [1, -1, 1]) {
+      anim.velocity(sign * 5.5 * Math.cos(angle), sign * 5.5 * Math.sin(angle));
       for (let i = 0; i < 20; i++) {
+        const before = [...anim.turn];
+        const weights = [...anim.gw];
         anim.update(1 / 60);
-        for (let g = 0; g < 4; g++) if (anim.gw[g]! > 0) most = Math.max(most, Math.abs(anim.turn[g]!));
+        for (let g = 0; g < 4; g++) {
+          if (!(anim.gw[g]! > 0)) continue;
+          turn = Math.max(turn, Math.abs(anim.turn[g]!));
+          if (weights[g]! > 0) change = Math.max(change, Math.abs(anim.turn[g]! - before[g]!));
+        }
       }
     }
-    return (most * 180) / Math.PI;
+    return { turn: (turn * 180) / Math.PI, change: (change * 180) / Math.PI };
   };
-  expect(worst({ ...BARE, gaitTurn: 53 })).toBeCloseTo(53, 9);
-  expect(worst(BARE)).toBeCloseTo(180, 9);
+  for (const angle of [0, Math.PI / 4]) {
+    const held = worst({ ...BARE, holdGait: true }, angle);
+    expect(held.turn).toBeLessThan(53.01);
+    // The chosen gait still follows the direction as it settles.
+    expect(held.change).toBeLessThan(15);
+  }
+  expect(worst(BARE, 0).turn).toBeGreaterThan(179);
+  expect(worst(BARE, Math.PI / 4).change).toBeGreaterThan(90);
 });
 
 it('an EX without its own clip uses the slot clip', () => {
