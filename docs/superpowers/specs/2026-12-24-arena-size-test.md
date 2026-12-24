@@ -85,7 +85,7 @@ The three close-range champions lose slightly more in the bigger arenas (15.8, 1
 - **None:** the size stays, and we look at ranges and speed instead.
 
 ## How it is built
-On a branch `spike/arena-size` from `dev`, in its own worktree. It is never merged, so it gets no plan, review or new tests. Delivered as one self-contained HTML file: a private page on claude.ai that only Thomas can open, and the same file for a double-click on the Mac. That replaces the zip and `play.py`, because it needs no download of parts and no server. Whatever Thomas picks is built again properly.
+On a branch `spike/arena-size` from `dev`, in its own worktree. It is never merged, so it gets no plan, review or new tests. Delivered as one self-contained HTML file, `claudeline-alpha-assessment/Arena-Size-Test/Arena-Size-Test.html`, that opens with a double-click. That replaces the zip and `play.py`, because it needs no server. It can also become a private page on claude.ai once Thomas shares the folder with the session. Whatever Thomas picks is built again properly.
 
 ## Not now
 Online play, realistic graphics, Arena 2 and 3, new sounds, rule changes, balance changes.
