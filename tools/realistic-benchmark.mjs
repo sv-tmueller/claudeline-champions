@@ -33,7 +33,7 @@ const FRAMES = 600;
 const SOFTWARE_FRAMES = 240;
 const VIEWPORT = { width: 1280, height: 720 };
 const ROUND_TIMEOUT_MS = 180_000;
-const FRAMES_TIMEOUT_MS = 600_000;
+const FRAMES_TIMEOUT_MS = 300_000;
 const ENEMIES = ['hargrim', 'quillon', 'lumeth'];
 
 /** What the canvas's `data-realistic` says of this setup's 3v3, the pick in champion 0 (match-setup.ts). */
