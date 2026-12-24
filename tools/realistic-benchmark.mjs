@@ -85,6 +85,7 @@ export function framesReason(frames, wanted) {
   // What the game's clock makes of these intervals: a paused or ended match stays behind it.
   const due = frames.slice(1).reduce((sum, frame) => sum + Math.min(frame[0] / STEP_MS, MAX_STEPS), 0);
   if (advanced < due - MAX_STEPS) return `the sim fell behind: ${advanced} ticks in ${frames.length - 1} frames that had time for ${Math.round(due)}`;
+  if (frames.some((frame) => !(frame[0] > 0))) return 'there is no time between two frames';
   if (frames.some((frame) => !(frame[3] > 0))) return 'a frame drew nothing';
   return null;
 }
@@ -233,10 +234,9 @@ async function measure(browser, origin, setup, wanted) {
     const cold = await load('cold');
     const warm = await load('warm');
 
-    await Promise.race([
-      page.waitForFunction((n) => window.__bench.frames.length >= n, wanted, { timeout: FRAMES_TIMEOUT_MS, polling: 500 }),
-      failed,
-    ]);
+    // A match that stops drawing never gets there: then the frames that did come are counted below.
+    const recorded = page.waitForFunction((n) => window.__bench.frames.length >= n, wanted, { timeout: FRAMES_TIMEOUT_MS, polling: 500 });
+    await Promise.race([recorded.catch((error) => (error.name === 'TimeoutError' ? null : Promise.reject(error))), failed]);
     // Read and left in one step, so that no frame runs between and uploads the released assets again.
     const end = await page.evaluate(() => {
       const { renderer, frames } = window.__bench;
