@@ -11,3 +11,6 @@
 - [#216](https://github.com/sv-tmueller/claudeline-champions/issues/216) Add incapacitation that breaks on damage alongside stun
 - [#214](https://github.com/sv-tmueller/claudeline-champions/issues/214) Add a short global cooldown after casts
 - [#452](https://github.com/sv-tmueller/claudeline-champions/issues/452) Decide how to show online aim previews when the lobby is ready
+- Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
+- Champion portraits (needs Higgsfield) — generate nine for the select screen, with the realistic models as reference
+- Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
