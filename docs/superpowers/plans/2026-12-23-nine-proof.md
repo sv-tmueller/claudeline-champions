@@ -68,3 +68,53 @@ It builds nothing itself. It serves `packages/client/dist` with Vite's preview o
 ### Last step
 
 - [ ] As in plan 2, with the full Playwright run twice, both reported.
+
+## Outcome
+
+All nine champions are shown to fall back, stall, load and leave as the design asks, the benchmark runs with one command, and the pictures and limits are ready for the independent review.
+
+| Done means | Proof |
+|---|---|
+| The fallback for each of the nine, a stall among four exports (R5) | `realistic-roster.spec.ts`: "each of the nine, picked in the select, ...", nine fallback tests (malformed GLB and missing manifest in turn), one and two stalled downloads, release on leaving |
+| The benchmark (R5) | `tools/realistic-benchmark.mjs`, 13 unit tests for its stops. In full, headless, at 5232cfc and again at 8b2639f, and headed with the documented command at 8b2639f on a virtual display. **Not run on a Mac** |
+| Pictures | In the evidence directory: nine sheets, `nine-comparison.png`, eight match pictures, eleven for the exceptions |
+| Known limits | `docs/realistic-champions-playtest.md`, coverage table in `docs/architecture/testing.md` |
+
+**A defect found by the measurements: Ysmeer allocated 6,312 to 6,720 bytes a window** (limit 5,524) in every run of the developer's readings by hand. No asserted scene played her. V8 keeps object literals and parsed JSON records of the same size and first keys in one family of shapes. Her manifest is the only one that holds records `{ x, y, z }` of lists, and parsing it turned the `x` and `y` of every pose `{ x, y, facing }` from numbers into "anything", so each fraction written to a pose was a new object. A pose is a class of its own now (bafed8b). Her new scene in `realistic-probe.spec.ts` read 6,720 without the change and 3,072 to 3,624 in eight runs with it. No value changes.
+
+**Checks** at 8b2639f, the last commit before this file:
+
+| Part | Result |
+|---|---|
+| Lint, typecheck, build | pass |
+| Unit tests | 5,781 pass, 23 skipped |
+| Asset validators | pass, nine realistic packages |
+| Asset tests | 227 run, 3 skipped (no Blender) |
+| Playwright, twice | 125 of 125 and 125 of 125, no retry (10.7 and 10.6 minutes) |
+| Poses of Hargrim against the old player | 0 of 890,358 values different |
+| Benchmark in full | 24 of 24 runs headed, 24 of 24 headless |
+
+Allocation in the two browser runs, limits unchanged: Hargrim 5,184 and **5,424** of 5,524 bytes, Quillon and Hargrim 7,368 and 7,176 of 9,368, Quillon alone 3,720 and 3,864, Wrenna 4,416 and 3,960, Ysmeer 3,072 and 3,432 of 5,524. Hargrim's margin is thin, as it was before the milestone. After 8b2639f only this file and the figures on the playtest page changed.
+
+**Review** (one independent reviewer, Opus 5.6, medium effort, ea3aef7..856f7c3): ready after fixes, two Important findings, both in the benchmark, both confirmed and fixed in one pass (8b2639f).
+
+| Finding | Fix | Red before, green after |
+|---|---|---|
+| Every headed run stopped: a headed browser asks for `/favicon.ico`, which the build does not have. Headed is the way it is run on the Mac | That one address is ignored. Any other console error now names its file | "a console error, with the file it is about ...", and the headed run itself |
+| Frames of 70 to 100 ms were taken for a match that fell behind, because the game's clock drops its backlog there | Each frame must step what its own time and the time since the last tick are worth, which holds for every state of the clock | "no frame time the game itself can keep up with" plays the game's own clock 1,000 times; "a match that stands still for one tick too long" shows it is stricter than before |
+
+The reviewer broke values in a copy, each was caught, and found that no other object of the game shares a shape with a manifest record in a way that costs anything per frame. What a match still holds after leaving (24 geometries, 3 textures) is the arena, bars and effects, which go with the page.
+
+**Rulings**
+- `eslint.config.js` and `tsconfig.tools.json` changed so that the tool is linted and its test typed. No CI or Vite setting.
+- Helpers that two browser specs use moved from `realistic.spec.ts` to `realistic-support.ts`.
+- The sheets and the comparison leave projectiles out, which would cover the hands at the release. The launch flashes stay.
+- The interrupt and death cells come from a game changed in the browser only (a bot added, its M1 stuns, the white hit flash off; M1 damage 999). `frames.json` says so, the captions do not.
+
+**Left alone (Minor):** the classic M1 row of the comparison carries the realistic clip names. In Skerrow's death cell a second body lies against hers. The benchmark's check for an old build does not look at `vite.config.ts` and the lockfile. The coverage table has no row for the packages that must not change; the reviewer compared them, no difference. Two wrong figures on the playtest page were corrected with the fixes, and its table now has the numbers of 8b2639f.
+
+**Failures on the way:** lint and type errors in new files before their commit. One run of the developer hit its time limit and left a server of its own behind, which was stopped. The capture script needed three corrections and several pictures were taken again. None of these was in the game.
+
+**Not verified:** macOS, a real graphics card, a 120 Hz display, browsers other than Chromium.
+
+**Trial measurements:** one developer (Sonnet 5.6, medium effort, one stint, no stop), one reviewer (Opus 5.6, medium effort), the fixes by the lead. Added lines: source 501 (480 of them the benchmark), tests 413, docs 154 without this section.

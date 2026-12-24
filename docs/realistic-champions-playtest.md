@@ -6,19 +6,19 @@ Pictures and measurements are in `claudeline-alpha-assessment/Realistic-Champion
 
 ## Measurements
 
-`npm run bench:realistic` repeats them ([testing.md](architecture/testing.md)). Run it with `--headed` on a Mac. These are from commit `5232cfc` on a shared 6-core Linux host, headless Chromium 153 rendering in software (SwiftShader): **they say nothing about a graphics card**, and compare the setups only. 3v3 on arena01, 1280x720, 240 frames from tick 360, three runs each.
+`npm run bench:realistic` repeats them ([testing.md](architecture/testing.md)). Run it with `--headed` on a Mac. These are from commit `8b2639f` on a shared 6-core Linux host, headless Chromium 153 rendering in software (SwiftShader): **they say nothing about a graphics card**, and compare the setups only. 3v3 on arena01, 1280x720, 240 frames from tick 360, three runs each.
 
 | | Classic | Default line-up | Four exports, Brimwick | Four exports, Wrenna |
 | --- | ---: | ---: | ---: | ---: |
-| Cold start to the round | 3.3 to 3.4 s | 5.8 to 7.0 s | 6.3 to 7.6 s | 6.2 to 7.2 s |
-| Warm start to the round | 3.3 to 3.4 s | 5.7 to 6.4 s | 6.0 to 6.8 s | 6.5 to 7.1 s |
+| Cold start to the round | 3.3 s | 6.4 to 7.3 s | 6.3 to 6.7 s | 6.3 to 6.5 s |
+| Warm start to the round | 3.3 s | 6.8 to 7.1 s | 6.5 to 6.7 s | 6.0 to 6.5 s |
 | Downloaded, cold | 0.5 MB | 12.8 MB | 17.1 MB | 16.5 MB |
-| Frame interval, median | 50 ms | 217 to 233 ms | 217 to 233 ms | 217 to 233 ms |
-| Frame interval, p95 | 50 to 67 ms | 250 to 267 ms | 250 to 267 ms | 250 to 267 ms |
-| Script per frame, median | 1.1 to 1.3 ms | 2.0 to 2.1 ms | 2.0 to 2.2 ms | 2.1 to 2.2 ms |
+| Frame interval, median | 50 to 67 ms | 233 to 250 ms | 200 to 233 ms | 217 to 233 ms |
+| Frame interval, p95 | 50 to 67 ms | 267 to 283 ms | 233 to 250 ms | 250 to 267 ms |
+| Script per frame, median | 1.2 to 1.3 ms | 1.9 to 2.0 ms | 1.9 to 2.1 ms | 2.1 to 2.2 ms |
 | Draw calls, triangles per frame | 49 to 50, 5,258 | 44, 222,110 | 44, 215,163 | 47, 212,839 |
-| Geometries, textures | 28, 14 | 27, 18 | 28, 21 | 28, 21 |
-| The same after leaving the page | 28, 14 | 24, 3 | 24, 3 | 24, 3 |
+| Geometries, textures | 28 to 29, 14 | 27, 18 | 28, 21 | 28, 21 |
+| The same after leaving the page | 28 to 29, 14 | 24, 3 | 24, 3 | 24, 3 |
 
 A warm start downloads about 1 kB: the server answers "not modified". With the frame limit off the intervals are the same within the spread, since software rendering never reaches the display's rate.
 
@@ -34,5 +34,5 @@ A warm start downloads about 1 kB: the server answers "not modified". With the f
 - **Quillon's left hand moves up to 22 cm in one tick** after Snare Orb or Hush Ward is cut off.
 - **Slow networks:** a match of four exports needs about 7 Mbit/s for the 20-second limit on each download. Below that, champions fall back to classic.
 - **Hargrim's Chain Hook has no launch flash.** His package names no launch point (design of 2026-12-22).
-- **Memory:** each champion alone allocates 3,150 to 5,330 bytes a probe window, of the 5,524 allowed. Hargrim is the closest to it, 4,944 to 5,328 in nine runs; single windows of his reached 5,756, and the test takes the second lowest of four. `measurements/allocation.md`.
+- **Memory:** each champion alone allocates 3,050 to 5,430 bytes a probe window, of the 5,524 allowed. Hargrim is the closest to it, 4,944 to 5,424 in eleven runs; single windows of his reached 5,856, and the test takes the second lowest of four. `measurements/allocation.md`.
 - **Not verified:** a real graphics card, and browsers other than Chromium.
