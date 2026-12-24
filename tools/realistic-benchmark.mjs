@@ -26,8 +26,9 @@ export const SETUPS = [
 ];
 const RUNS = 3;
 const FIRST_TICK = 360;
-/** The most ticks the game steps in one frame (loop.ts). */
+/** The most ticks the game steps in one frame, and the time of one (loop.ts). */
 const MAX_STEPS = 5;
+const STEP_MS = 1000 / 60;
 const FRAMES = 600;
 const SOFTWARE_FRAMES = 240;
 const VIEWPORT = { width: 1280, height: 720 };
@@ -79,7 +80,11 @@ export function framesReason(frames, wanted) {
     const step = frames[i][2] - frames[i - 1][2];
     if (step < 0 || step > MAX_STEPS) return `the tick window jumps from ${frames[i - 1][2]} to ${frames[i][2]}`;
   }
-  if (frames[frames.length - 1][2] === first) return `the tick window does not advance from ${first}`;
+  const advanced = frames[frames.length - 1][2] - first;
+  if (advanced === 0) return `the tick window does not advance from ${first}`;
+  // What the game's clock makes of these intervals: a paused or ended match stays behind it.
+  const due = frames.slice(1).reduce((sum, frame) => sum + Math.min(frame[0] / STEP_MS, MAX_STEPS), 0);
+  if (advanced < due - MAX_STEPS) return `the sim fell behind: ${advanced} ticks in ${frames.length - 1} frames that had time for ${Math.round(due)}`;
   if (frames.some((frame) => !(frame[3] > 0))) return 'a frame drew nothing';
   return null;
 }
@@ -355,6 +360,7 @@ export function report(record) {
     `CPU: ${record.cpu}, ${record.platform}. Load average (1, 5, 15 min) at the start ${record.loadStart}, at the end ${record.loadEnd}.`,
     `Viewport ${VIEWPORT.width}x${VIEWPORT.height}, pixel ratio 1, display rate as measured ${record.displayHz.toFixed(1)} Hz.`,
     `3v3 on arena01 against normal bots, the human standing still. ${record.frames} frames from tick ${FIRST_TICK} on, on the warm page. ${RUNS} runs of each setup in rotating order; a range is the lowest and highest of the runs.`,
+    'The time in the frame callback is the script alone: what the browser draws after it is not in it.',
     'Server cache headers:',
     ...record.cacheHeaders.map((line) => `- ${line}`),
     '',

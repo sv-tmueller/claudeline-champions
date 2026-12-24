@@ -98,6 +98,11 @@ describe('what stops it', () => {
     expect(framesReason(run(4, 6), 4)).toMatch(/jumps from 362 to 368/);
     expect(framesReason(run(4, -1, 364), 4)).toMatch(/jumps/);
     expect(framesReason(run(4, 0), 4)).toMatch(/does not advance/);
+    // The match stops stepping while frames go on, as behind the menu.
+    const paused = run(20).map((frame) => [frame[0]!, frame[1]!, Math.min(frame[2]!, 370), frame[3]!, frame[4]!]);
+    expect(framesReason(paused, 20)).toMatch(/fell behind: 8 ticks in 19 frames/);
+    // Slow frames step 5 ticks at most, whatever their interval.
+    expect(framesReason(run(20, 5).map((frame) => [200, ...frame.slice(1)]), 20)).toBeNull();
     expect(framesReason([...run(3), [16.7, 2, 365, 0, 0]], 4)).toMatch(/drew nothing/);
   });
 
