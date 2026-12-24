@@ -218,6 +218,11 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
+    // The benchmark runs in Node and hands functions to the page.
+    files: ['tools/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ['packages/client/**/*.ts'],
     languageOptions: { globals: globals.browser },
     rules: {
