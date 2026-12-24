@@ -1,22 +1,25 @@
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
-import type { MeshStandardMaterial, Object3D, Scene, SkinnedMesh, Sprite } from 'three';
 import type { Rig, Pose } from '../packages/client/src/realistic/rig';
 import {
   STEPPED_TIMEOUT_MS,
   aimAt,
   drawn,
+  expectBars,
   exportOf,
   frames,
   framesUntil,
   fromClip,
   hooks,
+  leaving,
   observe,
   off,
   open,
   poseOf,
+  releaseCounts,
   releasesEveryCast,
+  skins,
   toRound,
   walkTo,
   type CastingChampion,
@@ -34,48 +37,6 @@ const ASSETS = ['hargrim', 'lumeth', 'quillon'].flatMap((id) => [`/realistic/${i
 const MATCH = '/?graphics=realistic&champion=quillon&teamsize=3';
 
 const withoutLumeth = (page: Page) => page.route('**/realistic/lumeth/*', (route) => route.fulfill({ status: 404 }));
-
-/** The realistic skins in the match, and their root bones: a clone with a skeleton of its own adds one to each. */
-const skins = (page: Page) =>
-  page.evaluate(() => {
-    const skeletons = new Set<unknown>();
-    const bones = new Set<unknown>();
-    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
-      if (!scene.children.some((child) => child.name === 'Champions')) continue;
-      scene.traverse((object) => {
-        const mesh = object as SkinnedMesh;
-        if (mesh.isSkinnedMesh && (mesh.material as MeshStandardMaterial).normalMap) {
-          skeletons.add(mesh.skeleton);
-          bones.add(mesh.skeleton.bones[0]);
-        }
-      });
-    }
-    return [skeletons.size, bones.size];
-  });
-
-/** Where each champion's health bar sits over its champion, in id order, as metres up, north and east. */
-const bars = (page: Page) =>
-  page.evaluate(() => {
-    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
-      const champions = scene.children.find((child) => child.name === 'Champions');
-      // The bar group holds the backs and fills first, in champion id order; a back draws at order 3.
-      const group = scene.children.find((child) => (child.children[0] as Sprite | undefined)?.isSprite && child.children[0]!.renderOrder === 3);
-      if (!champions || !group) continue;
-      const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
-      return champions.children.map((champion: Object3D, id) => {
-        const back = group.children[2 * id]!.position;
-        return [round(back.y), round(champion.position.z - back.z), round(back.x - champion.position.x)];
-      });
-    }
-    return [];
-  });
-
-/** A realistic champion's bar is 1.6 m up and 1.4 m north of it; a classic one's stays 2.1 m up over it. */
-async function expectBars(page: Page, realistic: string | null): Promise<void> {
-  const ids = new Set((realistic ?? '').split(' ').filter(Boolean).map((entry) => Number(entry.split(':')[0])));
-  const expected = Array.from({ length: 6 }, (_, id) => (ids.has(id) ? [1.6, 1.4, 0] : [2.1, 0, 0]));
-  expect(await bars(page)).toEqual(expected);
-}
 
 /** Holds a key or a mouse button until the slot goes on cooldown, so that a slow frame cannot miss the press. */
 async function cast(page: Page, slot: string, down: () => Promise<void>, up: () => Promise<void>): Promise<void> {
@@ -410,44 +371,8 @@ test('leaving the page releases every realistic geometry, material, texture and 
   await observe(page);
   await page.goto(MATCH);
   await page.locator('canvas[data-phase="round"]').waitFor({ timeout: 120_000 });
-  const released = await page.evaluate(() => {
-    const counts = new Map<{ dispose(): void }, [string, number]>();
-    const watch = (kind: string, part: { dispose(): void }) => {
-      if (counts.has(part)) return;
-      const entry: [string, number] = [kind, 0];
-      counts.set(part, entry);
-      const dispose = part.dispose.bind(part);
-      part.dispose = () => {
-        entry[1]++;
-        dispose();
-      };
-    };
-    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
-      scene.traverse((object) => {
-        const mesh = object as SkinnedMesh;
-        const material = mesh.material as MeshStandardMaterial | undefined;
-        if (!mesh.isSkinnedMesh || !material?.normalMap) return;
-        watch('geometry', mesh.geometry);
-        watch('material', material);
-        for (const value of Object.values(material)) if (value && (value as { isTexture?: boolean }).isTexture) watch('texture', value);
-        watch('skeleton', mesh.skeleton);
-      });
-    }
-    const hide = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));
-    const read = () => [...counts.values()].map(([kind, times]) => `${kind} ${times}`).sort();
-    // A page kept in the back/forward cache keeps its assets.
-    hide(true);
-    const kept = read();
-    hide(false);
-    hide(false);
-    return { kept, gone: read() };
-  });
-  // Three champions: a geometry, a material and three maps each. Six clones: a skeleton each.
-  const all = (times: number) =>
-    [...Array<string>(3).fill('geometry'), ...Array<string>(3).fill('material'), ...Array<string>(9).fill('texture'), ...Array<string>(6).fill('skeleton')]
-      .map((kind) => `${kind} ${times}`)
-      .sort();
-  expect(released.kept).toEqual(all(0));
-  expect(released.gone).toEqual(all(1));
+  const released = await leaving(page);
+  expect(released.kept).toEqual(releaseCounts(3, 6, 0));
+  expect(released.gone).toEqual(releaseCounts(3, 6, 1));
   expect(problems).toEqual([]);
 });

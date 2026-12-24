@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Slot } from '@claudeline/sim';
 import { expect, type Page } from '@playwright/test';
-import { Quaternion, type PerspectiveCamera, type Scene } from 'three';
+import { Quaternion, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Scene, type SkinnedMesh, type Sprite } from 'three';
 import { Rig, type Manifest, type Pose } from '../packages/client/src/realistic/rig';
 import { parseWithoutImages } from '../packages/client/src/realistic/test-asset';
 import { FOG_OFF, orFail, readKit, watchProblems } from './support';
@@ -97,6 +97,95 @@ export const drawn = (page: Page, id: number): Promise<Drawn> =>
     }
     throw new Error('no champions');
   }, id);
+
+/** The realistic skins in the match, and their root bones: a clone with a skeleton of its own adds one to each. */
+export const skins = (page: Page) =>
+  page.evaluate(() => {
+    const skeletons = new Set<unknown>();
+    const bones = new Set<unknown>();
+    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
+      if (!scene.children.some((child) => child.name === 'Champions')) continue;
+      scene.traverse((object) => {
+        const mesh = object as SkinnedMesh;
+        if (mesh.isSkinnedMesh && (mesh.material as MeshStandardMaterial).normalMap) {
+          skeletons.add(mesh.skeleton);
+          bones.add(mesh.skeleton.bones[0]);
+        }
+      });
+    }
+    return [skeletons.size, bones.size];
+  });
+
+/** Where each champion's health bar sits over its champion, in id order, as metres up, north and east. */
+const bars = (page: Page) =>
+  page.evaluate(() => {
+    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
+      const champions = scene.children.find((child) => child.name === 'Champions');
+      // The bar group holds the backs and fills first, in champion id order; a back draws at order 3.
+      const group = scene.children.find((child) => (child.children[0] as Sprite | undefined)?.isSprite && child.children[0]!.renderOrder === 3);
+      if (!champions || !group) continue;
+      const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
+      return champions.children.map((champion: Object3D, id) => {
+        const back = group.children[2 * id]!.position;
+        return [round(back.y), round(champion.position.z - back.z), round(back.x - champion.position.x)];
+      });
+    }
+    return [];
+  });
+
+/**
+ * A realistic champion's bar is 1.6 m up and 1.4 m north of it (Durnhal's 1.6 m north); a classic one's stays 2.1 m up
+ * over it.
+ */
+export async function expectBars(page: Page, realistic: string | null): Promise<void> {
+  const ids = new Map((realistic ?? '').split(' ').filter(Boolean).map((entry) => [Number(entry.split(':')[0]), entry.split(':')[1]!] as const));
+  const expected = Array.from({ length: 6 }, (_, id) => (ids.has(id) ? [1.6, ids.get(id) === 'durnhal' ? 1.6 : 1.4, 0] : [2.1, 0, 0]));
+  expect(await bars(page)).toEqual(expected);
+}
+
+/**
+ * How often each geometry, material, texture and skeleton of the realistic skins was released: by a `pagehide` that
+ * keeps the page, then by two that leave it.
+ */
+export const leaving = (page: Page) =>
+  page.evaluate(() => {
+    const counts = new Map<{ dispose(): void }, [string, number]>();
+    const watch = (kind: string, part: { dispose(): void }) => {
+      if (counts.has(part)) return;
+      const entry: [string, number] = [kind, 0];
+      counts.set(part, entry);
+      const dispose = part.dispose.bind(part);
+      part.dispose = () => {
+        entry[1]++;
+        dispose();
+      };
+    };
+    for (const scene of (window as unknown as { observedScenes: Scene[] }).observedScenes) {
+      scene.traverse((object) => {
+        const mesh = object as SkinnedMesh;
+        const material = mesh.material as MeshStandardMaterial | undefined;
+        if (!mesh.isSkinnedMesh || !material?.normalMap) return;
+        watch('geometry', mesh.geometry);
+        watch('material', material);
+        for (const value of Object.values(material)) if (value && (value as { isTexture?: boolean }).isTexture) watch('texture', value);
+        watch('skeleton', mesh.skeleton);
+      });
+    }
+    const hide = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));
+    const read = () => [...counts.values()].map(([kind, times]) => `${kind} ${times}`).sort();
+    // A page kept in the back/forward cache keeps its assets.
+    hide(true);
+    const kept = read();
+    hide(false);
+    hide(false);
+    return { kept, gone: read() };
+  });
+
+/** What `leaving` reads when each of `champions` exports has a geometry, a material and three maps, each of `clones` a skeleton. */
+export const releaseCounts = (champions: number, clones: number, times: number): string[] =>
+  [...Array<string>(champions).fill('geometry'), ...Array<string>(champions).fill('material'), ...Array<string>(3 * champions).fill('texture'), ...Array<string>(clones).fill('skeleton')]
+    .map((kind) => `${kind} ${times}`)
+    .sort();
 
 export async function exportOf(id: string): Promise<Rig> {
   const base = new URL(`../assets/realistic/${id}/`, import.meta.url);

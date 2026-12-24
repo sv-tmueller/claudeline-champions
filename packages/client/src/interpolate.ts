@@ -10,8 +10,19 @@ export interface Pose {
   facing: number;
 }
 
+/**
+ * A class, because V8 keeps literals and parsed JSON records of the same size and first keys in one family of shapes. As
+ * a literal, a pose lost its fields of doubles as soon as Ysmeer's manifest was parsed, which holds records of three
+ * lists `{ x, y, z }`, and from then on every fraction written to a pose was a new object.
+ */
+class PoseRecord implements Pose {
+  x = 0;
+  y = 0;
+  facing = 0;
+}
+
 export function createPoses(count: number): Pose[] {
-  return Array.from({ length: count }, () => ({ x: 0, y: 0, facing: 0 }));
+  return Array.from({ length: count }, () => new PoseRecord());
 }
 
 /** Copies position and facing into `into` in place; no allocation per call. */

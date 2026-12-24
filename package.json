@@ -17,6 +17,7 @@
     "fixtures:search": "node --experimental-strip-types --import ./tools/fixtures/register.ts tools/fixtures/run.ts",
     "server": "node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/main.ts",
     "trace": "node --experimental-strip-types tools/trace/run.ts",
+    "bench:realistic": "node tools/realistic-benchmark.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
     "assets:validate": "python3 tools/blender/validate_glb.py assets/models && python3 tools/blender/validate_realistic.py assets/realistic data/kits",
