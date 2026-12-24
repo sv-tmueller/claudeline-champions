@@ -105,3 +105,6 @@ export { createTeamSight, lineOfSight, teamSight } from './vision';
 export type { TeamSight } from './vision';
 export type { Point } from './geometry';
 export * as debug from './debug';
+
+// Throwaway (spike/arena-size).
+export { setCountdownEveryRound } from './flow';

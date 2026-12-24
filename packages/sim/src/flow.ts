@@ -55,6 +55,20 @@ function endEntities(state: GameState): void {
  * the orb is up again and `roundStarted` follows last. The score, the entity ids, the aim and the facing carry over.
  */
 function startRound(state: GameState, match: MatchState): void {
+  resetRound(state, match);
+  match.round += 1;
+  match.phase = 'round';
+  match.phaseTicks = 0;
+  state.events.push({ type: 'roundStarted', round: match.round });
+}
+
+// Throwaway (spike/arena-size): true gives every round the warmup of round 1.
+let countdownEveryRound = false;
+export function setCountdownEveryRound(on: boolean): void {
+  countdownEveryRound = on;
+}
+
+function resetRound(state: GameState, match: MatchState): void {
   endEntities(state);
   const { champions, arena } = state;
   // The champions take the spawns in team slot order, as `createMatch` placed them.
@@ -76,10 +90,6 @@ function startRound(state: GameState, match: MatchState): void {
   resetAbilityState(state);
   match.ring = null;
   if (match.orb !== undefined) match.orb.taken = false;
-  match.round += 1;
-  match.phase = 'round';
-  match.phaseTicks = 0;
-  state.events.push({ type: 'roundStarted', round: match.round });
 }
 
 /**
@@ -119,6 +129,10 @@ export function stepLocked(
         scoreB: score.B,
       });
       match.phase = 'matchEnd';
+      match.phaseTicks = 0;
+    } else if (countdownEveryRound) {
+      resetRound(state, match);
+      match.phase = 'warmup';
       match.phaseTicks = 0;
     } else {
       startRound(state, match);

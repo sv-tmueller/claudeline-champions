@@ -1,0 +1,155 @@
+{
+  "id": "size36",
+  "name": "size36",
+  "size": {
+    "width": 36,
+    "height": 24
+  },
+  "spawns": {
+    "teamA": [
+      [
+        -14.5,
+        2
+      ],
+      [
+        -14.5,
+        -2
+      ],
+      [
+        -14.5,
+        0
+      ]
+    ],
+    "teamB": [
+      [
+        14.5,
+        2
+      ],
+      [
+        14.5,
+        -2
+      ],
+      [
+        14.5,
+        0
+      ]
+    ]
+  },
+  "obstacles": [
+    {
+      "type": "circle",
+      "x": 0,
+      "y": 0,
+      "r": 1.5,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "rect",
+      "x": -10.5,
+      "y": 0,
+      "w": 1,
+      "h": 3.5,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "rect",
+      "x": 10.5,
+      "y": 0,
+      "w": 1,
+      "h": 3.5,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "rect",
+      "x": -7,
+      "y": 6,
+      "w": 3.5,
+      "h": 1,
+      "height": 0.6,
+      "blocksProjectiles": false
+    },
+    {
+      "type": "rect",
+      "x": 7,
+      "y": 6,
+      "w": 3.5,
+      "h": 1,
+      "height": 0.6,
+      "blocksProjectiles": false
+    },
+    {
+      "type": "circle",
+      "x": -6,
+      "y": -6,
+      "r": 1.1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "circle",
+      "x": 6,
+      "y": -6,
+      "r": 1.1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 8.5,
+      "w": 4.5,
+      "h": 1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "rect",
+      "x": 0,
+      "y": -8.5,
+      "w": 4.5,
+      "h": 1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "circle",
+      "x": -12.5,
+      "y": 7.5,
+      "r": 1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "circle",
+      "x": 12.5,
+      "y": 7.5,
+      "r": 1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "circle",
+      "x": -12.5,
+      "y": -7.5,
+      "r": 1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    },
+    {
+      "type": "circle",
+      "x": 12.5,
+      "y": -7.5,
+      "r": 1,
+      "height": 2.0,
+      "blocksProjectiles": true
+    }
+  ],
+  "ring": {
+    "startRadius": 21.6,
+    "endRadius": 3,
+    "damagePerSecond": 10
+  }
+}

@@ -1,12 +1,11 @@
-import { orbPointFor, parseArenaDef, type KitDef } from '@claudeline/sim';
+import { type KitDef } from '@claudeline/sim';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import orbTable from '../../../data/orbs.json';
 import { arenaById } from './arenas';
-import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
-import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
+import { CAMERA_VERTICAL_FOV_DEG, createCameraRig } from './camera';
+import { readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
-import { opensSelect, parseLaunch, selectLaunch } from './launch';
+import { parseLaunch } from './launch';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
@@ -14,8 +13,8 @@ import { profilesFor } from './realistic/roster';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
-import { runSelect } from './select-dom';
 import { buildScoreboard } from './scoreboard-dom';
+import { chooseTrial, trialArenas, trialLoad, trialOrb, trialZoom } from './trial';
 import './style.css';
 import './hud.css';
 import './result.css';
@@ -27,12 +26,8 @@ import './select.css';
 // start (online-start.ts, P4b) takes the same page; the address that selects it and the lobby that hands it a
 // `matchStart` are package P4c, so nothing here reaches it yet.
 
-// Every arena file under data/arenas joins the match and the select the same
-// way. parseArenaDef validates each one, so a bad file is a page error. Sorted
-// by id, so the order does not depend on the file system.
-const arenas = Object.values(import.meta.glob('../../../data/arenas/*.json', { eager: true, import: 'default' }))
-  .map((json) => parseArenaDef(json))
-  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+// Throwaway (spike/arena-size): the four versions instead of data/arenas.
+const arenas = trialArenas;
 const arenaIds = arenas.map((candidate) => candidate.id);
 
 // Every kit file under data/kits joins the match and the select without a client
@@ -43,15 +38,10 @@ const kits = (Object.values(
 ) as KitDef[]).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const kitIds = kits.map((kit) => kit.id);
 
-// A bare address opens the pre-match select, before any renderer or match exists. Start writes the
-// chosen setup into the address, so everything below reads it like any parameter launch (launch.ts).
-// The dev keys are passed only in a dev build, so their names never ship (dev-launch.ts).
-if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
-  const selectRoot = document.getElementById('select');
-  if (!selectRoot) throw new Error('missing #select container');
-  await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
-}
-const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
+const selectRoot = document.getElementById('select');
+if (!selectRoot) throw new Error('missing #select container');
+const search = await chooseTrial(selectRoot);
+const launch = parseLaunch(search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);
 
 const container = document.getElementById('app');
@@ -92,9 +82,9 @@ const platform = createBrowserPlatform(browserStorage());
 const settings = await platform.loadSettings();
 // The session zoom (the address's `zoom`, else the stored default zoom) and the whole-arena distance of the
 // viewport, which the resize fills. The wheel and the zoom keys change the zoom; only the menu's row stores one.
-const cameraRig = createCameraRig(parseZoom(location.search, settings.zoom));
+const cameraRig = createCameraRig(trialZoom(arena, innerWidth / innerHeight));
 // The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
-const addressZoom = parseZoom(location.search, Number.NaN);
+const addressZoom = cameraRig.zoom;
 
 const page: Page = {
   renderer,
@@ -107,7 +97,7 @@ const page: Page = {
   cameraRig,
   addressZoom,
   now: () => performance.now(),
-  loadViews: (arena, ids, online) => loadViews(arena.id, ids, profilesFor(location.search, online, ids)),
+  loadViews: (arena, ids, online) => loadViews(arena.id, ids, profilesFor(search, online, ids), trialLoad),
   dom: {
     hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
     scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),
@@ -121,7 +111,7 @@ await startLocal(page, {
   launch,
   arena,
   kits,
-  orb: orbPointFor(orbTable, arena),
+  orb: trialOrb(arena),
   // Dev builds only: Vite replaces the flag with false in a build, and the module goes with it.
-  devLaunch: import.meta.env.DEV ? readDevLaunch(location.search) : undefined,
+  devLaunch: import.meta.env.DEV ? readDevLaunch(search) : undefined,
 });

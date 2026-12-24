@@ -8,6 +8,7 @@ import { createFixedStepClock, STEP_MS } from './loop';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
 import { createMatchScene } from './match-scene';
 import type { Page } from './page';
+import { restartTrial, showCountdown } from './trial';
 
 // The local start: the match against bots that the page played before the online path existed. It owns the
 // sim, the bots, the fixed-step loop and the dev hooks, and feeds the shared match scene (match-scene.ts)
@@ -97,6 +98,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
     scene.writeHooks();
     scene.writeCombatHooks();
     scene.updateUi();
+    showCountdown(state);
   }
 
   function frame(now: number): void {
@@ -178,7 +180,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
         renderer.setAnimationLoop(frame);
       }
     },
-    restart: () => location.reload(),
+    restart: () => restartTrial(),
   });
   renderer.setAnimationLoop(frame);
 }
