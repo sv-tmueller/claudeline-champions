@@ -14,3 +14,4 @@
 - Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
 - Champion portraits (needs Higgsfield) — generate nine for the select screen, with the realistic models as reference
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
+- Larger arenas (Thomas, 2026-12-24: the combat area feels too small, enemies are in reach within a second) — try 42 × 28 m instead of 30 × 20 m in a throwaway build first, with the pillars spread out, a few added to keep 5% cover, and a countdown before every round; bots then land the first hit after about 2.9 s instead of 2.1 s; needs the three realistic courts rebuilt and reviewed again, new fixtures and a new balance report
