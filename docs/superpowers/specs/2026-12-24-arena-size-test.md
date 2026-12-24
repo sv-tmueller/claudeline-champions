@@ -57,7 +57,7 @@ Checked with the rules in `tools/blender/test_arena_principles.py`: both break o
 - [ ] All four versions start from the page in Thomas's browser and play a whole match in 2v2 and 3v3.
 - [x] Version 1 plays like today's Arena 1, apart from the plain blocks.
 - [x] The bot comparison is written up in one table.
-- [ ] Thomas has picked a version, or none.
+- [x] Thomas has picked a version, or none. **He picked version 4 (42 × 28 m with a countdown before every round): "feeling way better".**
 
 ## Bot comparison, result
 2v2, normal bots, 1,008 matches a size, 224 per champion. Win rates in percent.
