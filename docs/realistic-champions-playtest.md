@@ -1,9 +1,37 @@
 # Realistic champions, offline playtest
 
-Open `/?graphics=realistic` to draw every champion with its realistic look. `?scene=sandbox&champion=wrenna&graphics=realistic` plays one. Without the parameter everything is classic. Online matches are always classic.
+Open `/?graphics=realistic` to draw every champion with its realistic look, and pick any of the nine. `?scene=sandbox&champion=wrenna&graphics=realistic` plays one in the developer build. Without the parameter everything is classic. Online matches are always classic.
 
-Pictures are in `claudeline-alpha-assessment/Realistic-Champions-Review/checkpoints/`, outside Git.
+Pictures and measurements are in `claudeline-alpha-assessment/Realistic-Champions-Review/`, outside Git: a sheet per champion (`sheet-<id>.png`), `nine-comparison.png`, `match-<setup>-<view>.png`, `frames.json`, and `measurements/`.
+
+## Measurements
+
+`npm run bench:realistic` repeats them ([testing.md](architecture/testing.md)). Run it with `--headed` on a Mac. These are from commit `5232cfc` on a shared 6-core Linux host, headless Chromium 153 rendering in software (SwiftShader): **they say nothing about a graphics card**, and compare the setups only. 3v3 on arena01, 1280x720, 240 frames from tick 360, three runs each.
+
+| | Classic | Default line-up | Four exports, Brimwick | Four exports, Wrenna |
+| --- | ---: | ---: | ---: | ---: |
+| Cold start to the round | 3.3 to 3.4 s | 5.8 to 7.0 s | 6.3 to 7.6 s | 6.2 to 7.2 s |
+| Warm start to the round | 3.3 to 3.4 s | 5.7 to 6.4 s | 6.0 to 6.8 s | 6.5 to 7.1 s |
+| Downloaded, cold | 0.5 MB | 12.8 MB | 17.1 MB | 16.5 MB |
+| Frame interval, median | 50 ms | 217 to 233 ms | 217 to 233 ms | 217 to 233 ms |
+| Frame interval, p95 | 50 to 67 ms | 250 to 267 ms | 250 to 267 ms | 250 to 267 ms |
+| Script per frame, median | 1.1 to 1.3 ms | 2.0 to 2.1 ms | 2.0 to 2.2 ms | 2.1 to 2.2 ms |
+| Draw calls, triangles per frame | 49, 5,258 | 44, 222,110 | 44, 215,163 | 47, 212,839 |
+| Geometries, textures | 28, 14 | 27, 18 | 28, 21 | 28, 21 |
+| The same after leaving the page | 28, 14 | 24, 3 | 24, 3 | 24, 3 |
+
+A warm start downloads about 1 kB: the server answers "not modified". With the frame limit off the intervals are the same within the spread, since software rendering never reaches the display's rate.
 
 ## Known limits
 
-- **Wrenna's feet dip below the floor after a Tumble in a walk.** Up to 10 cm when it ends early (the left toe, 3 ticks after a landing 9 ticks into the dash, walking to her left), 7 cm when Fade Step cuts in at the landing, and 4.8 cm when it plays through, is interrupted there or a shot cuts in. Standing, at most 2.4 cm. The legs blend from the dash to the landing and on into the run. The package lifts her hips to hide it; the client does not. Measured by `profile-wrenna.test.ts`.
+- **Wrenna's feet dip below the floor after a Tumble in a walk.** Up to 10 cm when it ends early (the left toe, 3 ticks after a landing 9 ticks into the dash, walking to her left), 7 cm when Fade Step cuts in at the landing, and 4.8 cm when it plays through, is interrupted there or a shot cuts in. Standing, at most 2.4 cm. The package lifts her hips to hide it; the client does not. `profile-wrenna.test.ts`, `exception-wrenna-floor-dip.png`.
+- **Durnhal's feet dip up to 8 cm** for a few ticks when a dash is cut off (the design's figure; no test pins it).
+- **Ysmeer's Eclipse turns her right hand 89.8 degrees in one tick** cast from standing, against a limit of 88.3; the clip alone turns it 73.3. `exception-ysmeer-eclipse-strip.png` and `-numbers.txt`.
+- **A thrown hammer or shot arrow stays hidden through the fade into the next clip,** then is there at full size. Between Barbed Arrow and Longbow at the first possible tick the second shot shows no arrow; in chained casts it can be hidden for 40 ticks. `exception-durnhal-hammer-*.png`, `exception-wrenna-shot-without-arrow.png`.
+- **No flying hammer or arrow.** Projectiles keep their look and leave the simulated position; only the launch flash sits on the weapon.
+- **Feet skate on turns, weapons pass through walls, cloth clips.** Judge these in motion.
+- **A raised health bar can lie over a champion further north,** and slips under the round timer at the top centre of the arena.
+- **Quillon's left hand moves up to 22 cm in one tick** after Snare Orb or Hush Ward is cut off.
+- **Slow networks:** a match of four exports needs about 7 Mbit/s for the 20-second limit on each download. Below that, champions fall back to classic.
+- **A realistic Ysmeer allocates more per frame than the others:** 6,312 to 6,672 bytes a probe window in three runs, where the asserted scenes allow 5,524; classic she allocates about 430. The extra is in `interpolatePoses` and `stepSim`. No test plays her there. `measurements/allocation.md`.
+- **Not verified:** a real graphics card, and browsers other than Chromium.

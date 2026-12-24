@@ -650,6 +650,28 @@ plays every cast of each in the sandbox, and `e2e/realistic-support.ts` holds
 what it shares with `realistic.spec.ts`. In `realistic.spec.ts` the tests about
 a mixed match answer Lumeth's files with a 404.
 
+### Nine realistic champions coverage
+
+The acceptance points of `docs/superpowers/specs/2026-12-23-realistic-champions.md`, "Done means" and R1 to R6. `C`
+is `packages/client/src`. "shared checks" are `C/realistic/champion-checks.ts`, run by each champion's
+`profile-<id>.test.ts` (Hargrim's and Quillon's own tests stay as they were).
+
+| Point | Tests |
+| --- | --- |
+| All nine picked and played offline; classic the default, online classic | `e2e/realistic-roster.spec.ts` "each of the nine, picked in the select, ...", `C/realistic/roster.test.ts` ("online stays classic", "stays classic without the exact value"), `realistic.spec.ts` "the default address downloads nothing realistic" |
+| A missing, broken or stalled export costs only that champion its look | `realistic-roster.spec.ts` "... only <id> of the 3v3 is classic" (nine) and "with four exports, a stalled GLB of ..." (one, two), `realistic.spec.ts` "... costs only that champion its realistic look", `C/realistic/load.test.ts`, `C/load-views.test.ts` |
+| Every cast and EX plays its clip and releases on its kit tick | shared checks "each cast plays its clip on the kit's tick", `realistic-roster.spec.ts` "every cast of a realistic <name> ..." |
+| Landing, interrupt, death, round reset for the seven | shared checks ("lands on time and early", "an interrupt returns to guard or run", "death holds its last pose", "a round reset clears a cast in progress") |
+| Hargrim and Quillon unchanged | `C/realistic/pose-fixture.test.ts`, `profile-quillon.test.ts`, `e2e/hargrim.spec.ts`, unedited |
+| A browser test over all casts of each new champion, and picture sheets | `realistic-roster.spec.ts`; the sheets are made by the capture script of the evidence directory, outside Git |
+| R1 weapon visibility | `profile-durnhal.test.ts` (throws), `profile-wrenna.test.ts` (arrow), `C/realistic/animator.test.ts` ("a blend never scales a weapon", "a round reset shows a hidden prop at once"), two browser tests in `realistic-roster.spec.ts` |
+| R2 launch points | shared checks ("flashes are exactly the casts that fire a projectile", "the launch point is where the manifest says"), `C/launch-flash.test.ts` ("launches from the midpoint of two joints"), `tools/blender` `test_launch_and_free_ticks` |
+| R3 teleports | `C/interpolate.test.ts` (all four teleports, blocked, others moving, fog), `e2e/teleport.spec.ts` (view, bar, camera, both looks) |
+| R4 Skerrow's legs at tick 30, Ysmeer's exception, Wrenna's fingers, Last Bastion | `profile-skerrow.test.ts` and shared checks "the legs run again", `profile-ysmeer.test.ts` (`jumps`), `C/realistic/string-hand.test.ts` and `profile-wrenna.test.ts`, `profile-durnhal.test.ts` ("plays to its end ...", "ends when he walks after the hit ...") |
+| R4 health bar sweep for all nine | `C/realistic/bar-sweep.test.ts` |
+| R5 cost of start, download, frames and resources | `npm run bench:realistic` (below), `tools/realistic-benchmark.test.ts` for its stops; disposal in `load.test.ts`, `load-views.test.ts`, `realistic.spec.ts` and `realistic-roster.spec.ts` "leaving ..."; the stalled download as above |
+| R6 allocation | `e2e/realistic-probe.spec.ts` (limits unchanged) |
+
 ### The realistic benchmark
 
 Manual, on any machine with a checkout; CI neither runs nor builds it.
