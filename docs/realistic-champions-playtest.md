@@ -2,7 +2,7 @@
 
 Open `/?graphics=realistic` to draw every champion with its realistic look, and pick any of the nine. `?scene=sandbox&champion=wrenna&graphics=realistic` plays one in the developer build. Without the parameter everything is classic. Online matches are always classic.
 
-Pictures and measurements are in `claudeline-alpha-assessment/Realistic-Champions-Review/`, outside Git: a sheet per champion (`sheet-<id>.png`), `nine-comparison.png`, `match-<setup>-<view>.png`, `frames.json`, and `measurements/`.
+Pictures and measurements are in `claudeline-alpha-assessment/Realistic-Champions-Review/`, outside Git: a sheet per champion (`sheet-<id>.png`), `nine-comparison.png`, `match-<setup>-<view>.png`, `frames.json`, `measurements/`, and an `exception-*` picture for each exception, the four teleports drawn without a blend among them. The sheets leave projectiles out, which would cover the hands at the release.
 
 ## Measurements
 
@@ -24,7 +24,7 @@ A warm start downloads about 1 kB: the server answers "not modified". With the f
 
 ## Known limits
 
-- **Wrenna's feet dip below the floor after a Tumble in a walk.** Up to 10 cm when it ends early (the left toe, 3 ticks after a landing 9 ticks into the dash, walking to her left), 7 cm when Fade Step cuts in at the landing, and 4.8 cm when it plays through, is interrupted there or a shot cuts in. Standing, at most 2.4 cm. The package lifts her hips to hide it; the client does not. `profile-wrenna.test.ts`, `exception-wrenna-floor-dip.png`.
+- **Wrenna's feet dip below the floor after a Tumble in a walk.** Up to 10 cm when it ends early (the left toe, 3 ticks after a landing 9 ticks into the dash, walking to her left), 7 cm when Fade Step cuts in at the landing, and 4.8 cm when it plays through, is interrupted there or a shot cuts in. Standing, at most 2.4 cm. The package lifts her hips to hide it; the client does not. `profile-wrenna.test.ts`; `exception-wrenna-floor-dip.png` shows 7.5 cm of it.
 - **Durnhal's feet dip up to 8 cm** for a few ticks when a dash is cut off (the design's figure; no test pins it).
 - **Ysmeer's Eclipse turns her right hand 89.8 degrees in one tick** cast from standing, against a limit of 88.3; the clip alone turns it 73.3. `exception-ysmeer-eclipse-strip.png` and `-numbers.txt`.
 - **A thrown hammer or shot arrow stays hidden through the fade into the next clip,** then is there at full size. Between Barbed Arrow and Longbow at the first possible tick the second shot shows no arrow; in chained casts it can be hidden for 40 ticks. `exception-durnhal-hammer-*.png`, `exception-wrenna-shot-without-arrow.png`.
