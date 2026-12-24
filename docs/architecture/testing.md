@@ -1489,7 +1489,10 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   answered by a 404, under the one-champion limit (the asserted figure read
   3804 to 3864 B in four attempts; the limit is so far above that one small
   escaping object a frame passes, about 4750 B, and two arrays a frame fail,
-  6940 B). 24 warm-up windows, then five measured ones, asserted with
+  6940 B). A fourth and a fifth scene play Wrenna and Ysmeer alone under the same
+  limit. Ysmeer's manifest holds `{ x, y, z }` records of lists, which cost the
+  poses their double fields while they were literals (6720 B, `PoseRecord` in
+  `interpolate.ts`). 24 warm-up windows, then five measured ones, asserted with
   `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
   counted files are the sandbox's plus the player's per-frame ones
   (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed
