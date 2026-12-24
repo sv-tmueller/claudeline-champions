@@ -1,17 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { expect, test, type Page } from '@playwright/test';
 import type { DataTexture, Scene, Sprite } from 'three';
 import {
   STEPPED_TIMEOUT_MS,
   aimAt,
   drawn,
+  expectBars,
   exportOf,
   frames,
   framesUntil,
   fromClip,
   hooks,
+  leaving,
+  observe,
   open,
   poseOf,
+  releaseCounts,
   releasesEveryCast,
+  skins,
   tickOf,
   toRound,
   type CastingChampion,
@@ -227,4 +234,124 @@ test("a realistic Wrenna's arrow is gone as Heartseeker flashes at its tip, and 
 test('every cast of a realistic Lumeth plays its clip and flashes on its release tick, EX and F included', async ({ page }) => {
   test.setTimeout(STEPPED_TIMEOUT_MS);
   await releasesEveryCast(page, LUMETH);
+});
+
+// Below, every champion as the pick of a 3v3. Team B is Hargrim, Quillon and Lumeth, team A the pick with the two of
+// them that are not it, or with the last two, so a pick from outside the three puts four exports in the match.
+const NINE = ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'];
+const BASE = ['hargrim', 'quillon', 'lumeth'];
+const LOAD_TIMEOUT_MS = 180_000;
+
+const lineUp = (pick: string) => [pick, ...BASE.filter((_, index) => index !== Math.max(0, BASE.indexOf(pick))), ...BASE];
+/** The canvas's `data-realistic` of that match when `classic` fell back. */
+const realisticOf = (pick: string, ...classic: string[]) =>
+  lineUp(pick).flatMap((id, index) => (classic.includes(id) ? [] : [`${index}:${id}`])).join(' ');
+const match = (pick: string) => `/?graphics=realistic&champion=${pick}&teamsize=3${FOG_OFF}`;
+/** Chromium reports a 404 itself; nothing else may. */
+const unexpected = (problems: string[]) => problems.filter((problem) => !problem.includes('status of 404'));
+
+async function goesOn(page: Page): Promise<void> {
+  const tick = Number(await page.locator('canvas').getAttribute('data-tick'));
+  // A busy machine renders this in software at a few frames a second.
+  await expect.poll(async () => Number(await page.locator('canvas').getAttribute('data-tick')), { timeout: 60_000 }).toBeGreaterThan(tick + 60);
+}
+
+for (const [index, pick] of NINE.entries()) {
+  const file = index % 2 === 0 ? `${pick}.glb` : `${pick}.json`;
+  test(`${file} ${file.endsWith('.glb') ? 'malformed' : 'missing'}: only ${pick} of the 3v3 is classic`, async ({ page }) => {
+    test.setTimeout(LOAD_TIMEOUT_MS);
+    const { problems } = watchProblems(page);
+    const files = await observe(page);
+    await page.route(`**/realistic/${pick}/${file}`, (route) => route.fulfill(file.endsWith('.json') ? { status: 404 } : { body: 'invalid' }));
+    await page.goto(match(pick));
+    const canvas = page.locator('canvas[data-phase="round"]');
+    await canvas.waitFor({ timeout: 120_000 });
+    const realistic = realisticOf(pick, pick);
+    expect(await canvas.getAttribute('data-realistic')).toBe(realistic);
+    await expectBars(page, realistic);
+    const count = realistic.split(' ').length;
+    expect(await skins(page)).toEqual([count, count]);
+    expect([...new Set(files.filter((name) => name.startsWith('/models/champions/')))]).toEqual([`/models/champions/${pick}.glb`]);
+    await goesOn(page);
+    expect(unexpected(problems)).toEqual([]);
+  });
+}
+
+for (const stalled of [['skerrow'], ['skerrow', 'quillon']]) {
+  test(`with four exports, a stalled GLB of ${stalled.join(' and of ')} costs only that look, and the others load`, async ({ page }) => {
+    test.setTimeout(LOAD_TIMEOUT_MS);
+    const { problems } = watchProblems(page);
+    const files = await observe(page);
+    // The stalled files come from a server that never answers.
+    const open = new Set<ServerResponse>();
+    const closed: number[] = [];
+    const server = createServer((_request, response) => {
+      open.add(response);
+      response.on('close', () => {
+        open.delete(response);
+        closed.push(Date.now());
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      for (const id of stalled) {
+        await page.route(`**/realistic/${id}/${id}.glb`, (route) => route.continue({ url: `http://127.0.0.1:${port}/${id}` }));
+      }
+      await page.goto(match('skerrow'));
+      // All of them at once: one asked after another would not be open with it.
+      await expect.poll(() => open.size).toBe(stalled.length);
+      const canvas = page.locator('canvas[data-phase="round"]');
+      await canvas.waitFor({ timeout: 60_000 });
+      expect(open.size, 'the stalled requests are closed').toBe(0);
+      expect(closed).toHaveLength(stalled.length);
+      // One limit for all: two limits one after the other would end 20 s apart.
+      expect(Math.max(...closed) - Math.min(...closed)).toBeLessThan(5_000);
+      const realistic = realisticOf('skerrow', ...stalled);
+      expect(await canvas.getAttribute('data-realistic')).toBe(realistic);
+      await expectBars(page, realistic);
+      expect([...new Set(files.filter((name) => name.startsWith('/models/champions/')))].sort()).toEqual(
+        stalled.map((id) => `/models/champions/${id}.glb`).sort(),
+      );
+      await goesOn(page);
+      expect(problems).toEqual([]);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+}
+
+test('each of the nine, picked in the select, loads its own export and starts its round', async ({ page }) => {
+  test.setTimeout(NINE.length * LOAD_TIMEOUT_MS);
+  const { problems } = watchProblems(page);
+  const files = await observe(page);
+  for (const pick of NINE) {
+    files.length = 0;
+    await page.goto('/?graphics=realistic');
+    await page.locator(`[data-select] [data-champion="${pick}"]`).click();
+    await page.locator('[data-select] [data-team-size="3"]').click();
+    await page.locator('[data-action="start"]').click();
+    const canvas = page.locator('canvas[data-phase="round"]');
+    await canvas.waitFor({ timeout: 120_000 });
+    expect(await canvas.getAttribute('data-realistic'), pick).toBe(realisticOf(pick));
+    expect(files, pick).toContain(`/realistic/${pick}/${pick}.glb`);
+    expect(files, pick).toContain(`/realistic/${pick}/${pick}.json`);
+    expect(files.filter((name) => name.startsWith('/models/champions/')), pick).toEqual([]);
+    await goesOn(page);
+    expect(problems, pick).toEqual([]);
+  }
+});
+
+test('leaving a match with four exports releases every shared resource and every skeleton once', async ({ page }) => {
+  test.setTimeout(LOAD_TIMEOUT_MS);
+  const { problems } = watchProblems(page);
+  await observe(page);
+  await page.goto(match('wrenna'));
+  await page.locator('canvas[data-phase="round"]').waitFor({ timeout: 120_000 });
+  expect(await page.locator('canvas').getAttribute('data-realistic')).toBe(realisticOf('wrenna'));
+  const released = await leaving(page);
+  expect(released.kept).toEqual(releaseCounts(4, 6, 0));
+  expect(released.gone).toEqual(releaseCounts(4, 6, 1));
+  expect(problems).toEqual([]);
 });
