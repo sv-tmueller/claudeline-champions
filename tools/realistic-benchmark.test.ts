@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createFixedStepClock } from '../packages/client/src/loop.ts';
 import {
   SETUPS,
+  consoleProblem,
   expectedRealistic,
   framesReason,
   inTurn,
@@ -18,6 +20,30 @@ const [classic, line, brimwick] = SETUPS as [(typeof SETUPS)[number], (typeof SE
 
 /** `count` frames that move `step` ticks each from tick 362. */
 const run = (count: number, step = 1, first = 362) => Array.from({ length: count }, (_, i) => [16.7, 2, first + i * step, 40, 5000]);
+
+/** Frames as the game's own clock steps them from tick 360, with `before` ms, less than a tick, banked at the start. */
+function played(intervals: number[], before: number) {
+  const clock = createFixedStepClock();
+  clock.advance(0);
+  clock.advance(before);
+  let now = before;
+  let tick = 360;
+  return intervals.map((interval, i) => {
+    const steps = clock.advance((now += interval));
+    if (i > 0) tick += steps;
+    return [interval, 2, tick, 40, 5000];
+  });
+}
+
+/** A fixed series of numbers in [0, 1), so that a failure repeats (mulberry32). */
+function series(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 describe('the percentiles', () => {
   it('take the middle and the nearest rank, whatever the order', () => {
@@ -100,11 +126,46 @@ describe('what stops it', () => {
     expect(framesReason(run(4, 0), 4)).toMatch(/does not advance/);
     // The match stops stepping while frames go on, as behind the menu.
     const paused = run(20).map((frame) => [frame[0]!, frame[1]!, Math.min(frame[2]!, 370), frame[3]!, frame[4]!]);
-    expect(framesReason(paused, 20)).toMatch(/fell behind: 8 ticks in 19 frames/);
+    expect(framesReason(paused, 20)).toMatch(/fell behind at tick 370: 0 ticks in a frame that had time for 1/);
     expect(framesReason(run(4).map((frame) => [0, ...frame.slice(1)]), 4)).toMatch(/no time between/);
     // Slow frames step 5 ticks at most, whatever their interval.
     expect(framesReason(run(20, 5).map((frame) => [200, ...frame.slice(1)]), 20)).toBeNull();
     expect(framesReason([...run(3), [16.7, 2, 365, 0, 0]], 4)).toMatch(/drew nothing/);
+  });
+
+  it('no frame time the game itself can keep up with', () => {
+    const next = series(1);
+    const between = (low: number, high: number) => () => low + next() * (high - low);
+    // Around the clock's cap of 5 ticks (83 ms) it drops its backlog, and by how much depends on what was banked before.
+    const displays = {
+      '80 to 100 ms': between(80, 100),
+      '70 to 90 ms': between(70, 90),
+      '8 to 66 ms': between(8, 66),
+      '120 Hz with hitches': () => (next() < 0.01 ? 150 : 1000 / 120),
+      '60 Hz': () => 1000 / 60,
+    };
+    for (const [name, interval] of Object.entries(displays)) {
+      for (let i = 0; i < 200; i++) {
+        const frames = played(Array.from({ length: 600 }, interval), next() * 16);
+        expect(framesReason(frames, 600), name).toBeNull();
+      }
+    }
+  });
+
+  it('a match that stands still for one tick too long', () => {
+    const frames = played(Array.from({ length: 600 }, () => 1000 / 120), 0);
+    // One tick of the 300 is left out: three frames of 8.3 ms without one, where the clock would have stepped.
+    const lost = frames.findIndex((frame, i) => i >= 300 && frame[2]! > frames[i - 1]![2]!);
+    const held = frames.map((frame, i) => [frame[0]!, frame[1]!, frame[2]! - (i >= lost ? 1 : 0), frame[3]!, frame[4]!]);
+    expect(framesReason(frames, 600)).toBeNull();
+    expect(framesReason(held, 600)).toMatch(/fell behind at tick \d+/);
+  });
+
+  it('a console error, with the file it is about, but not the icon a headed browser asks for', () => {
+    const text = 'Failed to load resource: the server responded with a status of 404 (Not Found)';
+    expect(consoleProblem(text, 'http://127.0.0.1:5173/favicon.ico')).toBeNull();
+    expect(consoleProblem(text, 'http://127.0.0.1:5173/realistic/hargrim/hargrim.glb')).toBe(`console error: ${text} (/realistic/hargrim/hargrim.glb)`);
+    expect(consoleProblem('no address', '')).toBe('console error: no address');
   });
 
   it('knows a software renderer by its name', () => {

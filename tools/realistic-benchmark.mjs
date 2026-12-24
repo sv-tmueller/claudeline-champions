@@ -29,6 +29,8 @@ const FIRST_TICK = 360;
 /** The most ticks the game steps in one frame, and the time of one (loop.ts). */
 const MAX_STEPS = 5;
 const STEP_MS = 1000 / 60;
+/** More than the rounding in a sum of frame times. */
+const ROUNDING_MS = 1e-3;
 const FRAMES = 600;
 const SOFTWARE_FRAMES = 240;
 const VIEWPORT = { width: 1280, height: 720 };
@@ -59,6 +61,12 @@ export const p95 = (values) => sorted(values)[Math.ceil(0.95 * values.length) - 
 
 export const isSoftware = (renderer) => /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
 
+/** What to report of a console error at `url`, or null: a headed browser asks for an icon that the build does not have. */
+export function consoleProblem(text, url) {
+  const file = url ? new URL(url).pathname : '';
+  return file === '/favicon.ico' ? null : `console error: ${text}${file && ` (${file})`}`;
+}
+
 /** Why a load cannot be measured, or null. `problems` are the page's errors and the responses that failed. */
 export function loadReason(load, setup) {
   if (load.problems.length) return `the page reported: ${load.problems.join('; ')}`;
@@ -80,11 +88,17 @@ export function framesReason(frames, wanted) {
     const step = frames[i][2] - frames[i - 1][2];
     if (step < 0 || step > MAX_STEPS) return `the tick window jumps from ${frames[i - 1][2]} to ${frames[i][2]}`;
   }
-  const advanced = frames[frames.length - 1][2] - first;
-  if (advanced === 0) return `the tick window does not advance from ${first}`;
-  // What the game's clock makes of these intervals: a paused or ended match stays behind it.
-  const due = frames.slice(1).reduce((sum, frame) => sum + Math.min(frame[0] / STEP_MS, MAX_STEPS), 0);
-  if (advanced < due - MAX_STEPS) return `the sim fell behind: ${advanced} ticks in ${frames.length - 1} frames that had time for ${Math.round(due)}`;
+  if (frames[frames.length - 1][2] === first) return `the tick window does not advance from ${first}`;
+  // The game's clock has banked at least the time since the last tick, so a match that is not paused or over steps at
+  // least that. How much more it had banked cannot be told from the frames: past MAX_STEPS it drops the rest.
+  let banked = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const step = frames[i][2] - frames[i - 1][2];
+    banked += frames[i][0];
+    const due = Math.min(Math.floor((banked - ROUNDING_MS) / STEP_MS), MAX_STEPS);
+    if (step < due) return `the sim fell behind at tick ${frames[i][2]}: ${step} ticks in a frame that had time for ${due}`;
+    if (step > 0) banked = 0;
+  }
   if (frames.some((frame) => !(frame[0] > 0))) return 'there is no time between two frames';
   if (frames.some((frame) => !(frame[3] > 0))) return 'a frame drew nothing';
   return null;
@@ -212,7 +226,10 @@ async function measure(browser, origin, setup, wanted) {
       setTimeout(() => fail(new Error(`${setup.name}: the page reported: ${problems.join('; ')}`)), 1000);
     };
     page.on('pageerror', (error) => report(`page error: ${error.message}`));
-    page.on('console', (message) => message.type() === 'error' && report(`console error: ${message.text()}`));
+    page.on('console', (message) => {
+      const problem = message.type() === 'error' ? consoleProblem(message.text(), message.location().url) : null;
+      if (problem) report(problem);
+    });
     page.on('requestfailed', (request) => report(`failed request: ${new URL(request.url()).pathname}`));
     page.on('response', (response) => {
       if (response.status() >= 400) report(`failed response: ${response.status()} ${new URL(response.url()).pathname}`);
