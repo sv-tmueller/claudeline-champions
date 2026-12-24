@@ -16,3 +16,5 @@ const rows = configs(inputs.kits.map((k) => k.id))
     return { x: c.x, y: c.y, fill: c.fill[0], seed, xWon: r.winner === null ? null : r.winner === xTeam, rounds: r.rounds };
   });
 writeFileSync(out, JSON.stringify(rows));
+const cpu = process.cpuUsage();
+console.log(arenaId, seedText, rows.length, 'matches', Math.round((cpu.user + cpu.system) / 1e6), 'CPU s');
