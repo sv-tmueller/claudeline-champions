@@ -1,6 +1,6 @@
 # Arena Size Test
 
-A throwaway build that answers one question: **is the arena too small, or does the round start too abruptly?** Waits for Thomas's approval. Nothing is built.
+A throwaway build that answers one question: **is the arena too small, or does the round start too abruptly?** Thomas approved this design on 2026-12-24, and asked for a way to review it although it is built on the server.
 
 **Why now:** the three realistic courts are made for 30 × 20 m. If the size changes, they must be rebuilt and reviewed again, so the size should be settled before the `realistic-arenas` milestone starts.
 
@@ -54,7 +54,7 @@ Both keep the idea of Arena 1: a centre pillar, a wall in front of each spawn, l
 Checked with the rules in `tools/blender/test_arena_principles.py`: both break only the rule that teams start 20 to 26 m apart, which this test is about.
 
 ## Done means
-- [ ] All four versions start from the page on Thomas's Mac and play a whole match in 2v2 and 3v3.
+- [ ] All four versions start from the page in Thomas's browser and play a whole match in 2v2 and 3v3.
 - [ ] Version 1 plays like today's Arena 1, apart from the plain blocks.
 - [ ] The bot comparison is written up in one table.
 - [ ] Thomas has picked a version, or none.
@@ -65,7 +65,7 @@ Checked with the rules in `tools/blender/test_arena_principles.py`: both break o
 - **None:** the size stays, and we look at ranges and speed instead.
 
 ## How it is built
-On a branch `spike/arena-size` from `dev`, in its own worktree. It is never merged, so it gets no plan, review or new tests. Delivered as `Arena-Size-Test.zip`, started with `python3 play.py` like the earlier playtests. Whatever Thomas picks is built again properly.
+On a branch `spike/arena-size` from `dev`, in its own worktree. It is never merged, so it gets no plan, review or new tests. Delivered as one self-contained HTML file: a private page on claude.ai that only Thomas can open, and the same file for a double-click on the Mac. That replaces the zip and `play.py`, because it needs no download of parts and no server. Whatever Thomas picks is built again properly.
 
 ## Not now
 Online play, realistic graphics, Arena 2 and 3, new sounds, rule changes, balance changes.
