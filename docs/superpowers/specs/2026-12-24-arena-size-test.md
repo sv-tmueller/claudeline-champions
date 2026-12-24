@@ -55,9 +55,29 @@ Checked with the rules in `tools/blender/test_arena_principles.py`: both break o
 
 ## Done means
 - [ ] All four versions start from the page in Thomas's browser and play a whole match in 2v2 and 3v3.
-- [ ] Version 1 plays like today's Arena 1, apart from the plain blocks.
-- [ ] The bot comparison is written up in one table.
+- [x] Version 1 plays like today's Arena 1, apart from the plain blocks.
+- [x] The bot comparison is written up in one table.
 - [ ] Thomas has picked a version, or none.
+
+## Bot comparison, result
+2v2, normal bots, 1,008 matches a size, 224 per champion. Win rates in percent.
+
+| | 30 × 20 m | 36 × 24 m | 42 × 28 m |
+| --- | ---: | ---: | ---: |
+| Hargrim | 12.5 | 12.1 | 10.3 |
+| Skerrow | 19.2 | 18.3 | 17.4 |
+| Durnhal | 15.6 | 11.6 | 12.9 |
+| Brimwick | 52.7 | 48.7 | 55.8 |
+| Ondrel | 52.7 | 50.4 | 52.7 |
+| Wrenna | 70.5 | 75.4 | 75.0 |
+| Ysmeer | 67.0 | 72.8 | 70.5 |
+| Quillon | 73.2 | 71.0 | 70.5 |
+| Lumeth | 86.6 | 89.7 | 84.8 |
+| First hit after | 2.1 s | 2.6 s | 3.3 s |
+| Round length, mean | 20.9 s | 22.3 s | 26.5 s |
+| Rounds that reach sudden death | 2.3% | 2.9% | 6.5% |
+
+The three close-range champions lose slightly more in the bigger arenas (15.8, 14.0 and 13.5 on average), but the difference is within the noise. The size neither causes nor fixes the balance problem. The bot matches have no countdown between rounds.
 
 ## What the answer leads to
 - **Version 2 is enough:** the size stays, the courts stay valid, and the countdown becomes a small plan of its own.
