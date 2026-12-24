@@ -650,6 +650,32 @@ plays every cast of each in the sandbox, and `e2e/realistic-support.ts` holds
 what it shares with `realistic.spec.ts`. In `realistic.spec.ts` the tests about
 a mixed match answer Lumeth's files with a 404.
 
+### The realistic benchmark
+
+Manual, on any machine with a checkout; CI neither runs nor builds it.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run build
+npm run bench:realistic -- --headed --out test-results/benchmark
+```
+
+It serves `packages/client/dist` with Vite's preview and plays the production
+page: classic, the default line-up realistic, and four exports with Brimwick
+(the largest file) and with Wrenna (the most work per frame) as the pick, three
+runs each. A run loads the match in a new browser context (cold), again in the
+same page (warm), and times 600 frames from tick 360 (240 on a software
+renderer), the human standing still. A second pass switches Chromium's frame
+limit off. It writes `benchmark.md` and `benchmark.json`, and stops with a
+reason when a champion fell back, a response failed, the page reported an error,
+frames are missing or the tick window is wrong, or the build is older than the
+sources. `--frames <n>` and `--only classic|default|brimwick|wrenna` shorten it.
+
+Use `--headed` for numbers of a real graphics card: a headless Chromium may
+render in software, and the report says so when it does. The viewport is
+1280x720 at pixel ratio 1.
+
 ## Balance reproduction
 
 `npm run balance` plays all 39 312 matches of the nine listed kits for the report in
