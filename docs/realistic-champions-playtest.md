@@ -33,5 +33,6 @@ A warm start downloads about 1 kB: the server answers "not modified". With the f
 - **A raised health bar can lie over a champion further north,** and slips under the round timer at the top centre of the arena.
 - **Quillon's left hand moves up to 22 cm in one tick** after Snare Orb or Hush Ward is cut off.
 - **Slow networks:** a match of four exports needs about 7 Mbit/s for the 20-second limit on each download. Below that, champions fall back to classic.
-- **A realistic Ysmeer allocates more per frame than the others:** 6,312 to 6,672 bytes a probe window in three runs, where the asserted scenes allow 5,524; classic she allocates about 430. The extra is in `interpolatePoses` and `stepSim`. No test plays her there. `measurements/allocation.md`.
+- **Hargrim's Chain Hook has no launch flash.** His package names no launch point (design of 2026-12-22).
+- **Memory:** each champion alone allocates 3,300 to 5,330 bytes a probe window, of the 5,524 allowed. Hargrim is the closest to it, 5,016 to 5,328 in three runs with single windows of 5,520. `measurements/allocation.md`.
 - **Not verified:** a real graphics card, and browsers other than Chromium.
