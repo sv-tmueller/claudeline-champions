@@ -1,6 +1,15 @@
 # Realistic Arena Integration
 
-Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24 without changes, so the five recommendations below apply. Nothing is built, claimed or merged yet.
+Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24. **Later that day Thomas chose larger arenas, which changes the parts marked "New" below. Those parts are not approved yet and are up for Astra's review.** Nothing is built, claimed or merged yet.
+
+## New: the arenas grow to 42 × 28 m
+Thomas played a test and chose 42 × 28 m instead of 30 × 20 m, with a countdown before every round. [Larger Arenas](2026-12-24-larger-arenas.md) has the layouts, the reasons and the plans. For this milestone it means:
+
+- **It starts later:** first `larger-arenas`, then the three courts are rebuilt on the Mac and accepted again.
+- **The accepted court files are out of date.** Their hashes in `accepted.json` no longer apply. The art direction stays.
+- **The courts get new ids:** `quarry`, `lockworks` and `meridian` instead of `arena01` to `arena03`.
+- **The limits for a court go up:** 150,000 triangles, 10 MiB and 40 draw calls instead of 120,000, 8 MiB and 36. Textures stay at 64 MiB.
+- **The loading design stays as it is.** Packed courts grow from 5.4 to 5.9 MB to about 6.2 to 7.0 MB, which adds 1.4 to 1.8 s at 5 Mbit/s. The download times below were measured with the old files.
 
 **Result for players:** offline they choose Classic, Balanced or Realistic. Realistic adds the three accepted courts. A failed or slow optional download never keeps them out of a match.
 
@@ -9,7 +18,7 @@ Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24 without 
 2. **Replace the champions' 20 s download limit?** I recommend yes: give up after 10 s without data, and after 60 s in total. This changes behaviour from the champions milestone.
 3. **Put the graphics choice only on the selection screen?** I recommend yes, plus "Back to selection" in the Escape menu. The result panel has no room for another row.
 4. **Should "Start now" keep what has already loaded?** I recommend yes. The alternative is to switch everything to Classic.
-5. **Start only when all nine champions are on `dev`?** I recommend yes, because both milestones change the champion loader and its browser tests. They are finished at 3994f39 and wait for Astra's review and Thomas's decision about `dev`.
+5. **Start only when all nine champions are on `dev`?** I recommend yes, because both milestones change the champion loader and its browser tests. They are finished at 3994f39 and wait for Astra's review and Thomas's decision about `dev`. **New:** `larger-arenas` must be on `dev` and the three rebuilt courts accepted as well.
 
 ## Where I disagree with the brief
 - **Loading the court in parallel does not help a slow link.** I downloaded the real files at 5 Mbit/s: four champions plus the Meridian took 40.1 s all at once and 40.3 s one after the other.
@@ -21,7 +30,7 @@ Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24 without 
 
 ## Design
 - **Presets:** `graphics=balanced` is realistic champions on the original court. `graphics=realistic` adds the textured court. Anything else is Classic. `hargrim=realistic` and online play do not change, and no setting is stored.
-- **Choice:** it sits on the Start button's line, with one sentence on the look and the download (about 5 to 10 MB for Balanced, 11 to 17 MB for Realistic, packed). Every link keeps it.
+- **Choice:** it sits on the Start button's line, with one sentence on the look and the download (packed, about 5 to 10 MB for Balanced and, **new**, 11 to 18 MB for Realistic). Every link keeps it.
 - **Order:** champions load first, together. The court starts when their downloads have finished or failed, while they are being decoded. The total time is the same, but at 5 Mbit/s four champions are in after 27 s instead of 34 s, so an early start keeps more.
 - **Limits:** the 60 s cover all optional files, decoding included. Required files get only the 10 s rule. A fallback file is requested as soon as its realistic file fails.
 - **Packing:** the build packs the files under the same names and checks each one. The loader accepts packed and plain files and checks the fingerprint after unpacking. The repo keeps the accepted files.
@@ -30,7 +39,7 @@ Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24 without 
 - **Late results:** "Start now" is one cancel signal. Whatever arrives after it is released and never drawn.
 - **Memory:** the original court is loaded only if the textured one fails. Leaving a realistic match always releases it, and the browser's Back button loads it afresh.
 - **Simulation:** it is created before loading, no longer receives the graphics setting, and takes its first tick after loading.
-- **Validation:** `assets/realistic-arenas/` gets its own validator with the accepted hashes, the brief's ceilings and the layout from `data/arenas`. The texture ban for classic models stays.
+- **Validation:** `assets/realistic-arenas/` gets its own validator with the hashes of the rebuilt courts, the limits above (**new**) and the layout from `data/arenas`. The texture ban for classic models stays.
 
 ## Done means
 - [ ] The three presets work by mouse and keyboard and survive start, rematch, arena change and return to selection. Classic is the default.
@@ -52,13 +61,13 @@ Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24 without 
 That is 7 to 10 hours of agent work. The first version said 6 to 7. Since then the last two champions plans finished in 3 and 5 hours, and the 5 hours were a proof plan like the last one here. Astra's review and the Mac test come on top. Roles follow `AGENTS.md`, with no exceptions.
 
 ## Risks
-- **Weak hardware:** a court adds about 110,000 triangles, 22 to 30 draw calls and 56 to 64 MiB of textures. Astra's Mac frame times are capped by the display, so the new Mac script measures without the cap. A phone and a laptop with integrated graphics need a person to test.
+- **Weak hardware:** a court adds up to 150,000 triangles, 40 draw calls and 64 MiB of textures (**new**, before about 110,000 and 22 to 30). Astra's Mac frame times are capped by the display, so the new Mac script measures without the cap. A phone and a laptop with integrated graphics need a person to test.
 - **Slower browser tests:** the existing realistic tests move to Balanced, so only new tests draw a textured court.
 - **Lost graphics context:** it would still freeze the match. This is not new and goes to `docs/later.md`.
 - **Not verified yet:** Safari, Firefox, real networks, and actual graphics memory. My download tests used a simulated link on this server.
 
 ## Not now
-Online realistic graphics, hardware detection, a stored setting, loading ahead on the selection screen, new textures or Blender work, an orb marker, HUD redesign, CI changes, deployment, and any change to `sim`, `bots`, `protocol`, `server` or `data/`.
+Online realistic graphics, hardware detection, a stored setting, loading ahead on the selection screen, new textures or Blender work (the rebuilt courts come before this milestone), an orb marker, HUD redesign, CI changes, deployment, and any change to `sim`, `bots`, `protocol`, `server` or `data/`.
 
 ## Review focus
 - A failed load or retry must not leave the match stuck or create a second one.
