@@ -21,6 +21,8 @@ import type {
   StatusType,
 } from './state';
 
+import { BREAKING, SPIKE } from './spike';
+
 function fail(problem: string): never {
   throw new Error(`Invalid status: ${problem}`);
 }
@@ -217,7 +219,11 @@ export function applyStatus(
         if (remainingTicks <= old.remainingTicks) return false;
         endStatus(state, target, old, 'replaced');
       }
-      addStatus(state, target, { ...base, type, remainingTicks });
+      const added = { ...base, type, remainingTicks };
+      addStatus(state, target, added);
+      if (SPIKE.breaks.length > 0 && (type === 'stun' || type === 'root')) {
+        if (SPIKE.breaks.includes(`${state.champions[from.sourceId]?.championId}.${from.slot}`)) BREAKING.set(added, state.tick);
+      }
       if (type === 'stun') {
         endDash(state, target, 'stunned');
         interruptCast(state, target, 'stun');

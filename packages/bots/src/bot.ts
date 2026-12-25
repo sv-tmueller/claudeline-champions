@@ -1,4 +1,4 @@
-import { SLOTS } from '@claudeline/sim';
+import { BREAKING, SLOTS, SPIKE, listed } from '@claudeline/sim';
 import type { ChampionState, GameState, KitDef, PlayerInput, TeamSight } from '@claudeline/sim';
 import { AREA_LEAD_CAP_FRACTION, NOMINAL_PROJECTILE_SPEED } from './aim';
 import {
@@ -107,11 +107,17 @@ function chooseTarget(
 ): number {
   let nearest: ChampionState | undefined;
   let nearestDistance = Infinity;
+  // Throwaway: leave an enemy under a breaking control alone while another enemy can be fought.
+  const heldOff = (c: ChampionState): boolean => SPIKE.botRespect && c.statuses.some((s) => BREAKING.has(s));
+  const respect =
+    SPIKE.botRespect &&
+    state.champions.some((c) => c.team !== me.team && c.alive && seesChampion(view, c) && !heldOff(c));
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
     if (c.team === me.team || !seesChampion(view, c) || !c.alive) continue;
+    if (respect && heldOff(c)) continue;
     distanceInto(dist, me, c);
-    const d = dist.metres;
+    const d = SPIKE.focus !== null && c.championId === SPIKE.focus.id ? dist.metres - SPIKE.focus.metres : dist.metres;
     if (d < nearestDistance) {
       nearest = c;
       nearestDistance = d;
@@ -119,9 +125,10 @@ function chooseTarget(
   }
   if (nearest === undefined) return -1;
   const current = enemyAlive(state, me, currentId, view);
-  if (current !== undefined) {
+  if (current !== undefined && !(respect && heldOff(current))) {
     distanceInto(dist, me, current);
-    if (dist.metres - nearestDistance <= TARGET_SWITCH_MARGIN) return current.id;
+    const bias = SPIKE.focus !== null && current.championId === SPIKE.focus.id ? SPIKE.focus.metres : 0;
+    if (dist.metres - bias - nearestDistance <= TARGET_SWITCH_MARGIN) return current.id;
   }
   return nearest.id;
 }
@@ -345,6 +352,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     const current: ScoredIntent = decided.intent === 'idle' ? 'engage' : decided.intent;
     distanceInto(dist, me, target);
     scoreIntentsInto(scores, dist, me, profile);
+    if (SPIKE.noRetreat.length > 0 && listed(SPIKE.noRetreat, me.championId)) scores.retreat = 0;
     const intent = chooseIntent(current, scores);
     if (intent === 'retreat') {
       // A finisher: an enemy in reach with a clear shot and no more health than the bot has. The
@@ -433,7 +441,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         if (waitsFor(kitCache, me, dist) && standShot(state, me, target)) return stand();
         return follow('target', g, me, target);
       case 'kite': {
-        if (d < profile.rangeMin) {
+        if (d < profile.rangeMin && !(SPIKE.noKite.length > 0 && listed(SPIKE.noKite, me.championId))) {
           if (!wasEscaping && kiteStepInto(command, kiteScratch, g, me, target, dist)) return;
           // Cornered: leave along the path to the own spawn. The escape counts only while the
           // path gives a move: at the spawn, or with no path, the bot stands for this think and

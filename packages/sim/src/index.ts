@@ -106,5 +106,7 @@ export type { TeamSight } from './vision';
 export type { Point } from './geometry';
 export * as debug from './debug';
 
+// Throwaway (spike/balance-study).
+export { BREAKING, SPIKE, TRACE, listed } from './spike';
 // Throwaway (spike/arena-size).
 export { setCountdownEveryRound } from './flow';

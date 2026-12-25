@@ -23,6 +23,7 @@ import {
   MAGNITUDE_PROBLEM,
   TICKS_PROBLEM,
 } from './status';
+import { BREAKING, SPIKE, TRACE } from './spike';
 
 function fail(what: 'damage' | 'heal', problem: string): never {
   throw new Error(`Invalid ${what}: ${problem}`);
@@ -63,6 +64,7 @@ export function applyDamage(
   if (hasStatus(champion, 'invulnerable')) return 0;
 
   let rest = amount;
+  let soaked = 0;
   if (!ignoreShields) {
     let absorbed = 0;
     let absorbLeft = 0;
@@ -76,6 +78,7 @@ export function applyDamage(
       absorbLeft += status.absorb;
       if (status.absorb === 0) depleted.push(status);
     }
+    soaked = absorbed;
     if (absorbed > 0) {
       state.events.push({
         type: 'shieldAbsorbed',
@@ -92,12 +95,21 @@ export function applyDamage(
   champion.health = before - Math.min(before, rest);
   const { health } = champion;
   const removed = before - health;
+  TRACE.damage?.(targetId, sourceId, removed, soaked, TRACE.label);
   if (removed === 0) return 0;
   if (sourceId !== RING_SOURCE_ID) {
     const cap = (champion.maxHealth * RECOVERABLE_PERCENT) / 100;
     champion.recoverable = Math.min(cap, champion.recoverable + removed);
   }
   state.events.push({ type: 'damage', targetId, sourceId, amount: removed, health });
+  if (SPIKE.breaks.length > 0) {
+    for (const s of [...champion.statuses]) {
+      const landed = BREAKING.get(s);
+      if (landed === undefined || state.tick - landed < SPIKE.breakGrace) continue;
+      TRACE.broke?.(targetId, sourceId, s.remainingTicks);
+      endStatus(state, champion, s, 'replaced');
+    }
+  }
   if (champion.health === 0) {
     champion.alive = false;
     champion.vx = 0;
@@ -166,6 +178,7 @@ export function upkeepStatuses(state: GameState, champion: ChampionState): void 
     status.ticksToNextPulse -= 1;
     if (status.ticksToNextPulse > 0) continue;
     status.ticksToNextPulse = STATUS_PULSE_TICKS;
+    TRACE.label = `${status.slot ?? '?'}dot`;
     if (status.type === 'dot') applyDamage(state, champion.id, status.perPulse, status.sourceId);
     else applyHeal(state, champion.id, status.perPulse, status.sourceId);
     if (!champion.alive) return;

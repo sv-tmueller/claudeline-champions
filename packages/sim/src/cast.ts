@@ -32,6 +32,8 @@ import { applyShield, applyStatus, hasStatus } from './status';
 // This module never imports the dev tool entry point (the `debug` module), which wraps the spawns
 // with a cast id of null.
 
+import { GCD, SPIKE } from './spike';
+
 /** The kit of a champion, found by its champion id, or undefined for a champion without one. */
 export function findKit(state: GameState, champion: ChampionState): KitDef | undefined {
   const { kits } = state;
@@ -54,6 +56,7 @@ const ALL_SLOT_BUTTONS =
 
 /** Step 3b: every cooldown above 0 drops by 1. */
 export function tickCooldowns(champion: ChampionState): void {
+  if (SPIKE.gcd > 0) GCD.set(champion, Math.max(0, (GCD.get(champion) ?? 0) - 1));
   const { cooldowns } = champion;
   for (let i = 0; i < cooldowns.length; i++) {
     if ((cooldowns[i] as number) > 0) cooldowns[i] = (cooldowns[i] as number) - 1;
@@ -278,6 +281,7 @@ function runEffects(
  * this moment, clamped at 0, with no event of its own (the spend shows in the cooldown value).
  */
 function fire(state: GameState, champion: ChampionState, cast: CastRef & { ex: boolean }): void {
+  if (SPIKE.gcd > 0) GCD.set(champion, SPIKE.gcd);
   const kit = findKit(state, champion);
   state.events.push({
     type: 'castFired',
@@ -340,6 +344,7 @@ export function startCast(
 ): void {
   if (champion.cast !== null || (buttons & ALL_SLOT_BUTTONS) === 0) return;
   if (hasStatus(champion, 'stun') || hasStatus(champion, 'silence')) return;
+  if (SPIKE.gcd > 0 && (GCD.get(champion) ?? 0) > 0) return;
   const shift = (buttons & Button.SHIFT) !== 0;
   const rooted = hasStatus(champion, 'root');
   for (let i = SLOTS.length - 1; i >= 0; i--) {
@@ -452,6 +457,7 @@ export function dropUnusedCasts(state: GameState): void {
 export function resetAbilityState(state: GameState): void {
   for (const champion of state.champions) {
     champion.energy = 0;
+    GCD.delete(champion);
     champion.cooldowns = champion.cooldowns.map(() => 0);
     champion.cast = null;
     champion.dash = null;

@@ -10,6 +10,29 @@ import { applyEffects } from './health';
 import type { Slot } from './input';
 import type { CastRecord, ChampionState, Effect, GameState } from './state';
 import { hasStatus } from './status';
+import { SPIKE, TRACE } from './spike';
+
+/** Throwaway: the extra damage of a hit from behind; `way` is the direction the hit travels in. */
+function backstab(target: ChampionState, way: Point | null, effects: readonly Effect[]): readonly Effect[] {
+  const rule = SPIKE.backstab;
+  if (rule === null || way === null) return effects;
+  let fx: number;
+  let fy: number;
+  if (rule.by === 'walk') {
+    fx = target.vx;
+    fy = target.vy;
+  } else {
+    fx = target.aimX / 100 - target.x;
+    fy = target.aimY / 100 - target.y;
+  }
+  const n = Math.sqrt(fx * fx + fy * fy) * Math.sqrt(way.x * way.x + way.y * way.y);
+  if (n === 0 || (fx * way.x + fy * way.y) / n < rule.cos) return effects;
+  return effects.map((e) => {
+    if (e.type !== 'damage') return e;
+    TRACE.backstab?.((e.amount * rule.percent) / 100);
+    return { ...e, amount: (e.amount * (100 + rule.percent)) / 100 };
+  });
+}
 
 /** Whatever lands a hit: a projectile, an area or a melee arc. */
 export interface HitSource {
@@ -61,6 +84,7 @@ export function landHit(
   targetId: number,
   effects: readonly Effect[],
   origin: Point,
+  way: Point | null = null,
 ): void {
   const { ownerId, castId } = source;
   const record = castId === null ? null : findCast(state, castId);
@@ -76,11 +100,12 @@ export function landHit(
     !hasStatus(target, 'invulnerable') &&
     effects.some((e) => e.type === 'damage');
 
+  TRACE.label = record ? record.slot + (record.ex ? '+' : '') : '?';
   const restored = applyEffects(
     state,
     ownerId,
     targetId,
-    effects,
+    enemy && target !== undefined ? backstab(target, way, effects) : effects,
     origin,
     record ? record.slot : null,
     source.bonusDamage,

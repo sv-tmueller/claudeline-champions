@@ -264,7 +264,7 @@ function hitAt(state: GameState, p: ProjectileState, t: number, targetId: number
   // `allyEffects` is only read for a champion of the owner's team, which only an ally-effect
   // projectile touches (see `sweep`).
   const ally = state.champions[targetId]?.team === p.team;
-  landHit(state, p, targetId, ally ? (p.allyEffects as Effect[]) : p.effects, pos);
+  landHit(state, p, targetId, ally ? (p.allyEffects as Effect[]) : p.effects, pos, { x: seg.dx, y: seg.dy });
 }
 
 /** Ends the projectile at time t along `seg`. Spawns its endArea unless it ended on a hit. */

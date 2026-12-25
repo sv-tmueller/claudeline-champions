@@ -91,6 +91,6 @@ export function meleeArc(state: GameState, spec: MeleeArcSpec): number[] {
   });
   const origin = { x: spec.x + 0, y: spec.y + 0 };
   const source = { ownerId: spec.ownerId, castId, bonusDamage: spec.bonusDamage };
-  for (const targetId of targetIds) landHit(state, source, targetId, effects, origin);
+  for (const targetId of targetIds) landHit(state, source, targetId, effects, origin, { x: (state.champions[targetId]?.x ?? 0) - spec.x, y: (state.champions[targetId]?.y ?? 0) - spec.y });
   return targetIds;
 }
