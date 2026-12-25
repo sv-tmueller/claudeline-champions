@@ -138,7 +138,7 @@ The reviewer played 1,300 random orders of events against the room (about 25,800
 **Rulings**
 - `reconnect` always clears "ready", so it does not matter whether the old connection is reported closed before or after.
 - The watch on a match starts when its models are loaded, so a slow load is never taken for a dead connection. A closed socket counts at once.
-- While the page tries to get back, the form shows with its buttons greyed out. There is no way to cancel before the 60 s are over.
+- While the page tries to get back, the form shows with its buttons greyed out. Only "Back" leaves before the 60 s are over, and the place stays remembered.
 - "Back to the lobby" is a link to the same address.
 - When another tab takes the place, the old tab forgets it too.
 - The server for shortened matches in the browser tests runs the room's clock four times as fast and holds places longer in return.
