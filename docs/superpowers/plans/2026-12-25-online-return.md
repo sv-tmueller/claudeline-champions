@@ -54,14 +54,14 @@ Prediction, a ping number, joining a running match with a new seat, removing a p
 - `leave` frees the seat at once and its token dies. In a match a bot takes it for good, as today. The twentieth bad message counts as `leave`.
 - `InputQueue.take` repeats the last input for at most `REPEAT_TICKS = 30` takes in a row, then gives undefined until the next input.
 
-- [ ] Failing tests first, on the loopback harness with its manual clock. One per rule above, plus:
+- [x] Failing tests first, on the loopback harness with its manual clock. One per rule above, plus:
   - `a player who returns after the bot plays from input 0 on`: the bot's champion moves, the player returns, sends tick 0 and moves the champion in that tick. `ack` goes from -1 to 0.
   - `the counts of a player who returns`: equal to a count over all events the observer saw, also when a champion dies in the very tick before the return, and that death does not come again as an event.
   - `everyone reloads at once in the lobby and in a match`: all close in the same millisecond, all return, nobody lost a seat, the host is the same.
   - `the hold ends while the others are ready`: the match starts without the absent one.
   - `the match ends while someone is away`: 9 s later they return into the lobby, 11 s later the seat is free.
   - `the hold of a lobby seat ends in a forked child`: over real sockets with a short hold, the child exits.
-- [ ] Implement. `npx vitest run --project server` passes. Commit.
+- [x] Implement. `npx vitest run --project server` passes. Commit.
 
 ### Task 2: The tab remembers
 
@@ -85,7 +85,7 @@ interface OnlineFlowOptions { /* as before */ seats: SeatStore }
 - A lost connection in the lobby shows "The connection is lost. Trying again." and returns after 0.5, 1, 2, 4, 4 ... s for at most 60 s from the loss, then ends with the `lost` sentence and the form. `unreachable` during these tries is one more failed try.
 - Sentences: `badToken` after a `return`, "Your place in room KQ7RM is gone. Join again." `badToken` in the room, "You opened this room in another tab. Go on there." `roomNotFound` after a `return`, "Room KQ7RM is closed. Create a new one."
 
-- [ ] Failing tests first for each rule, the store over a fake storage, and the flow with a manual clock. Implement. Commit.
+- [x] Failing tests first for each rule, the store over a fake storage, and the flow with a manual clock. Implement. Commit.
 
 ### Task 3: Out of the match and back
 
@@ -109,18 +109,48 @@ resumeChampion(tick: number, champion: ChampionState): void;
 - The online result has "Back to the lobby" (`data-action="lobby"`), which loads the page again. Leave in the menu forgets the seat first.
 - After `matchEnd` the page keeps its connection, and with it the place in the room, until the player leaves the result. The browser answers the server's ping by itself.
 
-- [ ] Failing tests first: `a page that starts in the middle of a round` over the fake transport (kills and deaths in the cells, `data-orb` at 1100 and at 1300 ticks and after the pickup, a fallen champion reads `Death`, one in a dash reads `Run`, no line in the feed), the watch, `startOnline` over the fake transport for each end, and `buildResult` online with its one button. Implement. Commit.
+- [x] Failing tests first: `a page that starts in the middle of a round` over the fake transport (kills and deaths in the cells, `data-orb` at 1100 and at 1300 ticks and after the pickup, a fallen champion reads `Death`, one in a dash reads `Run`, no line in the feed), the watch, `startOnline` over the fake transport for each end, and `buildResult` online with its one button. Implement. Commit.
 
 ### Task 4: In two browsers
 
 **Files:** Modify `e2e/online.spec.ts`, `playwright.config.ts`, the online design (sections 4, 5, 6, 7, 10), `docs/architecture/online.md`, `client.md`, `testing.md`. Create `e2e/short-match-server.ts`: `startRouter` on `serverPort(port) + 1` with `packages/server/test/room-child-fast.ts`, one round to win.
 
-- [ ] The spec:
+- [x] The spec:
   - F5 in the lobby: same seat, team and champion, the other page never shows them gone for good.
   - F5 in a match: the canvas comes back with the same `data-` champion and arena, holding W moves the champion, and the scoreboard's cells equal those of the other page.
   - The connection is cut: the page reaches the server through a small TCP relay in the test (`node:net`, about 15 lines), which drops its sockets and refuses new ones for 3 s. The sentence shows, the page comes back by itself, and the match goes on with the same champion.
   - A short match to its end: both click "Back to the lobby", both are in the same room, the host changes the arena, both press "Ready", and the second match starts on it.
   - The same address in a second tab: the first says it is open elsewhere.
-- [ ] Look at a screenshot of the result with its button and of the lost sentence over a match.
-- [ ] Documents: dated amendments and what the architecture pages say about reconnect, the hold, the empty room, the repeat of an input and the result.
-- [ ] Run lint, typecheck, `npx vitest run --project client --project server --project repo`, then `e2e/online.spec.ts` and `e2e/match-end.spec.ts`. Commit.
+- [x] Look at a screenshot of the result with its button and of the lost sentence over a match.
+- [x] Documents: dated amendments and what the architecture pages say about reconnect, the hold, the empty room, the repeat of an input and the result.
+- [x] Run lint, typecheck, `npx vitest run --project client --project server --project repo`, then `e2e/online.spec.ts` and `e2e/match-end.spec.ts`. Commit.
+
+## Outcome
+
+Built as planned, in four tasks, plus one fix after the review. A reload, a lost connection and the end of a match all lead back to the same place in the same room. A bot stands in after 10 s, and the player who comes back takes the champion over again.
+
+**Fixed after the review:** a page that had just loaded itself tried to return only once. If the connection dropped again in that moment, the player landed on the form while their match went on. The first try now counts as one of the tries of the usual 60 s. Two tests in `online-flow.test.ts` failed before and pass now. In two real browsers with a relay that cuts the connection, both cases lead back into the match: a second drop right after the reload, and F5 during the outage. When no server answers at all, the form now appears after 60 s instead of at most 8 s.
+
+**Checks** on f4c9219: every part of `npm run check` and the production build pass, with 5,837 unit tests (23 skipped), 225 asset tests (3 skipped) and 105 Playwright tests without a retry. Afterwards only this file changed.
+
+The reviewer played 1,300 random orders of events against the room (about 25,800 returns, 375 match ends) and found no hang, no lost place and no moment with both a bot and a player in charge.
+
+**Rulings**
+- `reconnect` always clears "ready", so it does not matter whether the old connection is reported closed before or after.
+- The watch on a match starts when its models are loaded, so a slow load is never taken for a dead connection. A closed socket counts at once.
+- While the page tries to get back, the form shows with its buttons greyed out. There is no way to cancel before the 60 s are over.
+- "Back to the lobby" is a link to the same address.
+- When another tab takes the place, the old tab forgets it too.
+- The server for shortened matches in the browser tests runs the room's clock four times as fast and holds places longer in return.
+
+**Moved into online-fog-view**, which uses the same function: a page that starts in the pause between two rounds shows a champion running on the spot for up to 3 s, if the round ended in the middle of their dash.
+
+**Deferred**
+- A connection lost while the result shows is not announced. The place is then free after 10 s, and "Back to the lobby" leads to the form with the code filled in.
+- A browser that forbids `sessionStorage` cannot return after a reload. The player has to wait until the match is over.
+- Whoever stays on the result keeps the others from starting, because their place counts as not ready. The approved design wants it that way.
+- The game servers of the browser tests use two ports in a row, so two checkouts with neighbouring `CLAUDELINE_PORT` values would collide.
+
+**Not verified:** a second computer, other browsers than headless Chromium, and a real network that dies silently. The browser tests for the way back passed on their first run, so nobody has seen them fail for a missing feature. The one for the reload would also accept a champion that moves because a new round began. The reviewer checked by script that the returned champion follows the keys and that the bot takes over after 10 s.
+
+**Measurements:** plan started 17:07 UTC, developer 17:07 to 17:34, review 17:34 to 17:44, fix 17:44 to 17:47, check done 17:59. Interruptions 0. Agent runs 2: developer Sonnet 5.6 (53 answers, 106,738 output tokens, 10,607,104 input tokens with 10,087,353 from the cache, peak input 364,807), reviewer Opus 5.6 (14 answers, 29,007 output, 1,770,951 input with 1,608,049 from the cache), both at medium effort. Findings 2, fixed 1, moved 1. Scope changes none. Added lines: source 657, tests 1,524, documents 232 (126 of them this plan).
