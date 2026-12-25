@@ -6,6 +6,7 @@ import { DIFFICULTIES, relaunch, type Launch } from './launch';
 import { playableTeamSize } from './match-setup';
 import type { ResultHandles } from './result-screen';
 import { ROSTER_IDS, championName } from './roster';
+import { buildVersionSwitch } from './trial';
 
 /** One champion of the select. `href` is null while the champion has no kit. */
 export interface SelectEntry {
@@ -217,6 +218,7 @@ export function buildResult(
   const panel = make(root, 'div', { 'data-result': 'panel', 'data-visible': 'false' });
   const title = make(panel, 'div', { 'data-part': 'title' });
   const score = make(panel, 'div', { 'data-part': 'score' });
-  if (!online) buildSelect(panel, kitIds, arenas, launch, 'Play again as');
+  // Throwaway (spike/balance-test): the versions instead of the select.
+  if (!online) buildVersionSwitch(panel);
   return { panel: panel as HudElement, title: title as HudElement, score: score as HudElement };
 }

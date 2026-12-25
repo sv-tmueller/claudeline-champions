@@ -1,4 +1,4 @@
-/* Throwaway (spike/arena-size). The colours are the game's own: sand trim, grey floor, terracotta and blue blocks. */
+/* Throwaway (spike/balance-test). The colours are the game's own: sand trim, grey floor, terracotta and blue blocks. */
 [data-trial='page'] {
   --sand: #cdc4a4;
   --ink: #1c1a14;
@@ -12,40 +12,58 @@
   color-scheme: light;
   background: var(--sand);
   color: var(--ink);
-  padding: clamp(16px, 3vw, 40px);
-  font: 16px/1.5 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  padding: 18px clamp(16px, 3vw, 40px);
+  font: 15px/1.45 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
 }
 [data-trial='page'] * { box-sizing: border-box; min-width: 0; }
-[data-trial='page'] > * { max-width: 1240px; margin-inline: auto; }
-[data-trial='page'] h1 { font: 700 clamp(32px, 5vw, 50px)/1.05 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif; margin-block: 0 8px; }
-[data-trial='page'] h2 { font: 700 21px/1.2 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif; margin: 0 0 6px; }
-[data-trial='page'] p { margin-block: 0 16px; }
-[data-trial='page'] fieldset { border: 0; padding: 0; margin-block: 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-[data-trial='page'] legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+[data-trial='page'] > * { max-width: 1180px; margin-inline: auto; }
+[data-trial='page'] h1 { font: 700 40px/1.05 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif; margin-block: 0 4px; }
+[data-trial='page'] h2 { font: 700 18px/1.2 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif; margin: 0 0 4px; }
+[data-trial='page'] p { margin-block: 0 10px; }
+[data-trial='picks'] fieldset { border: 0; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* A floated legend joins the flex row, so each seat is one line. */
+[data-trial='picks'] legend { float: left; width: 8.5em; font-weight: 600; padding: 0; }
 [data-trial='page'] label { position: relative; cursor: pointer; }
 [data-trial='page'] label input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-[data-trial='page'] label span { display: grid; place-items: center; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 4px; }
+[data-trial='page'] label span { display: grid; place-items: center; min-height: 34px; min-width: 88px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 4px; }
 [data-trial='page'] label input:checked + span { background: var(--ink); color: #f4efdf; }
 [data-trial='page'] label input:focus-visible + span, [data-trial='page'] button:focus-visible { outline: 3px solid var(--high); outline-offset: 3px; }
-[data-trial='versions'] { display: grid; grid-template-columns: 31fr 31fr 37fr 43fr; gap: 20px; align-items: end; margin-block: 22px 30px; }
-[data-trial='versions'] button { display: grid; align-content: end; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-[data-trial='versions'] svg { width: 100%; display: block; margin-bottom: 6px; }
-[data-trial='versions'] button:hover svg { outline: 4px solid var(--high); outline-offset: 2px; }
-[data-trial='versions'] strong { font-size: 19px; line-height: 1.25; }
-/* Two lines for every note, so the four drawings stand on one line. */
-@media (min-width: 761px) { [data-trial='versions'] span { min-height: 3em; } }
-[data-trial='versions'] .wall { fill: #25282e; }
-[data-trial='versions'] .floor { fill: var(--floor); }
-[data-trial='versions'] .high { fill: var(--high); }
-[data-trial='versions'] .low { fill: var(--low); }
-[data-trial='versions'] .mine { fill: #12325c; }
-[data-trial='versions'] .theirs { fill: #f3a13a; }
-[data-trial='notes'] { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-[data-trial='notes'] ul { margin: 0 0 14px; padding-inline-start: 1.2em; }
-#fullscreen { min-height: 44px; padding: 0 18px; border: 0; border-radius: 4px; background: var(--ink); color: #f4efdf; font: inherit; cursor: pointer; }
-@media (max-width: 760px) {
-  [data-trial='versions'], [data-trial='notes'] { grid-template-columns: 1fr; }
+[data-trial='columns'] { display: grid; grid-template-columns: 6fr 5fr; gap: 28px; margin-top: 14px; }
+[data-trial='versions'] { display: grid; align-content: start; gap: 7px; }
+[data-trial='versions'] button { display: grid; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: #f4efdf; color: inherit; font: inherit; line-height: 1.35; text-align: start; cursor: pointer; }
+[data-trial='versions'] button:hover { outline: 3px solid var(--high); }
+[data-trial='versions'] strong { font-size: 18px; }
+[data-trial='notes'] { font-size: 14px; line-height: 1.4; }
+[data-trial='notes'] ul { margin: 0 0 10px; padding-inline-start: 1.2em; }
+#fullscreen { min-height: 36px; padding: 0 16px; border: 0; border-radius: 4px; background: var(--ink); color: #f4efdf; font: inherit; cursor: pointer; }
+@media (max-width: 900px) {
+  [data-trial='columns'] { grid-template-columns: 1fr; }
 }
+[data-trial='version'] {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #000000a0;
+  color: #ffffff;
+  pointer-events: none;
+  font: 600 13px/1.4 system-ui, sans-serif;
+}
+[data-trial='feedback'] {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud-u) * 14);
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  color: #ffffff;
+  font: 800 calc(var(--hud-u) * 2.4)/1.2 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif;
+  text-shadow: 0 0 0.2em #000000, 0 0.05em 0.1em #000000;
+}
+/* The result panel and the menu: the version row may take two lines. */
+[data-part='arena-select'] { flex-wrap: wrap; }
 [data-trial='countdown'] {
   position: absolute;
   inset: 16% 0 auto;

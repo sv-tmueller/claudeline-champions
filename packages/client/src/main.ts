@@ -14,7 +14,8 @@ import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
 import { buildScoreboard } from './scoreboard-dom';
-import { chooseTrial, trialArenas, trialLoad, trialOrb, trialZoom } from './trial';
+import { chooseTrial, showVersion, trialLoad, trialZoom } from './trial';
+import { applyVersion, trialArena, trialOrb } from './trial-versions';
 import './style.css';
 import './hud.css';
 import './result.css';
@@ -26,21 +27,23 @@ import './select.css';
 // start (online-start.ts, P4b) takes the same page; the address that selects it and the lobby that hands it a
 // `matchStart` are package P4c, so nothing here reaches it yet.
 
-// Throwaway (spike/arena-size): the four versions instead of data/arenas.
-const arenas = trialArenas;
+// Throwaway (spike/balance-test): one arena instead of data/arenas.
+const arenas = [trialArena];
 const arenaIds = arenas.map((candidate) => candidate.id);
 
 // Every kit file under data/kits joins the match and the select without a client
 // change. A bad kit file shows up as a page error from createMatch, which
 // validates it. Sorted by id, so the order does not depend on the file system.
-const kits = (Object.values(
+const shippedKits = (Object.values(
   import.meta.glob('../../../data/kits/*.json', { eager: true, import: 'default' }),
 ) as KitDef[]).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-const kitIds = kits.map((kit) => kit.id);
+const kitIds = shippedKits.map((kit) => kit.id);
 
 const selectRoot = document.getElementById('select');
 if (!selectRoot) throw new Error('missing #select container');
-const search = await chooseTrial(selectRoot);
+const { search, version, lineup } = await chooseTrial(selectRoot);
+// The version's switches and kits, before the match, the bots, the HUD and the tooltips read them.
+const kits = applyVersion(version, shippedKits);
 const launch = parseLaunch(search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);
 
@@ -107,11 +110,14 @@ const page: Page = {
   },
 };
 
+showVersion(hudRoot, version);
+
 await startLocal(page, {
   launch,
   arena,
   kits,
-  orb: trialOrb(arena),
+  orb: trialOrb(),
+  lineup,
   // Dev builds only: Vite replaces the flag with false in a build, and the module goes with it.
   devLaunch: import.meta.env.DEV ? readDevLaunch(search) : undefined,
 });

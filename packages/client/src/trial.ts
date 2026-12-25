@@ -1,42 +1,15 @@
-// Throwaway (branch spike/arena-size, design docs/superpowers/specs/2026-12-24-arena-size-test.md on
-// design/arena-size-test). Four versions of Arena 1, their plain look, the start page and the countdown.
-import { orbPointFor, parseArenaDef, setCountdownEveryRound, WARMUP_TICKS, type ArenaDef, type GameState } from '@claudeline/sim';
+/// <reference types="vite/client" />
+// Throwaway (spike/balance-test, grown out of the arena size test). One arena, five versions of the rules, the start
+// page, the switching, the countdown and the two words of feedback.
+import { parseArenaDef, WARMUP_TICKS, type ArenaDef, type GameState } from '@claudeline/sim';
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, RingGeometry } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import arena01 from '../../../data/arenas/arena01.json';
-import size36 from '../../../data/arenas/size36.json';
-import size42 from '../../../data/arenas/size42.json';
 import { CAMERA_TILT_DEG, CAMERA_VERTICAL_FOV_DEG, CLOSE_DISTANCE, FIT_MARGIN, START_ZOOM, fitCameraDistance } from './camera';
 import { make } from './hud-dom';
 import { championName, ROSTER_IDS } from './roster';
+import { VERSIONS, listenFeedback, trialArena, versionById, type Version } from './trial-versions';
 import './trial.css';
-
-interface Version {
-  id: string;
-  /** The name in the arena row of the result panel and the menu. */
-  name: string;
-  title: string;
-  note: string;
-  countdown: boolean;
-  data: unknown;
-}
-
-const VERSIONS: readonly Version[] = [
-  { id: 'v1', name: '1 Today', title: 'Today', note: '30 × 20 m, no countdown from round 2 on', countdown: false, data: arena01 },
-  { id: 'v2', name: '2 Countdown', title: 'Today + countdown', note: '30 × 20 m, countdown before every round', countdown: true, data: arena01 },
-  { id: 'v3', name: '3 Medium', title: 'Medium', note: '36 × 24 m, countdown before every round', countdown: true, data: size36 },
-  { id: 'v4', name: '4 Large', title: 'Large', note: '42 × 28 m, countdown before every round', countdown: true, data: size42 },
-];
-
-export const trialArenas: ArenaDef[] = VERSIONS.map((v) => {
-  const def = { ...parseArenaDef(v.data), id: v.id, name: v.name };
-  // The drawn height only, the sim ignores it: every shot-blocking block is 2 m in all four versions.
-  def.obstacles = def.obstacles.map((o) => ({ ...o, height: o.blocksProjectiles ? 2 : 0.6 }));
-  return def;
-});
-
-const ORBS = Object.fromEntries(VERSIONS.map((v) => [v.id, { x: 0, y: 2.5 }]));
-export const trialOrb = (arena: ArenaDef) => orbPointFor(ORBS, arena);
 
 /** The zoom that puts the camera as far away as today's default zoom does on today's arena, for this window. */
 export function trialZoom(arena: ArenaDef, aspect: number): number {
@@ -49,7 +22,7 @@ export function trialZoom(arena: ArenaDef, aspect: number): number {
       halfDepth: a.size.height / 2,
       margin: FIT_MARGIN,
     });
-  const today = fit(trialArenas[0] as ArenaDef);
+  const today = fit(parseArenaDef(arena01));
   return (START_ZOOM * (today - CLOSE_DISTANCE)) / (fit(arena) - CLOSE_DISTANCE);
 }
 
@@ -106,8 +79,7 @@ const MODELS = import.meta.glob('../../../assets/models/champions/*.glb', { eage
 
 /** The `load` of loadViews: the arena from its definition, a champion from the embedded file. */
 export async function trialLoad(url: string): Promise<GLTF> {
-  const arena = trialArenas.find((a) => url === `models/arenas/${a.id}.glb`);
-  if (arena) return { scene: buildArena(arena), animations: [] } as unknown as GLTF;
+  if (url === `models/arenas/${trialArena.id}.glb`) return { scene: buildArena(trialArena), animations: [] } as unknown as GLTF;
   const data = MODELS[`../../../assets/${url}`];
   if (data === undefined) throw new Error(`no embedded model ${url}`);
   const bytes = Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (c) => c.charCodeAt(0));
@@ -116,34 +88,64 @@ export async function trialLoad(url: string): Promise<GLTF> {
 
 // --- Starting a match: the setup is kept for one reload, since a hosted page has no address of its own ----------
 
-const KEY = 'arena-size-test';
+const KEY = 'balance-test';
+const CHOICE = 'balance-test-choice';
 let current = '';
 
-function store(value: string): void {
+function store(key: string, value: string): void {
   try {
-    sessionStorage.setItem(KEY, value);
+    sessionStorage.setItem(key, value);
   } catch {
     // Without storage a restart lands on the start page.
   }
 }
 
-function take(): string {
+function read(key: string): string {
   try {
-    const value = sessionStorage.getItem(KEY) ?? '';
-    sessionStorage.removeItem(KEY);
-    return value;
+    return sessionStorage.getItem(key) ?? '';
   } catch {
     return '';
   }
 }
 
 export function restartTrial(search = current): void {
-  store(search);
+  store(KEY, search);
   location.reload();
 }
 
-/** The query of the chosen match: from the reload of a restart or a link, else from the start page. */
-export async function chooseTrial(root: HTMLElement): Promise<string> {
+export interface Setup {
+  search: string;
+  version: Version;
+  /** You, your partner, enemy 1, enemy 2. */
+  lineup: string[];
+}
+
+interface Choice {
+  lineup: string[];
+  difficulty: string;
+}
+
+const START: Choice = { lineup: ['hargrim', 'quillon', 'wrenna', 'lumeth'], difficulty: 'normal' };
+
+function query(versionId: string, choice: Choice): string {
+  const params = new URLSearchParams({
+    champion: choice.lineup[0] as string,
+    difficulty: choice.difficulty,
+    arena: trialArena.id,
+    teamsize: '2',
+    v: versionId,
+    lineup: choice.lineup.join(','),
+  });
+  return `?${params.toString()}`;
+}
+
+function setupOf(search: string): Setup {
+  const params = new URLSearchParams(search);
+  return { search, version: versionById(params.get('v')), lineup: (params.get('lineup') ?? '').split(',') };
+}
+
+/** The chosen match: from the reload of a restart or a link, else from the start page. */
+export async function chooseTrial(root: HTMLElement): Promise<Setup> {
   // The links of the result panel and the menu are query strings: read them here instead of navigating.
   document.addEventListener(
     'click',
@@ -156,83 +158,93 @@ export async function chooseTrial(root: HTMLElement): Promise<string> {
     },
     true,
   );
-  current = take() || (await startPage(root));
-  const arena = new URLSearchParams(current).get('arena');
-  setCountdownEveryRound(VERSIONS.find((v) => v.id === arena)?.countdown ?? false);
-  return current;
+  const kept = read(KEY);
+  store(KEY, '');
+  current = kept.includes('lineup=') ? kept : await startPage(root);
+  return setupOf(current);
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** The arena from above, one unit a metre, so the four drawings are to scale. */
-function plan(arena: ArenaDef): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  const { width: w, height: h } = arena.size;
-  svg.setAttribute('viewBox', `${-w / 2 - 0.5} ${-h / 2 - 0.5} ${w + 1} ${h + 1}`);
-  svg.setAttribute('aria-hidden', 'true');
-  const add = (name: string, attributes: Record<string, number | string>) => {
-    const node = document.createElementNS(SVG, name);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
-    svg.append(node);
-  };
-  add('rect', { x: -w / 2 - 0.5, y: -h / 2 - 0.5, width: w + 1, height: h + 1, class: 'wall' });
-  add('rect', { x: -w / 2, y: -h / 2, width: w, height: h, class: 'floor' });
-  for (const o of arena.obstacles) {
-    const kind = o.blocksProjectiles ? 'high' : 'low';
-    if (o.type === 'circle') add('circle', { cx: o.x, cy: -o.y, r: o.r, class: kind });
-    else add('rect', { x: o.x - o.w / 2, y: -o.y - o.h / 2, width: o.w, height: o.h, class: kind });
-  }
-  for (const [x, y] of arena.spawns.teamA) add('circle', { cx: x, cy: -y, r: 0.6, class: 'mine' });
-  for (const [x, y] of arena.spawns.teamB) add('circle', { cx: x, cy: -y, r: 0.6, class: 'theirs' });
-  return svg;
+/** The version row of the menu and the result panel, and the way back to the start page. */
+export function buildVersionSwitch(parent: HTMLElement): void {
+  const { version, lineup } = setupOf(current);
+  const difficulty = new URLSearchParams(current).get('difficulty') ?? 'normal';
+  make(parent, 'div', { 'data-part': 'select-label' }, 'Play a version with the same champions');
+  const row = make(parent, 'div', { 'data-part': 'arena-select' });
+  VERSIONS.forEach((v, i) => {
+    make(
+      row,
+      'a',
+      { 'data-arena-id': v.id, 'data-current': v.id === version.id ? 'true' : 'false', href: query(v.id, { lineup, difficulty }) },
+      `${i + 1} ${v.title}`,
+    );
+  });
+  const back = make(parent, 'div', { 'data-part': 'team-select' });
+  make(back, 'a', { 'data-team-size': 'start', 'data-current': 'false', href: '?start' }, 'Change champions');
 }
 
 function startPage(root: HTMLElement): Promise<string> {
   const page = make(root, 'main', { 'data-trial': 'page' });
-  make(page, 'h1', {}, 'Arena size test');
-  make(page, 'p', {}, 'Pick a champion and a team size, then click an arena to play it. The drawings are to scale: blue dots are your team, orange dots the enemy, and you can shoot over the blue blocks.');
+  make(page, 'h1', {}, 'Balance test');
+  make(page, 'p', {}, 'Pick the champions and the bots, then click a version to play it. All matches are 2v2 on the large arena.');
 
-  const choice = { champion: 'hargrim', teamsize: '2' };
-  const row = (legend: string, key: keyof typeof choice, options: readonly (readonly [string, string])[]) => {
-    const set = make(page, 'fieldset', {});
+  const stored = read(CHOICE);
+  const choice: Choice = stored ? (JSON.parse(stored) as Choice) : { lineup: [...START.lineup], difficulty: START.difficulty };
+
+  const picks = make(page, 'div', { 'data-trial': 'picks' });
+  const radios: HTMLInputElement[][] = [];
+  const row = (legend: string, name: string, options: readonly (readonly [string, string])[], value: string, pick: (value: string) => void) => {
+    const set = make(picks, 'fieldset', {});
     make(set, 'legend', {}, legend);
-    for (const [value, text] of options) {
+    return options.map(([option, text]) => {
       const label = make(set, 'label', {});
-      const radio = make(label, 'input', { type: 'radio', name: key, id: `${key}-${value}`, value }) as HTMLInputElement;
-      radio.checked = choice[key] === value;
-      radio.addEventListener('change', () => {
-        choice[key] = value;
-      });
+      const radio = make(label, 'input', { type: 'radio', name, id: `${name}-${option}`, value: option }) as HTMLInputElement;
+      radio.checked = option === value;
+      radio.addEventListener('change', () => pick(option));
       make(label, 'span', {}, text);
-    }
+      return radio;
+    });
   };
-  row('Champion', 'champion', ROSTER_IDS.map((id) => [id, championName(id)] as const));
-  row('Teams', 'teamsize', [['2', '2v2'], ['3', '3v3']]);
+  const champions = ROSTER_IDS.map((id) => [id, championName(id)] as const);
+  ['You', 'Your partner', 'Enemy 1', 'Enemy 2'].forEach((legend, seat) => {
+    radios.push(
+      row(legend, `seat${seat}`, champions, choice.lineup[seat] as string, (id) => {
+        // Seats 0 and 1 are one team, 2 and 3 the other: a champion the teammate has swaps the two.
+        const mate = seat ^ 1;
+        if (choice.lineup[mate] === id) {
+          choice.lineup[mate] = choice.lineup[seat] as string;
+          for (const radio of radios[mate] as HTMLInputElement[]) radio.checked = radio.value === choice.lineup[mate];
+        }
+        choice.lineup[seat] = id;
+      }),
+    );
+  });
+  row('Bots', 'bots', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], choice.difficulty, (tier) => {
+    choice.difficulty = tier;
+  });
 
-  const grid = make(page, 'div', { 'data-trial': 'versions' });
+  const columns = make(page, 'div', { 'data-trial': 'columns' });
+  const versions = make(columns, 'div', { 'data-trial': 'versions' });
   const buttons = VERSIONS.map((version, i) => {
-    const button = make(grid, 'button', { type: 'button', id: version.id });
-    button.append(plan(trialArenas[i] as ArenaDef));
+    const button = make(versions, 'button', { type: 'button', id: version.id });
     make(button, 'strong', {}, `${i + 1}. ${version.title}`);
     make(button, 'span', {}, version.note);
     return { button, version };
   });
 
-  const notes = make(page, 'div', { 'data-trial': 'notes' });
-  const look = make(notes, 'section', {});
-  make(look, 'h2', {}, 'What to compare');
-  const list = make(look, 'ul', {});
-  make(list, 'li', {}, 'Round start: do you have time to see where everyone is?');
-  make(list, 'li', {}, 'In the fight: is there room to dodge and to use cover?');
-  make(list, 'li', {}, 'Between fights: is the way to the enemy too long?');
-  make(list, 'li', {}, 'Play a close-range champion (Hargrim) and a ranged one (Quillon).');
-  const keys = make(notes, 'section', {});
-  make(keys, 'h2', {}, 'Controls');
-  const keyList = make(keys, 'ul', {});
-  make(keyList, 'li', {}, 'W A S D to move, mouse to aim, wheel to zoom');
-  make(keyList, 'li', {}, 'Left and right click, Space, Q, E, R and F for abilities, Shift for the stronger version');
-  make(keyList, 'li', {}, 'Esc for the menu, where you can also switch to another arena');
-  const full = make(keys, 'button', { type: 'button', id: 'fullscreen' }, 'Full screen');
+  const notes = make(columns, 'div', { 'data-trial': 'notes' });
+  make(notes, 'h2', {}, 'What to look for');
+  const list = make(notes, 'ul', {});
+  make(list, 'li', {}, 'Play Hargrim, Durnhal and Skerrow in versions 1 and 2: too weak, right, or too strong?');
+  make(list, 'li', {}, 'Version 2: play a ranged champion against two close-range enemies. Can you still get away?');
+  make(list, 'li', {}, 'Version 3: try to get behind someone.');
+  make(list, 'li', {}, 'Version 4: hold one enemy and fight the other.');
+  make(list, 'li', {}, 'Version 5: does it feel calmer, or sluggish?');
+  make(notes, 'h2', {}, 'Controls');
+  const keys = make(notes, 'ul', {});
+  make(keys, 'li', {}, 'W A S D to move, mouse to aim, wheel to zoom');
+  make(keys, 'li', {}, 'Left and right click, Space, Q, E, R and F for abilities, Shift for the stronger version');
+  make(keys, 'li', {}, 'Esc for the menu, where you can also switch the version');
+  const full = make(notes, 'button', { type: 'button', id: 'fullscreen' }, 'Full screen');
   full.addEventListener('click', () => {
     document.documentElement.requestFullscreen?.().catch(() => {
       full.textContent = 'Full screen is not available here';
@@ -242,23 +254,33 @@ function startPage(root: HTMLElement): Promise<string> {
   return new Promise((resolve) => {
     for (const { button, version } of buttons) {
       button.addEventListener('click', () => {
+        store(CHOICE, JSON.stringify(choice));
         root.replaceChildren();
-        resolve(`?champion=${choice.champion}&difficulty=normal&arena=${version.id}&teamsize=${choice.teamsize}`);
+        resolve(query(version.id, choice));
       });
     }
   });
 }
 
-// --- The countdown ----------------------------------------------------------------------------------------------
+// --- In the match -----------------------------------------------------------------------------------------------
+
+/** The version's name in a corner, and the place below the timer for what cannot be seen. */
+export function showVersion(hud: HTMLElement, version: Version): void {
+  make(document.body, 'div', { 'data-trial': 'version' }, `${VERSIONS.indexOf(version) + 1}. ${version.title}`);
+  const word = make(hud, 'div', { 'data-trial': 'feedback' });
+  listenFeedback(0, (text) => {
+    word.textContent = text;
+    word.animate([{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 800 });
+  });
+}
 
 let number: HTMLElement | undefined;
 let shown = '';
 
-/** Large 3, 2, 1 while the champions wait at their spawns. Version 1 keeps today's silent wait before round 1. */
+/** Large 3, 2, 1 while the champions wait at their spawns. */
 export function showCountdown(state: GameState): void {
   const match = state.match;
-  const on = match?.phase === 'warmup' && state.arena.id !== 'v1';
-  const text = on ? String(Math.ceil((WARMUP_TICKS - match.phaseTicks) / 60)) : '';
+  const text = match?.phase === 'warmup' ? String(Math.ceil((WARMUP_TICKS - match.phaseTicks) / 60)) : '';
   if (text === shown) return;
   shown = text;
   number ??= make(document.body, 'div', { 'data-trial': 'countdown' });

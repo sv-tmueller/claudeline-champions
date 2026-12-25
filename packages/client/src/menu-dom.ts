@@ -6,7 +6,7 @@ import { buildKitPanel } from './kit-panel';
 import type { Launch } from './launch';
 import type { Menu, MenuHandles } from './menu';
 import { championName } from './roster';
-import { buildSelect } from './result-dom';
+import { buildVersionSwitch } from './trial';
 
 /** The text of each action in the keys view. */
 const ACTION_LABELS: Readonly<Record<Action, string>> = {
@@ -78,7 +78,7 @@ export function buildMenu(
     main,
     'button',
     online ? { 'data-action': 'select', hidden: '' } : { 'data-action': 'select' },
-    'Champion, arena, teams and difficulty',
+    'Version and champions',
   );
   const keys = make(main, 'button', { 'data-action': 'keys' }, 'Keys');
   const kit = make(main, 'button', { 'data-action': 'kit' }, 'Kit');
@@ -108,7 +108,8 @@ export function buildMenu(
   }) as HTMLInputElement;
 
   const selectSection = make(panel, 'div', { 'data-section': 'select' });
-  buildSelect(selectSection, kitIds, arenas, launch, 'Play as');
+  // Throwaway (spike/balance-test): the versions instead of the select.
+  buildVersionSwitch(selectSection);
   const backFromSelect = make(selectSection, 'button', { 'data-action': 'back' }, 'Back');
 
   // The kit view: the kit panel of the local champion, built here once, since the champion is the launch's

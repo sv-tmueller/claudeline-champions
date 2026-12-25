@@ -5,10 +5,11 @@ import { Fog } from './fog';
 import { capturePoses } from './interpolate';
 import type { Launch } from './launch';
 import { createFixedStepClock, STEP_MS } from './loop';
-import { LOCAL_SEED, createLocalMatch } from './match-setup';
+import { LOCAL_SEED } from './match-setup';
 import { createMatchScene } from './match-scene';
 import type { Page } from './page';
 import { restartTrial, showCountdown } from './trial';
+import { createTrialMatch } from './trial-versions';
 
 // The local start: the match against bots that the page played before the online path existed. It owns the
 // sim, the bots, the fixed-step loop and the dev hooks, and feeds the shared match scene (match-scene.ts)
@@ -24,6 +25,8 @@ export interface LocalStartOptions {
   kits: readonly KitDef[];
   /** The energy orb point of the arena's row of data/orbs.json, if it has one. */
   orb: OrbPoint | undefined;
+  /** Throwaway (spike/balance-test): you, your partner, enemy 1, enemy 2. */
+  lineup: readonly string[];
   /** The dev-only parameters of the address, in a dev build. */
   devLaunch: DevLaunch | undefined;
 }
@@ -35,7 +38,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
   // The standard match plays with the energy orb at the arena's row of data/orbs.json (rules.md 3.3), read
   // through the sim's own check, so a bad row is a page error; an arena without a row plays without the orb.
   // The sandbox scene ignores the point.
-  const { state, botIds } = createLocalMatch(launch, arena, options.kits, undefined, options.orb);
+  const { state, botIds } = createTrialMatch(options.lineup, arena, options.kits, options.orb);
   // The bots think here, in the main thread, once per tick before `step`.
   const bots = createBotDriver(botIds, launch.difficulty, LOCAL_SEED);
   const roundsToWin = state.match?.roundsToWin;
