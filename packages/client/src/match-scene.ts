@@ -1,4 +1,4 @@
-import type { ArenaDef, ChampionState, GameState } from '@claudeline/sim';
+import { createTeamSight, type ArenaDef, type ChampionState, type GameState } from '@claudeline/sim';
 import { Group } from 'three';
 import { bindSoundUnlock, routeSounds } from './audio';
 import {
@@ -17,7 +17,7 @@ import { buildDebugOverlay, updateChampionCircles } from './debug-overlay';
 import { createAreaViews, createProjectileViews } from './entity-views';
 import { createFloorOverlay } from './floor-overlay';
 import { CombatFeedback, flashText, flashTexts, routeEvents } from './feedback';
-import { Fog, drawnMask, showChampions } from './fog';
+import { Fog, drawnMask, showChampions, type FogView } from './fog';
 import { createGhostMarkers } from './ghost-markers';
 import { REALISTIC_BAR_NORTH, REALISTIC_BAR_UP, createHealthBars } from './health-bars';
 import { cmText, facingKey, facingText, intText, percentText } from './hook-text';
@@ -81,7 +81,7 @@ export interface SceneInit {
   localId: number;
   arena: ArenaDef;
   roundsToWin: number;
-  /** The fog of the local team: enabled locally (a dev address may turn it off), never online. */
+  /** The fog of the local team: a dev address may turn it off locally. Online it is filled from the snapshots. */
   fog: Fog;
   /** Online matches have no select links on the result panel, and show no aim preview. */
   online: boolean;
@@ -153,6 +153,9 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   // frame path only reads the count out of the state.
   const counterCaps = state.champions.map((champion) => counterCap(state.kits, champion.championId));
   const localCounterCap = counterCaps[localId] ?? 0;
+  // What gates an event's flash, ring and sound. Online the server has already left out what the team may not
+  // hear, and the page has no sight of its own to ask, so a record with the fog off tells everything.
+  const told: FogView = online ? { team: human.team, sight: createTeamSight() } : fog;
   const projectileViews = createProjectileViews(human.team);
   const areaViews = createAreaViews(human.team);
   const impactRings = createImpactRings();
@@ -567,8 +570,8 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       result.update(frame.state);
     },
     routeEvents(state) {
-      routeEvents(state, feedback, fog);
-      routeSounds(state, platform.sound, localId, fog);
+      routeEvents(state, feedback, told);
+      routeSounds(state, platform.sound, localId, told);
       // After the events: the warning becomes the orb when the state reads 1200 ticks of the round.
       orbView.sync(state);
     },

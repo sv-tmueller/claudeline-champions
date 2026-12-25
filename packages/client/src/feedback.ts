@@ -288,16 +288,22 @@ export class CombatFeedback implements FeedbackHandlers {
       if (match.phaseTicks >= ORB_WARNING_TICKS) this.orb?.setMode(ORB_WARNING);
       if (match.phaseTicks >= ORB_COLLECTIBLE_TICKS) this.orb?.setMode(ORB_UP);
     }
-    for (const champion of state.champions) this.resumeChampion(state.tick, champion);
+    const inRound = match?.phase === 'round';
+    for (const champion of state.champions) this.resumeChampion(state.tick, champion, inRound);
   }
 
-  /** The clips of one champion as it is now: no line, no count, no sound. */
-  resumeChampion(tick: number, champion: ChampionState): void {
+  /**
+   * The clips of one champion as it is now: no line, no count, no sound. `inRound` is whether the state is of
+   * a running round: the end of a round freezes a dash and leaves it in the state.
+   */
+  resumeChampion(tick: number, champion: ChampionState, inRound: boolean): void {
     const id = champion.id;
-    this.dash(tick, id, champion.dash === null ? 0 : 1);
+    const anim = this.anims[id];
+    // The clips' last position may be the zeroed one of an unseen champion: no displacement is read from it.
+    if (anim !== undefined) anim.fresh = 1;
+    this.dash(tick, id, inRound && champion.dash !== null ? 1 : 0);
     if (champion.cast !== null) this.cast(tick, { championId: id, slot: champion.cast.slot, ex: champion.cast.ex });
     if (champion.alive) return;
-    const anim = this.anims[id];
     this.realistic[id]?.death(tick);
     if (anim !== undefined) triggerDeath(anim);
   }

@@ -789,6 +789,23 @@ describe('the animation triggers of real sim events', () => {
   });
 });
 
+describe('resuming the clips of a champion', () => {
+  // An unseen champion's record is zeroed, so the position the clips last read says nothing of where it walked.
+  it('reads no displacement from the frame before', () => {
+    const anims = createAnims(4);
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), anims);
+    const champion = createMatch({ teamSize: 2, roundsToWin: 3, players: [
+      { championId: 'hargrim', team: 'A' },
+      { championId: 'quillon', team: 'A' },
+      { championId: 'hargrim', team: 'B' },
+      { championId: 'quillon', team: 'B' },
+    ] }, parseArenaDef(arena01Json), 1, TEST_KITS).champions[2]!;
+    anims[2]!.fresh = 0;
+    feedback.resumeChampion(10, champion, true);
+    expect(anims[2]!.fresh).toBe(1);
+  });
+});
+
 describe('the kill and death tallies', () => {
   function feedbackOf(teams: readonly { readonly team: TeamId }[] = TEAMS_2V2): CombatFeedback {
     return new CombatFeedback(teams, 'A', createImpactRings(), createKillFeed(), createAnims(teams.length));

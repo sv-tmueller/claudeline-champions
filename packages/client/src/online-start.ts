@@ -6,7 +6,7 @@ import {
   type SnapshotMessage,
   type SnapshotState,
 } from '@claudeline/protocol';
-import { createMatch, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
+import { createMatch, type ChampionState, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import { Fog } from './fog';
 import { capturePoses } from './interpolate';
 import { createLinkWatch } from './net/link-watch';
@@ -25,7 +25,8 @@ import type { Page } from './page';
 // here: the loop samples the input at 60 Hz and sends it, and draws the snapshots the net core holds (P4a:
 // the buffer, the render clock, the event release, the input sender) through the same match scene the local
 // start uses. The state shown is snapshot B of the pair the render tick lies in, the poses before it are
-// snapshot A's, and the events of a batch are routed when the render tick reaches its tick.
+// snapshot A's, and the events of a batch are routed when the render tick reaches its tick. The fog is the
+// server's: its snapshots and batches hold what the team may know, and `hidden` names who is not there.
 //
 // The transport and the `matchStart` are the online screen's: `main.ts` hands them over once the server has
 // started the match, and a unit test hands this start a fake transport.
@@ -51,6 +52,14 @@ export interface OnlineSession {
 }
 
 const NO_EVENTS: SimEvent[] = [];
+
+/** The champions a snapshot hides, bit `i` for champion `i`. */
+function hiddenMask(state: SnapshotState): number {
+  const hidden = state.hidden;
+  let mask = 0;
+  if (hidden !== undefined) for (let i = 0; i < hidden.length; i++) mask |= 1 << (hidden[i] as number);
+  return mask;
+}
 
 export async function startOnline(
   page: Page,
@@ -130,8 +139,7 @@ export async function startOnline(
     localId: start.you,
     arena: initial.arena,
     roundsToWin,
-    // The fog of the local team is F7 and F8: online it is off, and every champion the snapshot has is drawn.
-    fog: new Fog(initial.champions[start.you]?.team ?? 'A', false),
+    fog: new Fog(initial.champions[start.you]?.team ?? 'A', true),
     online: true,
     alpha: tickClock,
   });
@@ -176,6 +184,10 @@ export async function startOnline(
   // The pair of snapshots drawn last, so the entity views are told once a pair, not once a frame.
   let shownA: SnapshotMessage | null = null;
   let shownB: SnapshotMessage | null = null;
+  /** The champions the pair drawn last hid in its B (`hiddenMask`). */
+  let shownHidden = 0;
+  /** The poses before: A's record of each champion, or B's for one that A hides. Refilled per pair. */
+  const before: ChampionState[] = initial.champions.slice();
 
   /** Puts the pair the render tick lies in into the frame, and the views of the entities between its snapshots. */
   function showPair(view: BufferView): void {
@@ -188,17 +200,45 @@ export async function startOnline(
     // The state shown is B's, the newer of the pair.
     fillState(shownState, b.state);
     frameRecord.state = shownState;
-    frameRecord.previous = a.state.champions;
+    // A hidden champion's record is zeroed: nothing may slide from it, so it starts where B has it.
+    const hiddenA = hiddenMask(a.state);
+    const champions = b.state.champions;
+    for (let i = 0; i < champions.length; i++) {
+      before[i] = ((hiddenA & (1 << i)) !== 0 ? champions[i] : a.state.champions[i]) as ChampionState;
+    }
+    frameRecord.previous = before;
+    scene.fog.fromServer(shownState);
+    scene.floorOverlay.update(shownState, scene.fog);
+    scene.ghosts.update(shownState, scene.fog.championMarks());
+    const hiddenB = hiddenMask(b.state);
     if (!resumed) {
       resumed = true;
       scene.feedback.resume(shownState, start.kills, start.deaths);
+    } else {
+      resumeClips(hiddenB, shownHidden | hiddenA);
     }
+    shownHidden = hiddenB;
     // The views take where each entity was (A) and where it is (B), by id: one only in B stands where B has it,
     // and one only in A is never drawn.
     scene.projectileViews.capture(a.state.projectiles);
     scene.areaViews.capture(a.state.areas);
     scene.projectileViews.sync(b.state.projectiles, scene.fog.projectileMarks());
     scene.areaViews.sync(b.state.areas, scene.fog.areaMarks());
+  }
+
+  /**
+   * The server does not send what an unseen enemy starts or ends, so the clips take it from the state shown:
+   * one who is hidden (`hidden`) stops dashing, and one who was (`wasHidden`) and is not does what the state
+   * says. A corpse is left alone: `death` is public, so its clip has run already.
+   */
+  function resumeClips(hidden: number, wasHidden: number): void {
+    const champions = shownState.champions;
+    const inRound = shownState.match?.phase === 'round';
+    for (let i = 0; i < champions.length; i++) {
+      const champion = champions[i] as ChampionState;
+      if ((hidden & (1 << i)) !== 0) scene.feedback.dash(shownState.tick, i, 0);
+      else if ((wasHidden & (1 << i)) !== 0 && champion.alive) scene.feedback.resumeChampion(shownState.tick, champion, inRound);
+    }
   }
 
   /** Routes the events of one released batch, with the tick of the batch: `state.events` is what is routed. */
