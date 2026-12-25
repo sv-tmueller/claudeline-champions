@@ -1,0 +1,114 @@
+/*
+ * The online screen. The rules of hud.css and select.css hold here too, and
+ * packages/client/src/hud-palette.test.ts checks them over this file:
+ * - colours are hex literals, and only in the custom properties of #lobby;
+ * - every size derives from --lobby-u, so the panel scales with the window;
+ * - #lobby takes no pointer events, its panel does.
+ * The palette is the one of select.css.
+ */
+#lobby {
+  --lobby-u: min(1vw, 1.78vh);
+  --lobby-panel: #000000d9;
+  --lobby-text: #e6e9ee;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lobby-text);
+  font-family: system-ui, sans-serif;
+  font-size: calc(var(--lobby-u) * 1.8);
+  line-height: 1.2;
+}
+
+#lobby * {
+  box-sizing: border-box;
+}
+
+#lobby [data-lobby='panel'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--lobby-u) * 1.2);
+  width: calc(var(--lobby-u) * 48);
+  padding: calc(var(--lobby-u) * 2.4) calc(var(--lobby-u) * 4);
+  background: var(--lobby-panel);
+  border-radius: calc(var(--lobby-u) * 1);
+  text-align: center;
+  pointer-events: auto;
+}
+
+#lobby [data-part='title'] {
+  font-size: calc(var(--lobby-u) * 3);
+  font-weight: 700;
+}
+
+#lobby [data-part='form'],
+#lobby [data-part='room'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--lobby-u) * 1.2);
+}
+
+/* One of the two shows: the room once the player is in one, else the form. */
+#lobby [data-step='room'] [data-part='form'],
+#lobby [data-lobby='panel']:not([data-step='room']) [data-part='room'] {
+  display: none;
+}
+
+#lobby label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--lobby-u) * 0.5);
+  font-size: calc(var(--lobby-u) * 1.4);
+}
+
+#lobby input,
+#lobby button {
+  padding: calc(var(--lobby-u) * 0.6) calc(var(--lobby-u) * 1.2);
+  border: calc(var(--lobby-u) * 0.15) solid var(--lobby-text);
+  border-radius: calc(var(--lobby-u) * 0.5);
+  background: none;
+  color: var(--lobby-text);
+  font: inherit;
+}
+
+#lobby input {
+  width: calc(var(--lobby-u) * 26);
+  font-size: calc(var(--lobby-u) * 1.8);
+  text-align: center;
+}
+
+#lobby button:enabled {
+  cursor: pointer;
+}
+
+#lobby button:disabled {
+  opacity: 0.35;
+}
+
+#lobby [data-action='back'] {
+  color: var(--lobby-text);
+  font-size: calc(var(--lobby-u) * 1.4);
+}
+
+#lobby [data-part='code'] {
+  font-size: calc(var(--lobby-u) * 6);
+  font-weight: 700;
+  letter-spacing: calc(var(--lobby-u) * 0.6);
+}
+
+#lobby [data-part='seats'] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--lobby-u) * 0.5);
+}
+
+/* The sentence wraps inside the panel. Empty, it takes no room. */
+#lobby [data-part='message']:empty {
+  display: none;
+}
