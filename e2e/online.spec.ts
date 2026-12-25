@@ -1,4 +1,4 @@
-import { createServer, type AddressInfo } from 'node:net';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
@@ -11,6 +11,12 @@ import { orFail, readKit, waitForPhase, watchProblems } from './support';
 
 const LOBBY = '[data-lobby="panel"]';
 const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
+/** The server of short-match-server.ts: one round wins a match. */
+const SHORT_SERVER = `ws://127.0.0.1:${serverPort(readPort()) + 1}`;
+const ELSEWHERE = 'You opened this room in another tab. Go on there.';
+const LOST = 'The connection is lost. Trying again.';
+/** For what waits on a match drawn without a graphics card. */
+const SLOW = { timeout: 90_000 };
 const UNREACHABLE =
   'The game server does not answer. Check that it is running and that you are in the same network, then try again.';
 
@@ -175,7 +181,8 @@ test('two players pick in one room, the room fits for every champion, and both p
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
 
     await action(page, 'ready').click();
-    await expect(action(page, 'ready')).toHaveText('Not ready');
+    await expect(action(page, 'ready')).toHaveAttribute('data-current', 'true');
+    await expect(action(page, 'ready')).toHaveText('Ready');
     await expect(message(page)).toHaveText('Waiting for Bo.');
     await expect(place(guest, 'A', 0, 'state')).toHaveText('ready');
     await action(guest, 'ready').click();
@@ -206,6 +213,210 @@ test('two players pick in one room, the room fits for every champion, and both p
     await orFail(step(guest, 'start').waitFor(), joined.failed);
     expect(new URL(guest.url()).search).toBe(`?server=${encodeURIComponent(SERVER)}`);
     expect(await guest.locator('canvas').count()).toBe(0);
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+/**
+ * A TCP relay in front of the game server, for a connection that can be cut: `cut` drops every socket
+ * and turns new ones away until `restore`, and for 3 s at least.
+ */
+async function startRelay(port: number) {
+  const sockets = new Set<Socket>();
+  let open = true;
+  let cutAt = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const server = createServer((client) => {
+    if (!open) return void client.destroy();
+    const upstream = connect(port, '127.0.0.1');
+    for (const [from, to] of [[client, upstream], [upstream, client]] as const) {
+      sockets.add(from);
+      from.pipe(to);
+      from.on('error', () => to.destroy());
+      from.on('close', () => {
+        sockets.delete(from);
+        to.destroy();
+      });
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const drop = () => sockets.forEach((socket) => socket.destroy());
+  return {
+    url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    cut() {
+      open = false;
+      cutAt = Date.now();
+      drop();
+    },
+    restore() {
+      timer = setTimeout(() => (open = true), Math.max(0, cutAt + 3000 - Date.now()));
+    },
+    async close() {
+      clearTimeout(timer);
+      drop();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
+const abilityHud = (page: Page) => page.locator('[data-hud="cooldown-icons"] [data-part="ability-name"]');
+
+/** Holds two movement keys until the local champion has moved (a fallen one does from its next round). */
+async function expectMoves(page: Page, keys: readonly [string, string], failed: Promise<never>): Promise<void> {
+  const where = () =>
+    page.locator('canvas').evaluate((canvas) => `${canvas.getAttribute('data-p0x')},${canvas.getAttribute('data-p0y')}`);
+  const standing = await where();
+  for (const key of keys) await page.keyboard.down(key);
+  await orFail(expect.poll(where, SLOW).not.toBe(standing), failed);
+  for (const key of keys) await page.keyboard.up(key);
+}
+
+/** The scoreboard's cells by champion id: each page lists its own team first. */
+const scoreboard = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-hud="scoreboard"] [data-row]:not([data-row="header"])')]
+      .map((row) =>
+        [row.getAttribute('data-row'), ...['name', 'state', 'kills', 'deaths'].map((part) => row.querySelector(`[data-part="${part}"]`)?.textContent)].join(' '),
+      )
+      .sort(),
+  );
+
+/** A host and a guest in one room, on the two servers or relays their addresses name. */
+async function enterRoom(host: Page, guest: Page, server: string, guestServer = server): Promise<string> {
+  await host.goto(`/?server=${server}`);
+  await field(host, 'name').fill('Ada');
+  await action(host, 'create').click();
+  await step(host, 'room').waitFor(SLOW);
+  const code = new URL(host.url()).searchParams.get('room') ?? '';
+  await guest.goto(`/?server=${guestServer}&room=${code}`);
+  await field(guest, 'name').fill('Bo');
+  await action(guest, 'join').click();
+  await step(guest, 'room').waitFor(SLOW);
+  await champion(guest, 'ysmeer').click();
+  await expect(place(host, 'B', 0, 'champion')).toHaveText('Ysmeer');
+  return code;
+}
+
+test('a reload keeps the seat in the lobby, and a second tab takes it over', async ({ page, browser }, testInfo) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  try {
+    await enterRoom(page, guest, SERVER);
+    await action(guest, 'ready').click();
+    await expect(place(page, 'B', 0, 'state')).toHaveText('ready');
+
+    await guest.reload();
+    await orFail(step(guest, 'room').waitFor(), joined.failed);
+    await expect(place(guest, 'B', 0, 'tags')).toHaveText('(you)');
+    await expect(place(guest, 'B', 0, 'champion')).toHaveText('Ysmeer');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('not ready');
+    await expect(place(page, 'B', 0, 'name')).toHaveText('Bo');
+
+    const address = guest.url();
+    await guest.goto('about:blank');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('away');
+    await page.screenshot({ path: testInfo.outputPath('lobby-away.png') });
+    await guest.goto(address);
+    await orFail(step(guest, 'room').waitFor(), joined.failed);
+    await expect(place(page, 'B', 0, 'state')).toHaveText('not ready');
+    await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
+
+    // A tab a page opens starts with a copy of the session storage, as a duplicated tab does.
+    const popup = guest.waitForEvent('popup');
+    await guest.evaluate(() => void window.open(location.href));
+    const second = await popup;
+    await orFail(step(second, 'room').waitFor(), joined.failed);
+    await expect(place(second, 'B', 0, 'tags')).toHaveText('(you)');
+    await expect(message(guest)).toHaveText(ELSEWHERE);
+    await expect(step(guest, 'room')).toHaveCount(0);
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+test('a reload and a cut connection lead back into the running match', async ({ page, browser }, testInfo) => {
+  test.setTimeout(400_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const relay = await startRelay(serverPort(readPort()));
+  const host = watchProblems(page);
+  // The browser logs the connections the relay refuses; nothing else may be on the guest's console.
+  const refused: string[] = [];
+  guest.on('pageerror', (error) => refused.push(`pageerror: ${error.message}`));
+  guest.on('console', (line) => {
+    if (line.type() === 'error' && !/^WebSocket connection to .* failed/.test(line.text())) refused.push(line.text());
+  });
+  const never = new Promise<never>(() => undefined);
+  try {
+    await enterRoom(page, guest, SERVER, relay.url);
+    await action(page, 'ready').click();
+    await action(guest, 'ready').click();
+    await waitForPhase(page, 'round', host.failed);
+    await waitForPhase(guest, 'round', never);
+
+    await guest.reload();
+    await expect(guest.locator('canvas')).toHaveAttribute('data-arena', 'arena01', SLOW);
+    await expect(abilityHud(guest)).toHaveText(abilityNames('ysmeer'), SLOW);
+    await expectMoves(guest, ['w', 'd'], never);
+    await expect(async () => expect(await scoreboard(guest)).toEqual(await scoreboard(page))).toPass(SLOW);
+
+    relay.cut();
+    const lost = guest.locator('#lobby [data-lobby="lost"]');
+    await expect(lost).toHaveText(LOST, SLOW);
+    await guest.screenshot({ path: testInfo.outputPath('lost.png') });
+    relay.restore();
+    await expect(lost).toHaveCount(0, SLOW);
+    await expect(abilityHud(guest)).toHaveText(abilityNames('ysmeer'), SLOW);
+    await expectMoves(guest, ['s', 'a'], never);
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(refused).toEqual([]);
+    await context.close();
+    await relay.close();
+  }
+});
+
+test('after a match both players go back to the room and play a second one', async ({ page, browser }, testInfo) => {
+  test.setTimeout(400_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  try {
+    const code = await enterRoom(page, guest, SHORT_SERVER);
+    await action(page, 'ready').click();
+    await action(guest, 'ready').click();
+    const back = (player: Page) => player.locator('#result [data-action="lobby"]');
+    await orFail(expect(back(page)).toBeVisible({ timeout: 240_000 }), host.failed);
+    await orFail(expect(back(guest)).toBeVisible(SLOW), joined.failed);
+    await expect(back(page)).toHaveText('Back to the lobby');
+    await page.screenshot({ path: testInfo.outputPath('online-result.png') });
+
+    await back(page).click();
+    await orFail(step(page, 'room').waitFor(SLOW), host.failed);
+    await back(guest).click();
+    await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
+    for (const player of [page, guest]) {
+      expect(new URL(player.url()).searchParams.get('room')).toBe(code);
+      await expect(place(player, 'A', 0, 'name')).toHaveText('Ada');
+      await expect(place(player, 'B', 0, 'name')).toHaveText('Bo');
+      await expect(place(player, 'B', 0, 'champion')).toHaveText('Ysmeer');
+    }
+    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
+    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    await action(page, 'ready').click();
+    await action(guest, 'ready').click();
+    for (const [player, problems] of [[page, host], [guest, joined]] as const) {
+      await orFail(expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02', SLOW), problems.failed);
+    }
   } finally {
     expect(host.problems).toEqual([]);
     expect(joined.problems).toEqual([]);

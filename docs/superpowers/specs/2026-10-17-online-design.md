@@ -318,6 +318,12 @@ sends each open socket a WebSocket ping every 2 s. A pong refreshes the idle tim
 in a room, so it never extends the 5 s for the first message. The client ping is built: a page in a room sends
 `ping` every 5 s and takes the connection as lost 6 s after one that got no `pong`.
 
+Amended 2026-12-25 by plan online-return of the
+[play with friends design](2026-12-25-online-friends.md): the room's timer runs while a match runs and while a seat is
+held, in the lobby too. A room ends when nobody is left: at once when the last
+player sends `leave`, 10 s after the last connection was lost in the lobby, and
+60 s after it in a match, which is then dropped.
+
 ## 5. The lobby and the ready flow
 
 - **Room code.** Five characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`: the
@@ -409,6 +415,13 @@ Match:
 | Leave | client | `leave`; a bot takes the seat for good |
 
 The reconnect rows are in section 10.
+
+Amended 2026-12-25 by plan online-return of the
+[play with friends design](2026-12-25-online-friends.md): a lost connection no longer frees a seat at once, in the lobby
+or at the end of a match. The seat is held for 10 s, not ready, so no match
+starts while someone is away, and is then free. The same 10 s start for anyone
+away when a match ends. Team and champion are kept. After a match "Back to the
+lobby" loads the page again and `reconnect` leads into the same room.
 
 ## 6. The messages
 
@@ -547,6 +560,12 @@ Further rules:
   different versions refuse each other with `version`. Delta snapshots (P7)
   bump it.
 
+Amended 2026-12-25 by plan online-return of the
+[play with friends design](2026-12-25-online-friends.md): `PROTOCOL_VERSION` is 2. `matchStart` also carries `kills` and
+`deaths`, one whole number a champion id: the totals of the `death` events so
+far, for a page that starts in the middle of a match. A second socket on a
+token closes the first with a fatal `badToken`.
+
 ## 7. Inputs
 
 - `input.tick` is the client's input counter: 0 at `matchStart`, then one more
@@ -570,6 +589,11 @@ Further rules:
 - `ack` is the last input `tick` applied for that client, -1 before the first.
   Nothing reads it in this cut. It costs a few bytes and prediction (P6a and
   P6b) needs it to know which inputs the snapshot already contains.
+
+Amended 2026-12-25 by plan online-return of the
+[play with friends design](2026-12-25-online-friends.md): an empty queue repeats the last move and aim for 30 ticks
+(0.5 s), then the seat gets the sim's missing input until the next `input`. A
+seat whose socket is gone gets the missing input at once.
 
 ## 8. Snapshots
 
@@ -799,6 +823,23 @@ empties its queue (section 7), so the new counter is not dropped as stale. The
 `state.arena` and `state.kits`), with the current state arriving in the
 snapshot that follows, whose `events` start with the batch of the tick just
 stepped (section 8).
+
+Amended 2026-12-25 by plan online-return of the
+[play with friends design](2026-12-25-online-friends.md):
+
+- The page keeps the token in the tab (`sessionStorage`) until the player
+  leaves or the server refuses it. A reload, a lost connection and the way from a
+  result to the lobby all load the page, which sends `reconnect`.
+- A held seat lasts 10 s in the lobby too (the table above says it is freed at
+  once). In a match the champion stands still for 10 s, then a bot plays, and the
+  returning player takes the champion back in the same tick.
+- A second socket on the token takes the seat. The first gets a fatal
+  `badToken`, so two tabs do not take it from each other forever, says
+  "You opened this room in another tab. Go on there." and stops.
+- A match is lost for the page when the socket closes or no message came for
+  4 s. It then shows "The connection is lost. Trying again.", tries a socket
+  after 0.5, 1, 2 and then every 4 s for 60 s, and loads the page again once one
+  opens.
 
 ## 11. Security baseline
 

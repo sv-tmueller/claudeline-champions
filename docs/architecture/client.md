@@ -1507,8 +1507,8 @@ clicks) and hides the select button, since a select link starts a local match. T
 `setPaused` only hides a tooltip, and the frame leaves it hidden while the menu is open (the loop and the input sender keep running under the menu, and the
 held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
 transport is closed and the start's `onLeave` runs, which loads the start of "Play with friends" again. The
-online result panel (`buildResult(..., online)`) has no select links and no button: nothing follows the match
-yet.
+online result panel (`buildResult(..., online)`) has no select links and one link, "Back to the lobby"
+(`data-action="lobby"`), which loads the page's own address again and so leads back into the room.
 
 ## Ability text
 
@@ -1847,6 +1847,10 @@ address: the server (`?server=`, else `ws://127.0.0.1:8787` under `npm run dev`,
 the room (`?room=`). `lobby-dom.ts` draws the flow's view under `#lobby` (`lobby.css`) and writes names and
 codes as text. On entering a room the address names it (`history.replaceState`), and leaving takes it out.
 
+- **The seat.** `online-seat.ts` keeps the token in `sessionStorage`. An address that names that room returns
+  to it without a click (`session.ts` sends `reconnect`), and a lost connection in the room is tried again
+  after 0.5 s, doubling to 4 s, for 60 s. A `badToken` for a seat this tab held says that the room is open in
+  another tab.
 - **The room keeps no choice of its own.** A click sends `select`, `settings` or `ready`, and the screen
   shows what the next `room` message says. It writes into the elements it has, so a message from anyone moves
   no focus and loses no click. Only which half of the middle shows (the match or the abilities) is the
@@ -1865,7 +1869,7 @@ codes as text. On entering a room the address names it (`history.replaceState`),
 
 ### The online start (P4b)
 
-`online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave })` plays the match the
+`online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave, onLost })` plays the match the
 server runs, over a `Transport` and the same `Page` the local start takes (see Starts), and returns an
 `OnlineSession` (`scene`, and `leave()`). `main.ts` calls it with what the online screen resolved with.
 
@@ -1900,12 +1904,17 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   still hears a click on a menu button or a key pressed to rebind, and the input core would take it. Leave,
   from the menu, sends `leave`, closes the transport, stops the input and the frame loop (the last frame
   stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
-  The result panel has no Leave: after the match the room returns to the lobby (online design section 5),
-  and the page does not follow it there yet.
-- **Not here.** A second `matchStart` after
-  a reconnect (P5: the sender and the buffer are per start, and a reconnect's teardown of the scene, its
-  window listeners and the loop is P5's work and is not built), fog (F7, F8),
-  the aim preview and prediction (P6). A message that does not decode is dropped.
+  Leave also forgets the seat (`main.ts`). The page keeps its connection after `matchEnd`, and with it the
+  place in the room, until the player leaves the result.
+- **Starting in the middle.** A player who returns gets `matchStart` with the kills and deaths so far. With the
+  first pair drawn, `CombatFeedback.resume` takes them over, sets the orb from the match's phase and gives each
+  champion its clip (fallen, dashing, casting), with no line in the feed, no count and no sound.
+- **The end of the connection.** `net/link-watch.ts` calls a match lost on a closed socket or 4 s without a
+  message, looked at once a second by a timer, since the frame loop stops in a hidden tab. The watch ends with
+  `matchEnd`, after which the server sends no snapshots. `onLost('lost')`: `main.ts` shows the sentence over the
+  match (`showLost`) and `online-lost.ts` tries a socket after 0.5, 1, 2 and then every 4 s for 60 s, then loads
+  the page again. `onLost('elsewhere')`, on a fatal `badToken`: the sentence of the second tab, no retry.
+- **Not here.** Fog (F7, F8), the aim preview and prediction (P6). A message that does not decode is dropped.
 - **The tests.** `online-start.test.ts` runs a scripted server (the real sim from `createMatch`, with the
   snapshots written by the protocol's own `encodeSnapshot`) through `createFakeTransport` and `test-page.ts`
   for local champions 0, 2 and 3 (both teams): the hooks of that champion, the pair `previous` and `state`,

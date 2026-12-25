@@ -29,5 +29,10 @@ export default defineConfig({
       env: { PORT: String(gamePort) },
       reuseExistingServer: !process.env['CI'],
     },
+    {
+      command: 'node --experimental-strip-types --import ./tools/balance/register.ts e2e/short-match-server.ts',
+      port: gamePort + 1,
+      reuseExistingServer: !process.env['CI'],
+    },
   ],
 });
