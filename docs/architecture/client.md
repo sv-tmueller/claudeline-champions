@@ -371,9 +371,10 @@ module; it is now five files:
   of each champion view and its clip rig) and the DOM builders. It builds one `Page` and calls
   `startLocal(page, { launch, arena, kits, orb, devLaunch })`. It is the only module that reads
   `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate (the dev-only
-  hooks of `local-start.ts` sit behind the same flag). Nothing in
-  it reaches the online start yet: the address that selects it (`?server=`) and the lobby that hands it a
-  `matchStart` are package P4c.
+  hooks of `local-start.ts` sit behind the same flag). Before the select gate it asks `opensOnline`: an
+  address with `?server=` or `?room=` runs the [online screen](#the-online-screen) instead, as does the
+  select's "Play with friends" button. Nothing reaches the online start yet: no lobby hands it a
+  `matchStart`.
 - **`page.ts`, the seam.** Types only: `Page` (the renderer, the window, the scene, the camera, the input
   core, the platform and settings, the `CameraRig`, the address zoom, `now()`, `loadViews` and the `MatchDom`
   builders for the HUD, the scoreboard, the result panel and the menu), and the three small ports the page
@@ -1771,12 +1772,18 @@ file outside `net/`: `AlphaClock` and `DrawnTime` are met by shape. No file of
 `net/` shares a basename with another client file or with an entry of the heap
 probe's `COMBAT_CODE` (the probe keys files by basename), and none is named
 `server`. The online start (`online-start.ts`, #434, P4b, see below) is the first user of the net
-core; `main.ts` does not reach it until P4c, so the production page still plays the local match.
+core. `main.ts` reaches the net core through the [online screen](#the-online-screen) (`session.ts`), not yet
+through the online start.
 
 - **`transport.ts`.** The seam to a socket, in strings only: `send(text)`,
-  `close()` and `setHandlers({ open, message, closed })`. No WebSocket adapter
-  yet (P4b or P4c). `fake-transport.ts` is the test-only fake: it records the
+  `close()` and `setHandlers({ open, message, closed })`. The browser's `WebSocket`
+  behind it is `socket-transport.ts`, outside `net/`. `fake-transport.ts` is the test-only fake: it records the
   sent texts and `deliver(text)` pushes a server text in synchronously.
+- **`session.ts`.** One connection to a room: it sends `createRoom` or `joinRoom` when the socket opens,
+  hands on each `room` message, pings every 5 s in the room and ends once, as `refused`, `unreachable` (no
+  `welcome`, or none within 8 s) or `lost` (closed after the `welcome`, or a ping 6 s without its `pong`).
+  The ping's wait is measured from the ping, so a background tab whose timer runs once a minute is not taken
+  as lost. Nothing runs after the end.
 - **`snapshot-buffer.ts`.** Up to `BUFFER_CAPACITY` (8) snapshots, sorted by
   tick. `add` ignores a duplicate tick and a tick at or below the A of the
   last `select` (the render tick never goes back). `select(renderTick)` writes
@@ -1828,12 +1835,22 @@ core; `main.ts` does not reach it until P4c, so the production page still plays 
   protocol's codec, then builds a stream with `encodeSnapshot` and a fixed
   jitter table, and sends every text through `decodeServerMessage`.
 
+### The online screen
+
+`main.ts` runs it before any renderer exists. The rules are in two files without DOM: `online-flow.ts` (what
+the screen shows and what its buttons do, over `net/session.ts`) and `online-words.ts` (the sentences; name
+and code are checked with the protocol's own decoder before anything connects). `online-address.ts` reads the
+address: the server (`?server=`, else `ws://127.0.0.1:8787` under `npm run dev`, else the page's own host) and
+the room (`?room=`). `lobby-dom.ts` draws the flow's view under `#lobby` (`lobby.css`), built once, so a `room`
+message does not touch the fields or the focus, and writes names and codes as text. On entering a room the
+address names it (`history.replaceState`), and leaving takes it out.
+
 ### The online start (P4b)
 
 `online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave })` plays the match the
 server runs, over a `Transport` and the same `Page` the local start takes (see Starts), and returns an
 `OnlineSession` (`scene`, and `leave()`). The lobby that reads `matchStart` and hands the transport over
-is P4c, and so is the address that selects the path; until then only `online-start.test.ts` calls it.
+is not built, so only `online-start.test.ts` calls it.
 
 - **Start-up.** The transport's handlers are set first, so a snapshot that arrives while the models load
   is kept by the net core. The views are built from `createMatch(matchStart.config, arena, 0, kits)`: the
@@ -1868,7 +1885,7 @@ is P4c, and so is the address that selects the path; until then only `online-sta
   stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
   The result panel has no Leave: after the match the room returns to the lobby (online design section 5),
   and what the player does then is P4c's.
-- **Not here.** The lobby, the address and the browser `WebSocket` adapter (P4c), a second `matchStart` after
+- **Not here.** The lobby, a second `matchStart` after
   a reconnect (P5: the sender and the buffer are per start, and a reconnect's teardown of the scene, its
   window listeners and the loop is P5's work and is not built), fog (F7, F8),
   the aim preview and prediction (P6). A message that does not decode is dropped.

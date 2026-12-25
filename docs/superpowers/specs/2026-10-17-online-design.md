@@ -293,8 +293,9 @@ section 9.
 |---------|-------|--------|-------|
 | Rooms per server | 16 | each room is one Node process, so the cap bounds processes and memory until a deployment measures them | P3 |
 | First message | within 5 s | a socket that never speaks would hold a slot | P3 |
-| Idle close | 30 s without a message | frees a dead socket; the 5 s ping keeps a lobby socket alive with margin | P3 |
-| Client ping | every 5 s | keepalive and the round trip for the HUD | P4c |
+| Idle close | 6 s without a message or a pong | a player who is gone is noticed quickly; the server ping keeps a quiet one | P3 |
+| Server ping | every 2 s, a WebSocket ping to each open socket | browsers answer it even for a page in the background, whose own timers run late | online-connect |
+| Client ping | every 5 s; lost after 6 s without its `pong` | the page notices a dead connection in a quiet room | online-connect |
 | Bad messages | the 20th in a row closes | a buggy or hostile client stops costing parse time | P2 |
 | Client message size | 1024 bytes | about ten times the largest `input` (104 characters), set as `ws` `maxPayload` | P1, P3 |
 | Aim range | integers from -100 000 to 100 000 cm, both included | far outside any arena (tens of meters) and the sim does not clamp aim, so the decoder bounds it | P1 |
@@ -309,6 +310,12 @@ section 9.
 | New room | team size 2, the first arena by id with two spawns a team, difficulty `normal` | the smallest match; the host changes it with `settings` | P2 |
 
 Amended 2026-10-26 by [batch #177 decision 4](https://github.com/sv-tmueller/claudeline-champions/issues/177), for package P4a: the owner of the client ping moves from P4a to P4c. The P4a row of section 13 never listed the ping, and its first user is the lobby keepalive of P4c, since inputs keep a match connection busy. The value and the reason are unchanged.
+
+Amended 2026-12-25 by plan online-connect of the
+[play with friends design](2026-12-25-online-friends.md): the idle close is 6 s, not 30 s, and the router
+sends each open socket a WebSocket ping every 2 s. A pong refreshes the idle timer only once the socket is
+in a room, so it never extends the 5 s for the first message. The client ping is built: a page in a room sends
+`ping` every 5 s and takes the connection as lost 6 s after one that got no `pong`.
 
 ## 5. The lobby and the ready flow
 
@@ -701,6 +708,12 @@ the headless test of section 12 holds the same check.
   match path of P4b is reached only by its check: a client unit that drives
   the online start through a fake transport with a scripted snapshot
   sequence, and asserts the local id, the hooks and what the draw gets.
+  Amended 2026-12-25 by plan online-connect of the
+  [play with friends design](2026-12-25-online-friends.md): the screen opens from "Play with friends" on the
+  select, or from an address with `?server=` or `?room=`. `?server=` chooses the server and has to be a
+  `ws:` or `wss:` address; without it the page uses `ws://127.0.0.1:8787` under `npm run dev`, else the host it
+  came from. `?room=` fills the code in and does not join by itself. `&name=` is not built. The screen
+  creates or joins a room and shows who is in it; the lobby's choices and the match are not built yet.
 - **Assumptions packages P4a and P4b must remove.** The client has them today,
   from the local match. Each is assigned to the package that does the work
   (the sizes are in section 13):
