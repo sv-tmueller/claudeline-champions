@@ -5,7 +5,8 @@ Milestone 6 design. P1, P2, P3, P4a and P4b are built: `packages/protocol` (#151
 (#168, no DOM, in `packages/client/src/net/`) and the client's online match path (#434, `online-start.ts`,
 below). The page's way into a room, the lobby's choices, ready and the start of the match are built too
 (the online screen, below), so two browsers play one match. A reload, a lost connection and the end of a
-match lead back to the same seat (Coming back, below). The approved
+match lead back to the same seat (Coming back, below). `npm run online` hands out the page for friends in the
+same network (Hosting for friends, below). The approved
 source is the [online design](../superpowers/specs/2026-10-17-online-design.md)
 (batch #134 decision 1), recorded in
 [ADR-006](decisions/ADR-006-online-first-cut.md), and it extends section 7 of
@@ -242,10 +243,34 @@ it open:
   option: the socket test starts `test/room-child-fast.ts`, the same
   `runRoomChild` with a clock that runs faster than the wall clock, a shorter
   match and seeded entropy.
-- **Not in P3.** The Origin check, rate
+- **Not in P3.** An Origin check (`npm run online` has one, below), rate
   limits and TLS (P9), a Docker image (P8). `ws` is exact in `packages/server/package.json`, with
   `@types/ws` as a dev dependency: `ws` ships no types and `noImplicitAny`
   fails the typecheck without them.
+
+## Hosting for friends
+
+`npm run online` builds the client and runs `host-main.ts`. The player's side is in the
+[guide](../online-with-friends.md). `npm run server` and `npm run dev` are unchanged.
+
+- **One address (`host.ts`).** `startHost` makes an HTTP server and hands it to the router
+  (`RouterOptions.server`), so page and WebSocket share it. It listens on `0.0.0.0` unless `HOST` names one
+  address; `PORT` as for `npm run server`. The router closes the server with everything else, open and
+  half-sent requests included.
+- **The page (`page-files.ts`).** Every regular file of `packages/client/dist` is read into memory at the start,
+  links left out. A request is a lookup of its decoded path in that list, never a path on the disk. GET and HEAD
+  answer with type, `ETag`, `Cache-Control: no-cache` and `nosniff`, and 304 to the same tag. Anything else is
+  404, another method 405. A new build needs a restart.
+- **Who may connect.** The upgrade needs an `Origin` whose host is the `Host` header, else 403. So a page of
+  another site cannot use the server through a friend's browser. It is no protection against a program, which
+  writes what headers it likes, nor against a site whose name is made to resolve to this computer.
+- **Slow clients.** A request has 10 s to arrive, and a connection where nothing moves for 30 s is closed. `ws`
+  takes that limit off a socket it upgrades.
+- **The addresses.** `/addresses.json` gives `http://<address>:<port>` for every IPv4 network of the computer
+  (no loopback, no 169.254.*), or the one `HOST`. A page opened as `localhost`, `127.0.0.1` or `[::1]`,
+  outside the dev server, reads it once and shows one link for each, since its own would lead a friend nowhere.
+- **Test.** `host.test.ts` sends raw request lines over `node:net`; `host-default.test.ts` checks what
+  `startHost` would listen on with a router that is a fake, and what the command prints.
 
 ## The online screen
 
@@ -368,8 +393,8 @@ One line a layer
   ticks, and the online start through a fake transport (P4b).
 - One Playwright e2e against a local server (`e2e/online.spec.ts`): two browsers enter one room, pick, ready
   up and play into the first round; a reload and a second tab in the lobby; a reload and a cut connection in a
-  match; a match of one round to its result, back to the lobby and into a second one (on
-  `e2e/short-match-server.ts`); and the problems that end in a sentence.
+  match; a match of one round to its result, back to the lobby and into a second one, on the built page that
+  `e2e/short-match-server.ts` hands out as `npm run online` does; and the problems that end in a sentence.
 
 ## Ladder
 

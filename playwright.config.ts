@@ -32,6 +32,8 @@ export default defineConfig({
     {
       command: 'node --experimental-strip-types --import ./tools/balance/register.ts e2e/short-match-server.ts',
       port: gamePort + 1,
+      // It builds the page first.
+      timeout: 180_000,
       reuseExistingServer: !process.env['CI'],
     },
   ],

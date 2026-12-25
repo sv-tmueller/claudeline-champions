@@ -12,8 +12,8 @@ import { orFail, readKit, waitForPhase, watchProblems } from './support';
 
 const LOBBY = '[data-lobby="panel"]';
 const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
-/** The server of short-match-server.ts: one round wins a match. */
-const SHORT_SERVER = `ws://127.0.0.1:${serverPort(readPort()) + 1}`;
+/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
+const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 const LOST = 'The connection is lost. Trying again.';
 /** For what waits on a match drawn without a graphics card. */
@@ -494,14 +494,46 @@ test('a reload and a cut connection lead back into the running match', async ({ 
   }
 });
 
-test('after a match both players go back to the room and play a second one', async ({ page, browser }, testInfo) => {
+/** Every address the page asks for that is not the host's own. What it makes itself (`blob:`, `data:`) stays in it. */
+function watchRequests(page: Page): string[] {
+  const elsewhere: string[] = [];
+  const see = (url: string) => {
+    const { protocol, host } = new URL(url);
+    if (protocol !== 'blob:' && protocol !== 'data:' && host !== HOSTED) elsewhere.push(url);
+  };
+  page.on('request', (request) => see(request.url()));
+  page.on('websocket', (socket) => see(socket.url()));
+  return elsewhere;
+}
+
+test('friends open the hosted page, play a match by the copied link, and play a second one', async ({ page, browser }, testInfo) => {
   test.setTimeout(400_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const guest = await context.newPage();
   const host = watchProblems(page);
   const joined = watchProblems(guest);
+  const elsewhere = [watchRequests(page), watchRequests(guest)];
   try {
-    const code = await enterRoom(page, guest, SHORT_SERVER);
+    await page.goto(`http://${HOSTED}/`);
+    // The page was opened as this computer, so it asks for the addresses a friend can open. This host
+    // listens on 127.0.0.1 alone, and that is the one it names.
+    const addresses = page.waitForResponse(`http://${HOSTED}/addresses.json`);
+    await page.locator('[data-select="panel"] [data-action="online"]').click();
+    expect(await (await addresses).json()).toEqual([`http://${HOSTED}`]);
+    await field(page, 'name').fill('Ada');
+    await action(page, 'create').click();
+    await orFail(step(page, 'room').waitFor(SLOW), host.failed);
+    const code = new URL(page.url()).searchParams.get('room') ?? '';
+    await expect(field(page, 'link')).toHaveValue(`http://${HOSTED}/?room=${code}`);
+    await action(page, 'copy').click();
+    await expect(action(page, 'copy')).toHaveText('Copied');
+
+    await guest.goto(await field(page, 'link').inputValue());
+    await field(guest, 'name').fill('Bo');
+    await action(guest, 'join').click();
+    await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
+    await champion(guest, 'ysmeer').click();
+    await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
     const back = (player: Page) => player.locator('#result [data-action="lobby"]');
@@ -526,8 +558,10 @@ test('after a match both players go back to the room and play a second one', asy
     await action(guest, 'ready').click();
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
       await orFail(expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02', SLOW), problems.failed);
+      await waitForPhase(player, 'round', problems.failed);
     }
   } finally {
+    expect(elsewhere).toEqual([[], []]);
     expect(host.problems).toEqual([]);
     expect(joined.problems).toEqual([]);
     await context.close();

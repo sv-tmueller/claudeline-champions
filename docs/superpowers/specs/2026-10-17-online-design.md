@@ -852,6 +852,12 @@ Amended 2026-12-25 by plan online-fog-server of the
 [play with friends design](2026-12-25-online-friends.md): the online page does not draw the fog yet, so it shows
 an unseen enemy at the middle of the arena. Plan online-fog-view reads `hidden`.
 
+Amended 2026-12-25 by plan online-host of the
+[play with friends design](2026-12-25-online-friends.md): `npm run online` hands out the page, so a page
+without `?server=` connects to the address it came from. A page opened as `localhost`, `127.0.0.1` or `[::1]`,
+outside the dev server, reads `addresses.json` from the server and shows one link for each network address of
+the computer.
+
 ## 10. Reconnect
 
 - **Token.** 16 random bytes from `node:crypto`, base64url (22 characters),
@@ -946,6 +952,14 @@ who did something (`sourceId`, `ownerId`), deaths and orb pickups, `rng` and
 and the direction and reach of a swing that hit an ally. A seen enemy's record
 is whole.
 
+Amended 2026-12-25 by plan online-host of the
+[play with friends design](2026-12-25-online-friends.md): the third and fourth bullets describe
+`npm run server`. `npm run online` listens on every network of the computer (`HOST` names one address instead)
+and accepts a WebSocket only when the `Origin` header's host equals the `Host` header, else 403. It hands out
+the files of the build, read into memory at the start, and `addresses.json`, nothing else. A request has 10 s to
+arrive, and a connection where nothing moves for 30 s is closed before its upgrade. There is still no TLS, no
+limit per address and no rate limit: it is for a network one trusts, not for the internet.
+
 ## 12. Test strategy
 
 Each layer, and what it asserts:
@@ -993,6 +1007,12 @@ server's. `room-fog.test.ts` reads every text a team was sent and finds nothing
 about an unseen enemy beyond section 5.1 of the fog design, with `lineOfSight`
 alone as its judge, and it compares the bots' inputs with a match of its own
 that has the teams' sight.
+
+Amended 2026-12-25 by plan online-host of the
+[play with friends design](2026-12-25-online-friends.md): `host.test.ts` asks the page and the upgrade over raw
+TCP and `ws`, on 127.0.0.1. The e2e's short match runs on the built page, served as `npm run online` serves it:
+two browsers open its address, one joins by the copied link, both play to the result and start again, and no
+request goes to another address.
 
 ## 13. The package map
 

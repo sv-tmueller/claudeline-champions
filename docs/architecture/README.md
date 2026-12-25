@@ -184,7 +184,9 @@ first.
   starts a router on `ws://127.0.0.1:8787` (`PORT` and `HOST` override) that draws
   the room code, forks one child process per room and relays each socket's
   text to it over IPC. The child runs the `Room` with a 4 ms timer while a
-  match plays and exits when the room is empty. `ws` is its one runtime
+  match plays and exits when the room is empty. `npm run online` hands out the
+  built page on the same address, to every network of the computer (see
+  [Online](online.md#hosting-for-friends)). `ws` is its one runtime
   dependency, pinned. The socket test plays a match over real sockets and checks
   that no child outlives it (see [Online](online.md#the-transport-and-processes-p3)).
 - `desktop`: not started (milestone 8).
