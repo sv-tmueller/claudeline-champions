@@ -7,7 +7,7 @@ a=sys.argv[1:]; base=None; pairs=False
 if a[0]=='-b': base=a[1]; a=a[2:]
 if a[0]=='-p': pairs=True; a=a[1:]
 def load(f):
-    d=json.load(open(f)); w=defaultdict(float); n=defaultdict(int); cell=defaultdict(lambda:[0,0]); un=0
+    d=json.load(open(f)); import os; md=os.environ.get('MODE'); d['rows']=[r for r in d['rows'] if not md or (md=='3v3')==('+' in r['fill'])]; w=defaultdict(float); n=defaultdict(int); cell=defaultdict(lambda:[0,0]); un=0
     for r in d['rows']:
         if r['xWon'] is None: un+=1; continue
         for me,win in((r['x'],r['xWon']),(r['y'],not r['xWon'])):

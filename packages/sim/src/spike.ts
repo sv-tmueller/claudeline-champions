@@ -14,6 +14,10 @@ export interface Spike {
   noKite: readonly string[];
   /** Bots of these champion ids never choose the retreat. */
   noRetreat: readonly string[];
+  /** Metres a target must be inside a melee arc's reach before a bot swings; 1 is the shipped margin of every ability. */
+  meleeMargin: number;
+  /** Slots a champion id's bot also presses while it engages a target from outside its reach up to 9 m away. */
+  approach: Record<string, readonly string[]>;
   /** Bots rate an enemy a living ally already targets as this many metres farther: the team splits its fire. */
   spread: number;
   /** Bots rate this champion id as this many metres nearer when they pick a target. */
@@ -30,6 +34,8 @@ export const SPIKE: Spike = {
   botRespect: false,
   noKite: [],
   noRetreat: [],
+  meleeMargin: 1,
+  approach: {},
   spread: 0,
   focus: null,
   tier: {},

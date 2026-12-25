@@ -3,6 +3,7 @@ import {
   CHAMPION_RADIUS,
   EX_ENERGY_COST,
   SLOTS,
+  SPIKE,
   TICK_RATE,
   ULTIMATE_ENERGY_COST,
 } from '@claudeline/sim';
@@ -825,14 +826,14 @@ export function updateRuns(
     if (ex) {
       melee = cache.exMelee[i] === 1;
       // `inReach` of the EX band, written out over the typed arrays.
-      inBand = (cache.exMin[i] as number) <= d && d <= (cache.exMax[i] as number) - RANGE_MARGIN;
+      inBand = (cache.exMin[i] as number) <= d && d <= (cache.exMax[i] as number) - (melee ? SPIKE.meleeMargin : RANGE_MARGIN);
       scratch.clearance = cache.exClearance[i] as number;
     } else {
       melee = cache.baseMelee[i] === 1;
       if (cache.hasOpen[i] === 1) {
         inBand = (cache.openMin[i] as number) <= d && d <= (cache.openMax[i] as number);
       } else if (cache.hasBase[i] === 1) {
-        const max = (cache.baseMax[i] as number) - RANGE_MARGIN;
+        const max = (cache.baseMax[i] as number) - (melee ? SPIKE.meleeMargin : RANGE_MARGIN);
         inBand = (cache.baseMin[i] as number) <= d && d <= max;
       }
       scratch.clearance = cache.baseClearance[i] as number;
@@ -845,6 +846,12 @@ export function updateRuns(
       // The target must be beside an ally of the bot (Binding Sigil).
       if (cache.needsNearAlly[i] === 1 && !cues.nearAlly) inBand = false;
       if (i === F_INDEX && !cues.fOk) inBand = false;
+    }
+    // Throwaway: the slots pressed on the way in.
+    const onTheWay = SPIKE.approach[me.championId];
+    if (onTheWay !== undefined && onTheWay.includes(SLOTS[i] as Slot) && !cues.escapeThink) {
+      runs[i] = d > cache.profile.rangeMax && d <= 9 ? (runs[i] as number) + 1 : 0;
+      continue;
     }
     runs[i] = inBand && (melee || clearShotWith(state, me, target, scratch)) ? (runs[i] as number) + 1 : 0;
   }
