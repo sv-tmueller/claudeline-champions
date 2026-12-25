@@ -13,9 +13,9 @@ import { hasStatus } from './status';
 import { SPIKE, TRACE } from './spike';
 
 /** Throwaway: the extra damage of a hit from behind; `way` is the direction the hit travels in. */
-function backstab(target: ChampionState, way: Point | null, effects: readonly Effect[]): readonly Effect[] {
+function backstab(ownerId: number, target: ChampionState, way: Point | null, effects: readonly Effect[]): readonly Effect[] {
   const rule = SPIKE.backstab;
-  if (rule === null || way === null) return effects;
+  if (rule === null || way === null || hasStatus(target, 'invulnerable')) return effects;
   let fx: number;
   let fy: number;
   if (rule.by === 'walk') {
@@ -29,7 +29,7 @@ function backstab(target: ChampionState, way: Point | null, effects: readonly Ef
   if (n === 0 || (fx * way.x + fy * way.y) / n < rule.cos) return effects;
   return effects.map((e) => {
     if (e.type !== 'damage') return e;
-    TRACE.backstab?.((e.amount * rule.percent) / 100);
+    TRACE.backstab?.((e.amount * rule.percent) / 100, ownerId, target.id);
     return { ...e, amount: (e.amount * (100 + rule.percent)) / 100 };
   });
 }
@@ -105,7 +105,7 @@ export function landHit(
     state,
     ownerId,
     targetId,
-    enemy && target !== undefined ? backstab(target, way, effects) : effects,
+    enemy && target !== undefined ? backstab(ownerId, target, way, effects) : effects,
     origin,
     record ? record.slot : null,
     source.bonusDamage,

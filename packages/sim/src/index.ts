@@ -108,5 +108,6 @@ export * as debug from './debug';
 
 // Throwaway (spike/balance-study).
 export { BREAKING, CHOSEN, SPIKE, TRACE, listed } from './spike';
+export type { Spike } from './spike';
 // Throwaway (spike/arena-size).
 export { setCountdownEveryRound } from './flow';

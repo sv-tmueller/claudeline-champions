@@ -106,7 +106,7 @@ export function applyDamage(
     for (const s of [...champion.statuses]) {
       const landed = BREAKING.get(s);
       if (landed === undefined || state.tick - landed < SPIKE.breakGrace) continue;
-      TRACE.broke?.(targetId, sourceId, s.remainingTicks);
+      if (champion.health > 0) TRACE.broke?.(targetId, sourceId, s.remainingTicks, s.sourceId);
       endStatus(state, champion, s, 'replaced');
     }
   }

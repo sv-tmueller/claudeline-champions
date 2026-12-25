@@ -45,8 +45,9 @@ export const SPIKE: Spike = {
 export const TRACE: {
   label: string;
   damage: ((targetId: number, sourceId: number, removed: number, absorbed: number, label: string) => void) | null;
-  backstab: ((bonus: number) => void) | null;
-  broke: ((targetId: number, sourceId: number, left: number) => void) | null;
+  backstab: ((bonus: number, sourceId: number, targetId: number) => void) | null;
+  /** `holderId` set the control that the damage of `sourceId` ended. A killing blow is not reported. */
+  broke: ((targetId: number, sourceId: number, left: number, holderId: number) => void) | null;
 } = { label: '', damage: null, backstab: null, broke: null };
 
 /** Remaining global cooldown by champion, outside the state so the checksum of the shipped game holds. */
