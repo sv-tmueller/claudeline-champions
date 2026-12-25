@@ -834,7 +834,9 @@ times as fast. `online.spec.ts` uses it: "Play with friends"
 and Back, two browsers that enter one room and leave it (`lobby-start.png`,
 `lobby-room.png`), two players who pick, ready up and play into the first round
 (`online.png`, the guest's screen; the room's panel is measured at 1280 x 720 for
-every champion, with the abilities open and closed), and a code no room has, a
+every champion, with the abilities open and closed), the fog of an online match on arena02
+(`online-fog-start.png`, `online-fog.png`, `online-fog-ring.png`: two browsers and two players with no page,
+so no bot walks into sight, and the walk's key is released inside the page), and a code no room has, a
 port where nothing listens and a server address that is not valid, each with its
 sentence. It also reloads the lobby and opens a second tab (`lobby-away.png`),
 reloads and cuts a running match through a TCP relay in the test (`lost.png`),

@@ -278,8 +278,8 @@ A browser never receives what its team cannot see. The rules are the sim's
   the event fields that may name an unseen enemy is the list of what is
   accepted (fog design section 5.1).
 
-The page does not draw the fog yet: it shows an unseen enemy standing at the
-middle of the arena.
+The page computes no sight of its own: it draws what the state's `hidden` list leaves
+([client](client.md#the-online-start-p4b)).
 
 ## Coming back
 
