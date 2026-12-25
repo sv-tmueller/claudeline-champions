@@ -26,8 +26,10 @@ export const DEFAULT_HOST = '127.0.0.1';
 export const MAX_ROOMS = 16;
 /** A socket that sends no first message within this many milliseconds is closed. */
 export const FIRST_MESSAGE_MS = 5000;
-/** A socket silent for this many milliseconds is closed. The client's 5 s ping keeps a lobby socket alive. */
-export const IDLE_MS = 30_000;
+/** A socket silent for this many milliseconds is cut off. A client that is there answers the ping. */
+export const IDLE_MS = 6000;
+/** How often every socket gets a WebSocket ping. A browser answers it for a page in the background too. */
+export const PING_MS = 2000;
 /** A socket whose `bufferedAmount` is over this many bytes is congested (online design section 8). */
 export const CONGESTION_BYTES = 65_536;
 /** How often every socket's `bufferedAmount` is read, in milliseconds. */
@@ -36,7 +38,7 @@ export const CONGESTION_POLL_MS = 100;
 /** The frame a binary message becomes for the room: no text parses as JSON, so it is a bad message. */
 const NOT_TEXT = '';
 
-/** The close code for a socket the server gives up on: policy violation (silent or too slow). */
+/** The close code for a socket that sends no first message in time: policy violation. */
 const CLOSE_POLICY = 1008;
 /** The close code for a room that went away under its sockets: internal error. */
 const CLOSE_ROOM_GONE = 1011;
@@ -61,6 +63,7 @@ export interface RouterOptions {
   maxRooms?: number;
   firstMessageMs?: number;
   idleMs?: number;
+  pingMs?: number;
   /** `CONGESTION_BYTES` unless a test lowers it (-1 marks every socket congested). */
   congestionBytes?: number;
   /** The production entry, `room-child-main.ts`, unless a test starts its own. */
@@ -118,6 +121,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const maxRooms = options.maxRooms ?? MAX_ROOMS;
   const firstMessageMs = options.firstMessageMs ?? FIRST_MESSAGE_MS;
   const idleMs = options.idleMs ?? IDLE_MS;
+  const pingMs = options.pingMs ?? PING_MS;
   const spec = options.child ?? DEFAULT_CHILD;
   const congestionBytes = options.congestionBytes ?? CONGESTION_BYTES;
 
@@ -233,7 +237,9 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   /** The first message of a connection: decode it, find or make its room, then relay. */
   const first = (client: Client, text: string, isBinary: boolean): void => {
     clearTimeout(client.timer);
-    client.timer = setTimeout(() => client.ws.close(CLOSE_POLICY, 'idle'), idleMs);
+    // Cut off, not closed: a dead network never answers a closing handshake, `ws` waits 30 s for it, and
+    // the room frees the seat only then.
+    client.timer = setTimeout(() => client.ws.terminate(), idleMs);
     const decoded = isBinary ? null : decodeFirstMessage(text);
     if (decoded === null) {
       refuse(client, 'badMessage');
@@ -269,6 +275,12 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
     for (const client of clients.values()) measure(client);
   }, CONGESTION_POLL_MS);
 
+  const ping = setInterval(() => {
+    for (const client of clients.values()) {
+      if (client.ws.readyState === client.ws.OPEN) client.ws.ping();
+    }
+  }, pingMs);
+
   wss.on('connection', (ws) => {
     const client: Client = {
       id: nextClient++,
@@ -290,6 +302,10 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       toChild(room, { t: 'text', conn: client.id, text });
       measure(client);
     });
+    ws.on('pong', () => {
+      // Only in a room: a pong must not extend the time for the first message.
+      if (client.room !== null) client.timer.refresh();
+    });
     ws.on('close', () => {
       clearTimeout(client.timer);
       clients.delete(client.id);
@@ -307,6 +323,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const close = (): Promise<void> => {
     if (closed !== null) return closed;
     clearInterval(poll);
+    clearInterval(ping);
     closed = (async () => {
       for (const client of clients.values()) client.ws.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

@@ -36,7 +36,8 @@ docs/superpowers/specs/     approved designs (the design spec)
   `document`, `fetch` or Node built-ins.
 - `bots` imports `sim` only.
 - `client` imports `sim`, `bots` and `protocol` (the net core in `src/net/` does,
-  #168, and the online start in `src/online-start.ts`, #434; `main.ts` reaches neither until P4c). It owns all rendering,
+  #168, and the online start in `src/online-start.ts`, #434; `main.ts` reaches the net core through the online
+  screen and does not reach the online start yet). It owns all rendering,
   input, audio and UI. It never imports `server`: a lint block denies that
   today, for static imports, for `import()` expressions and for `import()`
   types, for `@claudeline/server` and any relative path with a `server`

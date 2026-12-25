@@ -3,8 +3,8 @@
 Milestone 6 design. P1, P2, P3, P4a and P4b are built: `packages/protocol` (#151), the
 `packages/server` skeleton (#167), the server's transport and processes (#433), the client's net core
 (#168, no DOM, in `packages/client/src/net/`) and the client's online match path (#434, `online-start.ts`,
-below). The rest is not: the client's lobby and address (P4c) do not exist, so no page reaches the online
-start yet. The approved
+below). The page's way into a room is built too (the online screen, below). The rest is not: the lobby's
+choices, ready and the start of a match do not exist, so no page reaches the online start yet. The approved
 source is the [online design](../superpowers/specs/2026-10-17-online-design.md)
 (batch #134 decision 1), recorded in
 [ADR-006](decisions/ADR-006-online-first-cut.md), and it extends section 7 of
@@ -204,8 +204,11 @@ it open:
   the rest (`matchRunning`, a full room, `badToken` until P5). After that each
   text frame goes to the child as `{ t: 'text', conn, text }` and back the same
   way, unparsed; a binary frame goes on as the empty text, which no decoder
-  accepts, so it counts as a bad message. A socket silent for 30 s is closed
-  with 1008. The router never reads the match. A child may address only the
+  accepts, so it counts as a bad message. A socket silent for 6 s is cut off
+  without a closing handshake: a dead network never answers one, `ws` waits 30 s
+  for it, and the seat is freed only after that. Every 2 s the router sends each open socket a WebSocket ping, and a
+  pong counts as a sign of life once the socket is in a room (never for the
+  first message), so a player who only waits stays. The router never reads the match. A child may address only the
   connections of its own room: what it says about another room's socket is
   dropped. An error of the listening socket after the start (`accept EMFILE`) is
   logged and the router keeps running.
@@ -244,10 +247,17 @@ it open:
   `runRoomChild` with a clock that runs faster than the wall clock, a shorter
   match and seeded entropy.
 - **Not in P3.** Reconnect and the grace period (P5), the Origin check, rate
-  limits and TLS (P9), the lobby screen and the CI server start (P4c), a
-  Docker image (P8). `ws` is exact in `packages/server/package.json`, with
+  limits and TLS (P9), a Docker image (P8). `ws` is exact in `packages/server/package.json`, with
   `@types/ws` as a dev dependency: `ws` ships no types and `noImplicitAny`
   fails the typecheck without them.
+
+## The online screen
+
+From "Play with friends" on the select, or from an address with `?server=` or `?room=`, the page shows a
+name, "Create a room", a code and "Join", and then the room's code with everyone in it
+([client](client.md#the-online-screen)). It builds no renderer. Every way it can fail ends in a sentence on
+the screen. A lost connection returns to the form: there is no retry, no held seat and no reload into a room
+yet.
 
 ## The client's two starts (P4b)
 
@@ -310,8 +320,10 @@ One line a layer
   exit, and only then ends the router, so a room that never ends fails the test.
 - Client units: the snapshot buffer, the render clock, event release, input
   ticks, and the online start through a fake transport (P4b).
-- One Playwright e2e against a local server: the lobby, ready, bots, the round
-  phase and a moving champion.
+- One Playwright e2e against a local server. Built so far (`e2e/online.spec.ts`):
+  two browsers enter one room and see each other, and the problems that end in a
+  sentence. The lobby, ready, bots, the round phase and a moving champion are to
+  come.
 
 ## Ladder
 

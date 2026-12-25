@@ -571,6 +571,9 @@ timeouts stand.
   `closed`, which the router sends only after the exit, see below). A seeded match
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
+  A quiet socket that answers the router's ping stays past the idle time, one
+  that does not (`autoPong: false`) is closed, and a pong does not extend the
+  time for the first message.
   Rows for each refusal and close of the router (the congested close through
   `congestionBytes: -1`, a child in `test/room-child-rogue.ts` that
   addresses another room's socket, and a child in `test/room-child-empty.ts`
@@ -823,6 +826,12 @@ batch 16 for Durnhal, #204, and #270 and #271 for Wrenna and Ysmeer):
 
 The specs are in `e2e/*.spec.ts`. They run against the Vite dev server, which
 Playwright starts itself, on port 5173 or on `CLAUDELINE_PORT` when it is set.
+It starts the game server (`npm run server`) beside it, on the port
+`serverPort` of `e2e/port.ts` gives: 8787 beside 5173, and another for each
+`CLAUDELINE_PORT`. `online.spec.ts` uses it, with no canvas: "Play with friends"
+and Back, two browsers that enter one room and leave it (`lobby-start.png`,
+`lobby-room.png`), and a code no room has, a port where nothing listens and a
+server address that is not valid, each with its sentence.
 
 A bare `/` opens the pre-match select, not a match (see
 [client](client.md#pre-match-select)). A spec that wants the default match

@@ -7,25 +7,29 @@ import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch, selectLaunch } from './launch';
+import { runOnline } from './lobby-dom';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
 import { profilesFor } from './realistic/roster';
+import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
 import { runSelect } from './select-dom';
 import { buildScoreboard } from './scoreboard-dom';
+import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
 import './result.css';
 import './menu.css';
 import './select.css';
+import './lobby.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots. The online
-// start (online-start.ts, P4b) takes the same page; the address that selects it and the lobby that hands it a
-// `matchStart` are package P4c, so nothing here reaches it yet.
+// screen (lobby-dom.ts) runs before any of that is built. The online start (online-start.ts, P4b) takes the
+// same page; the screen does not hand it a `matchStart` yet, so nothing here reaches it.
 
 // Every arena file under data/arenas joins the match and the select the same
 // way. parseArenaDef validates each one, so a bad file is a page error. Sorted
@@ -43,13 +47,31 @@ const kits = (Object.values(
 ) as KitDef[]).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const kitIds = kits.map((kit) => kit.id);
 
-// A bare address opens the pre-match select, before any renderer or match exists. Start writes the
-// chosen setup into the address, so everything below reads it like any parameter launch (launch.ts).
-// The dev keys are passed only in a dev build, so their names never ship (dev-launch.ts).
-if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
+/** The online screen. It never returns, so nothing below it runs. */
+function goOnline(): Promise<never> {
+  const lobbyRoot = document.getElementById('lobby');
+  if (!lobbyRoot) throw new Error('missing #lobby container');
+  return runOnline(lobbyRoot, {
+    server: serverAddress(location, import.meta.env.DEV),
+    code: roomOf(location.search),
+    connect: createSocketTransport,
+    now: () => performance.now(),
+    // The bare path when nothing is left to name: an empty URL would keep the old query.
+    rename: (code) => history.replaceState(null, '', roomSearch(location.search, code) || location.pathname),
+  });
+}
+
+// An address that names a server or a room opens the online screen. A bare address opens the pre-match
+// select, before any renderer or match exists. Start writes the chosen setup into the address, so everything
+// below reads it like any parameter launch (launch.ts). The dev keys are passed only in a dev build, so their
+// names never ship (dev-launch.ts).
+if (opensOnline(location.search)) {
+  await goOnline();
+} else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   const selectRoot = document.getElementById('select');
   if (!selectRoot) throw new Error('missing #select container');
-  await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
+  const picked = await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
+  if (picked === 'online') await goOnline();
 }
 const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);
