@@ -94,4 +94,17 @@ describe('the online menu and result panel', () => {
     expect(find(host, 'data-champion', 'hargrim')).toEqual([]);
     expect(find(host, 'data-arena-id', 'arena01')).toEqual([]);
   });
+
+  it('gives the online result one button, back to the lobby, and the local result none', () => {
+    const online = root();
+    buildResult(online as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, true);
+    const [back] = find(online, 'data-action', 'lobby');
+    expect(back?.textContent).toBe('Back to the lobby');
+    // A link to the page's own address: it loads the page again.
+    expect([back?.tag, back?.attributes['href']]).toEqual(['a', '']);
+    expect(all(online).filter((element) => element.tag === 'a' || element.tag === 'button')).toHaveLength(1);
+    const local = root();
+    buildResult(local as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, false);
+    expect(find(local, 'data-action', 'lobby')).toEqual([]);
+  });
 });

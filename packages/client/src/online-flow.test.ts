@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
 import { ANSWER_LATE_MS, PING_EVERY_MS } from './net/session';
 import { createOnlineFlow, type OnlineMatch, type OnlineView } from './online-flow';
+import { createSeatStore, type SeatStore } from './online-seat';
 import { BAD_SERVER, NOT_ALL_FIT, TEAM_FULL } from './online-words';
 
 const WELCOME: WelcomeMessage = {
@@ -33,11 +34,23 @@ const MATCH: MatchStartMessage = {
   config: { teamSize: 2, players: [], roundsToWin: 3 },
   arena: {} as MatchStartMessage['arena'],
   kits: [],
+  kills: [],
+  deaths: [],
   snapshotEvery: SNAPSHOT_EVERY,
   renderDelay: RENDER_DELAY_TICKS,
 };
 
-function setup(options: { server?: string | null; code?: string } = {}) {
+function fakeSeats(): SeatStore {
+  const entries = new Map<string, string>();
+  return createSeatStore({
+    getItem: (key) => entries.get(key) ?? null,
+    setItem: (key, value) => void entries.set(key, value),
+    removeItem: (key) => void entries.delete(key),
+  });
+}
+
+function setup(options: { server?: string | null; code?: string; seats?: SeatStore } = {}) {
+  const seats = options.seats ?? fakeSeats();
   const transports: FakeTransport[] = [];
   const urls: string[] = [];
   const views: OnlineView[] = [];
@@ -47,6 +60,7 @@ function setup(options: { server?: string | null; code?: string } = {}) {
   const flow = createOnlineFlow({
     server: options.server === undefined ? 'ws://a:1' : options.server,
     code: options.code ?? '',
+    seats,
     connect: (url) => {
       urls.push(url);
       const transport = createFakeTransport();
@@ -70,7 +84,7 @@ function setup(options: { server?: string | null; code?: string } = {}) {
     now += ms;
     flow.tick();
   };
-  return { flow, transports, urls, views, renames, starts, view, transport, server, enter, advance };
+  return { flow, seats, transports, urls, views, renames, starts, view, transport, server, enter, advance };
 }
 
 const START = { step: 'start', message: '', code: '', room: null, seat: -1, roster: [], arenas: [] };
@@ -178,19 +192,6 @@ describe('the flow of the online screen', () => {
     s.transport().close();
     expect(s.view().step).toBe('start');
     expect(s.view().message).toMatch(/^The game server does not answer\./);
-  });
-
-  it('names the code of a room it created when the connection is lost, and leaves the address alone', () => {
-    const s = setup();
-    s.flow.create('Ada');
-    s.enter();
-    s.transport().close();
-    expect(s.view()).toEqual({
-      ...START,
-      code: 'KQ7RM',
-      message: 'The connection to the room is lost. Join again with the code KQ7RM.',
-    });
-    expect(s.renames).toEqual(['KQ7RM']);
   });
 
   it('leaves without a sentence, keeps the code and takes it out of the address', () => {
@@ -313,6 +314,7 @@ describe('the flow of the online screen', () => {
 
   it('says that not everyone fits when the refused request was a change of the match', () => {
     const s = inRoom();
+    s.server({ ...ROOM, hostSeat: 1, settings: { ...ROOM.settings, teamSize: 3 } });
     s.flow.pick('B', 'hargrim');
     s.flow.set({ teamSize: 2 });
     s.server({ t: 'error', code: 'teamFull', fatal: false });
@@ -343,5 +345,214 @@ describe('the flow of the online screen', () => {
     expect(s.transport().sent).toHaveLength(sent);
     expect(s.views).toHaveLength(shown);
     expect(s.renames).toEqual(['KQ7RM']);
+  });
+});
+
+const LOST = 'The connection is lost. Trying again.';
+const RECONNECT = encodeClientMessage({ t: 'reconnect', v: PROTOCOL_VERSION, token: WELCOME.token });
+
+/** A tab that remembers its seat in the room of `WELCOME`. */
+function remembered(server = 'ws://a:1'): SeatStore {
+  const seats = fakeSeats();
+  seats.save(server, WELCOME.token);
+  return seats;
+}
+
+describe('the seat the tab remembers', () => {
+  it('is saved with the welcome, of a new room and of a joined one', () => {
+    const s = setup();
+    s.flow.create('Ada');
+    s.transport().open();
+    s.server(WELCOME);
+    expect(s.seats.load('ws://a:1', 'KQ7RM')).toBe(WELCOME.token);
+  });
+
+  it('is forgotten on Leave', () => {
+    const s = setup();
+    s.flow.create('Ada');
+    s.enter();
+    s.flow.leave();
+    expect(s.seats.load('ws://a:1', '')).toBeNull();
+  });
+
+  it.each([['KQ7RM'], ['']])('brings a page at code %j back to the room', (code) => {
+    const s = setup({ code, seats: remembered() });
+    expect(s.view()).toEqual({ ...START, step: 'busy', message: 'Back to room KQ7RM', code: 'KQ7RM' });
+    s.transport().open();
+    expect(s.transport().sent).toEqual([RECONNECT]);
+    s.server(WELCOME);
+    s.server(ROOM);
+    expect(s.view()).toMatchObject({ step: 'room', message: '', code: 'KQ7RM', seat: 1 });
+    expect(s.renames).toEqual(['KQ7RM']);
+  });
+
+  it('gives way to a link to another room', () => {
+    const s = setup({ code: 'ABCDE', seats: remembered() });
+    expect(s.transports).toEqual([]);
+    expect(s.view().step).toBe('start');
+  });
+
+  it('is not used on another server', () => {
+    const s = setup({ seats: remembered('ws://b:2') });
+    expect(s.transports).toEqual([]);
+  });
+
+  it('goes into a running match with matchStart', () => {
+    const s = setup({ code: 'KQ7RM', seats: remembered() });
+    s.enter();
+    s.server(MATCH);
+    expect(s.starts).toHaveLength(1);
+    expect(s.seats.load('ws://a:1', 'KQ7RM')).toBe(WELCOME.token);
+  });
+
+  it.each([
+    ['badToken', 'Your place in room KQ7RM is gone. Join again.'],
+    ['roomNotFound', 'Room KQ7RM is closed. Create a new one.'],
+  ] as const)('is forgotten when the return is refused with %s', (code, sentence) => {
+    const s = setup({ code: 'KQ7RM', seats: remembered() });
+    s.transport().open();
+    s.server({ t: 'error', code, fatal: true });
+    expect(s.view()).toEqual({ ...START, code: 'KQ7RM', message: sentence });
+    expect(s.seats.load('ws://a:1', '')).toBeNull();
+  });
+
+  it('is tried for again when the first return meets the next outage', () => {
+    const s = setup({ code: 'KQ7RM', seats: remembered() });
+    s.transport().close();
+    s.advance(999);
+    expect(s.transports).toHaveLength(1);
+    s.advance(1);
+    expect(s.transports).toHaveLength(2);
+    expect(s.view()).toEqual({ ...START, step: 'busy', message: LOST, code: 'KQ7RM' });
+    s.transport().open();
+    expect(s.transport().sent).toEqual([RECONNECT]);
+    s.server(WELCOME);
+    s.server(MATCH);
+    expect(s.starts).toHaveLength(1);
+  });
+
+  it('is kept when no server answers the return for 60 s', () => {
+    const s = setup({ code: 'KQ7RM', seats: remembered() });
+    s.advance(ANSWER_LATE_MS);
+    expect(s.view().step).toBe('busy');
+    s.advance(60_000 - ANSWER_LATE_MS);
+    expect(s.view()).toEqual({
+      ...START,
+      code: 'KQ7RM',
+      message: 'The connection to the room is lost. Join again with the code KQ7RM.',
+    });
+    expect(s.seats.load('ws://a:1', '')).toBe(WELCOME.token);
+    const tries = s.transports.length;
+    s.advance(10_000);
+    expect(s.transports).toHaveLength(tries);
+  });
+
+  it('is forgotten when another tab takes it, and the page stays out', () => {
+    const s = setup();
+    s.flow.create('Ada');
+    s.enter();
+    s.server({ t: 'error', code: 'badToken', fatal: true });
+    expect(s.view()).toEqual({ ...START, code: 'KQ7RM', message: 'You opened this room in another tab. Go on there.' });
+    expect(s.seats.load('ws://a:1', '')).toBeNull();
+    s.advance(60_000);
+    expect(s.transports).toHaveLength(1);
+  });
+});
+
+describe('a connection lost in the lobby', () => {
+  function lost() {
+    const s = setup();
+    s.flow.create('Ada');
+    s.enter();
+    s.transport().close();
+    return s;
+  }
+  /** The newest try finds no server. */
+  const refuse = (s: ReturnType<typeof lost>) => s.transport().close();
+
+  it('says so, keeps the code and the seat, and returns after half a second', () => {
+    const s = lost();
+    expect(s.view()).toEqual({ ...START, step: 'busy', message: LOST, code: 'KQ7RM' });
+    s.advance(499);
+    expect(s.transports).toHaveLength(1);
+    s.advance(1);
+    expect(s.transports).toHaveLength(2);
+    expect(s.view().message).toBe(LOST);
+    s.transport().open();
+    expect(s.transport().sent).toEqual([RECONNECT]);
+    s.server(WELCOME);
+    s.server(ROOM);
+    expect(s.view()).toMatchObject({ step: 'room', message: '', seat: 1 });
+    expect(s.renames).toEqual(['KQ7RM', 'KQ7RM']);
+  });
+
+  it('waits 0.5, 1, 2, 4 and then 4 s between the tries', () => {
+    const s = lost();
+    for (const wait of [500, 1000, 2000, 4000, 4000]) {
+      const tries = s.transports.length;
+      s.advance(wait - 1);
+      expect(s.transports).toHaveLength(tries);
+      s.advance(1);
+      expect(s.transports).toHaveLength(tries + 1);
+      refuse(s);
+      expect(s.view()).toMatchObject({ step: 'busy', message: LOST });
+    }
+  });
+
+  it('gives up 60 s after the loss, also in the middle of a try, and shows the form', () => {
+    const s = lost();
+    for (let ms = 0; ms < 59_500; ms += 500) {
+      s.advance(500);
+      // Every try but the last finds no server; that one is never answered.
+      if (ms + 500 < 56_000) refuse(s);
+    }
+    expect(s.view()).toMatchObject({ step: 'busy', message: LOST });
+    s.advance(500);
+    expect(s.view()).toEqual({
+      ...START,
+      code: 'KQ7RM',
+      message: 'The connection to the room is lost. Join again with the code KQ7RM.',
+    });
+    expect(s.transport().sent).toEqual([]);
+    const tries = s.transports.length;
+    s.advance(10_000);
+    expect(s.transports).toHaveLength(tries);
+  });
+
+  it('stops trying when the server says the place is gone', () => {
+    const s = lost();
+    s.advance(500);
+    s.transport().open();
+    s.server({ t: 'error', code: 'badToken', fatal: true });
+    expect(s.view()).toEqual({ ...START, code: 'KQ7RM', message: 'Your place in room KQ7RM is gone. Join again.' });
+    const tries = s.transports.length;
+    s.advance(10_000);
+    expect(s.transports).toHaveLength(tries);
+  });
+
+  it('starts its 60 s anew after a return', () => {
+    const s = lost();
+    s.advance(500);
+    s.enter();
+    s.advance(100_000 - 500);
+    s.server(ROOM);
+    s.transport().close();
+    s.advance(500);
+    expect(s.view()).toMatchObject({ step: 'busy', message: LOST });
+    expect(s.transports).toHaveLength(3);
+  });
+});
+
+describe('the small rules of the room', () => {
+  it('sends no settings when the arena, the team size and the difficulty stay the same', () => {
+    const s = setup();
+    s.flow.create('Ada');
+    s.enter();
+    s.server({ ...ROOM, hostSeat: 1 });
+    const sent = s.transport().sent.length;
+    s.flow.set({ difficulty: 'normal' });
+    s.flow.set({ teamSize: 2 });
+    s.flow.set({ arenaId: 'arena01' });
+    expect(s.transport().sent).toHaveLength(sent);
   });
 });

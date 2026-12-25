@@ -1,4 +1,4 @@
-export { BAD_MESSAGE_LIMIT, CONGESTION_CLOSE_TICKS, Room } from './room';
+export { BAD_MESSAGE_LIMIT, CONGESTION_CLOSE_TICKS, EMPTY_MATCH_MS, HOLD_MS, Room } from './room';
 export {
   CONGESTION_BYTES,
   CONGESTION_POLL_MS,
@@ -17,7 +17,7 @@ export { drawRoomCode } from './room-code';
 export type { RoomObserver, RoomOptions } from './room';
 export { DATA_ROOT, loadRoomData } from './data';
 export type { RoomData } from './data';
-export { INPUT_QUEUE_CAP, InputQueue } from './input-queue';
+export { INPUT_QUEUE_CAP, InputQueue, REPEAT_TICKS } from './input-queue';
 export { MAX_STEPS_PER_WAKE, STEP_MS, StepClock } from './step-clock';
 export { DIFFICULTY_UNIONS_MATCH } from './difficulty';
 export type { SameUnion } from './difficulty';

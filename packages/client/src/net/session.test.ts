@@ -30,6 +30,8 @@ const START: MatchStartMessage = {
   config: { teamSize: 2, players: [], roundsToWin: 3 },
   arena: {} as MatchStartMessage['arena'],
   kits: [],
+  kills: [],
+  deaths: [],
   snapshotEvery: SNAPSHOT_EVERY,
   renderDelay: RENDER_DELAY_TICKS,
 };
@@ -39,12 +41,14 @@ function setup(entry: Entry = CREATE, startMs = 1000) {
   const transport = createFakeTransport();
   const rooms: { room: RoomMessage; welcome: WelcomeMessage }[] = [];
   const refusals: string[] = [];
+  const welcomes: WelcomeMessage[] = [];
   const ends: SessionEnd[] = [];
   const starts: MatchStartMessage[] = [];
   const session = openSession(
     transport,
     entry,
     {
+      welcome: (welcome) => welcomes.push(welcome),
       room: (room, welcome) => rooms.push({ room, welcome }),
       refused: (code) => refusals.push(code),
       ended: (end) => ends.push(end),
@@ -59,7 +63,7 @@ function setup(entry: Entry = CREATE, startMs = 1000) {
     server(ROOM);
   };
   const pings = () => transport.sent.filter((text) => text.startsWith('{"t":"ping"'));
-  return { transport, session, rooms, refusals, ends, starts, server, enter, pings };
+  return { transport, session, welcomes, rooms, refusals, ends, starts, server, enter, pings };
 }
 
 describe('a session with a room', () => {
@@ -76,6 +80,33 @@ describe('a session with a room', () => {
     expect(transport.sent).toEqual([
       encodeClientMessage({ t: 'joinRoom', v: PROTOCOL_VERSION, roomCode: 'KQ7RM', name: 'Bo' }),
     ]);
+  });
+
+  it('sends reconnect with the token to return to a seat', () => {
+    const { transport } = setup({ kind: 'return', token: WELCOME.token });
+    transport.open();
+    expect(transport.sent).toEqual([
+      encodeClientMessage({ t: 'reconnect', v: PROTOCOL_VERSION, token: WELCOME.token }),
+    ]);
+  });
+
+  it('hands on the welcome as it arrives', () => {
+    const s = setup();
+    s.transport.open();
+    s.server(WELCOME);
+    expect(s.welcomes).toEqual([WELCOME]);
+    expect(s.rooms).toEqual([]);
+  });
+
+  it('drops its connection without a leave, and ends without a word', () => {
+    const s = setup();
+    s.transport.open();
+    s.session.drop();
+    expect(s.transport.closes).toBe(1);
+    expect(s.transport.sent).toHaveLength(1);
+    expect(s.ends).toEqual([]);
+    s.server(WELCOME);
+    expect(s.welcomes).toEqual([]);
   });
 
   it('hands on every room message with the welcome', () => {

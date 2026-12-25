@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RENDER_DELAY_TICKS, SNAPSHOT_EVERY } from '@claudeline/protocol';
+import { HOLD_MS } from '../src/room';
 import { Harness, ROOM_CODE, STEP_MS, roomData } from './loopback';
 import type { TestClient } from './loopback';
 
@@ -123,12 +124,14 @@ describe('the lobby flow', () => {
     expect(harness.emptied).toBe(0);
   });
 
-  it('frees the seat when the socket closes, and calls empty() when no human is left', () => {
+  it('holds the seat when the socket closes, and calls empty() when no human is left', () => {
     const harness = new Harness();
     const host = create(harness);
     const guest = join(harness, 'Bo');
     host.disconnect();
     harness.flush();
+    expect(guest.room().seats[0]).toMatchObject({ kind: 'human', connected: false });
+    harness.sleep(HOLD_MS);
     expect(guest.room().seats[0]?.kind).toBe('open');
     expect(harness.emptied).toBe(0);
     guest.send({ t: 'leave' });
@@ -424,53 +427,24 @@ describe('the end of a match', () => {
     expect(newcomer.room().hostSeat).toBe(1);
   });
 
-  it('has no host when the only human leaves mid-match, and calls empty() once at the end', () => {
+  it('drops the match when the only human leaves it, and calls empty() at once', () => {
     const harness = new Harness({ roundsToWin: 1 });
     const host = create(harness);
     ready(harness, host);
     host.send({ t: 'leave' });
     harness.flush();
-    expect(harness.emptied).toBe(0);
-    playOut(harness, []);
+    expect(harness.room.phase).toBe('lobby');
     expect(harness.emptied).toBe(1);
   });
 
-  it('refuses a joiner with matchRunning when the only human left mid-match, as a socket close does', () => {
+  it('refuses a joiner with matchRunning while the match waits for its only human', () => {
     const harness = new Harness({ roundsToWin: 1 });
     const host = create(harness);
     ready(harness, host);
-    host.send({ t: 'leave' });
+    host.disconnect();
     harness.flush();
     const late = join(harness, 'Bo');
     expect(late.of('error')).toEqual([{ t: 'error', code: 'matchRunning', fatal: true }]);
   });
 
-  // Runner (ubuntu-latest, Node 22): 3.7 s on 779e504 (job 121633905207); 2.1 s on main before #204
-  // (job 122125510999); 4.2, 5.05 (5049 ms) and 4.3 s with Durnhal's file in the seats' bot fill
-  // (jobs 122175440820, 122182006132 and 122189679246 of #204); 1.6 s locally (Apple M5 Pro, full npm
-  // run test). With Durnhal's own profile instead of the default one (#211): 1.33 s (job
-  // 125514192190), 1.76, 1.39 and 1.43 s (the three attempts of run 41517296595); 1.3 to 1.6 s
-  // locally (Linux x64, Node 22.23.4, 3.2 s with the default profile on the same machine).
-  // Timeout: the smallest of 10, 15 and 20 s at least twice the slowest runner time (testing.md,
-  // Check suite): twice 1.76 s is 3.5 s, so 10 s (it was 15 s while twice 5.05 s was 10.1 s).
-  it('frees the seats of humans who were disconnected, moves the host, and calls empty() at the end', { timeout: 10_000 }, () => {
-    const harness = new Harness({ roundsToWin: 1 });
-    const host = create(harness);
-    const guest = join(harness, 'Bo');
-    ready(harness, host, guest);
-    host.disconnect();
-    harness.flush();
-    playOut(harness, [guest]);
-    const room = guest.room();
-    expect(room.seats[0]?.kind).toBe('open');
-    expect(room.hostSeat).toBe(1);
-    expect(harness.emptied).toBe(0);
-
-    // The last human closes too: the match runs on with bots and the room is empty at the end.
-    ready(harness, guest);
-    guest.disconnect();
-    harness.flush();
-    playOut(harness, []);
-    expect(harness.emptied).toBe(1);
-  });
 });

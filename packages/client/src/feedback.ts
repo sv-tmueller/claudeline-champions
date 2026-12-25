@@ -1,5 +1,12 @@
 import type { RealisticMotion } from './realistic/motion';
-import type { GameState, SimEvent, TeamId } from '@claudeline/sim';
+import {
+  ORB_COLLECTIBLE_TICKS,
+  ORB_WARNING_TICKS,
+  type ChampionState,
+  type GameState,
+  type SimEvent,
+  type TeamId,
+} from '@claudeline/sim';
 import {
   CAST_ATTACK,
   CAST_OTHER,
@@ -15,7 +22,7 @@ import { delivered, type FogView } from './fog';
 import { RING_TINT_ALLY, RING_TINT_ENEMY, RING_TINT_YELLOW, type ImpactRings, type RingTint } from './impact-rings';
 import type { KillFeed } from './kill-feed';
 import type { LaunchFlashes } from './launch-flash';
-import { ORB_HIDDEN, ORB_WARNING, type OrbView } from './orb-view';
+import { ORB_HIDDEN, ORB_UP, ORB_WARNING, type OrbView } from './orb-view';
 
 /** A hit flash lasts this many sim ticks. */
 export const FLASH_TICKS = 8;
@@ -202,7 +209,7 @@ export class CombatFeedback implements FeedbackHandlers {
     }
   }
 
-  cast(tick: number, event: CastStartedEvent): void {
+  cast(tick: number, event: Pick<CastStartedEvent, 'championId' | 'slot' | 'ex'>): void {
     const id = event.championId;
     const anim = this.anims[id];
     this.realistic[id]?.cast(tick, event.slot, event.ex);
@@ -265,6 +272,33 @@ export class CombatFeedback implements FeedbackHandlers {
     this.killFeed.push(tick, sourceId, targetId);
     const anim = this.anims[targetId];
     this.realistic[targetId]?.death(tick);
+    if (anim !== undefined) triggerDeath(anim);
+  }
+
+  /**
+   * What a page that starts in the middle of a match has missed, from its first state and the server's
+   * totals: the counts, the orb and each champion's clips. At the start of a match it changes nothing.
+   */
+  resume(state: GameState, kills: readonly number[], deaths: readonly number[]): void {
+    this.killCounts.set(kills);
+    this.deathCounts.set(deaths);
+    this.tallyChanges += 1;
+    const match = state.match;
+    if (match?.phase === 'round' && match.orb !== undefined && !match.orb.taken) {
+      if (match.phaseTicks >= ORB_WARNING_TICKS) this.orb?.setMode(ORB_WARNING);
+      if (match.phaseTicks >= ORB_COLLECTIBLE_TICKS) this.orb?.setMode(ORB_UP);
+    }
+    for (const champion of state.champions) this.resumeChampion(state.tick, champion);
+  }
+
+  /** The clips of one champion as it is now: no line, no count, no sound. */
+  resumeChampion(tick: number, champion: ChampionState): void {
+    const id = champion.id;
+    this.dash(tick, id, champion.dash === null ? 0 : 1);
+    if (champion.cast !== null) this.cast(tick, { championId: id, slot: champion.cast.slot, ex: champion.cast.ex });
+    if (champion.alive) return;
+    const anim = this.anims[id];
+    this.realistic[id]?.death(tick);
     if (anim !== undefined) triggerDeath(anim);
   }
 

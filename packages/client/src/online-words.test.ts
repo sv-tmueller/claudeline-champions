@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomMessage, SeatInfo } from '@claudeline/protocol';
 import type { Entry, SessionEnd } from './net/session';
-import { BAD_SERVER, NOT_ALL_FIT, TEAM_FULL, codeProblem, endSentence, nameProblem, roomSentence } from './online-words';
+import {
+  BAD_SERVER,
+  NOT_ALL_FIT,
+  TEAM_FULL,
+  codeProblem,
+  endSentence,
+  nameProblem,
+  roomSentence,
+  seatState,
+} from './online-words';
 
 const CREATE: Entry = { kind: 'create', name: 'Ada' };
 const JOIN: Entry = { kind: 'join', name: 'Ada', roomCode: 'KQ7RM' };
@@ -84,6 +93,26 @@ describe('the sentences of the online screen', () => {
 
   it('says nothing once everyone is ready', () => {
     expect(roomSentence(room(human(0, 'Ada', true), open(1)), 0)).toBe('');
+  });
+
+  it('names a player who is away like any other who is not ready', () => {
+    const away = { ...human(1, 'Bo', false), connected: false };
+    expect(roomSentence(room(human(0, 'Ada', true), away), 0)).toBe('Waiting for Bo.');
+  });
+
+  it('says for each place whether its player is ready, not ready or away', () => {
+    expect(seatState(human(0, 'Ada', true))).toBe('ready');
+    expect(seatState(human(0, 'Ada', false))).toBe('not ready');
+    expect(seatState({ ...human(0, 'Ada', false), connected: false })).toBe('away');
+  });
+
+  it.each<[string, SessionEnd, boolean, string]>([
+    ['badToken after a return', refused('badToken'), false, 'Your place in room KQ7RM is gone. Join again.'],
+    ['badToken in the room', refused('badToken'), true, 'You opened this room in another tab. Go on there.'],
+    ['roomNotFound after a return', refused('roomNotFound'), false, 'Room KQ7RM is closed. Create a new one.'],
+    ['a lost try to return', { why: 'lost' }, true, 'The connection to the room is lost. Join again with the code KQ7RM.'],
+  ])('%s', (_name, end, welcomed, sentence) => {
+    expect(endSentence(end, { kind: 'return', token: 'KQ7RM.AAAAAAAAAAAAAAAAAAAAAA' }, welcomed)).toBe(sentence);
   });
 
   it('has one for a full team', () => {

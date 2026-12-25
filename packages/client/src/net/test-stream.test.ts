@@ -26,6 +26,7 @@ describe('the golden copies', () => {
         '{"championId":"hargrim","team":"A"},{"championId":"lumeth","team":"A"},' +
         '{"championId":"quillon","team":"B"},{"championId":"hargrim","team":"B"}],"roundsToWin":3},' +
         '"arena":{"id":"arena02","size":[40.5,30]},"kits":[{"id":"hargrim","maxHealth":120.25}],' +
+        '"kills":[2,0,1,0],"deaths":[0,1,0,2],' +
         '"snapshotEvery":3,"renderDelay":6}',
     );
     expect(GOLDEN_SNAPSHOT).toBe(

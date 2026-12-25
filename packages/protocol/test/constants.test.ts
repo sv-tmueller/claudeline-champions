@@ -16,8 +16,8 @@ import {
 import * as api from '../src/index';
 
 describe('the constants', () => {
-  it('has the protocol version 1', () => {
-    expect(PROTOCOL_VERSION).toBe(1);
+  it('has the protocol version 2', () => {
+    expect(PROTOCOL_VERSION).toBe(2);
   });
 
   it('has the numbers of online design sections 4 and 6', () => {

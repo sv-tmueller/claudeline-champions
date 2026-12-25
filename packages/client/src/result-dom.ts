@@ -205,7 +205,8 @@ export function buildSelect(
 /**
  * Builds the result panel under `root`, once at startup, hidden. The title and
  * score are written by `ResultScreen`. The select is `buildSelect`, left out online, where its links would
- * start a local match.
+ * start a local match. Online there is one link instead, to the page's own address: loading it again leads
+ * back into the room.
  */
 export function buildResult(
   root: HTMLElement,
@@ -217,6 +218,7 @@ export function buildResult(
   const panel = make(root, 'div', { 'data-result': 'panel', 'data-visible': 'false' });
   const title = make(panel, 'div', { 'data-part': 'title' });
   const score = make(panel, 'div', { 'data-part': 'score' });
-  if (!online) buildSelect(panel, kitIds, arenas, launch, 'Play again as');
+  if (online) make(panel, 'a', { 'data-action': 'lobby', href: '' }, 'Back to the lobby');
+  else buildSelect(panel, kitIds, arenas, launch, 'Play again as');
   return { panel: panel as HudElement, title: title as HudElement, score: score as HudElement };
 }

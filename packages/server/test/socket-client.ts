@@ -64,6 +64,12 @@ export class SocketClient {
     this.ws.pause();
   }
 
+  /** Gives the seat up and closes, so the room does not hold it. A socket that is shut sends nothing. */
+  leave(): void {
+    if (this.closeCode === null) this.send({ t: 'leave' });
+    this.close();
+  }
+
   /** Closes from the client's side. A frozen client cannot shake hands, so it just drops the socket. */
   close(): void {
     if (this.ws.isPaused) this.ws.terminate();
