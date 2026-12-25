@@ -198,12 +198,13 @@ test('two players pick in one room, the room fits for every champion, and both p
     await expect(hud(guest)).toHaveText(abilityNames('ysmeer'));
 
     // The host's champion is id 0, the first of team A: on her own page the position hooks are hers, on the
-    // guest's page the clip hook of her id.
+    // guest's page the clip hook of her id. She starts behind a wall, unseen by the guest's team, whose page
+    // is then told nothing of her: she walks north, past its end at y = 2, into their sight.
     const hostCanvas = page.locator('canvas');
-    const standing = (await hostCanvas.getAttribute('data-p0y'))!;
     await expect(guest.locator('canvas')).toHaveAttribute('data-anim0', 'Idle');
     await page.keyboard.down('w');
-    await orFail(expect(hostCanvas).not.toHaveAttribute('data-p0y', standing, { timeout: 30_000 }), host.failed);
+    const north = async () => Number(await hostCanvas.getAttribute('data-p0y'));
+    await orFail(expect.poll(north, { timeout: 30_000 }).toBeGreaterThan(300), host.failed);
     await orFail(expect(guest.locator('canvas')).toHaveAttribute('data-anim0', 'Run', { timeout: 30_000 }), joined.failed);
     await guest.screenshot({ path: testInfo.outputPath('online.png') });
     await page.keyboard.up('w');

@@ -38,9 +38,11 @@ listed in
   reconnect resets the seat's counter. `ack` in
   each snapshot is the last input tick applied
   ([section 7](../superpowers/specs/2026-10-17-online-design.md#7-inputs)).
-- **Snapshots.** The server sends the full `GameState` as JSON every third tick
-  (20 Hz), without `arena`, `kits` and `events`, which travel once at match
-  start and in per-tick batches. In three measured 3v3 runs a snapshot
+- **Snapshots.** The server sends `GameState` as JSON every third tick (20 Hz),
+  as the client's team may have it ([Fog of war](#fog-of-war)), without
+  `arena`, `kits` and `events`, which travel once at match start and in
+  per-tick batches. With the redaction a snapshot averages 2.5 to 2.8 KB and
+  the largest was 5.8 KB; the numbers that follow are of the whole state. In three measured 3v3 runs a snapshot
   averaged 2.7 to 2.8 KB of state and 3.0 to 3.2 KB with its events, and the
   largest message was 8.1 KB (about 61 to 64 KB/s a client on average, 161 KB/s
   at the largest message). With the roster at six champions (P2) the mean is
@@ -158,8 +160,8 @@ picked where the spec leaves them open:
   lobby that frees the seat, sends `room` and moves the host). Any other
   message resets the count to 0, including those refused with `notHost`,
   `notInLobby` or `teamFull`. Before `welcome`, any failure is fatal.
-- **Snapshots.** `snapshotStateJson` once per snapshot, then `encodeSnapshot`
-  per client with that client's `ack` and its pending batches. A pending batch
+- **Snapshots.** `snapshotStateJson` once per team and snapshot, then
+  `encodeSnapshot` per client with that client's `ack` and its pending batches. A pending batch
   holds a copy of the events, because `step` clears `state.events` in place.
   A client has one pending list. P3 adds the `congested` flag and the 120-tick
   close (see below).
@@ -255,6 +257,30 @@ the match the screen hands the open connection to the online start. Every way it
 the screen. A lost connection in the room keeps the screen, says so and tries the held seat again (Coming
 back, below).
 
+## Fog of war
+
+A browser never receives what its team cannot see. The rules are the sim's
+([simulation](simulation.md#what-a-team-may-be-sent)); the room only asks them
+(`room.ts`).
+
+- **Sight.** `MatchRun.sights` holds one `TeamSight` a team, written with
+  `teamSight` when the match is created and after every step.
+- **State.** Every snapshot goes through `redactFor` (`stateJsonFor`), the
+  regular one, the one a congested client catches up with and the one after a
+  return. It is written once per team with a connected human.
+- **Events.** Each team's pending batches hold `filterEventsFor` of the step. A
+  team with nothing to hear gets no batch for the tick.
+- **Bots.** `think` gets the sight of its champion's team, a stand-in included.
+- **Public.** `matchStart` with its kills and deaths, `room` and `matchEnd`
+  hold no position.
+- **Test.** `room-fog.test.ts` reads every text each team was sent in a 3v3 and
+  judges it with `lineOfSight` and the server's whole states only. Its list of
+  the event fields that may name an unseen enemy is the list of what is
+  accepted (fog design section 5.1).
+
+The page does not draw the fog yet: it shows an unseen enemy standing at the
+middle of the arena.
+
 ## Coming back
 
 A human's seat outlives its socket, and every way back is one: open the page, send `reconnect` with the token,
@@ -298,7 +324,7 @@ are in [client](client.md#starts) and [client, the online start](client.md#the-o
 - **Local champion.** Any id and team (`matchStart.you`): the `data-p0x`, `data-p0y` and `data-f0` hooks, the
   HUD (its score reads the local team first), the sound routing and the colours follow her. They read B, the
   newer snapshot of the pair, so the HUD runs up to one snapshot gap ahead of the drawn poses.
-- **Off online.** Fog (F7, F8), the aim preview (it reads a champion that every snapshot replaces) and
+- **Off online.** Drawing the fog (F8), the aim preview (it reads a champion that every snapshot replaces) and
   prediction (P6) are not in the online start. Fog and the preview stay in the local one.
 - **Menu.** No pause, and Leave in the place of Restart: it sends `leave`, closes the transport, stops the
   frame loop and calls the start's `onLeave`. While the menu is open the inputs sent have no buttons and no
@@ -318,7 +344,7 @@ One line a layer
   room codes, tokens, the version and every server field).
 - Server headless test (the `server` Vitest project, built in P2): `Room` on a
   loopback transport and a manual clock, from create and ready to `matchEnd`,
-  with a checksum match at every snapshot. `room-return.test.ts` has the rows of the hold, the return, the
+  with a checksum match at every snapshot against the state of the client's team. `room-return.test.ts` has the rows of the hold, the return, the
   stand-in and the empty room, in the orders they can arrive in. Its
   matches play with the energy orb on, as the product does. A second spec,
   `loopback-orb.test.ts`, walks a human to the orb point and checks `energyOrb`
@@ -330,7 +356,7 @@ One line a layer
   real `ws` clients and one forked room child a room. A host and a guest who
   joined by code ready up and play a match to `matchEnd` against bot fill, with
   inputs, and the child's pid is gone afterwards; a seeded match in the child has
-  the checksum of the in-process `Room` at every snapshot; and rows for each
+  the checksum of the in-process `Room`'s state for that team at every snapshot; and rows for each
   router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull` at the cap,
   and again at the cap when the one room's child has said `empty` and still runs,
   a token routed to its room, the first-message and idle closes, the 1009 size

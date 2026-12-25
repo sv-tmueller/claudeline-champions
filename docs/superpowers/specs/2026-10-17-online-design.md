@@ -32,6 +32,10 @@ Non-goals of this cut:
 - Spectating (milestone 9) and pausing online (decided in section 2).
 - Rate limits and abuse handling beyond the baseline in section 11.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): the filter of fog of war takes a team. A spectator
+would be a later third value.
+
 ## 2. Decisions and amendments
 
 | Decision | Choice | Alternatives rejected |
@@ -48,6 +52,11 @@ Non-goals of this cut:
 [ADR-006](../../architecture/decisions/ADR-006-online-first-cut.md) records the
 choices and what was rejected. The decisions below are the ones the lead took
 in [batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441).
+
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): in the Snapshots row, "Full-state
+JSON" is now the state of what the client's team sees. The full state was
+rejected: every browser would hold the positions of all enemies.
 
 **Process model.** A router process owns the public port and the room-code
 table, and forks one child process per room with `node:child_process`. The
@@ -197,6 +206,11 @@ typescript-eslint 8.71 deprecates `argument` on `TSImportType` in favour of
 
 Unchanged. Nothing in this design weakens a `sim` or `bots` rule.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): `sim` has gained `vision.ts` and `redact.ts`,
+under its own rules, and a bot's `think` takes its team's sight as a second
+argument. No `sim` or `bots` rule changes.
+
 ### Wiring
 
 - Vitest gets the projects `protocol` and `server`, with the same `include`
@@ -275,6 +289,14 @@ Amended 2026-12-14 for package P3 (#433): the child's timer is a 4 ms
 `setInterval` that calls `wake()` while a match runs, and is cleared in the
 lobby. The router tells the child `congested` per connection, and `Room` skips a
 congested client's snapshots and closes it past 120 ticks (`CONGESTION_CLOSE_TICKS`).
+
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): after each step, and when the match is
+created, the room writes the sight of both teams (`teamSight`), once per team
+and never per client. In step 2 each bot, a stand-in included, gets the sight of
+its team. In step 4 the events are filtered per team (`filterEventsFor`), and a
+team with no event left gets no batch for the tick. In step 5 the snapshot is
+written per team (`redactFor`), once for each team with a connected human.
 
 The match ends when the step emits `matchEnded`. The room then sends
 `matchEnd` after that final snapshot and returns to the lobby (section 5).
@@ -566,6 +588,13 @@ Amended 2026-12-25 by plan online-return of the
 far, for a page that starts in the middle of a match. A second socket on a
 token closes the first with a fatal `badToken`.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): `state` in a `snapshot` is the state of the
+receiver's team. It has `hidden`, the ids of the enemy champions whose records
+are zeroed. `PROTOCOL_VERSION` stays 2, which already stands for this.
+`matchStart` is unchanged: the arena, the kits, the orb point and the counts of
+deaths are public.
+
 ## 7. Inputs
 
 - `input.tick` is the client's input counter: 0 at `matchStart`, then one more
@@ -703,6 +732,39 @@ the server's. Arena02, hard bots, seed 7 (run 3): 2448 snapshots up to
 snapshots, 0 mismatches. The scripts are scratch files and are not committed;
 the headless test of section 12 holds the same check.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md) (fog of war):
+
+- **Content and off cadence.** The client rebuilds the state its team may have,
+  and its `checksum` is that of `redactFor(state, team, sight)`, not the
+  server's. The snapshot a returning client gets at once is redacted the same
+  way.
+- **Events.** A batch holds the events the team may have, filtered with the
+  sight of its own tick. A skipped snapshot sends the batches as they were
+  filtered.
+- **Cost.** `state` is written once per team with a connected human, so at most
+  twice a snapshot.
+
+Measured 2026-12-25, on an AMD EPYC-Milan host with 6 cores, Linux, Node 22, at
+the review base (c846939, the whole state) and with the redaction. A scratch
+Vitest file, not committed, ran once in each checkout
+(`npx vitest run --project server zz-measure --disableConsoleIntercept`, both
+in one `flock`): three 3v3 on the loopback with six scripted humans, champions
+1 to 6 of the roster, `roundsToWin` 3, on arena01, arena02 and arena03 with
+entropy 1, 2 and 3. The humans steer by the Room's own state, so both runs play
+the same matches (13 539, 39 293 and 4325 ticks). Sizes are of the whole
+`snapshot` message in UTF-8 bytes, times of one `wake()` that runs one step.
+
+| Match | Before, mean / max | Team A, mean / max | Team B, mean / max | Tick before, mean / p99 | Tick after, mean / p99 |
+|-------|--------------------|--------------------|--------------------|-------------------------|------------------------|
+| arena01 | 3248 / 6694 B | 2807 / 5457 B | 2509 / 5099 B | 0.030 / 0.128 ms | 0.050 / 0.202 ms |
+| arena02 | 3462 / 7524 B | 2789 / 5842 B | 2474 / 5556 B | 0.030 / 0.094 ms | 0.047 / 0.159 ms |
+| arena03 | 3387 / 8231 B | 2746 / 5420 B | 2539 / 5371 B | 0.024 / 0.111 ms | 0.041 / 0.177 ms |
+
+A snapshot is 14 to 29 percent smaller, and a tick costs about 0.02 ms more on
+average. The worst 99th percentile is 0.2 ms, under the 3 ms the plan allows.
+No bot thinks in these matches, since all six seats are humans.
+
 ## 9. Client rendering
 
 - **Render tick.** The estimated server tick minus 6 (`renderDelay`, 100 ms).
@@ -786,6 +848,10 @@ the headless test of section 12 holds the same check.
   the heap probe in this cut. The draw path that online shares with the local
   scenes stays counted there.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): the online page does not draw the fog yet, so it shows
+an unseen enemy at the middle of the arena. Plan online-fog-view reads `hidden`.
+
 ## 10. Reconnect
 
 - **Token.** 16 random bytes from `node:crypto`, base64url (22 characters),
@@ -841,6 +907,11 @@ Amended 2026-12-25 by plan online-return of the
   after 0.5, 1, 2 and then every 4 s for 60 s, and loads the page again once one
   opens.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): the snapshot sent at once after a
+`reconnect` is redacted for the returning seat's team, and the bot that takes a
+seat after the hold gets that team's sight.
+
 ## 11. Security baseline
 
 - Server authority: the clients send inputs and nothing else about the game.
@@ -864,6 +935,16 @@ Amended 2026-12-25 by plan online-return of the
   (P9). The cap of 16 rooms and the message limits (section 4) are the limits
   in this cut. The input queue cap already bounds what a flood of `input`
   messages can do: one input is used per tick, however many arrive.
+
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): the first bullet's "no hidden
+information to leak" no longer holds. The server withholds what a team cannot
+see. What is still sent about an unseen enemy is listed in
+[section 5.1 of the fog design](2026-12-07-fog-of-war-design.md#51-the-events):
+who did something (`sourceId`, `ownerId`), deaths and orb pickups, `rng` and
+`nextEntityId`, the contact point of an ally's bolt that hits an unseen enemy,
+and the direction and reach of a swing that hit an ally. A seen enemy's record
+is whole.
 
 ## 12. Test strategy
 
@@ -905,6 +986,14 @@ Each layer, and what it asserts:
   W moves the local champion. A full match is covered by the headless test,
   not by the e2e.
 
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): the headless test compares the
+client's rebuilt state with the checksum of the redacted state, not the
+server's. `room-fog.test.ts` reads every text a team was sent and finds nothing
+about an unseen enemy beyond section 5.1 of the fog design, with `lineOfSight`
+alone as its judge, and it compares the bots' inputs with a match of its own
+that has the teams' sight.
+
 ## 13. The package map
 
 Sizes follow the planning scale (S, M, L). Each package is one pull request,
@@ -942,3 +1031,9 @@ each lands:
 P6a can only be checked once the authoritative path and the interpolation work,
 which is the order section 7 of the design spec already gives. P1 can start as
 soon as this design is approved.
+
+Amended 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md): package F7 of the fog design is built by that
+plan. P6a and P6b must step with the `hidden` champions removed or dead, since
+a redacted enemy is an alive body at the origin. P7 sends a difference between
+two redacted states of one team, and takes the next protocol version.
