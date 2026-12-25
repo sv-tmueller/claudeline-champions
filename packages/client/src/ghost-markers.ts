@@ -36,7 +36,6 @@ export class GhostMarkers {
   count = 0;
   /** The ids of the champions whose rings show, bit `i` for champion `i`: the `data-ghosts` hook. */
   mask = 0;
-  private readonly champions: readonly ChampionState[];
   private readonly team: TeamId;
   private readonly meshes: Mesh[] = [];
   private readonly materials: MeshBasicMaterial[] = [];
@@ -50,7 +49,6 @@ export class GhostMarkers {
   private readonly active: Uint8Array;
 
   constructor(champions: readonly ChampionState[], team: TeamId) {
-    this.champions = champions;
     this.team = team;
     const n = champions.length;
     this.lastX = new Float64Array(n);
@@ -78,15 +76,16 @@ export class GhostMarkers {
   }
 
   /**
-   * Call after every step, once the sight record is written: `marks` is `Fog.championMarks()`, the mark of each
-   * champion by id, or undefined when the fog does not apply. `tick` is the state's, read from `state`.
+   * Call after every step (online: for every pair of snapshots), once the sight record is written: `marks` is
+   * `Fog.championMarks()`, the mark of each champion by id, or undefined when the fog does not apply. The tick
+   * and the champions are the state's: online every snapshot brings new champion objects.
    */
-  update(state: { readonly tick: number }, marks: Uint8Array | undefined): void {
+  update(state: { readonly tick: number; readonly champions: readonly ChampionState[] }, marks: Uint8Array | undefined): void {
     if (marks === undefined) {
       this.clear();
       return;
     }
-    const champions = this.champions;
+    const champions = state.champions;
     for (let i = 0; i < champions.length; i++) {
       const champion = champions[i] as ChampionState;
       if (champion.team === this.team) continue;

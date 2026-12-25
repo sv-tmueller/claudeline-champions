@@ -409,7 +409,7 @@ What each path does with the features that main gained after the design was writ
 
 | Feature | Local | Online |
 |---------|-------|--------|
-| Fog of war (F3, F4, F9) | on (the dev address may turn it off): `Fog`, the floor, the ghosts and the bot sights are updated in `stepSim` | off: a `Fog` with `enabled` false is passed, so every mark reads "draw everything"; the floor and the ghosts stay hidden. Fog online is F7 and F8 |
+| Fog of war (F3, F4, F9) | on (the dev address may turn it off): `Fog`, the floor, the ghosts and the bot sights are updated in `stepSim` | on: `Fog.fromServer` fills the record from the snapshot's `hidden`, and the floor and the ghosts are updated once a pair (see Online). The bots and the redaction are the server's |
 | Aim preview (V3, V4) | built for the local kit, drawn in `draw`, for the windup and for the slot of the held preview key | left off: the preview reads the champion's `cast` and cooldowns of the state it was built for, and the online state is replaced by every snapshot; it would show each windup a round trip and the render delay late. `data-preview` reads 0. The preview key (V4, #436) is honoured all the same, since it is the input mapper's: no slot bit goes to the server while it is held. A key preview online needs the ready test against the snapshot's champion and the plans on the state shown, which is P6's (prediction), so online it stops casting and draws nothing |
 | HUD ability box (I3) | tooltips and glyphs from `state.kits`, keys from the bindings | the same, from `matchStart.kits` (the kit of `you`), and the slot state from the state shown |
 | F3 overlay | the circles on the drawn poses | the same, from the poses drawn |
@@ -526,7 +526,7 @@ sim steps first and the views read its state afterwards.
   `entity-views-lingering.test.ts` plays each path of Ondrel on the real sim and
   kits and reads the radius, the placement and the release;
   `e2e/lingering.spec.ts` reads `data-areas` in the browser.
-- `fog.ts`: the fog of war on the local path (fog of war F3, below).
+- `fog.ts`: the fog of war (fog of war F3, below; online see the online start).
 - `floor-overlay.ts` and `ghost-markers.ts`: the unseen floor and the ghost marker of the fog (fog of war F4,
   below).
 - `health-bars.ts`: a world-space bar above each champion, green for allies
@@ -1886,14 +1886,28 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   in and draws. With no new snapshot the tick and the positions stay where the last one put them.
 - **The pair.** `scene.frame.state` is snapshot B (with the `arena` and `kits` of the match and no
   events), `frame.previous` is A's champions, `frame.alpha` is the buffer's own record. When the pair
-  changes (at most every third tick) the projectile and area views take `capture(A)` and `sync(B)` once:
+  changes (at most every third tick) the fog, the floor and the ghost markers are written from B (see Fog
+  below), and the projectile and area views take `capture(A)` and `sync(B)` once:
   an entity only in B stands where B has it, and one only in A is never drawn. `frame.tick` is the floor of
   the render tick, `frame.tickAlpha` its fraction (what the impact rings and the flashes age by), and
   `frame.drawn` the render tick for the clips (`updateAnimsAt`).
 - **Events.** Each frame `release(renderTick)` hands out the batches the render tick reached, and each goes
   through `scene.routeEvents` on a state record of its own, refilled with the batch's `tick` and `events`,
-  so a hit lines up with the projectile drawn. The orb view syncs after the batches. The state shown is
+  so a hit lines up with the projectile drawn. Every event the server sent is told: the flash, the ring and
+  the sound are not gated a second time. The orb view syncs after the batches. The state shown is
   likewise one record, refilled from B when the pair changes; no frame copies a state.
+- **Fog.** The page computes no sight of its own for what it draws or tells. `fog.fromServer(B)` marks the
+  champions of `hidden` unseen and every projectile and area seen (the server sends no other), in the `round`
+  phase only; the views, bars, circles, hooks and ghost markers read the record as offline, and the floor is
+  painted from the allies' positions as offline. A hidden champion's record is zeroed, so `frame.previous` is
+  one array of the page's own, refilled per pair with A's record, or with B's for a champion that A hides: who
+  comes into view stands there and does not slide. The server does not send what an unseen enemy starts or
+  ends, so the clips take it from the state when the pair changes: a living champion that was hidden and is
+  shown gets `feedback.resumeChampion`. A corpse is left alone, since `death` is public. A dash can also start
+  or end unseen between two snapshots that both show the enemy, so once the batches of a new pair are routed,
+  `settleDash` takes it from the pair where A and B agree. Both only run a dash in the `round` phase: the end
+  of a round freezes one in the state. A new round clears the ghost markers, since a page in the background
+  never drew the pause that does it.
 - **What B means for the rest.** The hooks, the HUD, the scoreboard, the result panel, the health bars and
   the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
   of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position
@@ -1914,7 +1928,7 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   `matchEnd`, after which the server sends no snapshots. `onLost('lost')`: `main.ts` shows the sentence over the
   match (`showLost`) and `online-lost.ts` tries a socket after 0.5, 1, 2 and then every 4 s for 60 s, then loads
   the page again. `onLost('elsewhere')`, on a fatal `badToken`: the sentence of the second tab, no retry.
-- **Not here.** Fog (F7, F8), the aim preview and prediction (P6). A message that does not decode is dropped.
+- **Not here.** The aim preview and prediction (P6). A message that does not decode is dropped.
 - **The tests.** `online-start.test.ts` runs a scripted server (the real sim from `createMatch`, with the
   snapshots written by the protocol's own `encodeSnapshot`) through `createFakeTransport` and `test-page.ts`
   for local champions 0, 2 and 3 (both teams): the hooks of that champion, the pair `previous` and `state`,
@@ -1923,6 +1937,7 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   arrival, a snapshot that arrives while the models load, the menu open with no pause, its inputs with no
   buttons and no step, the ability tooltip kept hidden over the frames while the menu is open and shown again once it
   closes (`online-start.test.ts:349`), Leave and the loop it stops, and the two state records refilled in place.
+  Its fog tests take their snapshots through the sim's own `redactFor`.
   `online-dom.test.ts` reads `buildMenu` and `buildResult` online and local over a fake document.
 
 ## Steam readiness rules

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
+import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
 import { orFail, readKit, waitForPhase, watchProblems } from './support';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
@@ -199,9 +200,10 @@ test('two players pick in one room, the room fits for every champion, and both p
 
     // The host's champion is id 0, the first of team A: on her own page the position hooks are hers, on the
     // guest's page the clip hook of her id. She starts behind a wall, unseen by the guest's team, whose page
-    // is then told nothing of her: she walks north, past its end at y = 2, into their sight.
+    // then draws nothing of her and reads `x`, until the guest's bot walks round it: she walks north, past its
+    // end at y = 2, into their sight.
     const hostCanvas = page.locator('canvas');
-    await expect(guest.locator('canvas')).toHaveAttribute('data-anim0', 'Idle');
+    await expect(guest.locator('canvas')).toHaveAttribute('data-anim0', /^(x|Idle)$/);
     await page.keyboard.down('w');
     const north = async () => Number(await hostCanvas.getAttribute('data-p0y'));
     await orFail(expect.poll(north, { timeout: 30_000 }).toBeGreaterThan(300), host.failed);
@@ -215,6 +217,113 @@ test('two players pick in one room, the room fits for every champion, and both p
     expect(new URL(guest.url()).search).toBe(`?server=${encodeURIComponent(SERVER)}`);
     expect(await guest.locator('canvas').count()).toBe(0);
   } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+/**
+ * A player with no page: joins the room, is ready, and then sends nothing, so their champion stands where
+ * it started. With one of these in each team no bot walks about, and what a team sees is the script's alone.
+ */
+async function idlePlayer(code: string, name: string): Promise<WebSocket> {
+  const socket = new WebSocket(SERVER);
+  await new Promise<void>((resolve, reject) => {
+    socket.onerror = () => reject(new Error(`${name} did not get into room ${code}`));
+    socket.onopen = () => socket.send(encodeClientMessage({ t: 'joinRoom', v: PROTOCOL_VERSION, roomCode: code, name }));
+    socket.onmessage = (event) => {
+      if (!String(event.data).startsWith('{"t":"welcome"')) return;
+      socket.send(encodeClientMessage({ t: 'ready', ready: true }));
+      resolve();
+    };
+  });
+  return socket;
+}
+
+/**
+ * Holds `key` until the local champion's `data-p0y` is past `y` centimetres in the key's direction. The key is
+ * released inside the page, in the frame that shows it: a poll from outside overshoots by metres on a slow machine.
+ */
+async function walkUntil(page: Page, key: 'w' | 's', y: number, failed: Promise<never>): Promise<void> {
+  await page.keyboard.down(key);
+  const released = page.evaluate(
+    ({ code, north, y }) =>
+      new Promise<void>((resolve) => {
+        const canvas = document.querySelector('canvas')!;
+        const observer = new MutationObserver(() => {
+          const at = Number(canvas.getAttribute('data-p0y'));
+          if (north ? at <= y : at >= y) return;
+          observer.disconnect();
+          window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+          resolve();
+        });
+        observer.observe(canvas, { attributeFilter: ['data-p0y'] });
+      }),
+    { code: `Key${key.toUpperCase()}`, north: key === 'w', y },
+  );
+  await orFail(released, failed);
+  await page.keyboard.up(key);
+}
+
+test('an enemy behind a wall is not drawn online, and a ring marks where one was last seen', async ({ page, browser }, testInfo) => {
+  // Two matches drawn without a graphics card on one machine.
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  const idle: WebSocket[] = [];
+  try {
+    const code = await enterRoom(page, guest, SERVER);
+    await champion(page, 'hargrim').click();
+    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
+    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    // One for each team: a joiner takes the team with fewer people.
+    idle.push(await idlePlayer(code, 'Cy'));
+    idle.push(await idlePlayer(code, 'Di'));
+    await expect(place(page, 'A', 1, 'name')).toHaveText('Cy');
+    await expect(place(page, 'B', 1, 'name')).toHaveText('Di');
+    await action(page, 'ready').click();
+    await action(guest, 'ready').click();
+    await waitForPhase(page, 'round', host.failed);
+    await waitForPhase(guest, 'round', joined.failed);
+
+    // Zoom 1, so the pictures show the whole arena: six notches of the wheel out from the default.
+    for (const player of [page, guest]) {
+      for (let i = 0; i < 6; i++) await player.mouse.wheel(0, 100);
+      await expect(player.locator('canvas')).toHaveAttribute('data-zoom', '1', SLOW);
+    }
+
+    // Ids 0 and 1 are the host's team, 2 and 3 the guest's. All four start behind the two walls of arena02.
+    const hostCanvas = page.locator('canvas');
+    const guestCanvas = guest.locator('canvas');
+    for (const [canvas, seen, enemies] of [[hostCanvas, '0,1', [2, 3]], [guestCanvas, '2,3', [0, 1]]] as const) {
+      await expect(canvas).toHaveAttribute('data-fog', 'on');
+      await expect(canvas).toHaveAttribute('data-floor', 'on', SLOW);
+      await expect(canvas).toHaveAttribute('data-seen', seen, SLOW);
+      for (const id of enemies) {
+        await expect(canvas).toHaveAttribute(`data-bar${id}`, 'x');
+        await expect(canvas).toHaveAttribute(`data-anim${id}`, 'x');
+      }
+    }
+    await page.screenshot({ path: testInfo.outputPath('online-fog-start.png') });
+
+    // The host walks north, past the end of the wall, and the guest's team sees her. Not far: further on the
+    // round pillar at (-9, 6) hides her from them again.
+    await walkUntil(page, 'w', 220, host.failed);
+    await orFail(expect(guestCanvas).toHaveAttribute('data-seen', '0,2,3', SLOW), joined.failed);
+    await expect(guestCanvas).toHaveAttribute('data-anim0', 'Idle', SLOW);
+    await guest.screenshot({ path: testInfo.outputPath('online-fog.png') });
+
+    // Back behind the wall: she is gone, and the ring lies where she was last seen, for 2 s.
+    const back = walkUntil(page, 's', 180, host.failed);
+    await orFail(expect(guestCanvas).toHaveAttribute('data-ghosts', '0', SLOW), joined.failed);
+    await guest.screenshot({ path: testInfo.outputPath('online-fog-ring.png') });
+    await back;
+    await expect(guestCanvas).toHaveAttribute('data-seen', '2,3', SLOW);
+  } finally {
+    for (const socket of idle) socket.close();
     expect(host.problems).toEqual([]);
     expect(joined.problems).toEqual([]);
     await context.close();

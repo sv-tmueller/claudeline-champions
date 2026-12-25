@@ -9,8 +9,11 @@ import {
 } from '@claudeline/protocol';
 import {
   Button,
+  WARMUP_TICKS,
   createMatch,
+  createTeamSight,
   parseArenaDef,
+  redactFor,
   step,
   type GameState,
   type MatchConfig,
@@ -20,11 +23,13 @@ import {
 import { Group } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
+import { interpolatePoses, createPoses } from './interpolate';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
 import { cmText, facingKey, facingText } from './hook-text';
 import { startOnline, type OnlineSession } from './online-start';
 import type { Fake } from './test-fake';
 import { fakePage, type FakePage } from './test-page';
+import type { RealisticMotion } from './realistic/motion';
 import { HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
 
 // The online start driven through a fake transport and a fake page (online design section 12, the check of
@@ -628,5 +633,346 @@ describe('the end of the connection in a match', () => {
     silence(run, 10_000);
     expect(run.lost).toEqual([]);
     expect(run.left).toEqual([1]);
+  });
+});
+
+describe('the fog of an online match', () => {
+  // Champion 0 is the page's own, team A, and champions 2 and 3 are the enemies. The script says which of
+  // them a snapshot hides, and the redaction is the server's own `redactFor`, so a hidden champion is the
+  // zeroed record the page really gets.
+  const BASE = (() => {
+    const state = createMatch(CONFIG, arena, 7, KITS);
+    for (let i = 0; i < WARMUP_TICKS; i++) step(state, []);
+    state.events = [];
+    return state;
+  })();
+
+  interface Scripted {
+    unseen?: readonly number[];
+    phase?: NonNullable<GameState['match']>['phase'];
+    edit?: (state: GameState) => void;
+    events?: SimEvent[];
+  }
+
+  /** A snapshot every third tick up to `last`, each as `of` says. */
+  function script(last: number, of: (tick: number) => Scripted): ScriptedSnapshot[] {
+    const out: ScriptedSnapshot[] = [];
+    for (let tick = 3; tick <= last; tick += 3) {
+      const { unseen = [], phase = 'round', edit, events = [] } = of(tick);
+      const state = structuredClone(BASE);
+      state.tick = tick;
+      (state.match as NonNullable<GameState['match']>).phase = phase;
+      edit?.(state);
+      const sight = createTeamSight();
+      sight.fog = phase === 'round';
+      sight.champions = Uint8Array.from(state.champions, (c) => (unseen.includes(c.id) ? 0 : 1));
+      sight.projectiles = new Uint8Array(state.projectiles.length).fill(1);
+      sight.areas = new Uint8Array(state.areas.length).fill(1);
+      const text = encodeSnapshot(
+        tick,
+        -1,
+        snapshotStateJson(redactFor(state, 'A', sight)),
+        events.length > 0 ? [{ tick, events }] : [],
+      );
+      out.push({ tick, text, xs: [], ys: [], facings: [] });
+    }
+    return out;
+  }
+
+  const moveTo = (state: GameState, id: number, x: number, y: number): void => {
+    const champion = state.champions[id]!;
+    champion.x = x;
+    champion.y = y;
+  };
+
+  interface Fogged extends Run {
+    stream: ScriptedSnapshot[];
+    /** Runs frame by frame until snapshot `tick` is the one shown (B of the pair). */
+    show(tick: number): void;
+    /** Runs `frames` more frames. */
+    on(frames: number): void;
+    /** Lets `frames` frames pass in which nothing is drawn, as in a tab in the background: messages still arrive. */
+    sleep(frames: number): void;
+  }
+
+  /** A page over `stream`, with champions that have no model, so the clip hooks are written. */
+  async function fogged(stream: ScriptedSnapshot[]): Promise<Fogged> {
+    const run = await begin(0, (fake) => {
+      fake.page.loadViews = (_arena, ids) =>
+        Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
+    });
+    let ms = 0;
+    const on = (frames: number): void => {
+      for (let i = 0; i < frames; i++) run.play(stream, (ms += STEP_MS));
+    };
+    return Object.assign(run, {
+      stream,
+      on,
+      sleep(frames: number) {
+        const { loop } = run.fake;
+        Object.assign(run.fake, { loop: () => () => undefined });
+        on(frames);
+        Object.assign(run.fake, { loop });
+      },
+      show(tick: number) {
+        while (run.session.scene.frame.state.tick < tick) {
+          on(1);
+          if (ms > 20_000) throw new Error(`snapshot ${tick} was never shown`);
+        }
+        expect(run.session.scene.frame.state.tick).toBe(tick);
+      },
+    });
+  }
+
+  /** The view of champion `id` in the scene. */
+  const view = (run: Run, id: number) => run.fake.page.scene.getObjectByName('Champions')!.children[id]!;
+  const hook = (run: Run, name: string) => run.fake.canvas.attributes[name];
+
+  /** The drawn pose of champion `id` in the pair shown, at `alpha` between its two snapshots. */
+  function poseAt(run: Run, id: number, alpha: number): { x: number; y: number } {
+    const frame = run.session.scene.frame;
+    const out = createPoses(frame.state.champions.length);
+    interpolatePoses(frame.previous, frame.state.champions, { alpha }, out);
+    return { x: out[id]!.x, y: out[id]!.y };
+  }
+
+  it('an enemy who comes into view does not slide', async () => {
+    const run = await fogged(
+      script(60, (tick) => (tick < 30 ? { unseen: [2] } : { edit: (s) => moveTo(s, 2, 8, 3) })),
+    );
+    run.show(27);
+    expect(hook(run, 'data-seen')).toBe('0,1,3');
+    expect(view(run, 2).visible).toBe(false);
+    expect(hook(run, 'data-bar2')).toBe('x');
+    expect(hook(run, 'data-anim2')).toBe('x');
+    expect(hook(run, 'data-floor')).toBe('on');
+    expect(run.fake.canvas.dataset['fog']).toBe('on');
+    run.show(30);
+    for (const alpha of [0, 0.5, 1]) expect(poseAt(run, 2, alpha), `alpha ${alpha}`).toEqual({ x: 8, y: 3 });
+    expect(view(run, 2).visible).toBe(true);
+    expect([view(run, 2).position.x, view(run, 2).position.z]).toEqual([8, -3]);
+    expect(hook(run, 'data-seen')).toBe('0,1,2,3');
+  });
+
+  it('an enemy who leaves view is not drawn from the snapshot without them on, and the ring lies where they were seen', async () => {
+    const run = await fogged(
+      script(60, (tick) => (tick < 30 ? { edit: (s) => moveTo(s, 2, 8, 3) } : { unseen: [2] })),
+    );
+    run.show(27);
+    expect(view(run, 2).visible).toBe(true);
+    run.show(30);
+    expect(view(run, 2).visible).toBe(false);
+    expect(hook(run, 'data-bar2')).toBe('x');
+    expect(hook(run, 'data-ghosts')).toBe('2');
+    const ring = run.session.scene.ghosts.group.children[2]!;
+    expect([ring.position.x, ring.position.z]).toEqual([8, -3]);
+  });
+
+  it('the ring follows a champion object that every snapshot replaces', async () => {
+    const run = await fogged(
+      script(60, (tick) =>
+        tick < 36 ? { edit: (s) => moveTo(s, 2, tick < 33 ? 8 : 9, 3) } : { unseen: [2] },
+      ),
+    );
+    run.show(36);
+    const ring = run.session.scene.ghosts.group.children[2]!;
+    expect([ring.position.x, ring.position.z]).toEqual([9, -3]);
+  });
+
+  const dashStarted: SimEvent = { type: 'dashStarted', championId: 2, x: 8, y: 3, dirX: 1, dirY: 0, distance: 3, ticks: 12 };
+  const dashing = (state: GameState, id: number): void => {
+    state.champions[id]!.dash = { dirX: 1, dirY: 0, stepLength: 0, ticksLeft: 60, castId: null, then: [] };
+  };
+
+  it('an enemy who dashed out of sight does not run on the spot', async () => {
+    const run = await fogged(
+      script(75, (tick) =>
+        tick < 45 ? { unseen: [2], events: tick === 30 ? [dashStarted] : [] } : { edit: (s) => moveTo(s, 2, 8, 3) },
+      ),
+    );
+    run.show(45);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it.each([
+    ['M1', 'Idle+Attack'],
+    ['Q', 'Idle+Cast'],
+  ] as const)('an enemy who comes into view during a wind-up of %s plays its clip', async (slot, clip) => {
+    const run = await fogged(
+      script(60, (tick) =>
+        tick < 30
+          ? { unseen: [2] }
+          : {
+              edit: (s) => {
+                s.champions[2]!.cast = { castId: 1, slot, ex: false, windupTicks: 60, windupLeft: 30 };
+              },
+            },
+      ),
+    );
+    run.show(30);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe(clip);
+  });
+
+  // The end is told only to a team that sees it. Here it happens between two snapshots that both show the enemy.
+  it('a dash whose end nobody saw does not stick, though every snapshot shows the enemy', async () => {
+    const run = await fogged(
+      script(75, (tick) => ({
+        edit: (s) => void (tick >= 30 && tick < 39 && dashing(s, 2)),
+        events: tick === 30 ? [dashStarted] : [],
+      })),
+    );
+    run.show(36);
+    expect(hook(run, 'data-anim2')).toBe('Run');
+    run.show(45);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('a dash whose start nobody saw runs once two snapshots show it', async () => {
+    const run = await fogged(script(75, (tick) => ({ edit: (s) => void (tick >= 30 && tick < 60 && dashing(s, 2)) })));
+    run.show(36);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Run');
+    run.show(66);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('a dash that is over when the page wakes up does not start with its late event', async () => {
+    const run = await fogged(
+      script(120, (tick) => ({
+        edit: (s) => void (tick >= 33 && tick < 42 && dashing(s, 2)),
+        events: tick === 33 ? [dashStarted] : [],
+      })),
+    );
+    run.show(30);
+    run.sleep(60);
+    run.on(1);
+    const pair = run.session.scene.frame.state.tick;
+    expect(pair).toBeGreaterThan(60);
+    run.on(1);
+    expect(run.session.scene.frame.state.tick).toBe(pair);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('an enemy who came into view while the page slept plays the wind-up they are in', async () => {
+    const run = await fogged(
+      script(120, (tick) =>
+        tick <= 30
+          ? { unseen: [2] }
+          : {
+              edit: (s) => {
+                s.champions[2]!.cast = { castId: 1, slot: 'M1', ex: false, windupTicks: 120, windupLeft: 60 };
+              },
+            },
+      ),
+    );
+    run.show(30);
+    run.sleep(60);
+    run.on(3);
+    expect(hook(run, 'data-anim2')).toBe('Idle+Attack');
+  });
+
+  it('a page that slept through the end of a round shows no ring of that round', async () => {
+    const run = await fogged(
+      script(120, (tick) => {
+        if (tick <= 30) return { edit: (s) => moveTo(s, 2, 8, 3) };
+        if (tick <= 45) return { phase: 'roundEnd' };
+        return { unseen: [2], edit: (s) => void ((s.match as NonNullable<GameState['match']>).round = 2) };
+      }),
+    );
+    run.show(30);
+    run.sleep(60);
+    run.on(2);
+    expect(hook(run, 'data-seen')).toBe('0,1,3');
+    expect(hook(run, 'data-ghosts')).toBe('');
+  });
+
+  it('a page that starts in the pause after a round shows nobody running on the spot', async () => {
+    const run = await fogged(script(60, () => ({ phase: 'roundEnd', edit: (s) => dashing(s, 1) })));
+    run.show(30);
+    run.on(2);
+    expect(hook(run, 'data-anim1')).toBe('Idle');
+  });
+
+  it('an enemy whom the end of the round shows in a frozen dash does not run on the spot', async () => {
+    const run = await fogged(
+      script(60, (tick) => (tick < 30 ? { unseen: [2] } : { phase: 'roundEnd', edit: (s) => dashing(s, 2) })),
+    );
+    run.show(30);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('a corpse that comes into view does not fall again', async () => {
+    const dead = (state: GameState): void => {
+      state.champions[2]!.alive = false;
+      state.champions[2]!.health = 0;
+    };
+    const run = await fogged(
+      script(75, (tick) => {
+        if (tick < 30) return { unseen: [2] };
+        const events: SimEvent[] = tick === 30 ? [{ type: 'death', targetId: 2, sourceId: 0 }] : [];
+        return tick < 45 ? { unseen: [2], edit: dead, events } : { edit: dead };
+      }),
+    );
+    let falls = 0;
+    const none = (): void => undefined;
+    run.session.scene.feedback.realistic[2] = {
+      death: () => void (falls += 1),
+      land: none,
+      hit: none,
+      cast: none,
+      interrupt: none,
+      reset: none,
+      draw: none,
+      flashJoint: () => -1,
+    } as unknown as RealisticMotion;
+    run.show(45);
+    run.on(2);
+    expect(falls).toBe(1);
+    expect(hook(run, 'data-anim2')).toBe('Death');
+    expect(run.session.scene.feedback.deaths).toBe(1);
+  });
+
+  it('outside the round phase every mark is undefined', async () => {
+    const run = await fogged(
+      script(75, (tick) => {
+        if (tick < 30) return { phase: 'warmup' };
+        if (tick < 45) return { edit: (s) => moveTo(s, 2, 8, 3) };
+        return tick < 60 ? { unseen: [2] } : { phase: 'roundEnd' };
+      }),
+    );
+    const fog = run.session.scene.fog;
+    const marks = () => [fog.championMarks(), fog.projectileMarks(), fog.areaMarks()];
+    run.show(27);
+    expect(marks()).toEqual([undefined, undefined, undefined]);
+    expect(hook(run, 'data-floor')).toBe('off');
+    run.show(45);
+    expect(fog.championMarks()?.[2]).toBe(0);
+    expect(hook(run, 'data-ghosts')).toBe('2');
+    run.show(60);
+    expect(marks()).toEqual([undefined, undefined, undefined]);
+    expect(hook(run, 'data-floor')).toBe('off');
+    expect(hook(run, 'data-ghosts')).toBe('');
+    expect(hook(run, 'data-seen')).toBe('0,1,2,3');
+  });
+
+  // The server has already left out what the team may not hear. The page has no sight of its own to ask: a
+  // second gate would drop what it cannot work out, as the end of an allied bolt at a place nobody sees.
+  // (12, 0) is a place neither ally has a line to, as the page would work it out.
+  it.each([
+    ['a bolt of an ally that hits an unseen enemy', { type: 'projectileHit', projectileId: 90, ownerId: 0, targetId: -1, x: 12, y: 0 }, 1],
+    ['the end of a bolt whose spawn is long gone', { type: 'projectileExpired', projectileId: 91, reason: 'lifetime', x: 12, y: 0 }, 0],
+  ] as const)('an event the server sent is told: %s', async (_name, event, sounds) => {
+    const run = await fogged(
+      script(60, (tick) => ({ unseen: [2, 3], events: tick === 30 ? [event] : [] })),
+    );
+    run.show(30);
+    run.on(4);
+    expect(hook(run, 'data-rings')).toBe('1');
+    expect(run.fake.sounds).toHaveLength(sounds);
   });
 });
