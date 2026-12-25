@@ -26,7 +26,7 @@ export const DEFAULT_HOST = '127.0.0.1';
 export const MAX_ROOMS = 16;
 /** A socket that sends no first message within this many milliseconds is closed. */
 export const FIRST_MESSAGE_MS = 5000;
-/** A socket silent for this many milliseconds is closed. A client that is there answers the ping. */
+/** A socket silent for this many milliseconds is cut off. A client that is there answers the ping. */
 export const IDLE_MS = 6000;
 /** How often every socket gets a WebSocket ping. A browser answers it for a page in the background too. */
 export const PING_MS = 2000;
@@ -38,7 +38,7 @@ export const CONGESTION_POLL_MS = 100;
 /** The frame a binary message becomes for the room: no text parses as JSON, so it is a bad message. */
 const NOT_TEXT = '';
 
-/** The close code for a socket the server gives up on: policy violation (silent or too slow). */
+/** The close code for a socket that sends no first message in time: policy violation. */
 const CLOSE_POLICY = 1008;
 /** The close code for a room that went away under its sockets: internal error. */
 const CLOSE_ROOM_GONE = 1011;
@@ -237,7 +237,9 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   /** The first message of a connection: decode it, find or make its room, then relay. */
   const first = (client: Client, text: string, isBinary: boolean): void => {
     clearTimeout(client.timer);
-    client.timer = setTimeout(() => client.ws.close(CLOSE_POLICY, 'idle'), idleMs);
+    // Cut off, not closed: a dead network never answers a closing handshake, `ws` waits 30 s for it, and
+    // the room frees the seat only then.
+    client.timer = setTimeout(() => client.ws.terminate(), idleMs);
     const decoded = isBinary ? null : decodeFirstMessage(text);
     if (decoded === null) {
       refuse(client, 'badMessage');

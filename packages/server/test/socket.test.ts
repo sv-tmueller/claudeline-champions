@@ -339,6 +339,25 @@ describe('the router, over real sockets', () => {
     expect(r.rooms.size).toBe(0);
   }, 30_000);
 
+  it('frees the seat of a player whose network died when the idle time is over', async () => {
+    await start({ idleMs: 1000, pingMs: 200 });
+    const host = await connect();
+    host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
+    const { roomCode } = await host.next('welcome');
+    const guest = await connect();
+    guest.send({ t: 'joinRoom', v: PROTOCOL_VERSION, roomCode, name: 'Bo' });
+    await guest.next('welcome');
+    const alone = async (): Promise<void> => {
+      for (;;) {
+        const names = (await guest.next('room')).seats.flatMap((s) => (s.kind === 'human' ? [s.name] : []));
+        if (names.join() === 'Bo') return;
+      }
+    };
+    host.freeze();
+    // A closing handshake would wait 30 s for an answer that never comes.
+    expect(await settledWithin(alone(), 5000)).toBe(true);
+  }, 30_000);
+
   it('closes a client message over 1024 bytes at the socket with code 1009', async () => {
     await start();
     const client = await connect();

@@ -59,9 +59,15 @@ export class SocketClient {
     this.ws.send(data, { binary });
   }
 
-  /** Closes from the client's side. */
+  /** The network of this client dies: it reads nothing more and answers nothing, not even a close. */
+  freeze(): void {
+    this.ws.pause();
+  }
+
+  /** Closes from the client's side. A frozen client cannot shake hands, so it just drops the socket. */
   close(): void {
-    this.ws.close();
+    if (this.ws.isPaused) this.ws.terminate();
+    else this.ws.close();
   }
 
   private notify(): void {

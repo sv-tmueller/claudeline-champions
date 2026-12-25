@@ -312,7 +312,8 @@ section 9.
 Amended 2026-10-26 by [batch #177 decision 4](https://github.com/sv-tmueller/claudeline-champions/issues/177), for package P4a: the owner of the client ping moves from P4a to P4c. The P4a row of section 13 never listed the ping, and its first user is the lobby keepalive of P4c, since inputs keep a match connection busy. The value and the reason are unchanged.
 
 Amended 2026-12-25 by plan online-connect of the
-[play with friends design](2026-12-25-online-friends.md): the idle close is 6 s, not 30 s, and the router
+[play with friends design](2026-12-25-online-friends.md): the idle close is 6 s, not 30 s, and cuts the
+socket off, since a dead network never answers a closing handshake. The router
 sends each open socket a WebSocket ping every 2 s. A pong refreshes the idle timer only once the socket is
 in a room, so it never extends the 5 s for the first message. The client ping is built: a page in a room sends
 `ping` every 5 s and takes the connection as lost 6 s after one that got no `pong`.

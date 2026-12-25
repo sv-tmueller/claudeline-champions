@@ -204,8 +204,9 @@ it open:
   the rest (`matchRunning`, a full room, `badToken` until P5). After that each
   text frame goes to the child as `{ t: 'text', conn, text }` and back the same
   way, unparsed; a binary frame goes on as the empty text, which no decoder
-  accepts, so it counts as a bad message. A socket silent for 6 s is closed
-  with 1008. Every 2 s the router sends each open socket a WebSocket ping, and a
+  accepts, so it counts as a bad message. A socket silent for 6 s is cut off
+  without a closing handshake: a dead network never answers one, `ws` waits 30 s
+  for it, and the seat is freed only after that. Every 2 s the router sends each open socket a WebSocket ping, and a
   pong counts as a sign of life once the socket is in a room (never for the
   first message), so a player who only waits stays. The router never reads the match. A child may address only the
   connections of its own room: what it says about another room's socket is
