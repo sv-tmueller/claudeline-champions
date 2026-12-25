@@ -75,7 +75,7 @@ interface RouterOptions { /* as before */ server?: HttpServer; accept?(request: 
 
 Built as planned, in three tasks. `npm run online` builds the page and hands it out together with the game on one address. The lobby shows one link for each network of the computer, and [the guide](../../online-with-friends.md) says how to start, invite and what to try.
 
-The review found nothing that breaks Done means, no crash and no data loss, and three minor points. The reviewer sent about 30 broken and hostile requests over raw connections, opened 3,000 silent ones, cut 300 in the middle, stopped the server in every phase (Ctrl+C during the build and in a match, a closed terminal, a hard kill), and played a match with two browsers. No file outside the build came back, and no process was left.
+The review found nothing that breaks Done means, no crash and no data loss, and three minor points. The reviewer sent about 30 broken and hostile requests over raw connections, opened 3,000 silent ones, cut 300 in the middle, stopped the server in every phase (Ctrl+C during the build and in a match, a closed terminal, a hard kill), and brought two browsers into a match by the copied link. The match to its result is what the browser test plays. No file outside the build came back, and no process was left.
 
 Three things are changed after the review, in 3acb03e:
 - **The addresses of the computer are told only to the computer itself.** Before, everyone in the network could read all of them, a VPN address included. The approved design promises that friends get nothing but the game. The test failed for every other sender before.
@@ -100,7 +100,7 @@ Three things are changed after the review, in 3acb03e:
 **Deferred**
 - On a Mac, `npm run online` may start although `npm run server` holds the port on 127.0.0.1, and that address then opens the wrong one. Known from how macOS shares ports, not tried.
 - Someone could make a site name resolve to this computer, and its page would pass the `Origin` check. It could create or join rooms like any program in the network, but reads no files and no seat tokens. HTTPS, a check of the host name and limits for connections and rooms belong to a public server.
-- With ten or more networks the lobby is taller than a 1280 × 720 window. "Ready" stays visible.
+- With ten networks the lobby is taller than a 1280 × 720 window. "Ready" is just visible, and with more it would not be.
 
 **Not verified:** a Mac and its question about incoming connections, a second computer, a run without `HOST` (it would open this server to the internet; tests cover what it listens on and prints), and a real computer with several networks.
 
