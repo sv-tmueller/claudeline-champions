@@ -182,6 +182,9 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
   options.show(view);
   const token = server === null ? null : options.seats.load(server, options.code);
   if (server !== null && token !== null) {
+    // The first of the tries, not the only one: a page that has just loaded itself can meet the next outage.
+    const now = options.now();
+    retry = { token, lostMs: now, waitMs: FIRST_WAIT_MS, dueMs: now };
     change({ code: tokenRoom(token) });
     enter(server, { kind: 'return', token }, `Back to room ${tokenRoom(token)}`);
   }

@@ -274,7 +274,7 @@ and go where the server says, into the lobby or into the running match.
 - **Quiet inputs.** An empty queue repeats the last move and aim for `REPEAT_TICKS` (30), then the champion
   stands still.
 - **The page.** The token lives in `sessionStorage` (`online-seat.ts`). The lobby retries after 0.5 s,
-  doubling to 4 s, for 60 s. A match is lost on a closed socket or 4 s without a message
+  doubling to 4 s, for 60 s, and so does a page that loads with a token. A match is lost on a closed socket or 4 s without a message
   (`net/link-watch.ts`): the page then waits for the server (`online-lost.ts`) and loads itself again. A running
   match is never taken apart in the page.
 

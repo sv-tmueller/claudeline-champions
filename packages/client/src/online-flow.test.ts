@@ -416,12 +416,35 @@ describe('the seat the tab remembers', () => {
     expect(s.seats.load('ws://a:1', '')).toBeNull();
   });
 
-  it('is kept when the server does not answer the return', () => {
+  it('is tried for again when the first return meets the next outage', () => {
+    const s = setup({ code: 'KQ7RM', seats: remembered() });
+    s.transport().close();
+    s.advance(999);
+    expect(s.transports).toHaveLength(1);
+    s.advance(1);
+    expect(s.transports).toHaveLength(2);
+    expect(s.view()).toEqual({ ...START, step: 'busy', message: LOST, code: 'KQ7RM' });
+    s.transport().open();
+    expect(s.transport().sent).toEqual([RECONNECT]);
+    s.server(WELCOME);
+    s.server(MATCH);
+    expect(s.starts).toHaveLength(1);
+  });
+
+  it('is kept when no server answers the return for 60 s', () => {
     const s = setup({ code: 'KQ7RM', seats: remembered() });
     s.advance(ANSWER_LATE_MS);
-    expect(s.view().step).toBe('start');
-    expect(s.view().message).toMatch(/^The game server does not answer\./);
+    expect(s.view().step).toBe('busy');
+    s.advance(60_000 - ANSWER_LATE_MS);
+    expect(s.view()).toEqual({
+      ...START,
+      code: 'KQ7RM',
+      message: 'The connection to the room is lost. Join again with the code KQ7RM.',
+    });
     expect(s.seats.load('ws://a:1', '')).toBe(WELCOME.token);
+    const tries = s.transports.length;
+    s.advance(10_000);
+    expect(s.transports).toHaveLength(tries);
   });
 
   it('is forgotten when another tab takes it, and the page stays out', () => {
