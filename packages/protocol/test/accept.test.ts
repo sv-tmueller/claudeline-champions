@@ -47,7 +47,7 @@ describe('the first-message decoder accepts the edge of each bound', () => {
 });
 
 function padFirst(bytes: number): string {
-  const head = '{"t":"createRoom","v":1,"name":"Ada","x":"';
+  const head = '{"t":"createRoom","v":2,"name":"Ada","x":"';
   return `${head}${'a'.repeat(bytes - head.length - 2)}"}`;
 }
 

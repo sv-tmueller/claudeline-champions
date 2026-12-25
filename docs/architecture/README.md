@@ -21,7 +21,7 @@ first.
 - Online (milestone 6, designed in the
   [online design](../superpowers/specs/2026-10-17-online-design.md); only
   `protocol`, the client's net core, the `server` with its router and the
-  client's online start (#434, unreachable until P4c) are built so far), the
+  client's lobby and its online start (#434) are built so far), the
   same sim runs on the server (`server`): clients send their input stream, the
   server stays authoritative, and both sides read and write the messages
   through the `protocol` codec.
@@ -173,8 +173,7 @@ first.
   total decoders (first message, session message, server message), the
   encoders in the spec's key order and the snapshot splice, with the lint
   blocks that keep it to `@claudeline/sim` and relative paths (see
-  [Online](online.md)). The client's net core imports it (#168), and so does the online start (#434); `main.ts` does
-  not yet. The `server` imports it.
+  [Online](online.md)). The client's net core imports it (#168), and so do the online screen and the online start (#434). The `server` imports it.
 - `server`: the P2 skeleton (#167) and the P3 transport (#433): `Room` with the lobby and ready flow, bot
   fill, a 60 Hz accumulator loop on an injected clock, the input queue, the
   snapshot cadence and event batches, the 20-bad-messages close, the two-way
@@ -185,7 +184,9 @@ first.
   starts a router on `ws://127.0.0.1:8787` (`PORT` and `HOST` override) that draws
   the room code, forks one child process per room and relays each socket's
   text to it over IPC. The child runs the `Room` with a 4 ms timer while a
-  match plays and exits when the room is empty. `ws` is its one runtime
+  match plays and exits when the room is empty. `npm run online` hands out the
+  built page on the same address, to every network of the computer (see
+  [Online](online.md#hosting-for-friends)). `ws` is its one runtime
   dependency, pinned. The socket test plays a match over real sockets and checks
   that no child outlives it (see [Online](online.md#the-transport-and-processes-p3)).
 - `desktop`: not started (milestone 8).

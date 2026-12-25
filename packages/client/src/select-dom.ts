@@ -13,12 +13,13 @@ function isPlainClick(event: MouseEvent): boolean {
 }
 
 /**
- * Shows the pre-match select under `root` and resolves once Start is clicked,
+ * Shows the pre-match select under `root` and resolves with `'local'` once Start is clicked,
  * with the page address written to the chosen setup. The panel is
  * `data-select="panel"` with `data-visible`, holding a title, the select of
  * the result panel and the menu (`buildSelect`, so there is no third copy of
- * the rows) and the Start link, `data-action="start"`, whose `href` is the
- * setup, a relative query string like every other link. The rows hold the kit
+ * the rows) and, in one row, `data-part="actions"`, the Start link, `data-action="start"`, whose `href` is the
+ * setup, a relative query string like every other link, and the button `data-action="online"`, which empties
+ * `root` and resolves with `'online'` without writing the address. The rows hold the kit
  * panel of the champion being picked (`data-part="kit"`, built by `buildKitPanel` over `kits`, with the
  * stat rows of each ability), after the entries, so a pick that builds the rows again writes it again.
  *
@@ -38,12 +39,14 @@ export function runSelect(
   arenas: readonly SelectArena[],
   first: Launch,
   kits: readonly KitDef[],
-): Promise<void> {
+): Promise<'local' | 'online'> {
   const arenaIds = arenas.map((arena) => arena.id);
   const panel = make(root, 'div', { 'data-select': 'panel', 'data-visible': 'true' });
   make(panel, 'div', { 'data-part': 'title' }, 'Claudeline Champions');
   const rows = make(panel, 'div', { 'data-part': 'rows' });
-  const start = make(panel, 'a', { 'data-action': 'start' }, 'Start');
+  const actions = make(panel, 'div', { 'data-part': 'actions' });
+  const start = make(actions, 'a', { 'data-action': 'start' }, 'Start');
+  const online = make(actions, 'button', { type: 'button', 'data-action': 'online' }, 'Play with friends');
   let choice = first;
 
   function show(): void {
@@ -55,11 +58,16 @@ export function runSelect(
   }
   show();
 
-  return new Promise<void>((resolve) => {
+  return new Promise<'local' | 'online'>((resolve) => {
     panel.addEventListener('click', (event) => {
       if (!isPlainClick(event)) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
+      if (online.contains(target)) {
+        root.replaceChildren();
+        resolve('online');
+        return;
+      }
       const link = target.closest('a[href]');
       if (!link || !panel.contains(link)) return;
       event.preventDefault();
@@ -67,7 +75,7 @@ export function runSelect(
       if (link === start) {
         history.replaceState(null, '', href);
         root.replaceChildren();
-        resolve();
+        resolve('local');
         return;
       }
       // Remember where the focus sat in its row, since the rows are built again.

@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   decodeFirstMessage,
@@ -26,8 +27,10 @@ export const DEFAULT_HOST = '127.0.0.1';
 export const MAX_ROOMS = 16;
 /** A socket that sends no first message within this many milliseconds is closed. */
 export const FIRST_MESSAGE_MS = 5000;
-/** A socket silent for this many milliseconds is closed. The client's 5 s ping keeps a lobby socket alive. */
-export const IDLE_MS = 30_000;
+/** A socket silent for this many milliseconds is cut off. A client that is there answers the ping. */
+export const IDLE_MS = 6000;
+/** How often every socket gets a WebSocket ping. A browser answers it for a page in the background too. */
+export const PING_MS = 2000;
 /** A socket whose `bufferedAmount` is over this many bytes is congested (online design section 8). */
 export const CONGESTION_BYTES = 65_536;
 /** How often every socket's `bufferedAmount` is read, in milliseconds. */
@@ -36,7 +39,7 @@ export const CONGESTION_POLL_MS = 100;
 /** The frame a binary message becomes for the room: no text parses as JSON, so it is a bad message. */
 const NOT_TEXT = '';
 
-/** The close code for a socket the server gives up on: policy violation (silent or too slow). */
+/** The close code for a socket that sends no first message in time: policy violation. */
 const CLOSE_POLICY = 1008;
 /** The close code for a room that went away under its sockets: internal error. */
 const CLOSE_ROOM_GONE = 1011;
@@ -61,11 +64,16 @@ export interface RouterOptions {
   maxRooms?: number;
   firstMessageMs?: number;
   idleMs?: number;
+  pingMs?: number;
   /** `CONGESTION_BYTES` unless a test lowers it (-1 marks every socket congested). */
   congestionBytes?: number;
   /** The production entry, `room-child-main.ts`, unless a test starts its own. */
   child?: ChildSpec;
   onRoom?: (event: RoomEvent) => void;
+  /** An HTTP server to share the address with: it listens on `port` and `host`, and is closed with the router. */
+  server?: HttpServer;
+  /** Whether a request may become a WebSocket. Without it every one may. */
+  accept?(request: IncomingMessage): boolean;
 }
 
 export interface Router {
@@ -118,6 +126,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const maxRooms = options.maxRooms ?? MAX_ROOMS;
   const firstMessageMs = options.firstMessageMs ?? FIRST_MESSAGE_MS;
   const idleMs = options.idleMs ?? IDLE_MS;
+  const pingMs = options.pingMs ?? PING_MS;
   const spec = options.child ?? DEFAULT_CHILD;
   const congestionBytes = options.congestionBytes ?? CONGESTION_BYTES;
 
@@ -127,9 +136,16 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const clients = new Map<number, Client>();
   let nextClient = 1;
 
+  const { server, accept } = options;
+  const address = { port: options.port ?? DEFAULT_PORT, host: options.host ?? DEFAULT_HOST };
   const wss = new WebSocketServer({
-    port: options.port ?? DEFAULT_PORT,
-    host: options.host ?? DEFAULT_HOST,
+    ...(server === undefined ? address : { server }),
+    ...(accept === undefined
+      ? {}
+      : {
+          verifyClient: ({ req }: { req: IncomingMessage }, done: (ok: boolean, status?: number) => void) =>
+            done(accept(req), 403),
+        }),
     // The size limit of online design section 6 is enforced here: ws closes an oversize frame with 1009.
     maxPayload: MAX_CLIENT_MESSAGE_BYTES,
     // Compression costs CPU on the 60 Hz loop and the stream is small (online design section 4).
@@ -144,6 +160,8 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       else console.error('router: the listening socket failed, the router keeps running:', error);
     });
     wss.once('listening', resolve);
+    // `ws` passes on both events of a server it is given, which does not listen by itself.
+    server?.listen(address);
   });
   listening = true;
 
@@ -233,7 +251,9 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   /** The first message of a connection: decode it, find or make its room, then relay. */
   const first = (client: Client, text: string, isBinary: boolean): void => {
     clearTimeout(client.timer);
-    client.timer = setTimeout(() => client.ws.close(CLOSE_POLICY, 'idle'), idleMs);
+    // Cut off, not closed: a dead network never answers a closing handshake, `ws` waits 30 s for it, and
+    // the room frees the seat only then.
+    client.timer = setTimeout(() => client.ws.terminate(), idleMs);
     const decoded = isBinary ? null : decodeFirstMessage(text);
     if (decoded === null) {
       refuse(client, 'badMessage');
@@ -269,6 +289,12 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
     for (const client of clients.values()) measure(client);
   }, CONGESTION_POLL_MS);
 
+  const ping = setInterval(() => {
+    for (const client of clients.values()) {
+      if (client.ws.readyState === client.ws.OPEN) client.ws.ping();
+    }
+  }, pingMs);
+
   wss.on('connection', (ws) => {
     const client: Client = {
       id: nextClient++,
@@ -290,6 +316,10 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       toChild(room, { t: 'text', conn: client.id, text });
       measure(client);
     });
+    ws.on('pong', () => {
+      // Only in a room: a pong must not extend the time for the first message.
+      if (client.room !== null) client.timer.refresh();
+    });
     ws.on('close', () => {
       clearTimeout(client.timer);
       clients.delete(client.id);
@@ -307,9 +337,15 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const close = (): Promise<void> => {
     if (closed !== null) return closed;
     clearInterval(poll);
+    clearInterval(ping);
     closed = (async () => {
+      // A server of our own first stops listening, so nothing new comes in while the rest goes.
+      const serverClosed = server && new Promise<void>((resolve) => server.close(() => resolve()));
       for (const client of clients.values()) client.ws.terminate();
+      // Open and half-sent requests too: `ws` leaves a server it was given alone.
+      server?.closeAllConnections();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
+      await serverClosed;
       await Promise.all(
         [...running].map(
           (room) =>
@@ -325,7 +361,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   };
 
   return {
-    port: (wss.address() as AddressInfo).port,
+    port: ((server ?? wss).address() as AddressInfo).port,
     rooms,
     close,
   };

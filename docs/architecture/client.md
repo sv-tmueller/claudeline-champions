@@ -197,8 +197,8 @@ page always has the fog).
 
 ## Launch and match
 
-`main.ts` builds the page and starts one match, the local one (the online start is
-the other path, see Starts). Three functions read the address, and all
+`main.ts` builds the page and starts one match, the local one or, from the lobby, the
+online one (see Starts). Three functions read the address, and all
 of them take the string, so a later platform layer can pass its own arguments
 instead:
 
@@ -371,9 +371,11 @@ module; it is now five files:
   of each champion view and its clip rig) and the DOM builders. It builds one `Page` and calls
   `startLocal(page, { launch, arena, kits, orb, devLaunch })`. It is the only module that reads
   `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate (the dev-only
-  hooks of `local-start.ts` sit behind the same flag). Nothing in
-  it reaches the online start yet: the address that selects it (`?server=`) and the lobby that hands it a
-  `matchStart` are package P4c.
+  hooks of `local-start.ts` sit behind the same flag). Before the select gate it asks `opensOnline`: an
+  address with `?server=`, `?room=` or `?online=` runs the [online screen](#the-online-screen) instead, as
+  does the select's "Play with friends" button. The screen resolves with the connection and the server's
+  `matchStart`, and `main.ts` then calls `startOnline` in place of `startLocal`. From that message to the
+  handlers of `startOnline` it waits for no timer, request or frame, so no snapshot is lost.
 - **`page.ts`, the seam.** Types only: `Page` (the renderer, the window, the scene, the camera, the input
   core, the platform and settings, the `CameraRig`, the address zoom, `now()`, `loadViews` and the `MatchDom`
   builders for the HUD, the scoreboard, the result panel and the menu), and the three small ports the page
@@ -407,7 +409,7 @@ What each path does with the features that main gained after the design was writ
 
 | Feature | Local | Online |
 |---------|-------|--------|
-| Fog of war (F3, F4, F9) | on (the dev address may turn it off): `Fog`, the floor, the ghosts and the bot sights are updated in `stepSim` | off: a `Fog` with `enabled` false is passed, so every mark reads "draw everything"; the floor and the ghosts stay hidden. Fog online is F7 and F8 |
+| Fog of war (F3, F4, F9) | on (the dev address may turn it off): `Fog`, the floor, the ghosts and the bot sights are updated in `stepSim` | on: `Fog.fromServer` fills the record from the snapshot's `hidden`, and the floor and the ghosts are updated once a pair (see Online). The bots and the redaction are the server's |
 | Aim preview (V3, V4) | built for the local kit, drawn in `draw`, for the windup and for the slot of the held preview key | left off: the preview reads the champion's `cast` and cooldowns of the state it was built for, and the online state is replaced by every snapshot; it would show each windup a round trip and the render delay late. `data-preview` reads 0. The preview key (V4, #436) is honoured all the same, since it is the input mapper's: no slot bit goes to the server while it is held. A key preview online needs the ready test against the snapshot's champion and the plans on the state shown, which is P6's (prediction), so online it stops casting and draws nothing |
 | HUD ability box (I3) | tooltips and glyphs from `state.kits`, keys from the bindings | the same, from `matchStart.kits` (the kit of `you`), and the slot state from the state shown |
 | F3 overlay | the circles on the drawn poses | the same, from the poses drawn |
@@ -524,7 +526,7 @@ sim steps first and the views read its state afterwards.
   `entity-views-lingering.test.ts` plays each path of Ondrel on the real sim and
   kits and reads the radius, the placement and the release;
   `e2e/lingering.spec.ts` reads `data-areas` in the browser.
-- `fog.ts`: the fog of war on the local path (fog of war F3, below).
+- `fog.ts`: the fog of war (fog of war F3, below; online see the online start).
 - `floor-overlay.ts` and `ghost-markers.ts`: the unseen floor and the ghost marker of the fog (fog of war F4,
   below).
 - `health-bars.ts`: a world-space bar above each champion, green for allies
@@ -1504,8 +1506,9 @@ button (`data-action="leave"`, still the `restart` handle of `MenuButtons`, so `
 clicks) and hides the select button, since a select link starts a local match. The online start's
 `setPaused` only hides a tooltip, and the frame leaves it hidden while the menu is open (the loop and the input sender keep running under the menu, and the
 held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
-transport is closed and the start's `onLeave` runs (the lobby, in P4c). The online result panel
-(`buildResult(..., online)`) has no select links and no button; what follows the match is P4c's.
+transport is closed and the start's `onLeave` runs, which loads the start of "Play with friends" again. The
+online result panel (`buildResult(..., online)`) has no select links and one link, "Back to the lobby"
+(`data-action="lobby"`), which loads the page's own address again and so leads back into the room.
 
 ## Ability text
 
@@ -1771,12 +1774,19 @@ file outside `net/`: `AlphaClock` and `DrawnTime` are met by shape. No file of
 `net/` shares a basename with another client file or with an entry of the heap
 probe's `COMBAT_CODE` (the probe keys files by basename), and none is named
 `server`. The online start (`online-start.ts`, #434, P4b, see below) is the first user of the net
-core; `main.ts` does not reach it until P4c, so the production page still plays the local match.
+core. `main.ts` reaches the net core through the [online screen](#the-online-screen) (`session.ts`) and then
+the online start.
 
 - **`transport.ts`.** The seam to a socket, in strings only: `send(text)`,
-  `close()` and `setHandlers({ open, message, closed })`. No WebSocket adapter
-  yet (P4b or P4c). `fake-transport.ts` is the test-only fake: it records the
+  `close()` and `setHandlers({ open, message, closed })`. The browser's `WebSocket`
+  behind it is `socket-transport.ts`, outside `net/`. `fake-transport.ts` is the test-only fake: it records the
   sent texts and `deliver(text)` pushes a server text in synchronously.
+- **`session.ts`.** One connection to a room: it sends `createRoom` or `joinRoom` when the socket opens,
+  hands on each `room` message, pings every 5 s in the room and ends once, as `refused`, `unreachable` (no
+  `welcome`, or none within 8 s) or `lost` (closed after the `welcome`, or a ping 6 s without its `pong`).
+  On `matchStart` it is over without closing: it hands the message on and leaves the transport to the match.
+  The ping's wait is measured from the ping, so a background tab whose timer runs once a minute is not taken
+  as lost. Nothing runs after the end.
 - **`snapshot-buffer.ts`.** Up to `BUFFER_CAPACITY` (8) snapshots, sorted by
   tick. `add` ignores a duplicate tick and a tick at or below the A of the
   last `select` (the render tick never goes back). `select(renderTick)` writes
@@ -1828,12 +1838,41 @@ core; `main.ts` does not reach it until P4c, so the production page still plays 
   protocol's codec, then builds a stream with `encodeSnapshot` and a fixed
   jitter table, and sends every text through `decodeServerMessage`.
 
+### The online screen
+
+`main.ts` runs it before any renderer exists. The rules are in two files without DOM: `online-flow.ts` (what
+the screen shows and what its buttons do, over `net/session.ts`) and `online-words.ts` (the sentences; name
+and code are checked with the protocol's own decoder before anything connects). `online-address.ts` reads the
+address: the server (`?server=`, else `ws://127.0.0.1:8787` under `npm run dev`, else the page's own host) and
+the room (`?room=`). `lobby-dom.ts` draws the flow's view under `#lobby` (`lobby.css`) and writes names and
+codes as text. On entering a room the address names it (`history.replaceState`), and leaving takes it out.
+
+- **The seat.** `online-seat.ts` keeps the token in `sessionStorage`. An address that names that room returns
+  to it without a click (`session.ts` sends `reconnect`), and a lost connection in the room is tried again
+  after 0.5 s, doubling to 4 s, for 60 s. A `badToken` for a seat this tab held says that the room is open in
+  another tab.
+- **The room keeps no choice of its own.** A click sends `select`, `settings` or `ready`, and the screen
+  shows what the next `room` message says. It writes into the elements it has, so a message from anyone moves
+  no focus and loses no click. Only which half of the middle shows (the match or the abilities) is the
+  page's own.
+- **What shows.** The code, the link (`lobby-link.ts`: copied through the clipboard, or from the selected
+  field on a plain http address; on a hosted page opened as this computer, one link for each of its
+  [network addresses](online.md#hosting-for-friends), in two columns), a button per champion of `welcome`'s roster, then either both teams
+  (`data-team`, one `data-place` a place, a free one reads "Bot") with the arena, team size and difficulty
+  (buttons for the host, text for the others) or the kit panel of the picked champion, then a sentence,
+  "Ready" and "Leave". The panel keeps one size and fits 1280 x 720 for all nine champions
+  (`e2e/online.spec.ts`).
+- **Refusals.** `teamFull` answers both a `select` into a full team and a lower team size that someone does
+  not fit, so the flow remembers which it asked and says so. An arena with two places a team is sent with
+  team size 2.
+- **The start.** On `matchStart` the flow gives the open transport and the message to `started` in the task
+  the message arrived in, and neither sends nor reads on it again. The screen empties `#lobby`.
+
 ### The online start (P4b)
 
-`online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave })` plays the match the
+`online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave, onLost })` plays the match the
 server runs, over a `Transport` and the same `Page` the local start takes (see Starts), and returns an
-`OnlineSession` (`scene`, and `leave()`). The lobby that reads `matchStart` and hands the transport over
-is P4c, and so is the address that selects the path; until then only `online-start.test.ts` calls it.
+`OnlineSession` (`scene`, and `leave()`). `main.ts` calls it with what the online screen resolved with.
 
 - **Start-up.** The transport's handlers are set first, so a snapshot that arrives while the models load
   is kept by the net core. The views are built from `createMatch(matchStart.config, arena, 0, kits)`: the
@@ -1848,14 +1887,28 @@ is P4c, and so is the address that selects the path; until then only `online-sta
   in and draws. With no new snapshot the tick and the positions stay where the last one put them.
 - **The pair.** `scene.frame.state` is snapshot B (with the `arena` and `kits` of the match and no
   events), `frame.previous` is A's champions, `frame.alpha` is the buffer's own record. When the pair
-  changes (at most every third tick) the projectile and area views take `capture(A)` and `sync(B)` once:
+  changes (at most every third tick) the fog, the floor and the ghost markers are written from B (see Fog
+  below), and the projectile and area views take `capture(A)` and `sync(B)` once:
   an entity only in B stands where B has it, and one only in A is never drawn. `frame.tick` is the floor of
   the render tick, `frame.tickAlpha` its fraction (what the impact rings and the flashes age by), and
   `frame.drawn` the render tick for the clips (`updateAnimsAt`).
 - **Events.** Each frame `release(renderTick)` hands out the batches the render tick reached, and each goes
   through `scene.routeEvents` on a state record of its own, refilled with the batch's `tick` and `events`,
-  so a hit lines up with the projectile drawn. The orb view syncs after the batches. The state shown is
+  so a hit lines up with the projectile drawn. Every event the server sent is told: the flash, the ring and
+  the sound are not gated a second time. The orb view syncs after the batches. The state shown is
   likewise one record, refilled from B when the pair changes; no frame copies a state.
+- **Fog.** The page computes no sight of its own for what it draws or tells. `fog.fromServer(B)` marks the
+  champions of `hidden` unseen and every projectile and area seen (the server sends no other), in the `round`
+  phase only; the views, bars, circles, hooks and ghost markers read the record as offline, and the floor is
+  painted from the allies' positions as offline. A hidden champion's record is zeroed, so `frame.previous` is
+  one array of the page's own, refilled per pair with A's record, or with B's for a champion that A hides: who
+  comes into view stands there and does not slide. The server does not send what an unseen enemy starts or
+  ends, so the clips take it from the state when the pair changes: a living champion that was hidden and is
+  shown gets `feedback.resumeChampion`. A corpse is left alone, since `death` is public. A dash can also start
+  or end unseen between two snapshots that both show the enemy, so once the batches of a new pair are routed,
+  `settleDash` takes it from the pair where A and B agree. Both only run a dash in the `round` phase: the end
+  of a round freezes one in the state. A new round clears the ghost markers, since a page in the background
+  never drew the pause that does it.
 - **What B means for the rest.** The hooks, the HUD, the scoreboard, the result panel, the health bars and
   the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
   of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position
@@ -1866,12 +1919,17 @@ is P4c, and so is the address that selects the path; until then only `online-sta
   still hears a click on a menu button or a key pressed to rebind, and the input core would take it. Leave,
   from the menu, sends `leave`, closes the transport, stops the input and the frame loop (the last frame
   stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
-  The result panel has no Leave: after the match the room returns to the lobby (online design section 5),
-  and what the player does then is P4c's.
-- **Not here.** The lobby, the address and the browser `WebSocket` adapter (P4c), a second `matchStart` after
-  a reconnect (P5: the sender and the buffer are per start, and a reconnect's teardown of the scene, its
-  window listeners and the loop is P5's work and is not built), fog (F7, F8),
-  the aim preview and prediction (P6). A message that does not decode is dropped.
+  Leave also forgets the seat (`main.ts`). The page keeps its connection after `matchEnd`, and with it the
+  place in the room, until the player leaves the result.
+- **Starting in the middle.** A player who returns gets `matchStart` with the kills and deaths so far. With the
+  first pair drawn, `CombatFeedback.resume` takes them over, sets the orb from the match's phase and gives each
+  champion its clip (fallen, dashing, casting), with no line in the feed, no count and no sound.
+- **The end of the connection.** `net/link-watch.ts` calls a match lost on a closed socket or 4 s without a
+  message, looked at once a second by a timer, since the frame loop stops in a hidden tab. The watch ends with
+  `matchEnd`, after which the server sends no snapshots. `onLost('lost')`: `main.ts` shows the sentence over the
+  match (`showLost`) and `online-lost.ts` tries a socket after 0.5, 1, 2 and then every 4 s for 60 s, then loads
+  the page again. `onLost('elsewhere')`, on a fatal `badToken`: the sentence of the second tab, no retry.
+- **Not here.** The aim preview and prediction (P6). A message that does not decode is dropped.
 - **The tests.** `online-start.test.ts` runs a scripted server (the real sim from `createMatch`, with the
   snapshots written by the protocol's own `encodeSnapshot`) through `createFakeTransport` and `test-page.ts`
   for local champions 0, 2 and 3 (both teams): the hooks of that champion, the pair `previous` and `state`,
@@ -1880,6 +1938,7 @@ is P4c, and so is the address that selects the path; until then only `online-sta
   arrival, a snapshot that arrives while the models load, the menu open with no pause, its inputs with no
   buttons and no step, the ability tooltip kept hidden over the frames while the menu is open and shown again once it
   closes (`online-start.test.ts:349`), Leave and the loop it stops, and the two state records refilled in place.
+  Its fog tests take their snapshots through the sim's own `redactFor`.
   `online-dom.test.ts` reads `buildMenu` and `buildResult` online and local over a fake document.
 
 ## Steam readiness rules

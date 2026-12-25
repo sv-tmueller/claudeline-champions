@@ -1,3 +1,18 @@
+- Online: remove the later reaction (about 0.15 s plus the way to the server) — the page would move the champion before the server answers; decide after playing
+- Online: load the realistic champions — once they are on `dev`
+- Online: show the delay to the server in the HUD
+- Online: whoever stays on the result screen keeps the others from starting — the design wants it that way; decide after playing
+- Online: a connection lost on the result screen is not announced, and after 10 s the place is free
+- Online: before the game may face the internet it needs HTTPS, limits for connections and rooms, and a check of the host name — `npm run online` is for a network one trusts
+- Online: on a Mac `npm run online` may start although `npm run server` holds the port, and the own address then opens the wrong one — not checked on a Mac
+- Online: a browser that forbids `sessionStorage` cannot return to a match after a reload
+- Online: two clicks on different lobby buttons within one round trip can undo the first — the page then shows the true state
+- Online: a player in place 5 or 6 blocks 2v2 even when the teams would fit — the sentence says what to do
+- Online: the Enter that confirms Japanese or Chinese input also submits the name, and a pasted name with a control character gets the sentence about 16 characters
+- Online tests: the leak test of the server does not check `areaId` or the point of an unseen melee swing — the tests of the sim do
+- Online tests: nothing needs the `hiddenA` half of `resumeClips`, and no heap probe covers the online start
+- Online tests: two checkouts with neighbouring `CLAUDELINE_PORT` values collide, because the game servers take two ports in a row
+- Online: `redactFor` also filters the events of the state, which the snapshot leaves out — a little wasted work
 - Trace scanner (#470) — consider wrapped initializers such as `const f = (() => 1)` if they appear in the scanned packages.
 - [#483](https://github.com/sv-tmueller/claudeline-champions/issues/483) Measure the arena02 orb match timeout and correct scene positions
 - [#473](https://github.com/sv-tmueller/claudeline-champions/issues/473) Measure numeric representation changes in records created mid match

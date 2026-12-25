@@ -142,6 +142,9 @@ export interface MatchStartMessage {
   config: MatchConfig;
   arena: ArenaDef;
   kits: KitDef[];
+  /** By champion id: the match totals so far, for a page that joins a running match. Zeros at the start. */
+  kills: number[];
+  deaths: number[];
   snapshotEvery: typeof SNAPSHOT_EVERY;
   renderDelay: typeof RENDER_DELAY_TICKS;
 }
