@@ -113,7 +113,9 @@ describe('loopback: the energy orb', () => {
       const received = client.batches.flatMap((b) => b.events.filter(inRound).map((e) => ({ tick: b.tick, e })));
       expect(received.map((r) => r.e.type)).toEqual(['orbSpawn', 'orbTaken']);
       expect(received.map((r) => r.tick)).toEqual([spawnTick[0], takenAt]);
-      expect(received[1]?.e).toEqual(taken);
+      // The other team is not told the taker's energy (fog design section 5.1).
+      const ally = harness.observed.config?.players[taken.championId]?.team === client.team;
+      expect(received[1]?.e).toEqual(ally ? taken : { ...taken, amount: 0, energy: 0 });
       expect(received[0]?.e).toEqual(harness.observed.events.get(spawnTick[0] ?? -1)?.find((e) => e.type === 'orbSpawn'));
     }
   });
@@ -127,15 +129,17 @@ describe('loopback: the energy orb', () => {
       expect(client.state?.tick).toBeGreaterThanOrEqual(takenAt);
       expect(client.state?.tick).toBeLessThan(takenAt + SNAPSHOT_EVERY);
       expect(client.state?.match?.orb).toEqual({ x: point?.x, y: point?.y, taken: true });
-      expect(client.state?.champions[taken.championId]?.energy).toBe(taken.energy);
+      // An unseen enemy's record holds no energy.
+      const hidden = client.state?.hidden?.includes(taken.championId) === true;
+      expect(client.state?.champions[taken.championId]?.energy).toBe(hidden ? 0 : taken.energy);
     }
   });
 
-  it('rebuilds the server checksum at every snapshot with the orb on', () => {
+  it("rebuilds the checksum of the team's state at every snapshot with the orb on", () => {
     for (const client of [host, guest]) {
       expect(client.rebuilt.length).toBeGreaterThan(300);
       for (const { tick, checksum } of client.rebuilt) {
-        expect(checksum, `checksum at tick ${tick}`).toBe(harness.observed.checksums.get(tick));
+        expect(checksum, `checksum at tick ${tick}`).toBe(harness.observed.shown[client.team].get(tick));
       }
     }
   });
