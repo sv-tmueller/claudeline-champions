@@ -3,7 +3,7 @@ import type { KitDef, TeamId } from '@claudeline/sim';
 import { make } from './hud-dom';
 import { buildKitPanel } from './kit-panel';
 import { DIFFICULTIES } from './launch';
-import { copyText, roomLink } from './lobby-link';
+import { copyText, friendLinks } from './lobby-link';
 import {
   createOnlineFlow,
   type OnlineFlow,
@@ -138,6 +138,34 @@ export function showLost(root: HTMLElement): (sentence: string) => void {
 }
 
 /**
+ * The links to the room, each with its button. Rows are written over, not replaced, so the focus on a button
+ * stays when the addresses arrive.
+ */
+function buildLinks(parent: HTMLElement): (links: readonly string[], note: string) => void {
+  const block = make(parent, 'div', { 'data-part': 'links' });
+  const list = make(block, 'div', { 'data-part': 'link-list' });
+  const noted = make(block, 'div', { 'data-part': 'link-note' });
+
+  return (links, note) => {
+    while (list.children.length > links.length) list.lastElementChild!.remove();
+    links.forEach((value, i) => {
+      let row = list.children[i];
+      if (row === undefined) {
+        row = make(list, 'div', { 'data-part': 'link-row' });
+        make(row as HTMLElement, 'input', { 'data-field': 'link', readonly: '', 'aria-label': 'Link to the room' });
+        button(row as HTMLElement, { 'data-action': 'copy' }, COPY);
+      }
+      const field = row.firstElementChild as HTMLInputElement;
+      if (field.value === value) return;
+      field.value = value;
+      write(row.lastElementChild as HTMLElement, COPY);
+    });
+    list.setAttribute('data-many', String(links.length > 1));
+    write(noted, note);
+  };
+}
+
+/**
  * Shows the online screen and runs its flow. It resolves once the server starts a match, with `root` empty:
  * the connection is the match's from there.
  */
@@ -145,6 +173,8 @@ export function runOnline(
   root: HTMLElement,
   kits: readonly KitDef[],
   options: Omit<OnlineFlowOptions, 'show' | 'started'>,
+  /** Where the page is opened as this computer: the addresses a friend can open. */
+  addresses?: () => Promise<string[]>,
 ): Promise<OnlineMatch> {
   const panel = make(root, 'div', { 'data-lobby': 'panel' });
   make(panel, 'div', { 'data-part': 'title' }, 'Play with friends');
@@ -161,9 +191,7 @@ export function runOnline(
   const room = make(panel, 'div', { 'data-part': 'room' });
   const head = make(room, 'div', { 'data-part': 'head' });
   const roomCode = make(head, 'div', { 'data-part': 'code' });
-  const linkAttributes = { 'data-field': 'link', readonly: '', 'aria-label': 'Link to the room' };
-  const link = make(head, 'input', linkAttributes) as HTMLInputElement;
-  const copy = button(head, { 'data-action': 'copy' }, COPY);
+  const renderLinks = buildLinks(head);
   const champions = make(room, 'div', { 'data-part': 'champions' });
   const tabs = make(room, 'div', { 'data-part': 'tabs' });
   const showMatch = button(tabs, { 'data-action': 'show-match' }, 'Match');
@@ -186,6 +214,8 @@ export function runOnline(
   let roster = '';
   let kit = '';
   let current: OnlineView | null = null;
+  // The addresses of this computer, once they are read.
+  let reached: string[] | null = null;
 
   const mine = (view: OnlineView): SeatInfo | undefined => view.room?.seats.find((seat) => seat.seat === view.seat);
   const champion = (id: string): HTMLElement | null => champions.querySelector(`[data-champion="${id}"]`);
@@ -196,12 +226,16 @@ export function runOnline(
     mark(showAbilities, abilitiesShown);
   }
 
+  function showLinks(code: string): void {
+    const { links, note } = friendLinks(window.location, code, reached);
+    renderLinks(links, note);
+  }
+
   function showRoom(view: OnlineView, state: RoomMessage, me: SeatInfo, opened: boolean): void {
     if (roomCode.textContent !== state.roomCode) {
       roomCode.textContent = state.roomCode;
-      link.value = roomLink(window.location, state.roomCode);
       window.clearTimeout(copiedTimer);
-      write(copy, COPY);
+      showLinks(state.roomCode);
     }
     if (roster !== view.roster.join()) {
       roster = view.roster.join();
@@ -221,6 +255,7 @@ export function runOnline(
     if (focused?.getAttribute('data-shown') === 'false') champion(picked)?.focus();
     renderSettings(view, state);
     mark(ready, me.ready);
+    const copy = head.querySelector<HTMLElement>('[data-action="copy"]');
     if (opened) (view.seat === state.hostSeat ? copy : champion(picked))?.focus();
   }
 
@@ -260,8 +295,12 @@ export function runOnline(
     if (action === 'show-match') showMiddle(false);
     if (action === 'show-abilities') showMiddle(true);
     if (action === 'copy') {
+      const copy = pressed as HTMLElement;
+      const link = copy.previousElementSibling as HTMLInputElement;
       void copyText(link.value, link).then((copied) => {
         window.clearTimeout(copiedTimer);
+        // Only one button says so at a time.
+        for (const other of head.querySelectorAll<HTMLElement>('[data-action="copy"]')) write(other, COPY);
         write(copy, copied ? 'Copied' : 'Select and copy');
         // A copy from the field took the focus there; a failed one stays, to be copied by hand.
         if (!copied) return;
@@ -296,6 +335,10 @@ export function runOnline(
     if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
     if (code.value.trim() === '') flow.create(name.value);
     else flow.join(name.value, code.value);
+  });
+  void addresses?.().then((list) => {
+    reached = list;
+    if (current?.room) showLinks(current.room.roomCode);
   });
   if (options.code !== '') name.focus();
   // Often enough for the half second of the first try to get back.

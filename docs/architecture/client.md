@@ -1856,7 +1856,8 @@ codes as text. On entering a room the address names it (`history.replaceState`),
   no focus and loses no click. Only which half of the middle shows (the match or the abilities) is the
   page's own.
 - **What shows.** The code, the link (`lobby-link.ts`: copied through the clipboard, or from the selected
-  field on a plain http address), a button per champion of `welcome`'s roster, then either both teams
+  field on a plain http address; on a hosted page opened as this computer, one link for each of its
+  [network addresses](online.md#hosting-for-friends), in two columns), a button per champion of `welcome`'s roster, then either both teams
   (`data-team`, one `data-place` a place, a free one reads "Bot") with the arena, team size and difficulty
   (buttons for the host, text for the others) or the kit panel of the picked champion, then a sentence,
   "Ready" and "Leave". The panel keeps one size and fits 1280 x 720 for all nine champions

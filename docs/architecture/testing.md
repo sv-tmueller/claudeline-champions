@@ -830,17 +830,20 @@ It starts the game server (`npm run server`) beside it, on the port
 `serverPort` of `e2e/port.ts` gives: 8787 beside 5173, and another for each
 `CLAUDELINE_PORT`. On the port above that one it starts
 `e2e/short-match-server.ts`, whose rooms play one round to win on a clock four
-times as fast. `online.spec.ts` uses it: "Play with friends"
+times as fast. That one first builds the page, into `node_modules/.cache` so that
+a `npm run build` at the same time does not disturb it, and hands it out on its
+own port as `npm run online` does. `online.spec.ts`: "Play with friends"
 and Back, two browsers that enter one room and leave it (`lobby-start.png`,
 `lobby-room.png`), two players who pick, ready up and play into the first round
 (`online.png`, the guest's screen; the room's panel is measured at 1280 x 720 for
 every champion, with the abilities open and closed), the fog of an online match on arena02
 (`online-fog-start.png`, `online-fog.png`, `online-fog-ring.png`: two browsers and two players with no page,
-so no bot walks into sight, and the walk's key is released inside the page), and a code no room has, a
+so no bot walks into sight, and one of the two walks an exact way, however slowly the pages draw), and a code no room has, a
 port where nothing listens and a server address that is not valid, each with its
 sentence. It also reloads the lobby and opens a second tab (`lobby-away.png`),
 reloads and cuts a running match through a TCP relay in the test (`lost.png`),
-and plays a short match to its result, back to the lobby and into a second one
+and, on the built page, joins by the copied link, plays a short match to its result,
+back to the lobby and into a second one, with no request to any other address
 (`online-result.png`).
 
 A bare `/` opens the pre-match select, not a match (see
