@@ -7,14 +7,16 @@ import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch, selectLaunch } from './launch';
-import { runOnline } from './lobby-dom';
+import { runOnline, showLost } from './lobby-dom';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
 import type { OnlineMatch } from './online-flow';
+import { waitForServer } from './online-lost';
 import { createSeatStore } from './online-seat';
+import { ELSEWHERE } from './online-words';
 import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
@@ -59,16 +61,23 @@ function tabStorage(): Storage | undefined {
   }
 }
 
-/** The online screen. It returns once the server has started a match. */
-function goOnline(): Promise<OnlineMatch> {
+const server = serverAddress(location, import.meta.env.DEV);
+const seats = createSeatStore(tabStorage());
+
+function lobbyContainer(): HTMLElement {
   const lobbyRoot = document.getElementById('lobby');
   if (!lobbyRoot) throw new Error('missing #lobby container');
-  return runOnline(lobbyRoot, kits, {
-    server: serverAddress(location, import.meta.env.DEV),
+  return lobbyRoot;
+}
+
+/** The online screen. It returns once the server has started a match. */
+function goOnline(): Promise<OnlineMatch> {
+  return runOnline(lobbyContainer(), kits, {
+    server,
     code: roomOf(location.search),
     connect: createSocketTransport,
     now: () => performance.now(),
-    seats: createSeatStore(tabStorage()),
+    seats,
     // The bare path when nothing is left to name: an empty URL would keep the old query.
     rename: (code) => history.replaceState(null, '', roomSearch(location.search, code) || location.pathname),
   });
@@ -159,7 +168,25 @@ const page: Page = {
 if (online) {
   await startOnline(page, online.transport, online.start, {
     // Loading the page takes the finished match down: it is the start of "Play with friends" again.
-    onLeave: () => location.assign(roomSearch(location.search, '') || '?online=1'),
+    onLeave: () => {
+      seats.forget();
+      location.assign(roomSearch(location.search, '') || '?online=1');
+    },
+    onLost(why) {
+      const say = showLost(lobbyContainer());
+      if (why === 'elsewhere') {
+        seats.forget();
+        say(ELSEWHERE);
+      } else if (server !== null) {
+        // The address names the room, so the page that loads finds its seat.
+        waitForServer({
+          connect: () => createSocketTransport(server),
+          now: () => performance.now(),
+          reload: () => location.reload(),
+          say,
+        });
+      }
+    },
   });
 } else {
   await startLocal(page, {

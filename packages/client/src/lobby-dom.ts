@@ -128,6 +128,16 @@ function buildSettings(parent: HTMLElement): (view: OnlineView, room: RoomMessag
 }
 
 /**
+ * A sentence over a match whose connection is gone, or whose seat went to another tab. The returned
+ * function writes it.
+ */
+export function showLost(root: HTMLElement): (sentence: string) => void {
+  const panel = make(root, 'div', { 'data-lobby': 'lost', role: 'status' });
+  const message = make(panel, 'div', { 'data-part': 'message' });
+  return (sentence) => write(message, sentence);
+}
+
+/**
  * Shows the online screen and runs its flow. It resolves once the server starts a match, with `root` empty:
  * the connection is the match's from there.
  */

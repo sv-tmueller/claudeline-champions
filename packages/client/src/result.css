@@ -73,7 +73,8 @@
 #result [data-champion],
 #result [data-arena-id],
 #result [data-team-size],
-#result [data-difficulty] {
+#result [data-difficulty],
+#result [data-action='lobby'] {
   padding: calc(var(--result-u) * 0.6) calc(var(--result-u) * 1.2);
   border: calc(var(--result-u) * 0.15) solid var(--result-text);
   border-radius: calc(var(--result-u) * 0.5);

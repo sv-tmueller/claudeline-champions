@@ -376,6 +376,14 @@
   font-weight: 700;
 }
 
+/* Over a match whose connection is gone (online-lost.ts): the panel with its sentence alone. */
+#lobby [data-lobby='lost'] {
+  padding: calc(var(--lobby-u) * 2.4) calc(var(--lobby-u) * 4);
+  background: var(--lobby-panel);
+  border-radius: calc(var(--lobby-u) * 1);
+  text-align: center;
+}
+
 /* The sentence wraps inside the panel. Empty, it takes no room outside one. */
 #lobby [data-lobby='panel']:not([data-step='room']) > [data-part='message']:empty {
   display: none;

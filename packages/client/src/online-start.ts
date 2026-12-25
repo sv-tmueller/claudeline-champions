@@ -9,6 +9,7 @@ import {
 import { createMatch, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import { Fog } from './fog';
 import { capturePoses } from './interpolate';
+import { createLinkWatch } from './net/link-watch';
 import type { SelfPosition } from './input';
 import { createFixedStepClock } from './loop';
 import { createMatchScene, type MatchScene } from './match-scene';
@@ -35,7 +36,12 @@ export interface OnlineStartOptions {
    * start screen (`main.ts` loads it). The match path itself stays quiet.
    */
   onLeave(): void;
+  /** The connection is gone, or the seat went to another tab. Once. */
+  onLost(why: 'lost' | 'elsewhere'): void;
 }
+
+/** How often the connection is looked at: by a timer, since the frame loop stops in a hidden tab. */
+const LINK_CHECK_MS = 1000;
 
 export interface OnlineSession {
   /** The scene the snapshots are drawn into. */
@@ -61,6 +67,30 @@ export async function startOnline(
   // False after Leave, after `matchEnd` and when the transport closes: no more inputs go out.
   let sending = true;
 
+  const link = createLinkWatch(page.now());
+  // The match is watched until it ends, and the connection is given up once: lost, taken over, or left.
+  let watching = true;
+  let gone = false;
+  let checking: ReturnType<typeof setInterval> | undefined;
+
+  function stopWatching(): void {
+    watching = false;
+    clearInterval(checking);
+  }
+
+  function lose(why: 'lost' | 'elsewhere'): void {
+    if (gone) return;
+    gone = true;
+    sending = false;
+    stopWatching();
+    transport.close();
+    options.onLost(why);
+  }
+
+  function checkLink(): void {
+    if (watching && link.lost(page.now())) lose('lost');
+  }
+
   // The handlers first: a snapshot can arrive while the models load, and the net core keeps it. The first
   // draw waits for the loop, which starts when the models are in.
   transport.setHandlers({
@@ -69,11 +99,18 @@ export async function startOnline(
       const result = decodeServerMessage(text);
       if (!result.ok) return;
       const message = result.message;
+      link.heard(page.now());
       if (message.t === 'snapshot') onSnapshot(message);
-      else if (message.t === 'matchEnd') sending = false;
+      else if (message.t === 'matchEnd') {
+        sending = false;
+        // The server sends no snapshots in the lobby.
+        stopWatching();
+      } else if (message.t === 'error' && message.code === 'badToken' && message.fatal) lose('elsewhere');
     },
     closed() {
       sending = false;
+      link.closed();
+      checkLink();
     },
   });
 
@@ -133,6 +170,9 @@ export async function startOnline(
     target.hidden = source.hidden;
   }
 
+  // A player who returns starts in the middle of the match: what came before is taken from the first pair.
+  let resumed = false;
+
   // The pair of snapshots drawn last, so the entity views are told once a pair, not once a frame.
   let shownA: SnapshotMessage | null = null;
   let shownB: SnapshotMessage | null = null;
@@ -149,6 +189,10 @@ export async function startOnline(
     fillState(shownState, b.state);
     frameRecord.state = shownState;
     frameRecord.previous = a.state.champions;
+    if (!resumed) {
+      resumed = true;
+      scene.feedback.resume(shownState, start.kills, start.deaths);
+    }
     // The views take where each entity was (A) and where it is (B), by id: one only in B stands where B has it,
     // and one only in A is never drawn.
     scene.projectileViews.capture(a.state.projectiles);
@@ -219,6 +263,8 @@ export async function startOnline(
     if (left) return;
     left = true;
     sending = false;
+    gone = true;
+    stopWatching();
     renderer.setAnimationLoop(null);
     transport.send(encodeClientMessage({ t: 'leave' }));
     transport.close();
@@ -242,5 +288,7 @@ export async function startOnline(
     restart: leave,
   });
   renderer.setAnimationLoop(frame);
+  // Only now: a load that held the page up must not count as silence.
+  if (watching) checking = setInterval(checkLink, LINK_CHECK_MS);
   return { scene, leave };
 }

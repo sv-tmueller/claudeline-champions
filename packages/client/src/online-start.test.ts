@@ -7,12 +7,23 @@ import {
   type InputMessage,
   type MatchStartMessage,
 } from '@claudeline/protocol';
-import { Button, createMatch, parseArenaDef, step, type MatchConfig, type PlayerInput, type SimEvent } from '@claudeline/sim';
-import { describe, expect, it } from 'vitest';
+import {
+  Button,
+  createMatch,
+  parseArenaDef,
+  step,
+  type GameState,
+  type MatchConfig,
+  type PlayerInput,
+  type SimEvent,
+} from '@claudeline/sim';
+import { Group } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
 import { cmText, facingKey, facingText } from './hook-text';
 import { startOnline, type OnlineSession } from './online-start';
+import type { Fake } from './test-fake';
 import { fakePage, type FakePage } from './test-page';
 import { HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
 
@@ -70,8 +81,16 @@ interface ScriptedSnapshot {
  * tick `scoreFrom` on, since no round is won in a short script. `buttons` is what the walker holds, aimed
  * at the other side.
  */
-function serverStream(walker: number, ticks: number, scoreFrom = Infinity, buttons = 0): ScriptedSnapshot[] {
-  const state = createMatch(CONFIG, arena, 7, KITS);
+function serverStream(
+  walker: number,
+  ticks: number,
+  scoreFrom = Infinity,
+  buttons = 0,
+  // What the snapshot says differently from the script's sim, on a copy of its state.
+  edit?: (state: GameState) => void,
+  config: MatchConfig = CONFIG,
+): ScriptedSnapshot[] {
+  const state = createMatch(config, arena, 7, KITS);
   // Toward the middle of the arena: right for team A, left for team B.
   const toward = CONFIG.players[walker]?.team === 'A' ? 1 : -1;
   const inputs: (PlayerInput | undefined)[] = [undefined, undefined, undefined, undefined];
@@ -85,9 +104,14 @@ function serverStream(walker: number, ticks: number, scoreFrom = Infinity, butto
     if (events.length > 0) pending.push({ tick: state.tick, events });
     if (state.tick % 3 !== 0) continue;
     if (state.tick >= scoreFrom && state.match) state.match.score = { A: 2, B: 1 };
+    let sent = state;
+    if (edit) {
+      sent = structuredClone(state);
+      edit(sent);
+    }
     out.push({
       tick: state.tick,
-      text: encodeSnapshot(state.tick, -1, snapshotStateJson(state), pending),
+      text: encodeSnapshot(state.tick, -1, snapshotStateJson(sent), pending),
       xs: state.champions.map((champion) => champion.x),
       ys: state.champions.map((champion) => champion.y),
       facings: state.champions.map((champion) => champion.facing),
@@ -102,6 +126,7 @@ interface Run {
   transport: FakeTransport;
   session: OnlineSession;
   left: number[];
+  lost: ('lost' | 'elsewhere')[];
   /**
    * Runs the loop at 60 Hz up to `toMs` since the start. A snapshot of the script is delivered once, at its
    * arrival time (its tick's time plus the latency).
@@ -110,12 +135,20 @@ interface Run {
 }
 
 /** Starts the online path for the champion `you` and returns once the models have loaded. */
-async function begin(you: number, prepare?: (fake: FakePage) => void): Promise<Run> {
+async function begin(
+  you: number,
+  prepare?: (fake: FakePage) => void,
+  start: MatchStartMessage = matchStart(you),
+): Promise<Run> {
   const fake = fakePage();
   prepare?.(fake);
   const transport = createFakeTransport();
   const left: number[] = [];
-  const session = await startOnline(fake.page, transport, matchStart(you), { onLeave: () => left.push(1) });
+  const lost: ('lost' | 'elsewhere')[] = [];
+  const session = await startOnline(fake.page, transport, start, {
+    onLeave: () => left.push(1),
+    onLost: (why) => lost.push(why),
+  });
   let frameNo = 0;
   let lastDelivered = 0;
   const run: Run = {
@@ -123,6 +156,7 @@ async function begin(you: number, prepare?: (fake: FakePage) => void): Promise<R
     transport,
     session,
     left,
+    lost,
     play(snapshots, toMs) {
       for (; frameNo * STEP_MS <= toMs; frameNo++) {
         const now = frameNo * STEP_MS;
@@ -318,7 +352,7 @@ describe('the online start', () => {
     const fake = fakePage();
     const release = fake.holdModels();
     const transport = createFakeTransport();
-    const started = startOnline(fake.page, transport, matchStart(2), { onLeave: () => undefined });
+    const started = startOnline(fake.page, transport, matchStart(2), { onLeave: () => undefined, onLost: () => undefined });
     const stream = serverStream(2, 240);
     fake.nowMs = 0;
     for (const entry of stream.slice(0, 40)) transport.deliver(entry.text);
@@ -419,5 +453,180 @@ describe('the online start', () => {
     const sentAtEnd = second.transport.sent.length;
     second.play([], 1000);
     expect(second.transport.sent.length).toBe(sentAtEnd);
+  });
+});
+
+describe('a page that starts in the middle of a round', () => {
+  const ORB_CONFIG: MatchConfig = { ...CONFIG, energyOrb: { x: 0, y: 2.5 } };
+  const START: MatchStartMessage = { ...matchStart(2), config: ORB_CONFIG, kills: [2, 0, 1, 0], deaths: [0, 1, 0, 2] };
+
+  /** The snapshots from tick 600 on, as the server says them to a player who returns. */
+  function from600(edit: (state: GameState) => void, ticks = 660): ScriptedSnapshot[] {
+    return serverStream(2, ticks, Infinity, 0, edit, ORB_CONFIG).filter((entry) => entry.tick >= 600);
+  }
+  async function join(stream: ScriptedSnapshot[]): Promise<Run> {
+    // Champions with no model, so the clip hooks are written.
+    const bare = (fake: FakePage): void => {
+      fake.page.loadViews = (_arena, ids) =>
+        Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
+    };
+    const run = await begin(2, bare, START);
+    run.fake.nowMs = 600 * STEP_MS;
+    run.play(stream, 660 * STEP_MS + 500);
+    return run;
+  }
+  const round = (state: GameState, phaseTicks: number): void => {
+    const match = state.match as NonNullable<GameState['match']>;
+    match.phase = 'round';
+    match.phaseTicks = phaseTicks;
+  };
+
+  it('writes the kills and deaths of the match into the scoreboard', async () => {
+    const run = await join(from600(() => undefined));
+    expect(run.fake.dom.rows.map((row) => row.kills.log.at(-1))).toEqual(['text=2', undefined, 'text=1', undefined]);
+    expect(run.fake.dom.rows.map((row) => row.deaths.log.at(-1))).toEqual([undefined, 'text=1', undefined, 'text=2']);
+    expect(run.fake.canvas.attributes['data-deaths']).toBe('0');
+  });
+
+  it.each([
+    ['warning', 1100, false],
+    ['up', 1300, false],
+    ['hidden', 1300, true],
+    ['hidden', 500, false],
+  ])('shows the orb %s at %i ticks of the round (taken: %s)', async (mode, phaseTicks, taken) => {
+    const run = await join(
+      from600((state) => {
+        round(state, phaseTicks);
+        const orb = (state.match as NonNullable<GameState['match']>).orb as { taken: boolean };
+        orb.taken = taken;
+      }),
+    );
+    expect(run.fake.canvas.attributes['data-orb']).toBe(mode);
+  });
+
+  it('shows a fallen champion fallen, one in a dash running and one in a wind-up casting, without a word', async () => {
+    const run = await join(
+      from600((state) => {
+        const [first, second, , fourth] = state.champions;
+        if (!first || !second || !fourth) throw new Error('four champions');
+        fourth.alive = false;
+        fourth.health = 0;
+        second.dash = { dirX: 1, dirY: 0, stepLength: 0, ticksLeft: 60, castId: null, then: [] };
+        first.cast = { castId: 1, slot: 'Q', ex: false, windupTicks: 60, windupLeft: 30 };
+      }),
+    );
+    const attributes = run.fake.canvas.attributes;
+    expect(attributes['data-anim3']).toBe('Death');
+    expect(attributes['data-anim1']).toBe('Run');
+    expect(run.fake.canvas.log).toContain('data-anim0=Idle+Cast');
+    expect(attributes['data-deaths']).toBe('0');
+    expect(run.fake.dom.hud.lines.flatMap((line) => (line.line as unknown as Fake).log)).not.toContain('data-visible=true');
+    expect(run.fake.sounds).toEqual([]);
+    expect(run.fake.dom.rows.map((row) => row.state.log.at(-1))).toEqual([undefined, undefined, undefined, 'text=Dead']);
+  });
+
+  it('takes over the counts once, and counts the deaths after it on top', async () => {
+    const run = await join(from600(() => undefined));
+    run.transport.deliver(
+      encodeSnapshot(663, -1, snapshotStateJson(createMatch(ORB_CONFIG, arena, 7, KITS)), [
+        { tick: 662, events: [{ type: 'death', targetId: 3, sourceId: 0 }] },
+      ]),
+    );
+    run.play([], 660 * STEP_MS + 1000);
+    expect(run.fake.dom.rows[0]?.kills.log.at(-1)).toBe('text=3');
+    expect(run.fake.dom.rows[3]?.deaths.log.at(-1)).toBe('text=3');
+  });
+});
+
+describe('the end of the connection in a match', () => {
+  afterEach(() => void vi.useRealTimers());
+  const badToken = encodeServerMessage({ t: 'error', code: 'badToken', fatal: true });
+  const matchEnd = encodeServerMessage({ t: 'matchEnd', winner: 'A', scoreA: 3, scoreB: 0 });
+
+  async function playing(): Promise<Run> {
+    vi.useFakeTimers();
+    const run = await begin(2);
+    run.play(serverStream(2, 120), 1000);
+    return run;
+  }
+  /** Time passes with no message: the page's clock and its timers. */
+  function silence(run: Run, ms: number): void {
+    for (let done = 0; done < ms; done += 1000) {
+      run.fake.nowMs += 1000;
+      vi.advanceTimersByTime(1000);
+    }
+  }
+
+  it('is lost when the socket closes: once, and no more inputs go out', async () => {
+    const run = await playing();
+    run.transport.close();
+    expect(run.lost).toEqual(['lost']);
+    const sent = run.transport.sent.length;
+    run.play([], 2000);
+    silence(run, 10_000);
+    expect(run.transport.sent).toHaveLength(sent);
+    expect(run.lost).toEqual(['lost']);
+  });
+
+  it('is lost when no message came for 4 s, checked once a second, and closes the socket', async () => {
+    const run = await playing();
+    silence(run, 3000);
+    run.transport.deliver(encodeServerMessage({ t: 'pong', id: 1, tick: 0 }));
+    silence(run, 3000);
+    expect(run.lost).toEqual([]);
+    silence(run, 1000);
+    expect(run.lost).toEqual(['lost']);
+    expect(run.transport.closes).toBe(1);
+    silence(run, 5000);
+    expect(run.lost).toEqual(['lost']);
+  });
+
+  it('is lost when the socket closes while the models load', async () => {
+    vi.useFakeTimers();
+    const fake = fakePage();
+    const release = fake.holdModels();
+    const transport = createFakeTransport();
+    const lost: string[] = [];
+    const started = startOnline(fake.page, transport, matchStart(2), {
+      onLeave: () => undefined,
+      onLost: (why) => lost.push(why),
+    });
+    transport.close();
+    expect(lost).toEqual(['lost']);
+    release();
+    await started;
+    vi.advanceTimersByTime(10_000);
+    expect(lost).toEqual(['lost']);
+  });
+
+  it('is not watched after the match ended: the server sends no snapshots in the lobby', async () => {
+    const run = await playing();
+    run.transport.deliver(matchEnd);
+    silence(run, 60_000);
+    run.transport.close();
+    expect(run.lost).toEqual([]);
+  });
+
+  it.each([
+    ['in the match', false],
+    ['on the result', true],
+  ])('says that another tab took the seat %s, and nothing else', async (_name, ended) => {
+    const run = await playing();
+    if (ended) run.transport.deliver(matchEnd);
+    run.transport.deliver(badToken);
+    run.transport.close();
+    silence(run, 10_000);
+    expect(run.lost).toEqual(['elsewhere']);
+    const sent = run.transport.sent.length;
+    run.play([], 2000);
+    expect(run.transport.sent).toHaveLength(sent);
+  });
+
+  it('is nothing to report after Leave', async () => {
+    const run = await playing();
+    run.session.leave();
+    silence(run, 10_000);
+    expect(run.lost).toEqual([]);
+    expect(run.left).toEqual([1]);
   });
 });
