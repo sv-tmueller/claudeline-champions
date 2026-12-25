@@ -357,7 +357,7 @@ describe('the loop', () => {
     for (let i = 0; i < 600 && host.batches.length === 0; i++) harness.frame();
     expect(host.batches.length).toBeGreaterThan(0);
     const first = host.batches[0];
-    expect(first?.events).toEqual(harness.observed.events.get(first?.tick ?? -1));
+    expect(first?.events).toEqual(harness.observed.shownEvents.A.get(first?.tick ?? -1));
   });
 });
 

@@ -1,6 +1,6 @@
 import { createBot } from '@claudeline/bots';
 import type { Difficulty } from '@claudeline/protocol';
-import { checksum, createMatch, step } from '@claudeline/sim';
+import { checksum, createMatch, createTeamSight, step, teamSight } from '@claudeline/sim';
 import type { PlayerInput } from '@claudeline/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Harness, roomData } from './loopback';
@@ -86,13 +86,18 @@ function firstDivergence(played: Played, arenaId: string, difficulty: Difficulty
   const local = createMatch(config, def, seed, data.kits);
   const humanIds = new Set(played.players.map((p) => p.start?.you ?? -1));
   const bots = local.champions.map((c) => (humanIds.has(c.id) ? undefined : createBot(c.id, difficulty, seed * 100 + c.id)));
+  // The bots of the server see what their team sees.
+  const sights = { A: createTeamSight(), B: createTeamSight() };
+  const see = () => (['A', 'B'] as const).forEach((team) => teamSight(local, team, sights[team]));
+  see();
   for (let tick = 1; tick <= observed.matchEndedAt; tick++) {
     const recorded = observed.inputs.get(tick);
     const inputs: (PlayerInput | undefined)[] = local.champions.map((c) => {
       const bot = bots[c.id];
-      return bot === undefined ? recorded?.[c.id] : bot.think(local);
+      return bot === undefined ? recorded?.[c.id] : bot.think(local, sights[c.team]);
     });
     step(local, inputs);
+    see();
     if (checksum(local) !== observed.checksums.get(tick)) return tick;
   }
   return null;
@@ -170,7 +175,7 @@ describe.each(SPECS)('loopback: $name', { timeout: 15_000 }, (spec) => {
     expect(room.seats).toHaveLength(2 * spec.teamSize);
   });
 
-  it('rebuilds the server checksum from every snapshot, through the codec', () => {
+  it("rebuilds the checksum of the team's state from every snapshot, through the codec", () => {
     const { observed } = first.harness;
     const end = observed.matchEndedAt ?? 0;
     const expected = Math.floor(end / 3) + (end % 3 === 0 ? 0 : 1);
@@ -178,18 +183,19 @@ describe.each(SPECS)('loopback: $name', { timeout: 15_000 }, (spec) => {
       expect(p.rebuilt).toHaveLength(expected);
       expect(p.rebuilt.length).toBeGreaterThan(100);
       for (const { tick, checksum: rebuilt } of p.rebuilt) {
-        expect(rebuilt, `checksum at tick ${tick}`).toBe(observed.checksums.get(tick));
+        expect(rebuilt, `checksum at tick ${tick}`).toBe(observed.shown[p.team].get(tick));
       }
     }
   });
 
-  it('carries the events of every tick exactly once, in tick order', () => {
+  it("carries the events of the team at every tick exactly once, in tick order", () => {
     const { observed } = first.harness;
-    const ticks = [...observed.events.keys()].sort((a, b) => a - b);
-    expect(ticks.length).toBeGreaterThan(10);
     for (const p of first.players) {
+      const events = observed.shownEvents[p.team];
+      const ticks = [...events.keys()].sort((a, b) => a - b);
+      expect(ticks.length).toBeGreaterThan(10);
       expect(p.batches.map((b) => b.tick)).toEqual(ticks);
-      for (const batch of p.batches) expect(batch.events).toEqual(observed.events.get(batch.tick));
+      for (const batch of p.batches) expect(batch.events).toEqual(events.get(batch.tick));
     }
   });
 

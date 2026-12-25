@@ -233,7 +233,7 @@ describe('a champion whose player is gone from the match', () => {
     expect(host.room().seats[1]?.connected).toBe(true);
     for (let i = 0; i < 6; i++) harness.frame();
     const last = again.rebuilt.at(-1);
-    expect(last?.checksum).toBe(harness.observed.checksums.get(last?.tick ?? -1));
+    expect(last?.checksum).toBe(harness.observed.shown[again.team].get(last?.tick ?? -1));
   });
 
   it('plays from input 0 on for a player who returns after the bot', () => {

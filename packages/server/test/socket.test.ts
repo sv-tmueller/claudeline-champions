@@ -226,7 +226,7 @@ describe('the router, over real sockets', () => {
     const end = await host.next('matchEnd');
 
     expect(rebuilt.size).toBeGreaterThan(100);
-    for (const [tick, sum] of rebuilt) expect(sum, `checksum at tick ${tick}`).toBe(local.observed.checksums.get(tick));
+    for (const [tick, sum] of rebuilt) expect(sum, `checksum at tick ${tick}`).toBe(local.observed.shown.A.get(tick));
     expect(Math.max(...rebuilt.keys())).toBe(local.observed.matchEndedAt);
     expect(end).toEqual(localHost.of('matchEnd')[0]);
   }, 90_000);
