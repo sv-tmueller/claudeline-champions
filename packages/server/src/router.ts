@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   decodeFirstMessage,
@@ -69,6 +70,10 @@ export interface RouterOptions {
   /** The production entry, `room-child-main.ts`, unless a test starts its own. */
   child?: ChildSpec;
   onRoom?: (event: RoomEvent) => void;
+  /** An HTTP server to share the address with: it listens on `port` and `host`, and is closed with the router. */
+  server?: HttpServer;
+  /** Whether a request may become a WebSocket. Without it every one may. */
+  accept?(request: IncomingMessage): boolean;
 }
 
 export interface Router {
@@ -131,9 +136,16 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const clients = new Map<number, Client>();
   let nextClient = 1;
 
+  const { server, accept } = options;
+  const address = { port: options.port ?? DEFAULT_PORT, host: options.host ?? DEFAULT_HOST };
   const wss = new WebSocketServer({
-    port: options.port ?? DEFAULT_PORT,
-    host: options.host ?? DEFAULT_HOST,
+    ...(server === undefined ? address : { server }),
+    ...(accept === undefined
+      ? {}
+      : {
+          verifyClient: ({ req }: { req: IncomingMessage }, done: (ok: boolean, status?: number) => void) =>
+            done(accept(req), 403),
+        }),
     // The size limit of online design section 6 is enforced here: ws closes an oversize frame with 1009.
     maxPayload: MAX_CLIENT_MESSAGE_BYTES,
     // Compression costs CPU on the 60 Hz loop and the stream is small (online design section 4).
@@ -148,6 +160,8 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       else console.error('router: the listening socket failed, the router keeps running:', error);
     });
     wss.once('listening', resolve);
+    // `ws` passes on both events of a server it is given, which does not listen by itself.
+    server?.listen(address);
   });
   listening = true;
 
@@ -325,8 +339,13 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
     clearInterval(poll);
     clearInterval(ping);
     closed = (async () => {
+      // A server of our own first stops listening, so nothing new comes in while the rest goes.
+      const serverClosed = server && new Promise<void>((resolve) => server.close(() => resolve()));
       for (const client of clients.values()) client.ws.terminate();
+      // Open and half-sent requests too: `ws` leaves a server it was given alone.
+      server?.closeAllConnections();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
+      await serverClosed;
       await Promise.all(
         [...running].map(
           (room) =>
@@ -342,7 +361,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   };
 
   return {
-    port: (wss.address() as AddressInfo).port,
+    port: ((server ?? wss).address() as AddressInfo).port,
     rooms,
     close,
   };
