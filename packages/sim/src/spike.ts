@@ -14,6 +14,8 @@ export interface Spike {
   noKite: readonly string[];
   /** Bots of these champion ids never choose the retreat. */
   noRetreat: readonly string[];
+  /** Bots rate an enemy a living ally already targets as this many metres farther: the team splits its fire. */
+  spread: number;
   /** Bots rate this champion id as this many metres nearer when they pick a target. */
   focus: { id: string; metres: number } | null;
   /** The tier of a champion id's bots ('*' for all); normal when it is not listed. */
@@ -28,6 +30,7 @@ export const SPIKE: Spike = {
   botRespect: false,
   noKite: [],
   noRetreat: [],
+  spread: 0,
   focus: null,
   tier: {},
 };
@@ -44,5 +47,8 @@ export const TRACE: {
 export const GCD = new WeakMap<object, number>();
 /** Breaking controls by status instance, with the tick they landed. */
 export const BREAKING = new WeakMap<object, number>();
+
+/** The target each bot chose last, by champion id; only `spread` reads it. */
+export const CHOSEN: number[] = [];
 
 export const listed = (list: readonly string[], id: string): boolean => list.includes('*') || list.includes(id);

@@ -1,4 +1,4 @@
-import { BREAKING, SLOTS, SPIKE, listed } from '@claudeline/sim';
+import { BREAKING, CHOSEN, SLOTS, SPIKE, listed } from '@claudeline/sim';
 import type { ChampionState, GameState, KitDef, PlayerInput, TeamSight } from '@claudeline/sim';
 import { AREA_LEAD_CAP_FRACTION, NOMINAL_PROJECTILE_SPEED } from './aim';
 import {
@@ -117,7 +117,8 @@ function chooseTarget(
     if (c.team === me.team || !seesChampion(view, c) || !c.alive) continue;
     if (respect && heldOff(c)) continue;
     distanceInto(dist, me, c);
-    const d = SPIKE.focus !== null && c.championId === SPIKE.focus.id ? dist.metres - SPIKE.focus.metres : dist.metres;
+    let d = SPIKE.focus !== null && c.championId === SPIKE.focus.id ? dist.metres - SPIKE.focus.metres : dist.metres;
+    if (SPIKE.spread > 0 && c.id !== currentId) for (const a of state.champions) if (a.id !== me.id && a.team === me.team && a.alive && CHOSEN[a.id] === c.id) d += SPIKE.spread;
     if (d < nearestDistance) {
       nearest = c;
       nearestDistance = d;
@@ -253,6 +254,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
   }
   if (!Number.isInteger(seed)) fail('seed must be an integer');
 
+  CHOSEN[playerId] = -1;
   const tier = TIERS[difficulty];
   // The state of the bot's own generator, mulberry32 (rng.ts is the reference): one 32-bit word in
   // a typed array, which `aim` advances. A closure variable or an object field would box it.
@@ -369,6 +371,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     }
     decided.intent = intent;
     decided.targetId = targetId;
+    if (SPIKE.spread > 0) CHOSEN[playerId] = targetId;
   }
 
   /**

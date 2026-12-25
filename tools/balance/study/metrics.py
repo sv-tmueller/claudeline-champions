@@ -3,9 +3,11 @@
 import json,sys
 C=['hargrim','durnhal','skerrow','ondrel','brimwick','quillon','ysmeer','wrenna','lumeth']
 CD=dict(hargrim=36,durnhal=36,skerrow=24,ondrel=36,brimwick=36,quillon=30,ysmeer=42,wrenna=42,lumeth=36)
-for f in sys.argv[1:]:
+A=sys.argv[1:]; ALONE=A[0]=='-a'
+if ALONE: A=A[1:]
+for f in A:
     d=json.load(open(f)); S=d['sums']; print('==',f.split('/')[-1])
-    g=lambda c,k:S[c].get(k,0)
+    g=lambda c,k:S[c+'@alone' if ALONE else c].get(k,0)
     def row(name,fn,fmt='{:8.1f}'): print(f'{name:34}'+''.join(fmt.format(fn(c)) for c in C))
     print(f"{'':34}"+''.join(f'{c[:7]:>8}' for c in C))
     R=lambda k:(lambda c:g(c,k)/g(c,'rounds'))

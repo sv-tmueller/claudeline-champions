@@ -43,6 +43,7 @@ function reachOf(kit: KitDef): number {
   if (e.type === 'projectile') return (e.speed * e.lifetimeTicks) / 60 + e.radius + 0.5;
   throw new Error('M1');
 }
+const MELEE = new Set(['hargrim', 'durnhal', 'skerrow']);
 const BUCKETS = [3, 6, 10, Infinity];
 
 function play(config: Config, arenaId: string, kits: readonly KitDef[], seed: number, sums: Sums | null) {
@@ -58,11 +59,17 @@ function play(config: Config, arenaId: string, kits: readonly KitDef[], seed: nu
   let winner: TeamId | null = null;
   let startedAt = 0, suddenDeath = false, firstHit: number | null = null, ended = false;
 
+  // One close-range champion against a team that has none, with a ranged partner.
+  const alone = MELEE.has(config.x) !== MELEE.has(config.y) && config.fill.every((f) => !MELEE.has(f));
   const add = (champ: number, key: string, n = 1): void => {
     if (sums === null || champ < 0) return;
     const id = (state.champions[champ] as { championId: string }).championId;
     const row = (sums[id] ??= {});
     row[key] = (row[key] ?? 0) + n;
+    if (alone) {
+      const own = (sums[`${id}@alone`] ??= {});
+      own[key] = (own[key] ?? 0) + n;
+    }
   };
   const kitOf = state.champions.map((c) => kits.find((k) => k.id === c.championId) as KitDef);
   const reach = kitOf.map(reachOf);
