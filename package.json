@@ -16,7 +16,7 @@
     "balance": "node --experimental-strip-types --import ./tools/balance/register.ts tools/balance/run.ts",
     "fixtures:search": "node --experimental-strip-types --import ./tools/fixtures/register.ts tools/fixtures/run.ts",
     "server": "node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/main.ts",
-    "online": "npm run --silent build -w @claudeline/client -- --logLevel warn && node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/host-main.ts",
+    "online": "npm run --silent build -w @claudeline/client -- --logLevel error && node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/host-main.ts",
     "trace": "node --experimental-strip-types tools/trace/run.ts",
     "test": "vitest run",
     "e2e": "playwright test",

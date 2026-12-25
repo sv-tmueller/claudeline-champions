@@ -41,6 +41,24 @@ describe('where the host listens', () => {
     expect([asked().host, asked().port]).toEqual(['127.0.0.2', 9000]);
   });
 
+  // A friend's page never asks for them, and a friend need not learn the address in another network, such as a VPN.
+  it.each([
+    ['127.0.0.1', 200],
+    ['::1', 200],
+    ['::ffff:127.0.0.1', 200],
+    ['192.168.1.21', 404],
+    ['::ffff:192.168.1.21', 404],
+    ['1.127.0.0', 404],
+    [undefined, 404],
+  ])('tells its addresses only to the computer it runs on: %s gets %i', async (remoteAddress, status) => {
+    await startHost({ root: build(), host: '127.0.0.2' });
+    const response = { writeHead: vi.fn(), end: vi.fn() };
+    const request = { method: 'GET', url: '/addresses.json', headers: {}, socket: { remoteAddress, localPort: 8787 } };
+    asked().server!.emit('request', request, response);
+    expect(response.writeHead.mock.calls[0]![0]).toBe(status);
+    expect(String(response.end.mock.calls[0]![0])).toBe(status === 200 ? '["http://127.0.0.2:8787"]' : '');
+  });
+
   it('says how to get a page when there is no build', async () => {
     const empty = join(build(), 'none');
     await expect(startHost({ root: empty, host: '127.0.0.1' })).rejects.toThrow(

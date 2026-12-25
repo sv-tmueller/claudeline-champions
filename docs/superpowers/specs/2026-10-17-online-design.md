@@ -956,7 +956,7 @@ Amended 2026-12-25 by plan online-host of the
 [play with friends design](2026-12-25-online-friends.md): the third and fourth bullets describe
 `npm run server`. `npm run online` listens on every network of the computer (`HOST` names one address instead)
 and accepts a WebSocket only when the `Origin` header's host equals the `Host` header, else 403. It hands out
-the files of the build, read into memory at the start, and `addresses.json`, nothing else. A request has 10 s to
+the files of the build, read into memory at the start, and to this computer alone `addresses.json`, nothing else. A request has 10 s to
 arrive, and a connection where nothing moves for 30 s is closed before its upgrade. There is still no TLS, no
 limit per address and no rate limit: it is for a network one trusts, not for the internet.
 

@@ -267,8 +267,10 @@ it open:
 - **Slow clients.** A request has 10 s to arrive, and a connection where nothing moves for 30 s is closed. `ws`
   takes that limit off a socket it upgrades.
 - **The addresses.** `/addresses.json` gives `http://<address>:<port>` for every IPv4 network of the computer
-  (no loopback, no 169.254.*), or the one `HOST`. A page opened as `localhost`, `127.0.0.1` or `[::1]`,
-  outside the dev server, reads it once and shows one link for each, since its own would lead a friend nowhere.
+  (no loopback, no 169.254.*), or the one `HOST`. Only this computer gets an answer, anyone else a 404: a
+  friend's page never asks, and a friend need not learn the computer's address in another network, such as a
+  VPN. A page opened as `localhost`, `127.0.0.1` or `[::1]`, outside the dev server, reads it once and shows
+  one link for each, since its own would lead a friend nowhere.
 - **Test.** `host.test.ts` sends raw request lines over `node:net`; `host-default.test.ts` checks what
   `startHost` would listen on with a router that is a fake, and what the command prints.
 

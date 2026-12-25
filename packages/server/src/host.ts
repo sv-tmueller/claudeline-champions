@@ -67,6 +67,12 @@ function samePage(request: IncomingMessage): boolean {
   }
 }
 
+/** Whether it comes from this computer: only a page opened here asks for the addresses. */
+function fromHere(request: IncomingMessage): boolean {
+  const from = (request.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+  return from === '::1' || from.startsWith('127.');
+}
+
 /** The path as the list names it, or null for one that does not decode. */
 function pathOf(url: string): string | null {
   try {
@@ -99,7 +105,7 @@ function serve(
     return;
   }
   const path = pathOf(request.url ?? '');
-  if (path === '/addresses.json') {
+  if (path === '/addresses.json' && fromHere(request)) {
     answer(response, 200, { 'Content-Type': 'application/json' }, Buffer.from(JSON.stringify(addresses())));
     return;
   }
