@@ -108,9 +108,11 @@ async function version(id) {
     out.switchedTo = await corner(page);
     await reach(page, '[data-phase="round"]');
     await page.keyboard.press('Escape');
+    // The countdown after a restart is too short to wait for at this speed: see the reload, then read the round.
+    await page.evaluate(() => (window.beforeRestart = true));
     await page.locator('#menu [data-action="restart"]').click();
-    await reach(page, '[data-phase="warmup"][data-round="1"]');
-    out.restarted = await corner(page);
+    await page.waitForFunction(() => !window.beforeRestart && document.querySelector('#app canvas[data-arena]'));
+    out.restarted = `${await corner(page)}, round ${await canvas(page).getAttribute('data-round')}`;
   } catch (e) {
     out.failed = e.message.split('\n').slice(0, 4).join(' | ');
   }
