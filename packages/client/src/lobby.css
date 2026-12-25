@@ -130,6 +130,23 @@
   letter-spacing: calc(var(--lobby-u) * 0.5);
 }
 
+#lobby [data-part='links'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--lobby-u) * 0.4);
+}
+
+#lobby [data-part='link-list'] {
+  display: grid;
+  gap: calc(var(--lobby-u) * 0.4) calc(var(--lobby-u) * 1);
+}
+
+#lobby [data-part='link-row'] {
+  display: flex;
+  gap: calc(var(--lobby-u) * 1.5);
+}
+
 #lobby [data-field='link'] {
   width: calc(var(--lobby-u) * 42);
   font-size: calc(var(--lobby-u) * 1.3);
@@ -138,6 +155,36 @@
 /* As wide as its longest word, so a copy does not move it. */
 #lobby [data-action='copy'] {
   width: calc(var(--lobby-u) * 17);
+}
+
+/* A computer in several networks has several links: two beside each other and smaller, so the room fits. */
+#lobby [data-part='link-list'][data-many='true'] {
+  grid-template-columns: auto auto;
+}
+
+#lobby [data-many='true'] [data-part='link-row'] {
+  gap: calc(var(--lobby-u) * 0.5);
+}
+
+#lobby [data-many='true'] :is([data-field='link'], [data-action='copy']) {
+  padding: calc(var(--lobby-u) * 0.2) calc(var(--lobby-u) * 0.4);
+  font-size: calc(var(--lobby-u) * 1);
+}
+
+#lobby [data-many='true'] [data-field='link'] {
+  width: calc(var(--lobby-u) * 26);
+}
+
+#lobby [data-many='true'] [data-action='copy'] {
+  width: calc(var(--lobby-u) * 10);
+}
+
+#lobby [data-part='link-note'] {
+  font-size: calc(var(--lobby-u) * 1.3);
+}
+
+#lobby [data-part='link-note']:empty {
+  display: none;
 }
 
 #lobby [data-part='champions'],

@@ -8,6 +8,7 @@ import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch, selectLaunch } from './launch';
 import { runOnline, showLost } from './lobby-dom';
+import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
@@ -70,6 +71,12 @@ function lobbyContainer(): HTMLElement {
   return lobbyRoot;
 }
 
+// A page opened as this computer asks for the addresses a friend can open. The dev server has no such list.
+const addresses =
+  !import.meta.env.DEV && isLocal(location.hostname)
+    ? () => readAddresses((path) => fetch(path, { signal: AbortSignal.timeout(5000) }))
+    : undefined;
+
 /** The online screen. It returns once the server has started a match. */
 function goOnline(): Promise<OnlineMatch> {
   return runOnline(lobbyContainer(), kits, {
@@ -80,7 +87,7 @@ function goOnline(): Promise<OnlineMatch> {
     seats,
     // The bare path when nothing is left to name: an empty URL would keep the old query.
     rename: (code) => history.replaceState(null, '', roomSearch(location.search, code) || location.pathname),
-  });
+  }, addresses);
 }
 
 // An address that names a server or a room opens the online screen. A bare address opens the pre-match
