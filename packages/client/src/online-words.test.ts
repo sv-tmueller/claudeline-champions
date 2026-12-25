@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { RoomMessage, SeatInfo } from '@claudeline/protocol';
 import type { Entry, SessionEnd } from './net/session';
-import { BAD_SERVER, codeProblem, endSentence, nameProblem } from './online-words';
+import { BAD_SERVER, NOT_ALL_FIT, TEAM_FULL, codeProblem, endSentence, nameProblem, roomSentence } from './online-words';
 
 const CREATE: Entry = { kind: 'create', name: 'Ada' };
 const JOIN: Entry = { kind: 'join', name: 'Ada', roomCode: 'KQ7RM' };
@@ -50,6 +51,47 @@ describe('the sentences of the online screen', () => {
     ['KQ7R!', 'A room code has 5 letters and digits, like KQ7RM.'],
   ])('the code %j', (code, sentence) => {
     expect(codeProblem(code)).toBe(sentence);
+  });
+
+  const human = (seat: number, name: string, ready: boolean): SeatInfo =>
+    ({ seat, team: 'A', kind: 'human', name, championId: 'hargrim', ready, connected: true });
+  const open = (seat: number): SeatInfo =>
+    ({ seat, team: null, kind: 'open', name: '', championId: null, ready: false, connected: false });
+  const room = (...seats: SeatInfo[]): RoomMessage => ({
+    t: 'room',
+    roomCode: 'KQ7RM',
+    phase: 'lobby',
+    hostSeat: 0,
+    settings: { teamSize: 3, arenaId: 'arena01', difficulty: 'normal' },
+    seats,
+  });
+  const CHOOSE = 'Pick a team and a champion. The match starts when everyone is ready.';
+
+  it('tells a player who is not ready to choose, whatever the others are', () => {
+    expect(roomSentence(room(human(0, 'Ada', false), human(1, 'Bo', true)), 0)).toBe(CHOOSE);
+    expect(roomSentence(room(human(0, 'Ada', true), human(1, 'Bo', false)), 1)).toBe(CHOOSE);
+  });
+
+  it('names who a ready player waits for, in seat order, and no bot or open seat', () => {
+    expect(roomSentence(room(human(0, 'Ada', true), human(1, 'Bo', false), open(2)), 0)).toBe('Waiting for Bo.');
+    expect(roomSentence(room(human(0, 'Ada', true), human(1, 'Bo', false), human(2, 'Cem', false)), 0)).toBe(
+      'Waiting for Bo and Cem.',
+    );
+    expect(
+      roomSentence(room(human(0, 'Bo', false), human(1, 'Ada', true), human(2, 'Cem', false), human(3, 'Dee', false)), 1),
+    ).toBe('Waiting for Bo, Cem and Dee.');
+  });
+
+  it('says nothing once everyone is ready', () => {
+    expect(roomSentence(room(human(0, 'Ada', true), open(1)), 0)).toBe('');
+  });
+
+  it('has one for a full team', () => {
+    expect(TEAM_FULL).toBe('That team is full.');
+  });
+
+  it('has one for a team size the people in the room do not fit', () => {
+    expect(NOT_ALL_FIT).toBe('Not everyone fits into 2v2. Someone has to switch team, or leave and join again.');
   });
 
   it('has one for a server address that is not valid', () => {

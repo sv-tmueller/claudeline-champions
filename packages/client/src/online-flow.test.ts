@@ -1,10 +1,10 @@
-import { PROTOCOL_VERSION, encodeClientMessage, encodeServerMessage } from '@claudeline/protocol';
-import type { RoomMessage, ServerMessage, WelcomeMessage } from '@claudeline/protocol';
+import { PROTOCOL_VERSION, RENDER_DELAY_TICKS, SNAPSHOT_EVERY, encodeClientMessage, encodeServerMessage } from '@claudeline/protocol';
+import type { MatchStartMessage, RoomMessage, ServerMessage, WelcomeMessage } from '@claudeline/protocol';
 import { describe, expect, it } from 'vitest';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
 import { ANSWER_LATE_MS, PING_EVERY_MS } from './net/session';
-import { createOnlineFlow, type OnlineView } from './online-flow';
-import { BAD_SERVER } from './online-words';
+import { createOnlineFlow, type OnlineMatch, type OnlineView } from './online-flow';
+import { BAD_SERVER, NOT_ALL_FIT, TEAM_FULL } from './online-words';
 
 const WELCOME: WelcomeMessage = {
   t: 'welcome',
@@ -13,7 +13,10 @@ const WELCOME: WelcomeMessage = {
   seat: 1,
   token: 'KQ7RM.AAAAAAAAAAAAAAAAAAAAAA',
   roster: ['hargrim'],
-  arenas: [{ id: 'arena01', name: 'Arena', maxTeamSize: 3 }],
+  arenas: [
+    { id: 'arena01', name: 'Arena', maxTeamSize: 3 },
+    { id: 'small', name: 'Small', maxTeamSize: 2 },
+  ],
 };
 const ROOM: RoomMessage = {
   t: 'room',
@@ -24,11 +27,22 @@ const ROOM: RoomMessage = {
   seats: [{ seat: 1, team: 'A', kind: 'human', name: 'Ada', championId: 'hargrim', ready: false, connected: true }],
 };
 
+const MATCH: MatchStartMessage = {
+  t: 'matchStart',
+  you: 1,
+  config: { teamSize: 2, players: [], roundsToWin: 3 },
+  arena: {} as MatchStartMessage['arena'],
+  kits: [],
+  snapshotEvery: SNAPSHOT_EVERY,
+  renderDelay: RENDER_DELAY_TICKS,
+};
+
 function setup(options: { server?: string | null; code?: string } = {}) {
   const transports: FakeTransport[] = [];
   const urls: string[] = [];
   const views: OnlineView[] = [];
   const renames: string[] = [];
+  const starts: OnlineMatch[] = [];
   let now = 1000;
   const flow = createOnlineFlow({
     server: options.server === undefined ? 'ws://a:1' : options.server,
@@ -42,6 +56,7 @@ function setup(options: { server?: string | null; code?: string } = {}) {
     now: () => now,
     show: (view) => views.push({ ...view }),
     rename: (code) => renames.push(code),
+    started: (match) => starts.push(match),
   });
   const view = () => views.at(-1) as OnlineView;
   const transport = () => transports.at(-1) as FakeTransport;
@@ -55,10 +70,10 @@ function setup(options: { server?: string | null; code?: string } = {}) {
     now += ms;
     flow.tick();
   };
-  return { flow, transports, urls, views, renames, view, transport, server, enter, advance };
+  return { flow, transports, urls, views, renames, starts, view, transport, server, enter, advance };
 }
 
-const START = { step: 'start', message: '', code: '', room: null, seat: -1 };
+const START = { step: 'start', message: '', code: '', room: null, seat: -1, roster: [], arenas: [] };
 
 describe('the flow of the online screen', () => {
   it('shows the empty form at the start, with the code of the link', () => {
@@ -94,7 +109,15 @@ describe('the flow of the online screen', () => {
     expect(s.view()).toEqual({ ...START, step: 'busy', message: 'Connecting' });
     expect(s.urls).toEqual(['ws://a:1']);
     s.enter();
-    expect(s.view()).toEqual({ step: 'room', message: '', code: 'KQ7RM', room: ROOM, seat: 1 });
+    expect(s.view()).toEqual({
+      step: 'room',
+      message: '',
+      code: 'KQ7RM',
+      room: ROOM,
+      seat: 1,
+      roster: WELCOME.roster,
+      arenas: WELCOME.arenas,
+    });
     expect(s.renames).toEqual(['KQ7RM']);
     s.server({ ...ROOM, hostSeat: 1 });
     expect(s.view().room?.hostSeat).toBe(1);
@@ -199,5 +222,126 @@ describe('the flow of the online screen', () => {
     s.enter();
     s.server({ t: 'error', code: 'notHost', fatal: false });
     expect(s.view()).toMatchObject({ step: 'room', message: 'The game server refused that. Reload the page and try again.' });
+  });
+
+  /** A room the player of seat 1 is in: the host's when `hostSeat` is 1. */
+  function inRoom(hostSeat = 1) {
+    const s = setup();
+    s.flow.create('Ada');
+    s.enter();
+    if (hostSeat !== 0) s.server({ ...ROOM, hostSeat });
+    const sent = () => s.transport().sent.slice(1);
+    return { ...s, sent };
+  }
+
+  it('sends the pick of a team and champion, and the ready flag', () => {
+    const s = inRoom(0);
+    s.flow.pick('B', 'hargrim');
+    s.flow.ready(true);
+    s.flow.ready(false);
+    expect(s.sent()).toEqual([
+      encodeClientMessage({ t: 'select', team: 'B', championId: 'hargrim' }),
+      encodeClientMessage({ t: 'ready', ready: true }),
+      encodeClientMessage({ t: 'ready', ready: false }),
+    ]);
+  });
+
+  it("sends the room's settings with the host's change", () => {
+    const s = inRoom();
+    s.flow.set({ difficulty: 'hard' });
+    s.flow.set({ teamSize: 3 });
+    expect(s.sent()).toEqual([
+      encodeClientMessage({ t: 'settings', settings: { ...ROOM.settings, difficulty: 'hard' } }),
+      encodeClientMessage({ t: 'settings', settings: { ...ROOM.settings, teamSize: 3 } }),
+    ]);
+  });
+
+  it('takes the team size down to 2 with an arena of two places a team', () => {
+    const s = inRoom();
+    s.server({ ...ROOM, hostSeat: 1, settings: { ...ROOM.settings, teamSize: 3 } });
+    s.flow.set({ arenaId: 'small' });
+    expect(s.sent()).toEqual([
+      encodeClientMessage({ t: 'settings', settings: { ...ROOM.settings, arenaId: 'small', teamSize: 2 } }),
+    ]);
+  });
+
+  it('sends no settings for a player who is not the host, until a room message makes them one', () => {
+    const s = inRoom(0);
+    s.flow.set({ difficulty: 'hard' });
+    expect(s.sent()).toEqual([]);
+    s.server({ ...ROOM, hostSeat: 1 });
+    s.flow.set({ difficulty: 'hard' });
+    expect(s.sent()).toEqual([
+      encodeClientMessage({ t: 'settings', settings: { ...ROOM.settings, difficulty: 'hard' } }),
+    ]);
+  });
+
+  it('does nothing outside a room', () => {
+    const s = setup();
+    const ask = () => {
+      s.flow.pick('A', 'hargrim');
+      s.flow.set({ difficulty: 'hard' });
+      s.flow.ready(true);
+    };
+    ask();
+    s.flow.create('Ada');
+    ask();
+    s.transport().open();
+    ask();
+    expect(s.transport().sent).toHaveLength(1);
+  });
+
+  it('shows the sentence of a refusal until the next room message', () => {
+    const s = inRoom();
+    s.flow.pick('B', 'hargrim');
+    s.server({ t: 'error', code: 'teamFull', fatal: false });
+    expect(s.view()).toMatchObject({ step: 'room', message: TEAM_FULL });
+    s.server(ROOM);
+    expect(s.view().message).toBe('');
+    // A code that means something else at the start of a session gets the general sentence here.
+    s.server({ t: 'error', code: 'roomFull', fatal: false });
+    expect(s.view().message).toBe('The game server refused that. Reload the page and try again.');
+  });
+
+  it('says that the team is full when the refused request was a pick', () => {
+    const s = inRoom();
+    s.flow.set({ teamSize: 3 });
+    s.flow.pick('B', 'hargrim');
+    s.server({ t: 'error', code: 'teamFull', fatal: false });
+    expect(s.view().message).toBe(TEAM_FULL);
+  });
+
+  it('says that not everyone fits when the refused request was a change of the match', () => {
+    const s = inRoom();
+    s.flow.pick('B', 'hargrim');
+    s.flow.set({ teamSize: 2 });
+    s.server({ t: 'error', code: 'teamFull', fatal: false });
+    expect(s.view().message).toBe(NOT_ALL_FIT);
+  });
+
+  it('hands the open connection over with matchStart, in the task the message arrives in', () => {
+    const s = inRoom();
+    s.server(MATCH);
+    expect(s.starts).toHaveLength(1);
+    expect(s.starts[0]?.start).toEqual(MATCH);
+    expect(s.starts[0]?.transport).toBe(s.transport());
+    expect(s.transport().closes).toBe(0);
+  });
+
+  it('leaves the connection alone after the start: no ping, no request, no view, no leave', () => {
+    const s = inRoom();
+    s.server(MATCH);
+    const sent = s.transport().sent.length;
+    const shown = s.views.length;
+    s.advance(60_000);
+    s.advance(60_000);
+    s.flow.pick('B', 'hargrim');
+    s.flow.set({ difficulty: 'hard' });
+    s.flow.ready(true);
+    s.flow.leave();
+    s.transport().close();
+    expect(s.transport().sent).toHaveLength(sent);
+    expect(s.views).toHaveLength(shown);
+    expect(s.renames).toEqual(['KQ7RM']);
   });
 });

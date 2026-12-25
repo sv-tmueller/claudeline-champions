@@ -3,8 +3,9 @@
 Milestone 6 design. P1, P2, P3, P4a and P4b are built: `packages/protocol` (#151), the
 `packages/server` skeleton (#167), the server's transport and processes (#433), the client's net core
 (#168, no DOM, in `packages/client/src/net/`) and the client's online match path (#434, `online-start.ts`,
-below). The page's way into a room is built too (the online screen, below). The rest is not: the lobby's
-choices, ready and the start of a match do not exist, so no page reaches the online start yet. The approved
+below). The page's way into a room, the lobby's choices, ready and the start of the match are built too
+(the online screen, below), so two browsers play one match. The rest is not: nothing follows the result, and
+a reload or a lost connection does not lead back into a room. The approved
 source is the [online design](../superpowers/specs/2026-10-17-online-design.md)
 (batch #134 decision 1), recorded in
 [ADR-006](decisions/ADR-006-online-first-cut.md), and it extends section 7 of
@@ -253,11 +254,13 @@ it open:
 
 ## The online screen
 
-From "Play with friends" on the select, or from an address with `?server=` or `?room=`, the page shows a
-name, "Create a room", a code and "Join", and then the room's code with everyone in it
-([client](client.md#the-online-screen)). It builds no renderer. Every way it can fail ends in a sentence on
-the screen. A lost connection returns to the form: there is no retry, no held seat and no reload into a room
-yet.
+From "Play with friends" on the select, or from an address with `?server=`, `?room=` or `?online=`, the page
+shows a name, "Create a room", a code and "Join", and then the room
+([client](client.md#the-online-screen)): the code and its link, a champion for each player, both teams or the
+abilities of the champion, the match the host sets, and "Ready". It builds no renderer. When the server starts
+the match the screen hands the open connection to the online start. Every way it can fail ends in a sentence on
+the screen. A lost connection in the room returns to the form: there is no retry, no held seat and no reload
+into a room yet.
 
 ## The client's two starts (P4b)
 
@@ -283,7 +286,7 @@ are in [client](client.md#starts) and [client, the online start](client.md#the-o
   prediction (P6) are not in the online start. Fog and the preview stay in the local one.
 - **Menu.** No pause, and Leave in the place of Restart: it sends `leave`, closes the transport, stops the
   frame loop and calls the start's `onLeave`. While the menu is open the inputs sent have no buttons and no
-  step. The result panel has no select links and no Leave: what follows the match is P4c's.
+  step. The result panel has no select links and no Leave: nothing follows the result yet.
 - **Check.** `online-start.test.ts`: a scripted server (the real sim, the protocol's encoder) through
   `createFakeTransport` and the fake page, for local champions on both teams.
 
@@ -321,9 +324,10 @@ One line a layer
 - Client units: the snapshot buffer, the render clock, event release, input
   ticks, and the online start through a fake transport (P4b).
 - One Playwright e2e against a local server. Built so far (`e2e/online.spec.ts`):
-  two browsers enter one room and see each other, and the problems that end in a
-  sentence. The lobby, ready, bots, the round phase and a moving champion are to
-  come.
+  two browsers enter one room and see each other, two players pick, ready up and
+  play into the first round (bots fill the other places, and one champion moves on
+  both screens), and the problems that end in a sentence. A whole match and the
+  way back to the lobby are to come.
 
 ## Ladder
 

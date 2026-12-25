@@ -26,6 +26,7 @@ describe('the address of the online screen', () => {
     ['?server=', false],
     ['?room=KQ7RM', true],
     ['?server=ws://127.0.0.1:8787', true],
+    ['?online=1', true],
   ])('%j opens it: %s', (search, expected) => {
     expect(opensOnline(search)).toBe(expected);
   });

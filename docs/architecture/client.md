@@ -197,8 +197,8 @@ page always has the fog).
 
 ## Launch and match
 
-`main.ts` builds the page and starts one match, the local one (the online start is
-the other path, see Starts). Three functions read the address, and all
+`main.ts` builds the page and starts one match, the local one or, from the lobby, the
+online one (see Starts). Three functions read the address, and all
 of them take the string, so a later platform layer can pass its own arguments
 instead:
 
@@ -372,9 +372,10 @@ module; it is now five files:
   `startLocal(page, { launch, arena, kits, orb, devLaunch })`. It is the only module that reads
   `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate (the dev-only
   hooks of `local-start.ts` sit behind the same flag). Before the select gate it asks `opensOnline`: an
-  address with `?server=` or `?room=` runs the [online screen](#the-online-screen) instead, as does the
-  select's "Play with friends" button. Nothing reaches the online start yet: no lobby hands it a
-  `matchStart`.
+  address with `?server=`, `?room=` or `?online=` runs the [online screen](#the-online-screen) instead, as
+  does the select's "Play with friends" button. The screen resolves with the connection and the server's
+  `matchStart`, and `main.ts` then calls `startOnline` in place of `startLocal`. From that message to the
+  handlers of `startOnline` it waits for no timer, request or frame, so no snapshot is lost.
 - **`page.ts`, the seam.** Types only: `Page` (the renderer, the window, the scene, the camera, the input
   core, the platform and settings, the `CameraRig`, the address zoom, `now()`, `loadViews` and the `MatchDom`
   builders for the HUD, the scoreboard, the result panel and the menu), and the three small ports the page
@@ -1505,8 +1506,9 @@ button (`data-action="leave"`, still the `restart` handle of `MenuButtons`, so `
 clicks) and hides the select button, since a select link starts a local match. The online start's
 `setPaused` only hides a tooltip, and the frame leaves it hidden while the menu is open (the loop and the input sender keep running under the menu, and the
 held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
-transport is closed and the start's `onLeave` runs (the lobby, in P4c). The online result panel
-(`buildResult(..., online)`) has no select links and no button; what follows the match is P4c's.
+transport is closed and the start's `onLeave` runs, which loads the start of "Play with friends" again. The
+online result panel (`buildResult(..., online)`) has no select links and no button: nothing follows the match
+yet.
 
 ## Ability text
 
@@ -1772,8 +1774,8 @@ file outside `net/`: `AlphaClock` and `DrawnTime` are met by shape. No file of
 `net/` shares a basename with another client file or with an entry of the heap
 probe's `COMBAT_CODE` (the probe keys files by basename), and none is named
 `server`. The online start (`online-start.ts`, #434, P4b, see below) is the first user of the net
-core. `main.ts` reaches the net core through the [online screen](#the-online-screen) (`session.ts`), not yet
-through the online start.
+core. `main.ts` reaches the net core through the [online screen](#the-online-screen) (`session.ts`) and then
+the online start.
 
 - **`transport.ts`.** The seam to a socket, in strings only: `send(text)`,
   `close()` and `setHandlers({ open, message, closed })`. The browser's `WebSocket`
@@ -1782,6 +1784,7 @@ through the online start.
 - **`session.ts`.** One connection to a room: it sends `createRoom` or `joinRoom` when the socket opens,
   hands on each `room` message, pings every 5 s in the room and ends once, as `refused`, `unreachable` (no
   `welcome`, or none within 8 s) or `lost` (closed after the `welcome`, or a ping 6 s without its `pong`).
+  On `matchStart` it is over without closing: it hands the message on and leaves the transport to the match.
   The ping's wait is measured from the ping, so a background tab whose timer runs once a minute is not taken
   as lost. Nothing runs after the end.
 - **`snapshot-buffer.ts`.** Up to `BUFFER_CAPACITY` (8) snapshots, sorted by
@@ -1841,16 +1844,30 @@ through the online start.
 the screen shows and what its buttons do, over `net/session.ts`) and `online-words.ts` (the sentences; name
 and code are checked with the protocol's own decoder before anything connects). `online-address.ts` reads the
 address: the server (`?server=`, else `ws://127.0.0.1:8787` under `npm run dev`, else the page's own host) and
-the room (`?room=`). `lobby-dom.ts` draws the flow's view under `#lobby` (`lobby.css`), built once, so a `room`
-message does not touch the fields or the focus, and writes names and codes as text. On entering a room the
-address names it (`history.replaceState`), and leaving takes it out.
+the room (`?room=`). `lobby-dom.ts` draws the flow's view under `#lobby` (`lobby.css`) and writes names and
+codes as text. On entering a room the address names it (`history.replaceState`), and leaving takes it out.
+
+- **The room keeps no choice of its own.** A click sends `select`, `settings` or `ready`, and the screen
+  shows what the next `room` message says. It writes into the elements it has, so a message from anyone moves
+  no focus and loses no click. Only which half of the middle shows (the match or the abilities) is the
+  page's own.
+- **What shows.** The code, the link (`lobby-link.ts`: copied through the clipboard, or from the selected
+  field on a plain http address), a button per champion of `welcome`'s roster, then either both teams
+  (`data-team`, one `data-place` a place, a free one reads "Bot") with the arena, team size and difficulty
+  (buttons for the host, text for the others) or the kit panel of the picked champion, then a sentence,
+  "Ready" and "Leave". The panel keeps one size and fits 1280 x 720 for all nine champions
+  (`e2e/online.spec.ts`).
+- **Refusals.** `teamFull` answers both a `select` into a full team and a lower team size that someone does
+  not fit, so the flow remembers which it asked and says so. An arena with two places a team is sent with
+  team size 2.
+- **The start.** On `matchStart` the flow gives the open transport and the message to `started` in the task
+  the message arrived in, and neither sends nor reads on it again. The screen empties `#lobby`.
 
 ### The online start (P4b)
 
 `online-start.ts` (#434): `startOnline(page, transport, matchStart, { onLeave })` plays the match the
 server runs, over a `Transport` and the same `Page` the local start takes (see Starts), and returns an
-`OnlineSession` (`scene`, and `leave()`). The lobby that reads `matchStart` and hands the transport over
-is not built, so only `online-start.test.ts` calls it.
+`OnlineSession` (`scene`, and `leave()`). `main.ts` calls it with what the online screen resolved with.
 
 - **Start-up.** The transport's handlers are set first, so a snapshot that arrives while the models load
   is kept by the net core. The views are built from `createMatch(matchStart.config, arena, 0, kits)`: the
@@ -1884,8 +1901,8 @@ is not built, so only `online-start.test.ts` calls it.
   from the menu, sends `leave`, closes the transport, stops the input and the frame loop (the last frame
   stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
   The result panel has no Leave: after the match the room returns to the lobby (online design section 5),
-  and what the player does then is P4c's.
-- **Not here.** The lobby, a second `matchStart` after
+  and the page does not follow it there yet.
+- **Not here.** A second `matchStart` after
   a reconnect (P5: the sender and the buffer are per start, and a reconnect's teardown of the scene, its
   window listeners and the loop is P5's work and is not built), fog (F7, F8),
   the aim preview and prediction (P6). A message that does not decode is dropped.

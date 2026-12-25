@@ -1,10 +1,13 @@
 import { createServer, type AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { readPort, serverPort } from './port';
-import { orFail, watchProblems } from './support';
+import { kitPanelLines } from '../packages/client/src/kit-panel';
+import { championName, ROSTER_IDS } from '../packages/client/src/roster';
+import { orFail, readKit, waitForPhase, watchProblems } from './support';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
-// the select, two browsers in one room, and the problems that end in a sentence. No match and no canvas.
+// the select, two browsers in one room, the match the two start from there, and the problems that end in a
+// sentence.
 
 const LOBBY = '[data-lobby="panel"]';
 const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
@@ -15,7 +18,11 @@ const step = (page: Page, name: string) => page.locator(`${LOBBY}[data-step="${n
 const field = (page: Page, name: string) => page.locator(`${LOBBY} [data-field="${name}"]`);
 const action = (page: Page, name: string) => page.locator(`${LOBBY} [data-action="${name}"]`);
 const message = (page: Page) => page.locator(`${LOBBY} [data-part="message"]`);
-const seats = (page: Page) => page.locator(`${LOBBY} [data-seat]`);
+/** One part of a place in a team: `name`, `tags`, `champion` or `state`. */
+const place = (page: Page, team: 'A' | 'B', index: number, part: string) =>
+  page.locator(`${LOBBY} [data-team="${team}"] [data-place="${index}"] [data-part="${part}"]`);
+const champion = (page: Page, id: string) => page.locator(`${LOBBY} [data-champion="${id}"]`);
+const current = (page: Page, attribute: string) => page.locator(`${LOBBY} [${attribute}][data-current="true"]`);
 
 /** A port nothing listens on: taken free from the system and closed again. */
 async function deadPort(): Promise<number> {
@@ -68,9 +75,24 @@ test('two browsers enter one room and see each other, and leaving returns to the
     await guest.keyboard.press('Enter');
     await orFail(step(guest, 'room').waitFor(), joined.failed);
 
-    // The name is text: its tags show as typed.
-    await expect(seats(page)).toHaveText(['<b>Ada</b> (you) (host)', 'Bo']);
-    await expect(seats(guest)).toHaveText(['<b>Ada</b> (host)', 'Bo (you)']);
+    // The name is text: its tags show as typed. The joiner takes the team with fewer people.
+    for (const room of [page, guest]) {
+      await expect(place(room, 'A', 0, 'name')).toHaveText('<b>Ada</b>');
+      await expect(place(room, 'B', 0, 'name')).toHaveText('Bo');
+      await expect(place(room, 'A', 1, 'name')).toHaveText('Bot');
+    }
+    await expect(place(page, 'A', 0, 'tags')).toHaveText('(you) (host)');
+    await expect(place(guest, 'A', 0, 'tags')).toHaveText('(host)');
+    await expect(place(guest, 'B', 0, 'tags')).toHaveText('(you)');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('not ready');
+    // Someone joining leaves the focus where the room opened it.
+    await expect(action(page, 'copy')).toBeFocused();
+    await expect(champion(guest, ROSTER_IDS[0]!)).not.toHaveCount(0);
+    await expect(current(guest, 'data-champion')).toBeFocused();
+    await expect(page.locator(`${LOBBY} [data-field="link"]`)).toHaveValue(page.url());
+    await action(page, 'copy').click();
+    await expect(action(page, 'copy')).toHaveText('Copied');
+    await expect(action(page, 'copy')).toHaveText('Copy link');
     await page.screenshot({ path: testInfo.outputPath('lobby-room.png') });
     expect(await page.locator('canvas').count()).toBe(0);
 
@@ -80,7 +102,110 @@ test('two browsers enter one room and see each other, and leaving returns to the
     await expect(field(guest, 'code')).toHaveValue(code);
     await expect(message(guest)).toHaveText('');
     expect(new URL(guest.url()).searchParams.has('room')).toBe(false);
-    await expect(seats(page)).toHaveText(['<b>Ada</b> (you) (host)']);
+    await expect(place(page, 'B', 0, 'name')).toHaveText('Bot');
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+/** The names under the seven HUD boxes of a champion's abilities, the EX variants left out. */
+const abilityNames = (id: string) =>
+  kitPanelLines(id, [readKit(id)])
+    .filter((line) => !line.ex)
+    .map((line) => line.name);
+
+/** Whether the room's panel lies inside the viewport and its middle holds all of its content. */
+async function expectRoomFits(page: Page, what: string): Promise<void> {
+  const read = await page.evaluate((selector) => {
+    const panel = document.querySelector(selector)!.getBoundingClientRect();
+    const middle = document.querySelector(`${selector} [data-part="middle"]`)!;
+    return {
+      left: panel.left,
+      top: panel.top,
+      right: panel.right,
+      bottom: panel.bottom,
+      over: [middle.scrollWidth - middle.clientWidth, middle.scrollHeight - middle.clientHeight],
+    };
+  }, LOBBY);
+  expect(read.left, what).toBeGreaterThanOrEqual(0);
+  expect(read.top, what).toBeGreaterThanOrEqual(0);
+  expect(read.right, what).toBeLessThanOrEqual(1280);
+  expect(read.bottom, what).toBeLessThanOrEqual(720);
+  expect(Math.max(...read.over), what).toBeLessThanOrEqual(0);
+}
+
+test('two players pick in one room, the room fits for every champion, and both play the match', async ({ page, browser }, testInfo) => {
+  // Two matches drawn without a graphics card on one machine.
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  try {
+    await page.goto(`/?server=${SERVER}`);
+    await field(page, 'name').fill('Ada');
+    await action(page, 'create').click();
+    await orFail(step(page, 'room').waitFor(), host.failed);
+
+    for (const id of ROSTER_IDS) {
+      await champion(page, id).click();
+      await expect(champion(page, id)).toHaveAttribute('data-current', 'true');
+      await expect(place(page, 'A', 0, 'champion')).toHaveText(championName(id));
+      await action(page, 'show-abilities').click();
+      await expect(page.locator(`${LOBBY} [data-kit="${id}"]`)).toBeVisible();
+      await expectRoomFits(page, `${id}, abilities`);
+      await action(page, 'show-match').click();
+      await expectRoomFits(page, `${id}, match`);
+    }
+    await champion(page, 'quillon').click();
+    await expect(place(page, 'A', 0, 'champion')).toHaveText('Quillon');
+    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
+    await expect(current(page, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+
+    await guest.goto(page.url());
+    await field(guest, 'name').fill('Bo');
+    await action(guest, 'join').click();
+    await orFail(step(guest, 'room').waitFor(), joined.failed);
+    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    await expect(guest.locator(`${LOBBY} [data-part="settings"] button`)).toHaveCount(0);
+    await champion(guest, 'ysmeer').click();
+    await expect(place(guest, 'B', 0, 'champion')).toHaveText('Ysmeer');
+    await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
+
+    await action(page, 'ready').click();
+    await expect(action(page, 'ready')).toHaveText('Not ready');
+    await expect(message(page)).toHaveText('Waiting for Bo.');
+    await expect(place(guest, 'A', 0, 'state')).toHaveText('ready');
+    await action(guest, 'ready').click();
+
+    for (const [player, problems] of [[page, host], [guest, joined]] as const) {
+      await waitForPhase(player, 'round', problems.failed);
+      await expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02');
+      await expect(player.locator(LOBBY)).toHaveCount(0);
+      await expect(player.locator('[data-hud="scoreboard"] [data-row]:not([data-row="header"])')).toHaveCount(4);
+    }
+    const hud = (player: Page) => player.locator('[data-hud="cooldown-icons"] [data-part="ability-name"]');
+    await expect(hud(page)).toHaveText(abilityNames('quillon'));
+    await expect(hud(guest)).toHaveText(abilityNames('ysmeer'));
+
+    // The host's champion is id 0, the first of team A: on her own page the position hooks are hers, on the
+    // guest's page the clip hook of her id.
+    const hostCanvas = page.locator('canvas');
+    const standing = (await hostCanvas.getAttribute('data-p0y'))!;
+    await expect(guest.locator('canvas')).toHaveAttribute('data-anim0', 'Idle');
+    await page.keyboard.down('w');
+    await orFail(expect(hostCanvas).not.toHaveAttribute('data-p0y', standing, { timeout: 30_000 }), host.failed);
+    await orFail(expect(guest.locator('canvas')).toHaveAttribute('data-anim0', 'Run', { timeout: 30_000 }), joined.failed);
+    await guest.screenshot({ path: testInfo.outputPath('online.png') });
+    await page.keyboard.up('w');
+
+    await guest.keyboard.press('Escape');
+    await guest.locator('[data-menu="panel"] [data-action="leave"]').click();
+    await orFail(step(guest, 'start').waitFor(), joined.failed);
+    expect(new URL(guest.url()).search).toBe(`?server=${encodeURIComponent(SERVER)}`);
+    expect(await guest.locator('canvas').count()).toBe(0);
   } finally {
     expect(host.problems).toEqual([]);
     expect(joined.problems).toEqual([]);

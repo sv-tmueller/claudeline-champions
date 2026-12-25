@@ -1,5 +1,5 @@
-import { PROTOCOL_VERSION, encodeClientMessage, encodeServerMessage } from '@claudeline/protocol';
-import type { RoomMessage, ServerMessage, WelcomeMessage } from '@claudeline/protocol';
+import { PROTOCOL_VERSION, RENDER_DELAY_TICKS, SNAPSHOT_EVERY, encodeClientMessage, encodeServerMessage } from '@claudeline/protocol';
+import type { MatchStartMessage, RoomMessage, ServerMessage, WelcomeMessage } from '@claudeline/protocol';
 import { describe, expect, it } from 'vitest';
 import { createFakeTransport } from './fake-transport';
 import { ANSWER_LATE_MS, PING_EVERY_MS, PONG_LATE_MS, openSession } from './session';
@@ -24,6 +24,15 @@ const ROOM: RoomMessage = {
     { seat: 0, team: 'A', kind: 'human', name: 'Ada', championId: 'bruiser', ready: false, connected: true },
   ],
 };
+const START: MatchStartMessage = {
+  t: 'matchStart',
+  you: 1,
+  config: { teamSize: 2, players: [], roundsToWin: 3 },
+  arena: {} as MatchStartMessage['arena'],
+  kits: [],
+  snapshotEvery: SNAPSHOT_EVERY,
+  renderDelay: RENDER_DELAY_TICKS,
+};
 const CREATE: Entry = { kind: 'create', name: 'Ada' };
 
 function setup(entry: Entry = CREATE, startMs = 1000) {
@@ -31,6 +40,7 @@ function setup(entry: Entry = CREATE, startMs = 1000) {
   const rooms: { room: RoomMessage; welcome: WelcomeMessage }[] = [];
   const refusals: string[] = [];
   const ends: SessionEnd[] = [];
+  const starts: MatchStartMessage[] = [];
   const session = openSession(
     transport,
     entry,
@@ -38,6 +48,7 @@ function setup(entry: Entry = CREATE, startMs = 1000) {
       room: (room, welcome) => rooms.push({ room, welcome }),
       refused: (code) => refusals.push(code),
       ended: (end) => ends.push(end),
+      matchStart: (message) => starts.push(message),
     },
     startMs,
   );
@@ -48,7 +59,7 @@ function setup(entry: Entry = CREATE, startMs = 1000) {
     server(ROOM);
   };
   const pings = () => transport.sent.filter((text) => text.startsWith('{"t":"ping"'));
-  return { transport, session, rooms, refusals, ends, server, enter, pings };
+  return { transport, session, rooms, refusals, ends, starts, server, enter, pings };
 }
 
 describe('a session with a room', () => {
@@ -182,6 +193,29 @@ describe('a session with a room', () => {
     expect(s.transport.sent.at(-1)).toBe(encodeClientMessage({ t: 'ready', ready: true }));
   });
 
+  it('hands on matchStart and lets the transport go: not closed, no end', () => {
+    const s = setup();
+    s.enter();
+    s.server(START);
+    expect(s.starts).toEqual([START]);
+    expect(s.transport.closes).toBe(0);
+    expect(s.ends).toEqual([]);
+  });
+
+  it('sends no ping a minute after matchStart', () => {
+    const s = setup();
+    s.enter();
+    s.server(START);
+    const sent = s.transport.sent.length;
+    s.session.tick(1000 + 60_000);
+    s.session.tick(1000 + 120_000);
+    s.session.send({ t: 'ready', ready: true });
+    s.session.leave();
+    expect(s.transport.sent).toHaveLength(sent);
+    expect(s.transport.closes).toBe(0);
+    expect(s.ends).toEqual([]);
+  });
+
   it('sends leave and closes on leave, without an end', () => {
     const s = setup();
     s.enter();
@@ -195,6 +229,7 @@ describe('a session with a room', () => {
     ['lost', (s) => s.transport.close(), 1],
     ['refused', (s) => s.server({ t: 'error', code: 'badToken', fatal: true }), 1],
     ['leave', (s) => s.session.leave(), 0],
+    ['matchStart', (s) => s.server(START), 0],
   ];
   it.each(endings)('nothing reaches the handlers after the end: %s', (_name, end, ends) => {
     const s = setup();
@@ -202,7 +237,9 @@ describe('a session with a room', () => {
     end(s);
     const sent = s.transport.sent.length;
     const rooms = s.rooms.length;
+    const starts = s.starts.length;
     s.server(ROOM);
+    s.server(START);
     s.server({ t: 'error', code: 'teamFull', fatal: false });
     s.server({ t: 'error', code: 'badToken', fatal: true });
     s.transport.close();
@@ -213,6 +250,7 @@ describe('a session with a room', () => {
     expect(s.rooms).toHaveLength(rooms);
     expect(s.refusals).toEqual([]);
     expect(s.ends).toHaveLength(ends);
+    expect(s.starts).toHaveLength(starts);
     expect(s.transport.sent).toHaveLength(sent);
   });
 });

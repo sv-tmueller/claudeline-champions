@@ -26,13 +26,13 @@ import type { Page } from './page';
 // start uses. The state shown is snapshot B of the pair the render tick lies in, the poses before it are
 // snapshot A's, and the events of a batch are routed when the render tick reaches its tick.
 //
-// What takes a transport and a `matchStart` as input is the lobby's job (P4c): this start is handed the
-// transport after the lobby read `matchStart`, and a unit test hands it a fake one.
+// The transport and the `matchStart` are the online screen's: `main.ts` hands them over once the server has
+// started the match, and a unit test hands this start a fake transport.
 
 export interface OnlineStartOptions {
   /**
    * What Leave does after it has told the server and closed the transport: the page returns to the online
-   * start screen (P4c's lobby, or a reload until it exists). The match path itself stays quiet.
+   * start screen (`main.ts` loads it). The match path itself stays quiet.
    */
   onLeave(): void;
 }
