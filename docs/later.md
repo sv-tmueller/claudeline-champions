@@ -1,5 +1,5 @@
 - Online: remove the later reaction (about 0.15 s plus the way to the server) — the page would move the champion before the server answers; decide after playing
-- Online: load the realistic champions — once they are on `dev`
+- Online: load the realistic champions — they are on `dev` since 2026-12-25
 - Online: show the delay to the server in the HUD
 - Online: whoever stays on the result screen keeps the others from starting — the design wants it that way; decide after playing
 - Online: a connection lost on the result screen is not announced, and after 10 s the place is free
@@ -13,6 +13,13 @@
 - Online tests: nothing needs the `hiddenA` half of `resumeClips`, and no heap probe covers the online start
 - Online tests: two checkouts with neighbouring `CLAUDELINE_PORT` values collide, because the game servers take two ports in a row
 - Online: `redactFor` also filters the events of the state, which the snapshot leaves out — a little wasted work
+- Realistic champions: Astra's independent review of `6f6a926..3994f39` and the merge `74036a9` — merged on a pre-review by Fable; `docs/milestones/realistic-champions.md` says where to look first
+- Realistic champions: Wrenna's Longbow shows no arrow in chained shots — Thomas decides by eye on the Mac; try a 2-tick fade into Longbow, or let the arrow follow the new clip from the start of the fade
+- Realistic champions: the feet of all nine dip below the floor — decide the correction again on the new figures; if at all, once in the shared player after blending, which changes Hargrim's and Quillon's recorded poses
+- Realistic tests, before the release to `main`: `cast` in `e2e/realistic.spec.ts` waits only 5 s and failed once on a busy machine — give it 60 s; CI has never run this milestone
+- Realistic tests: Hargrim's memory scene passes with as little as 100 bytes to spare — if it fails on a runner, repeat it alone before looking for a cause
+- Realistic tests: no memory scene holds more than two realistic champions, a 3v3 has six — one scene of six different exports with its own limit
+- Realistic tests: only `e2e/teleport.spec.ts` notices when `routeEvents` in `match-scene.ts` stops passing the previous poses on — a unit test for that line
 - Trace scanner (#470) — consider wrapped initializers such as `const f = (() => 1)` if they appear in the scanned packages.
 - [#483](https://github.com/sv-tmueller/claudeline-champions/issues/483) Measure the arena02 orb match timeout and correct scene positions
 - [#473](https://github.com/sv-tmueller/claudeline-champions/issues/473) Measure numeric representation changes in records created mid match
