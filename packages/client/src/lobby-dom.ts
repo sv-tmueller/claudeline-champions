@@ -7,7 +7,7 @@ import { createOnlineFlow, type OnlineFlowOptions, type OnlineView } from './onl
 // Names and codes are written as text, never as HTML.
 
 /** Shows the online screen and runs its flow. It does not resolve: there is no way into a match yet. */
-export function runOnline(root: HTMLElement, options: Omit<OnlineFlowOptions, 'show'>): Promise<never> {
+export function runOnline(root: HTMLElement, options: Omit<OnlineFlowOptions, 'show' | 'started'>): Promise<never> {
   const panel = make(root, 'div', { 'data-lobby': 'panel' });
   make(panel, 'div', { 'data-part': 'title' }, 'Play with friends');
 
@@ -45,7 +45,7 @@ export function runOnline(root: HTMLElement, options: Omit<OnlineFlowOptions, 's
     }
   }
 
-  const flow = createOnlineFlow({ ...options, show });
+  const flow = createOnlineFlow({ ...options, show, started: () => {} });
   create.addEventListener('click', () => flow.create(name.value));
   join.addEventListener('click', () => flow.join(name.value, code.value));
   leave.addEventListener('click', () => flow.leave());

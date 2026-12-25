@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION, decodeServerMessage, encodeClientMessage } from '@claudeline/protocol';
-import type { ErrorCode, RoomMessage, ServerMessage, SessionMessage, WelcomeMessage } from '@claudeline/protocol';
+import type { ErrorCode, MatchStartMessage, RoomMessage, ServerMessage, SessionMessage, WelcomeMessage } from '@claudeline/protocol';
 import type { Transport } from './transport';
 
 // One connection to a room (online design sections 4 and 9): the first message, the room as the
@@ -16,6 +16,8 @@ export interface SessionHandlers {
   refused(code: ErrorCode): void;
   /** At most once, and no handler runs after it. Never after `leave`. */
   ended(end: SessionEnd): void;
+  /** The match starts: the session is over with the transport still open, and no handler runs after it. */
+  matchStart(message: MatchStartMessage): void;
 }
 
 export interface Session {
@@ -64,6 +66,12 @@ export function openSession(
       case 'error':
         if (message.fatal) end({ why: 'refused', code: message.code });
         else handlers.refused(message.code);
+        break;
+      case 'matchStart':
+        if (welcome === null) break;
+        // No close: the connection goes on to the match.
+        over = true;
+        handlers.matchStart(message);
         break;
       case 'pong':
         if (message.id === pingId) answered = true;

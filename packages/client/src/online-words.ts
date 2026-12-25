@@ -1,10 +1,26 @@
 import { PROTOCOL_VERSION, decodeFirstMessage, encodeClientMessage } from '@claudeline/protocol';
-import type { FirstMessage } from '@claudeline/protocol';
+import type { FirstMessage, RoomMessage } from '@claudeline/protocol';
 import type { Entry, SessionEnd } from './net/session';
 
 // The sentences of the online screen: each says what to do.
 
 export const BAD_SERVER = 'The server address in this link is not valid. It has to start with ws:// or wss://.';
+
+export const REFUSED = 'The game server refused that. Reload the page and try again.';
+
+export const TEAM_FULL = 'That team is full.';
+
+/** What the room waits for, as the player in `seat` sees it. '' once everyone is ready. */
+export function roomSentence(room: RoomMessage, seat: number): string {
+  const humans = room.seats.filter((other) => other.kind === 'human');
+  if (!humans.some((other) => other.seat === seat && other.ready)) {
+    return 'Pick a team and a champion. The match starts when everyone is ready.';
+  }
+  const names = humans.filter((other) => !other.ready).map((other) => other.name);
+  const last = names.pop();
+  if (last === undefined) return '';
+  return `Waiting for ${names.length === 0 ? last : `${names.join(', ')} and ${last}`}.`;
+}
 
 export function endSentence(end: SessionEnd, entry: Entry): string {
   if (end.why === 'unreachable') {
@@ -25,7 +41,7 @@ export function endSentence(end: SessionEnd, entry: Entry): string {
   } else if (end.code === 'roomFull') {
     return 'The game server has no space for another room. Try again later.';
   }
-  return 'The game server refused that. Reload the page and try again.';
+  return REFUSED;
 }
 
 /** Asks the protocol's own rule, so there is no second copy of it. */
