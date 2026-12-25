@@ -691,6 +691,8 @@ describe('the fog of an online match', () => {
     show(tick: number): void;
     /** Runs `frames` more frames. */
     on(frames: number): void;
+    /** Lets `frames` frames pass in which nothing is drawn, as in a tab in the background: messages still arrive. */
+    sleep(frames: number): void;
   }
 
   /** A page over `stream`, with champions that have no model, so the clip hooks are written. */
@@ -706,6 +708,12 @@ describe('the fog of an online match', () => {
     return Object.assign(run, {
       stream,
       on,
+      sleep(frames: number) {
+        const { loop } = run.fake;
+        Object.assign(run.fake, { loop: () => () => undefined });
+        on(frames);
+        Object.assign(run.fake, { loop });
+      },
       show(tick: number) {
         while (run.session.scene.frame.state.tick < tick) {
           on(1);
@@ -771,8 +779,12 @@ describe('the fog of an online match', () => {
     expect([ring.position.x, ring.position.z]).toEqual([9, -3]);
   });
 
+  const dashStarted: SimEvent = { type: 'dashStarted', championId: 2, x: 8, y: 3, dirX: 1, dirY: 0, distance: 3, ticks: 12 };
+  const dashing = (state: GameState, id: number): void => {
+    state.champions[id]!.dash = { dirX: 1, dirY: 0, stepLength: 0, ticksLeft: 60, castId: null, then: [] };
+  };
+
   it('an enemy who dashed out of sight does not run on the spot', async () => {
-    const dashStarted: SimEvent = { type: 'dashStarted', championId: 2, x: 8, y: 3, dirX: 1, dirY: 0, distance: 3, ticks: 12 };
     const run = await fogged(
       script(75, (tick) =>
         tick < 45 ? { unseen: [2], events: tick === 30 ? [dashStarted] : [] } : { edit: (s) => moveTo(s, 2, 8, 3) },
@@ -803,12 +815,83 @@ describe('the fog of an online match', () => {
     expect(hook(run, 'data-anim2')).toBe(clip);
   });
 
-  const frozenDash = (state: GameState, id: number): void => {
-    state.champions[id]!.dash = { dirX: 1, dirY: 0, stepLength: 0, ticksLeft: 60, castId: null, then: [] };
-  };
+  // The end is told only to a team that sees it. Here it happens between two snapshots that both show the enemy.
+  it('a dash whose end nobody saw does not stick, though every snapshot shows the enemy', async () => {
+    const run = await fogged(
+      script(75, (tick) => ({
+        edit: (s) => void (tick >= 30 && tick < 39 && dashing(s, 2)),
+        events: tick === 30 ? [dashStarted] : [],
+      })),
+    );
+    run.show(36);
+    expect(hook(run, 'data-anim2')).toBe('Run');
+    run.show(45);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('a dash whose start nobody saw runs once two snapshots show it', async () => {
+    const run = await fogged(script(75, (tick) => ({ edit: (s) => void (tick >= 30 && tick < 60 && dashing(s, 2)) })));
+    run.show(36);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Run');
+    run.show(66);
+    run.on(2);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('a dash that is over when the page wakes up does not start with its late event', async () => {
+    const run = await fogged(
+      script(120, (tick) => ({
+        edit: (s) => void (tick >= 33 && tick < 42 && dashing(s, 2)),
+        events: tick === 33 ? [dashStarted] : [],
+      })),
+    );
+    run.show(30);
+    run.sleep(60);
+    run.on(1);
+    const pair = run.session.scene.frame.state.tick;
+    expect(pair).toBeGreaterThan(60);
+    run.on(1);
+    expect(run.session.scene.frame.state.tick).toBe(pair);
+    expect(hook(run, 'data-anim2')).toBe('Idle');
+  });
+
+  it('an enemy who came into view while the page slept plays the wind-up they are in', async () => {
+    const run = await fogged(
+      script(120, (tick) =>
+        tick <= 30
+          ? { unseen: [2] }
+          : {
+              edit: (s) => {
+                s.champions[2]!.cast = { castId: 1, slot: 'M1', ex: false, windupTicks: 120, windupLeft: 60 };
+              },
+            },
+      ),
+    );
+    run.show(30);
+    run.sleep(60);
+    run.on(3);
+    expect(hook(run, 'data-anim2')).toBe('Idle+Attack');
+  });
+
+  it('a page that slept through the end of a round shows no ring of that round', async () => {
+    const run = await fogged(
+      script(120, (tick) => {
+        if (tick <= 30) return { edit: (s) => moveTo(s, 2, 8, 3) };
+        if (tick <= 45) return { phase: 'roundEnd' };
+        return { unseen: [2], edit: (s) => void ((s.match as NonNullable<GameState['match']>).round = 2) };
+      }),
+    );
+    run.show(30);
+    run.sleep(60);
+    run.on(2);
+    expect(hook(run, 'data-seen')).toBe('0,1,3');
+    expect(hook(run, 'data-ghosts')).toBe('');
+  });
 
   it('a page that starts in the pause after a round shows nobody running on the spot', async () => {
-    const run = await fogged(script(60, () => ({ phase: 'roundEnd', edit: (s) => frozenDash(s, 1) })));
+    const run = await fogged(script(60, () => ({ phase: 'roundEnd', edit: (s) => dashing(s, 1) })));
     run.show(30);
     run.on(2);
     expect(hook(run, 'data-anim1')).toBe('Idle');
@@ -816,7 +899,7 @@ describe('the fog of an online match', () => {
 
   it('an enemy whom the end of the round shows in a frozen dash does not run on the spot', async () => {
     const run = await fogged(
-      script(60, (tick) => (tick < 30 ? { unseen: [2] } : { phase: 'roundEnd', edit: (s) => frozenDash(s, 2) })),
+      script(60, (tick) => (tick < 30 ? { unseen: [2] } : { phase: 'roundEnd', edit: (s) => dashing(s, 2) })),
     );
     run.show(30);
     run.on(2);

@@ -235,6 +235,11 @@ export class CombatFeedback implements FeedbackHandlers {
     if (anim !== undefined) triggerDash(anim, active);
   }
 
+  /** Online: a dash read from a state, for one whose event did not come. What the clips know already is left alone. */
+  settleDash(tick: number, championId: number, active: number): void {
+    if (this.anims[championId]?.dashing !== active) this.dash(tick, championId, active);
+  }
+
   roundEnded(): void {
     this.orb?.setMode(ORB_HIDDEN);
     for (let i = 0; i < this.anims.length; i++) triggerDash(this.anims[i] as ChampionAnim, 0);

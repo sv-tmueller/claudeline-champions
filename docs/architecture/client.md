@@ -1902,9 +1902,12 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   painted from the allies' positions as offline. A hidden champion's record is zeroed, so `frame.previous` is
   one array of the page's own, refilled per pair with A's record, or with B's for a champion that A hides: who
   comes into view stands there and does not slide. The server does not send what an unseen enemy starts or
-  ends, so the clips take it from the state when the pair changes: a champion that B hides stops dashing, and a
-  living one that was hidden and is shown gets `feedback.resumeChampion` (the dash of a finished round is
-  frozen in the state and is not run). A corpse is left alone, since `death` is public.
+  ends, so the clips take it from the state when the pair changes: a living champion that was hidden and is
+  shown gets `feedback.resumeChampion`. A corpse is left alone, since `death` is public. A dash can also start
+  or end unseen between two snapshots that both show the enemy, so once the batches of a new pair are routed,
+  `settleDash` takes it from the pair where A and B agree. Both only run a dash in the `round` phase: the end
+  of a round freezes one in the state. A new round clears the ghost markers, since a page in the background
+  never drew the pause that does it.
 - **What B means for the rest.** The hooks, the HUD, the scoreboard, the result panel, the health bars and
   the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
   of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position

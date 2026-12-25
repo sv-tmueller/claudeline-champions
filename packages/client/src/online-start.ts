@@ -189,12 +189,17 @@ export async function startOnline(
   /** The poses before: A's record of each champion, or B's for one that A hides. Refilled per pair. */
   const before: ChampionState[] = initial.champions.slice();
 
-  /** Puts the pair the render tick lies in into the frame, and the views of the entities between its snapshots. */
-  function showPair(view: BufferView): void {
+  /**
+   * Puts the pair the render tick lies in into the frame, and the views of the entities between its snapshots.
+   * Says whether the pair is a new one.
+   */
+  function showPair(view: BufferView): boolean {
     const a = view.a as SnapshotMessage;
     const b = view.b as SnapshotMessage;
     frameRecord.alpha = view;
-    if (a === shownA && b === shownB) return;
+    if (a === shownA && b === shownB) return false;
+    // The rings of a round go in the pause after it, which a page in the background never drew.
+    if (b.state.match?.round !== shownB?.state.match?.round) scene.ghosts.update(b.state, undefined);
     shownA = a;
     shownB = b;
     // The state shown is B's, the newer of the pair.
@@ -215,7 +220,7 @@ export async function startOnline(
       resumed = true;
       scene.feedback.resume(shownState, start.kills, start.deaths);
     } else {
-      resumeClips(hiddenB, shownHidden | hiddenA);
+      resumeClips((shownHidden | hiddenA) & ~hiddenB);
     }
     shownHidden = hiddenB;
     // The views take where each entity was (A) and where it is (B), by id: one only in B stands where B has it,
@@ -224,20 +229,34 @@ export async function startOnline(
     scene.areaViews.capture(a.state.areas);
     scene.projectileViews.sync(b.state.projectiles, scene.fog.projectileMarks());
     scene.areaViews.sync(b.state.areas, scene.fog.areaMarks());
+    return true;
   }
 
   /**
-   * The server does not send what an unseen enemy starts or ends, so the clips take it from the state shown:
-   * one who is hidden (`hidden`) stops dashing, and one who was (`wasHidden`) and is not does what the state
-   * says. A corpse is left alone: `death` is public, so its clip has run already.
+   * The server does not send what an unseen enemy starts, so the clips of one who has come into view (`appeared`)
+   * take it from the state shown. A corpse is left alone: `death` is public, so its clip has run already.
    */
-  function resumeClips(hidden: number, wasHidden: number): void {
+  function resumeClips(appeared: number): void {
     const champions = shownState.champions;
     const inRound = shownState.match?.phase === 'round';
     for (let i = 0; i < champions.length; i++) {
       const champion = champions[i] as ChampionState;
-      if ((hidden & (1 << i)) !== 0) scene.feedback.dash(shownState.tick, i, 0);
-      else if ((wasHidden & (1 << i)) !== 0 && champion.alive) scene.feedback.resumeChampion(shownState.tick, champion, inRound);
+      if ((appeared & (1 << i)) !== 0 && champion.alive) scene.feedback.resumeChampion(shownState.tick, champion, inRound);
+    }
+  }
+
+  /**
+   * A dash can start or end out of sight between two snapshots that both show the enemy, and after a stall its
+   * start is told when it is long over. So once the batches of a new pair are routed, the clips take a dash from
+   * the pair where its two snapshots agree. Not in the pause: the end of a round leaves a dash in the state.
+   */
+  function settleDashes(): void {
+    if (shownState.match?.phase !== 'round') return;
+    const from = (shownA as SnapshotMessage).state.champions;
+    const champions = shownState.champions;
+    for (let i = 0; i < champions.length; i++) {
+      const on = (champions[i] as ChampionState).dash !== null;
+      if (on === ((from[i] as ChampionState).dash !== null)) scene.feedback.settleDash(shownState.tick, i, on ? 1 : 0);
     }
   }
 
@@ -278,7 +297,7 @@ export async function startOnline(
     if (renderClock.started) {
       const renderTick = renderClock.renderTick;
       const view = buffer.select(renderTick);
-      if (view !== null) showPair(view);
+      const paired = view !== null && showPair(view);
       const tick = Math.floor(renderTick);
       frameRecord.tick = tick;
       frameRecord.drawn = drawnTime;
@@ -287,6 +306,7 @@ export async function startOnline(
       drawnTime.ticks = renderTick;
       const batches = release.release(renderTick);
       for (let i = 0; i < batches.length; i++) routeBatch(batches[i] as EventBatch);
+      if (paired) settleDashes();
       scene.orbView.sync(frameRecord.state);
       scene.writeHooks();
       scene.writeCombatHooks();

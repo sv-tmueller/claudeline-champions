@@ -804,6 +804,23 @@ describe('resuming the clips of a champion', () => {
     feedback.resumeChampion(10, champion, true);
     expect(anims[2]!.fresh).toBe(1);
   });
+
+  // `land` skips a realistic clip to its landing, so a champion who does not dash must not hear of an end.
+  it('settles a dash only where the clips do not know it yet', () => {
+    const anims = createAnims(4);
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), anims);
+    const lands: number[] = [];
+    feedback.realistic[2] = { land: (tick: number) => lands.push(tick) } as never;
+    feedback.settleDash(10, 2, 0);
+    expect(lands).toEqual([]);
+    feedback.settleDash(13, 2, 1);
+    feedback.settleDash(16, 2, 1);
+    expect(anims[2]!.dashing).toBe(1);
+    feedback.settleDash(19, 2, 0);
+    feedback.settleDash(22, 2, 0);
+    expect(anims[2]!.dashing).toBe(0);
+    expect(lands).toEqual([19]);
+  });
 });
 
 describe('the kill and death tallies', () => {
