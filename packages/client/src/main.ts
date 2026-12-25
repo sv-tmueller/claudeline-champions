@@ -14,6 +14,7 @@ import { loadViews } from './load-views';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
 import type { OnlineMatch } from './online-flow';
+import { createSeatStore } from './online-seat';
 import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
@@ -49,6 +50,15 @@ const kits = (Object.values(
 ) as KitDef[]).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const kitIds = kits.map((kit) => kit.id);
 
+/** The storage of this tab alone, or undefined where the browser denies it (reading it can throw). */
+function tabStorage(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The online screen. It returns once the server has started a match. */
 function goOnline(): Promise<OnlineMatch> {
   const lobbyRoot = document.getElementById('lobby');
@@ -58,6 +68,7 @@ function goOnline(): Promise<OnlineMatch> {
     code: roomOf(location.search),
     connect: createSocketTransport,
     now: () => performance.now(),
+    seats: createSeatStore(tabStorage()),
     // The bare path when nothing is left to name: an empty URL would keep the old query.
     rename: (code) => history.replaceState(null, '', roomSearch(location.search, code) || location.pathname),
   });

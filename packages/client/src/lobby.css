@@ -207,6 +207,8 @@
   display: flex;
   flex-direction: column;
   align-self: stretch;
+  /* Three places and their gaps, so the button below stays put when the team size changes. */
+  min-height: calc(var(--lobby-u) * 13.9);
   gap: calc(var(--lobby-u) * 0.5);
 }
 

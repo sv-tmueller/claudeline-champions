@@ -11,7 +11,7 @@ import {
   type OnlineMatch,
   type OnlineView,
 } from './online-flow';
-import { roomSentence } from './online-words';
+import { roomSentence, seatState } from './online-words';
 import { DIFFICULTY_LABELS } from './result-dom';
 import { championName } from './roster';
 
@@ -72,7 +72,7 @@ function buildTeams(parent: HTMLElement): (room: RoomMessage, me: SeatInfo) => v
         const host = seat?.seat === room.hostSeat ? ['(host)'] : [];
         write(tags!, [...you, ...host].join(' '));
         write(champion!, seat?.championId ? championName(seat.championId) : '');
-        write(state!, seat === undefined ? '' : seat.ready ? 'ready' : 'not ready');
+        write(state!, seat === undefined ? '' : seatState(seat));
       }
       // Hidden, not removed: the column keeps its height.
       join.setAttribute('data-shown', String(me.team !== team && humans.length < size));
@@ -211,7 +211,6 @@ export function runOnline(
     if (focused?.getAttribute('data-shown') === 'false') champion(picked)?.focus();
     renderSettings(view, state);
     mark(ready, me.ready);
-    write(ready, me.ready ? 'Not ready' : 'Ready');
     if (opened) (view.seat === state.hostSeat ? copy : champion(picked))?.focus();
   }
 
@@ -289,6 +288,7 @@ export function runOnline(
     else flow.join(name.value, code.value);
   });
   if (options.code !== '') name.focus();
-  ticking = window.setInterval(() => flow.tick(), 1000);
+  // Often enough for the half second of the first try to get back.
+  ticking = window.setInterval(() => flow.tick(), 250);
   return outcome;
 }
