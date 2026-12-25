@@ -225,7 +225,8 @@ test('two players pick in one room, the room fits for every champion, and both p
 
 /**
  * A player with no page: joins the room, is ready, and then sends nothing, so their champion stands where
- * it started. With one of these in each team no bot walks about, and what a team sees is the script's alone.
+ * it started until `walk` moves it. With one of these in each team no bot walks about, and what a team sees is
+ * the script's alone.
  */
 async function idlePlayer(code: string, name: string): Promise<WebSocket> {
   const socket = new WebSocket(SERVER);
@@ -242,28 +243,14 @@ async function idlePlayer(code: string, name: string): Promise<WebSocket> {
 }
 
 /**
- * Holds `key` until the local champion's `data-p0y` is past `y` centimetres in the key's direction. The key is
- * released inside the page, in the frame that shows it: a poll from outside overshoots by metres on a slow machine.
+ * Moves the champion of a player with no page along y by an exact way, however slowly the pages draw. The server
+ * takes one message a tick and repeats the last for 30 (`REPEAT_TICKS`), so `count` messages at once make
+ * `count` + 30 ticks of 9.17 cm each. `first` is how many this player has sent before.
  */
-async function walkUntil(page: Page, key: 'w' | 's', y: number, failed: Promise<never>): Promise<void> {
-  await page.keyboard.down(key);
-  const released = page.evaluate(
-    ({ code, north, y }) =>
-      new Promise<void>((resolve) => {
-        const canvas = document.querySelector('canvas')!;
-        const observer = new MutationObserver(() => {
-          const at = Number(canvas.getAttribute('data-p0y'));
-          if (north ? at <= y : at >= y) return;
-          observer.disconnect();
-          window.dispatchEvent(new KeyboardEvent('keyup', { code }));
-          resolve();
-        });
-        observer.observe(canvas, { attributeFilter: ['data-p0y'] });
-      }),
-    { code: `Key${key.toUpperCase()}`, north: key === 'w', y },
-  );
-  await orFail(released, failed);
-  await page.keyboard.up(key);
+function walk(player: WebSocket, moveY: 1 | -1, count: number, first: number): void {
+  for (let i = 0; i < count; i++) {
+    player.send(encodeClientMessage({ t: 'input', tick: first + i, input: { moveX: 0, moveY, aimX: 0, aimY: 0, buttons: 0 } }));
+  }
 }
 
 test('an enemy behind a wall is not drawn online, and a ring marks where one was last seen', async ({ page, browser }, testInfo) => {
@@ -280,7 +267,8 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
     await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
     await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
     // One for each team: a joiner takes the team with fewer people.
-    idle.push(await idlePlayer(code, 'Cy'));
+    const cy = await idlePlayer(code, 'Cy');
+    idle.push(cy);
     idle.push(await idlePlayer(code, 'Di'));
     await expect(place(page, 'A', 1, 'name')).toHaveText('Cy');
     await expect(place(page, 'B', 1, 'name')).toHaveText('Di');
@@ -309,18 +297,17 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
     }
     await page.screenshot({ path: testInfo.outputPath('online-fog-start.png') });
 
-    // The host walks north, past the end of the wall, and the guest's team sees her. Not far: further on the
-    // round pillar at (-9, 6) hides her from them again.
-    await walkUntil(page, 'w', 220, host.failed);
-    await orFail(expect(guestCanvas).toHaveAttribute('data-seen', '0,2,3', SLOW), joined.failed);
-    await expect(guestCanvas).toHaveAttribute('data-anim0', 'Idle', SLOW);
+    // Cy walks from y = -2, the end of the wall, to y = -4.84, and the guest's team sees Cy's champion, id 1. Not
+    // further: past y = -5.28 the round pillar at (-9, -6) hides it from them again.
+    walk(cy, -1, 1, 0);
+    await orFail(expect(guestCanvas).toHaveAttribute('data-seen', '1,2,3', SLOW), joined.failed);
+    await expect(guestCanvas).toHaveAttribute('data-anim1', 'Idle', SLOW);
     await guest.screenshot({ path: testInfo.outputPath('online-fog.png') });
 
-    // Back behind the wall: she is gone, and the ring lies where she was last seen, for 2 s.
-    const back = walkUntil(page, 's', 180, host.failed);
-    await orFail(expect(guestCanvas).toHaveAttribute('data-ghosts', '0', SLOW), joined.failed);
+    // Back behind the wall, to y = -1.54: it is gone, and the ring lies where it was last seen, for 2 s.
+    walk(cy, 1, 6, 1);
+    await orFail(expect(guestCanvas).toHaveAttribute('data-ghosts', '1', SLOW), joined.failed);
     await guest.screenshot({ path: testInfo.outputPath('online-fog-ring.png') });
-    await back;
     await expect(guestCanvas).toHaveAttribute('data-seen', '2,3', SLOW);
   } finally {
     for (const socket of idle) socket.close();
