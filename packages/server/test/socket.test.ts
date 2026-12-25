@@ -18,7 +18,13 @@ const EMPTY_CHILD = new URL('./room-child-empty.ts', import.meta.url);
 const CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{5}$`);
 const TOKEN_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{5}\\.[A-Za-z0-9_-]{22}$`);
 
-function fastChild(config: { scale?: number; roundsToWin?: number; entropy?: number }): RouterOptions['child'] {
+function fastChild(config: {
+  scale?: number;
+  roundsToWin?: number;
+  entropy?: number;
+  holdMs?: number;
+  emptyMatchMs?: number;
+}): RouterOptions['child'] {
   return { entry: FAST_CHILD, args: [JSON.stringify(config)] };
 }
 
@@ -65,9 +71,8 @@ function alive(pid: number): boolean {
 }
 
 /**
- * How long a room child may take, after its clients are gone, to end its room and exit. A match
- * that has started plays on to its end with bots only (there is no grace period before P5), and one
- * at ten times the clock takes up to some ten seconds, so the bound is well above that.
+ * How long a room child may take, after its clients are gone, to end its room and exit. It ends at
+ * once when they sent `leave`, else after the hold the test gave it, so the bound is well above both.
  */
 const ROOM_END_MS = 30_000;
 
@@ -85,7 +90,8 @@ async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boo
 }
 
 afterEach(async () => {
-  for (const c of clients) c.close();
+  // `leave` first: a seat whose socket only closes is held, and the room would wait for its player.
+  for (const c of clients) c.leave();
   clients = [];
   // With every client gone each room must end on its own and its child exit: wait for that, bounded,
   // before `router.close()` (which kills what is left) so a room that never ends fails the test.
@@ -262,16 +268,16 @@ describe('the router, over real sockets', () => {
     expect(await reconnect.next('error')).toEqual({ t: 'error', code: 'roomNotFound', fatal: true });
   });
 
-  it('routes a reconnect token by the room code at its front, to that room', async () => {
+  it('routes a reconnect token by the room code at its front, to that room, which hands the seat over', async () => {
     await start();
     const host = await connect();
     host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
     const { token } = await host.next('welcome');
     const back = await connect();
     back.send({ t: 'reconnect', v: PROTOCOL_VERSION, token });
-    // The room is found; reconnect itself is package P5's, so the child answers badToken.
-    expect(await back.next('error')).toEqual({ t: 'error', code: 'badToken', fatal: true });
-    await back.closed();
+    expect((await back.next('welcome')).token).toBe(token);
+    expect(await host.next('error')).toEqual({ t: 'error', code: 'badToken', fatal: true });
+    await host.closed();
   }, 30_000);
 
   it('answers roomFull at the room cap and keeps the room it has', async () => {
@@ -326,10 +332,20 @@ describe('the router, over real sockets', () => {
     expect(await client.closed()).toBe(1008);
   });
 
+  it('ends the forked child when the hold of the only lobby seat is over', async () => {
+    const r = await start({ child: fastChild({ holdMs: 500 }) });
+    const host = await connect();
+    host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
+    const { roomCode } = await host.next('welcome');
+    host.close();
+    expect(await settledWithin(roomClosed(roomCode), 10_000)).toBe(true);
+    expect(r.rooms.size).toBe(0);
+  }, 30_000);
+
   it('closes a socket that goes silent after welcome, and the empty room ends its child', async () => {
     // A window of seconds: the child's cold start (fork, type stripping, loading the data) must not
     // use it up before `welcome`, so the row tests the idle close and not the start time.
-    const r = await start({ idleMs: 3000 });
+    const r = await start({ idleMs: 3000, child: fastChild({ holdMs: 200 }) });
     // No pong: this client is gone as far as the server can tell.
     const host = await connect({ autoPong: false });
     host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
@@ -340,7 +356,7 @@ describe('the router, over real sockets', () => {
   }, 30_000);
 
   it('frees the seat of a player whose network died when the idle time is over', async () => {
-    await start({ idleMs: 1000, pingMs: 200 });
+    await start({ idleMs: 1000, pingMs: 200, child: fastChild({ holdMs: 500 }) });
     const host = await connect();
     host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
     const { roomCode } = await host.next('welcome');
@@ -372,7 +388,7 @@ describe('the router, over real sockets', () => {
 
   it('closes a client the router measures congested, after 120 ticks with matchStart and no snapshot', async () => {
     // A limit of -1 bytes: every relay is congested, so the child is told before the match starts.
-    await start({ congestionBytes: -1, child: fastChild({ scale: 10, roundsToWin: 1 }) });
+    await start({ congestionBytes: -1, child: fastChild({ scale: 10, roundsToWin: 1, emptyMatchMs: 500 }) });
     const host = await connect();
     host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
     await host.next('welcome');

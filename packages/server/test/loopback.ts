@@ -113,6 +113,10 @@ export class TestClient {
     this.send({ t: 'joinRoom', v: PROTOCOL_VERSION, roomCode, name });
   }
 
+  reconnect(token: string): void {
+    this.send({ t: 'reconnect', v: PROTOCOL_VERSION, token });
+  }
+
   /** The socket closes from the client's side. */
   disconnect(): void {
     this.harness.upstream.push({ conn: this.conn, text: null });
@@ -209,6 +213,8 @@ export interface HarnessOptions {
   /** The seed of the byte stream: tokens and the match seed come from it. */
   entropy?: number;
   roundsToWin?: number;
+  holdMs?: number;
+  emptyMatchMs?: number;
   data?: RoomData;
   /** Left out to see what the Room does with no observer. */
   observe?: boolean;
@@ -265,6 +271,8 @@ export class Harness {
       },
     };
     if (options.roundsToWin !== undefined) roomOptions.roundsToWin = options.roundsToWin;
+    if (options.holdMs !== undefined) roomOptions.holdMs = options.holdMs;
+    if (options.emptyMatchMs !== undefined) roomOptions.emptyMatchMs = options.emptyMatchMs;
     if (options.observe !== false) roomOptions.observer = observer;
     this.room = new Room(roomOptions);
   }
@@ -307,6 +315,14 @@ export class Harness {
   /** One frame of the manual clock: the clock moves one step, the Room wakes, everything is delivered. */
   frame(): void {
     this.now += STEP_MS;
+    this.room.wake();
+    this.flush();
+  }
+
+  /** Time passes with nothing to say, then the Room wakes once. A long stall drops its backlog. */
+  sleep(ms: number): void {
+    this.flush();
+    this.now += ms;
     this.room.wake();
     this.flush();
   }

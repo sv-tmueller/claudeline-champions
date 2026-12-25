@@ -30,6 +30,8 @@ const START: MatchStartMessage = {
   config: { teamSize: 2, players: [], roundsToWin: 3 },
   arena: {} as MatchStartMessage['arena'],
   kits: [],
+  kills: [],
+  deaths: [],
   snapshotEvery: SNAPSHOT_EVERY,
   renderDelay: RENDER_DELAY_TICKS,
 };

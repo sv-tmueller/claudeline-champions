@@ -46,6 +46,8 @@ function matchStart(you: number): MatchStartMessage {
     config: CONFIG,
     arena,
     kits: KITS,
+    kills: CONFIG.players.map(() => 0),
+    deaths: CONFIG.players.map(() => 0),
     snapshotEvery: 3,
     renderDelay: 6,
   };
