@@ -23,7 +23,8 @@ export function serverAddress(
 
 export function opensOnline(search: string): boolean {
   const params = new URLSearchParams(search);
-  return (params.get('server') ?? '') !== '' || (params.get('room') ?? '') !== '';
+  // `online` is what Leave in a match writes when there is no server or room to name.
+  return ['server', 'room', 'online'].some((key) => (params.get(key) ?? '') !== '');
 }
 
 export function roomOf(search: string): string {

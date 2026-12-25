@@ -4,7 +4,13 @@ import { make } from './hud-dom';
 import { buildKitPanel } from './kit-panel';
 import { DIFFICULTIES } from './launch';
 import { copyText, roomLink } from './lobby-link';
-import { createOnlineFlow, type OnlineFlow, type OnlineFlowOptions, type OnlineView } from './online-flow';
+import {
+  createOnlineFlow,
+  type OnlineFlow,
+  type OnlineFlowOptions,
+  type OnlineMatch,
+  type OnlineView,
+} from './online-flow';
 import { roomSentence } from './online-words';
 import { DIFFICULTY_LABELS } from './result-dom';
 import { championName } from './roster';
@@ -121,12 +127,15 @@ function buildSettings(parent: HTMLElement): (view: OnlineView, room: RoomMessag
   };
 }
 
-/** Shows the online screen and runs its flow. It does not resolve: there is no way into a match yet. */
+/**
+ * Shows the online screen and runs its flow. It resolves once the server starts a match, with `root` empty:
+ * the connection is the match's from there.
+ */
 export function runOnline(
   root: HTMLElement,
   kits: readonly KitDef[],
   options: Omit<OnlineFlowOptions, 'show' | 'started'>,
-): Promise<never> {
+): Promise<OnlineMatch> {
   const panel = make(root, 'div', { 'data-lobby': 'panel' });
   make(panel, 'div', { 'data-part': 'title' }, 'Play with friends');
 
@@ -219,7 +228,21 @@ export function runOnline(
     else roomCode.textContent = '';
   }
 
-  const flow: OnlineFlow = createOnlineFlow({ ...options, show, started: () => {} });
+  let ticking = 0;
+  let resolve: (match: OnlineMatch) => void;
+  const outcome = new Promise<OnlineMatch>((done) => {
+    resolve = done;
+  });
+  const flow: OnlineFlow = createOnlineFlow({
+    ...options,
+    show,
+    started(next) {
+      window.clearInterval(ticking);
+      window.clearTimeout(copiedTimer);
+      root.replaceChildren();
+      resolve(next);
+    },
+  });
 
   /** A button of the room: each reads the room as the server last told it. */
   function clicked(pressed: Element): void {
@@ -266,6 +289,6 @@ export function runOnline(
     else flow.join(name.value, code.value);
   });
   if (options.code !== '') name.focus();
-  window.setInterval(() => flow.tick(), 1000);
-  return new Promise<never>(() => {});
+  ticking = window.setInterval(() => flow.tick(), 1000);
+  return outcome;
 }

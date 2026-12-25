@@ -13,6 +13,8 @@ import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
+import type { OnlineMatch } from './online-flow';
+import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
@@ -27,9 +29,9 @@ import './select.css';
 import './lobby.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
-// DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots. The online
-// screen (lobby-dom.ts) runs before any of that is built. The online start (online-start.ts, P4b) takes the
-// same page; the screen does not hand it a `matchStart` yet, so nothing here reaches it.
+// DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
+// `startOnline` (online-start.ts), the match the server plays. The online screen (lobby-dom.ts) runs before
+// any of that is built and hands over the connection and the server's `matchStart`.
 
 // Every arena file under data/arenas joins the match and the select the same
 // way. parseArenaDef validates each one, so a bad file is a page error. Sorted
@@ -47,8 +49,8 @@ const kits = (Object.values(
 ) as KitDef[]).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const kitIds = kits.map((kit) => kit.id);
 
-/** The online screen. It never returns, so nothing below it runs. */
-function goOnline(): Promise<never> {
+/** The online screen. It returns once the server has started a match. */
+function goOnline(): Promise<OnlineMatch> {
   const lobbyRoot = document.getElementById('lobby');
   if (!lobbyRoot) throw new Error('missing #lobby container');
   return runOnline(lobbyRoot, kits, {
@@ -65,13 +67,17 @@ function goOnline(): Promise<never> {
 // select, before any renderer or match exists. Start writes the chosen setup into the address, so everything
 // below reads it like any parameter launch (launch.ts). The dev keys are passed only in a dev build, so their
 // names never ship (dev-launch.ts).
+// Set when the server plays the match. From its `matchStart` to the handlers of `startOnline` everything here
+// runs without a timer, a network request or a frame (`loadSettings` is a promise over `localStorage`), so no
+// snapshot can arrive before its handler. Keep it so.
+let online: OnlineMatch | undefined;
 if (opensOnline(location.search)) {
-  await goOnline();
+  online = await goOnline();
 } else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   const selectRoot = document.getElementById('select');
   if (!selectRoot) throw new Error('missing #select container');
   const picked = await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
-  if (picked === 'online') await goOnline();
+  if (picked === 'online') online = await goOnline();
 }
 const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);
@@ -139,11 +145,18 @@ const page: Page = {
   },
 };
 
-await startLocal(page, {
-  launch,
-  arena,
-  kits,
-  orb: orbPointFor(orbTable, arena),
-  // Dev builds only: Vite replaces the flag with false in a build, and the module goes with it.
-  devLaunch: import.meta.env.DEV ? readDevLaunch(location.search) : undefined,
-});
+if (online) {
+  await startOnline(page, online.transport, online.start, {
+    // Loading the page takes the finished match down: it is the start of "Play with friends" again.
+    onLeave: () => location.assign(roomSearch(location.search, '') || '?online=1'),
+  });
+} else {
+  await startLocal(page, {
+    launch,
+    arena,
+    kits,
+    orb: orbPointFor(orbTable, arena),
+    // Dev builds only: Vite replaces the flag with false in a build, and the module goes with it.
+    devLaunch: import.meta.env.DEV ? readDevLaunch(location.search) : undefined,
+  });
+}

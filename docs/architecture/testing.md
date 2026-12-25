@@ -828,10 +828,13 @@ The specs are in `e2e/*.spec.ts`. They run against the Vite dev server, which
 Playwright starts itself, on port 5173 or on `CLAUDELINE_PORT` when it is set.
 It starts the game server (`npm run server`) beside it, on the port
 `serverPort` of `e2e/port.ts` gives: 8787 beside 5173, and another for each
-`CLAUDELINE_PORT`. `online.spec.ts` uses it, with no canvas: "Play with friends"
+`CLAUDELINE_PORT`. `online.spec.ts` uses it: "Play with friends"
 and Back, two browsers that enter one room and leave it (`lobby-start.png`,
-`lobby-room.png`), and a code no room has, a port where nothing listens and a
-server address that is not valid, each with its sentence.
+`lobby-room.png`), two players who pick, ready up and play into the first round
+(`online.png`, the guest's screen; the room's panel is measured at 1280 x 720 for
+every champion, with the abilities open and closed), and a code no room has, a
+port where nothing listens and a server address that is not valid, each with its
+sentence.
 
 A bare `/` opens the pre-match select, not a match (see
 [client](client.md#pre-match-select)). A spec that wants the default match
