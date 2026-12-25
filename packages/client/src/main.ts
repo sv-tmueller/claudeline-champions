@@ -51,7 +51,7 @@ const kitIds = kits.map((kit) => kit.id);
 function goOnline(): Promise<never> {
   const lobbyRoot = document.getElementById('lobby');
   if (!lobbyRoot) throw new Error('missing #lobby container');
-  return runOnline(lobbyRoot, {
+  return runOnline(lobbyRoot, kits, {
     server: serverAddress(location, import.meta.env.DEV),
     code: roomOf(location.search),
     connect: createSocketTransport,

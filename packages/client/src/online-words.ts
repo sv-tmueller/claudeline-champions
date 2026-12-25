@@ -9,6 +9,8 @@ export const BAD_SERVER = 'The server address in this link is not valid. It has 
 export const REFUSED = 'The game server refused that. Reload the page and try again.';
 
 export const TEAM_FULL = 'That team is full.';
+/** The server's `teamFull` for a lower team size: too many in a team, or someone in a seat that would go. */
+export const NOT_ALL_FIT = 'Not everyone fits into 2v2. Someone has to switch team, or leave and join again.';
 
 /** What the room waits for, as the player in `seat` sees it. '' once everyone is ready. */
 export function roomSentence(room: RoomMessage, seat: number): string {

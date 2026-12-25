@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
 import { ANSWER_LATE_MS, PING_EVERY_MS } from './net/session';
 import { createOnlineFlow, type OnlineMatch, type OnlineView } from './online-flow';
-import { BAD_SERVER, TEAM_FULL } from './online-words';
+import { BAD_SERVER, NOT_ALL_FIT, TEAM_FULL } from './online-words';
 
 const WELCOME: WelcomeMessage = {
   t: 'welcome',
@@ -293,6 +293,7 @@ describe('the flow of the online screen', () => {
 
   it('shows the sentence of a refusal until the next room message', () => {
     const s = inRoom();
+    s.flow.pick('B', 'hargrim');
     s.server({ t: 'error', code: 'teamFull', fatal: false });
     expect(s.view()).toMatchObject({ step: 'room', message: TEAM_FULL });
     s.server(ROOM);
@@ -300,6 +301,22 @@ describe('the flow of the online screen', () => {
     // A code that means something else at the start of a session gets the general sentence here.
     s.server({ t: 'error', code: 'roomFull', fatal: false });
     expect(s.view().message).toBe('The game server refused that. Reload the page and try again.');
+  });
+
+  it('says that the team is full when the refused request was a pick', () => {
+    const s = inRoom();
+    s.flow.set({ teamSize: 3 });
+    s.flow.pick('B', 'hargrim');
+    s.server({ t: 'error', code: 'teamFull', fatal: false });
+    expect(s.view().message).toBe(TEAM_FULL);
+  });
+
+  it('says that not everyone fits when the refused request was a change of the match', () => {
+    const s = inRoom();
+    s.flow.pick('B', 'hargrim');
+    s.flow.set({ teamSize: 2 });
+    s.server({ t: 'error', code: 'teamFull', fatal: false });
+    expect(s.view().message).toBe(NOT_ALL_FIT);
   });
 
   it('hands the open connection over with matchStart, in the task the message arrives in', () => {

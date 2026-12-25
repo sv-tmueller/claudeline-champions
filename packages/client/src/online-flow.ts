@@ -3,7 +3,7 @@ import type { TeamId } from '@claudeline/sim';
 import { openSession, type Entry, type Session, type SessionEnd } from './net/session';
 import type { Transport } from './net/transport';
 import { tidyCode } from './online-address';
-import { BAD_SERVER, REFUSED, TEAM_FULL, codeProblem, endSentence, nameProblem } from './online-words';
+import { BAD_SERVER, NOT_ALL_FIT, REFUSED, TEAM_FULL, codeProblem, endSentence, nameProblem } from './online-words';
 
 // What the online screen shows and what its buttons do. No DOM: lobby-dom.ts draws the view.
 
@@ -56,6 +56,8 @@ export interface OnlineFlow {
 export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
   const { server } = options;
   let session: Session | null = null;
+  // The server's `teamFull` answers both, and each needs its own sentence.
+  let asked: 'pick' | 'set' = 'pick';
   let view: OnlineView = {
     step: 'start',
     message: server === null ? BAD_SERVER : '',
@@ -95,7 +97,8 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
           change({ step: 'room', message: '', code: roomCode, room, seat, roster, arenas });
         },
         refused(code) {
-          change({ message: code === 'teamFull' ? TEAM_FULL : REFUSED });
+          const full = asked === 'set' ? NOT_ALL_FIT : TEAM_FULL;
+          change({ message: code === 'teamFull' ? full : REFUSED });
         },
         matchStart(start) {
           session = null;
@@ -142,6 +145,7 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
       session?.tick(options.now());
     },
     pick(team, championId) {
+      asked = 'pick';
       request({ t: 'select', team, championId });
     },
     set(change) {
@@ -150,6 +154,7 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
       const settings = { ...room.settings, ...change };
       // An arena with two places a team takes the team size down with it: the server refuses the pair.
       if (arenas.find((arena) => arena.id === settings.arenaId)?.maxTeamSize === 2) settings.teamSize = 2;
+      asked = 'set';
       request({ t: 'settings', settings });
     },
     ready(on) {

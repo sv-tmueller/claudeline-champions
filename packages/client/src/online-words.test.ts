@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomMessage, SeatInfo } from '@claudeline/protocol';
 import type { Entry, SessionEnd } from './net/session';
-import { BAD_SERVER, TEAM_FULL, codeProblem, endSentence, nameProblem, roomSentence } from './online-words';
+import { BAD_SERVER, NOT_ALL_FIT, TEAM_FULL, codeProblem, endSentence, nameProblem, roomSentence } from './online-words';
 
 const CREATE: Entry = { kind: 'create', name: 'Ada' };
 const JOIN: Entry = { kind: 'join', name: 'Ada', roomCode: 'KQ7RM' };
@@ -88,6 +88,10 @@ describe('the sentences of the online screen', () => {
 
   it('has one for a full team', () => {
     expect(TEAM_FULL).toBe('That team is full.');
+  });
+
+  it('has one for a team size the people in the room do not fit', () => {
+    expect(NOT_ALL_FIT).toBe('Not everyone fits into 2v2. Someone has to switch team, or leave and join again.');
   });
 
   it('has one for a server address that is not valid', () => {

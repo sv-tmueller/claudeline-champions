@@ -114,7 +114,7 @@ export interface DifficultyEntry {
   href: string;
 }
 
-const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 /**
  * Easy, normal and hard, in that order. Each links to a relaunch with the
