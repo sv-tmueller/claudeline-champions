@@ -7,6 +7,7 @@ export {
   FIRST_MESSAGE_MS,
   IDLE_MS,
   MAX_ROOMS,
+  PING_MS,
   startRouter,
 } from './router';
 export type { ChildSpec, RoomEvent, Router, RouterOptions } from './router';

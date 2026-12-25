@@ -26,8 +26,10 @@ export const DEFAULT_HOST = '127.0.0.1';
 export const MAX_ROOMS = 16;
 /** A socket that sends no first message within this many milliseconds is closed. */
 export const FIRST_MESSAGE_MS = 5000;
-/** A socket silent for this many milliseconds is closed. The client's 5 s ping keeps a lobby socket alive. */
-export const IDLE_MS = 30_000;
+/** A socket silent for this many milliseconds is closed. A client that is there answers the ping. */
+export const IDLE_MS = 6000;
+/** How often every socket gets a WebSocket ping. A browser answers it for a page in the background too. */
+export const PING_MS = 2000;
 /** A socket whose `bufferedAmount` is over this many bytes is congested (online design section 8). */
 export const CONGESTION_BYTES = 65_536;
 /** How often every socket's `bufferedAmount` is read, in milliseconds. */
@@ -61,6 +63,7 @@ export interface RouterOptions {
   maxRooms?: number;
   firstMessageMs?: number;
   idleMs?: number;
+  pingMs?: number;
   /** `CONGESTION_BYTES` unless a test lowers it (-1 marks every socket congested). */
   congestionBytes?: number;
   /** The production entry, `room-child-main.ts`, unless a test starts its own. */
@@ -118,6 +121,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const maxRooms = options.maxRooms ?? MAX_ROOMS;
   const firstMessageMs = options.firstMessageMs ?? FIRST_MESSAGE_MS;
   const idleMs = options.idleMs ?? IDLE_MS;
+  const pingMs = options.pingMs ?? PING_MS;
   const spec = options.child ?? DEFAULT_CHILD;
   const congestionBytes = options.congestionBytes ?? CONGESTION_BYTES;
 
@@ -269,6 +273,12 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
     for (const client of clients.values()) measure(client);
   }, CONGESTION_POLL_MS);
 
+  const ping = setInterval(() => {
+    for (const client of clients.values()) {
+      if (client.ws.readyState === client.ws.OPEN) client.ws.ping();
+    }
+  }, pingMs);
+
   wss.on('connection', (ws) => {
     const client: Client = {
       id: nextClient++,
@@ -290,6 +300,10 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       toChild(room, { t: 'text', conn: client.id, text });
       measure(client);
     });
+    ws.on('pong', () => {
+      // Only in a room: a pong must not extend the time for the first message.
+      if (client.room !== null) client.timer.refresh();
+    });
     ws.on('close', () => {
       clearTimeout(client.timer);
       clients.delete(client.id);
@@ -307,6 +321,7 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
   const close = (): Promise<void> => {
     if (closed !== null) return closed;
     clearInterval(poll);
+    clearInterval(ping);
     closed = (async () => {
       for (const client of clients.values()) client.ws.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

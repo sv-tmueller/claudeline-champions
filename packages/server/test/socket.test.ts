@@ -39,9 +39,9 @@ async function start(options: Partial<RouterOptions> = {}): Promise<Router> {
   return router;
 }
 
-async function connect(): Promise<SocketClient> {
+async function connect(options?: { autoPong?: boolean }): Promise<SocketClient> {
   if (router === undefined) throw new Error('start the router first');
-  const client = await SocketClient.open(router.port);
+  const client = await SocketClient.open(router.port, options);
   clients.push(client);
   return client;
 }
@@ -309,11 +309,29 @@ describe('the router, over real sockets', () => {
     expect(await client.closed()).toBe(1008);
   });
 
+  it('keeps a quiet socket that answers pings', async () => {
+    await start({ idleMs: 600, pingMs: 150 });
+    const host = await connect();
+    host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
+    await host.next('welcome');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect(host.closeCode).toBeNull();
+    host.send({ t: 'ping', id: 1 });
+    expect((await host.next('pong')).id).toBe(1);
+  }, 30_000);
+
+  it('a ping answer does not extend the time for the first message', async () => {
+    await start({ firstMessageMs: 400, pingMs: 50 });
+    const client = await connect();
+    expect(await client.closed()).toBe(1008);
+  });
+
   it('closes a socket that goes silent after welcome, and the empty room ends its child', async () => {
     // A window of seconds: the child's cold start (fork, type stripping, loading the data) must not
     // use it up before `welcome`, so the row tests the idle close and not the start time.
     const r = await start({ idleMs: 3000 });
-    const host = await connect();
+    // No pong: this client is gone as far as the server can tell.
+    const host = await connect({ autoPong: false });
     host.send({ t: 'createRoom', v: PROTOCOL_VERSION, name: 'Ada' });
     const { roomCode } = await host.next('welcome');
     await host.closed();

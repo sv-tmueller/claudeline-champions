@@ -37,10 +37,13 @@ export class SocketClient {
     });
   }
 
-  /** Connects to the router on `port` and resolves when the socket is open. */
-  static open(port: number): Promise<SocketClient> {
+  /**
+   * Connects to the router on `port` and resolves when the socket is open. With `autoPong: false`
+   * the client leaves the server's pings unanswered, as a lost one does.
+   */
+  static open(port: number, options: { autoPong?: boolean } = {}): Promise<SocketClient> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`, { autoPong: options.autoPong ?? true });
       const client = new SocketClient(ws);
       ws.once('open', () => resolve(client));
       ws.once('error', reject);
