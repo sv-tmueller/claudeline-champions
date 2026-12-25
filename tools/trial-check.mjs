@@ -1,71 +1,144 @@
-// Throwaway check in Chromium: the page as a file, and inside a sandboxed frame with a strict policy.
-// `flow` plays each version into round 2 at four times the speed in a small window; `look` takes pictures.
+/* global URL, console, process, window, document */
+// Throwaway check (spike/balance-test) of the built file in Chromium, opened as a file, with no network.
+//   node tools/trial-check.mjs <screenshot folder> [look] [v1 v2 v3 v4 v5 result]
+// `look` takes the start page and match pictures at normal speed; the others play at four times the speed.
 import { chromium } from '@playwright/test';
-import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-const [mode, shots, ...only] = process.argv.slice(2);
-const file = new URL('../trial-dist/Arena-Size-Test.html', import.meta.url);
-const html = readFileSync(file);
-const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; font-src data:";
-const server = createServer((req, res) => {
-  res.setHeader('content-type', 'text/html');
-  if (req.url === '/game') { res.setHeader('content-security-policy', csp); res.end(html); }
-  else res.end(`<style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><iframe sandbox="${req.url === '/opaque' ? 'allow-scripts' : 'allow-scripts allow-same-origin'}" src="/game"></iframe>`);
-}).listen(0, '127.0.0.1');
-await new Promise((r) => server.once('listening', r));
-const base = `http://127.0.0.1:${server.address().port}`;
+const [shots, ...only] = process.argv.slice(2);
+const file = new URL('../trial-dist/Balance-Test.html', import.meta.url).href;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const run = async (n) => {
-  const url = n === 1 ? file.href : n === 2 ? `${base}/opaque` : `${base}/frame`;
-  const flow = mode === 'flow';
-  const context = await browser.newContext({ viewport: flow ? { width: 480, height: 270 } : { width: 1280, height: 720 } });
-  if (flow) await context.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((t) => cb(t * 4)); });
+
+async function open(width, height, speed) {
+  const context = await browser.newContext({ viewport: { width, height }, offline: false });
+  if (speed > 1) {
+    await context.addInitScript((k) => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (cb) => raf((t) => cb(t * k));
+    }, speed);
+  }
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(20000);
   const errors = [];
+  const requests = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(url);
-  const root = n === 1 ? page : page.frameLocator('iframe');
-  const out = { version: n, opened: n === 1 ? 'as a file' : n === 2 ? 'frame without storage' : 'frame', errors };
-  try {
-    if (n >= 3) await root.locator('#champion-quillon').check({ force: true });
-    if (n === 4) await root.locator('#teamsize-3').check({ force: true });
-    if (!flow && n === 1) await page.screenshot({ path: `${shots}/start.png` });
-    await root.locator(`#v${n}`).click();
-    const canvas = root.locator('#app canvas');
-    const reach = (selector, timeout) => root.locator(`#app canvas${selector}`).waitFor({ state: 'attached', timeout });
-    const countdown = async () => { const c = root.locator('[data-trial="countdown"]'); return (await c.count()) ? await c.textContent() : ''; };
-    await reach('[data-phase="round"]', 15000);
-    out.zoom = Number(await canvas.getAttribute('data-zoom')).toFixed(3);
-    if (!flow) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/v${n}-round.png` }); return out; }
-    await reach('[data-phase="roundEnd"]', 40000);
-    await reach(':not([data-phase="roundEnd"])', 10000);
-    out.afterRound1 = await canvas.getAttribute('data-phase');
-    out.number = await countdown();
-    await reach('[data-phase="round"][data-round="2"]', 10000);
-    out.numberInRound2 = await countdown();
-    await page.keyboard.press('Escape');
-    await root.locator('#menu [data-action="select"]').click();
-    const other = n === 4 ? 'v1' : `v${n + 1}`;
-    await page.screenshot({ path: `${shots}/v${n}-menu.png` });
-    await root.locator(`#menu a[data-arena-id="${other}"]`).click();
-    out.switchTo = await Promise.race([
-      reach(`[data-arena="${other}"]`, 15000).then(() => `playing ${other}`),
-      root.locator('[data-trial="page"]').waitFor({ timeout: 15000 }).then(() => 'start page'),
-    ]);
-    if (out.switchTo.startsWith('playing')) {
-      await reach('[data-phase="round"]', 15000);
-      await page.keyboard.press('Escape');
-      await root.locator('#menu [data-action="restart"]').click();
-      await reach('[data-phase="warmup"]', 15000);
-      out.restart = await canvas.getAttribute('data-arena') ?? 'loading';
-    }
-  } catch (e) { out.failed = e.message.split('\n').slice(0, 4).join(' | '); }
+  page.on('request', (r) => !/^(file|data|blob):/.test(r.url()) && requests.push(r.url()));
+  await page.goto(file);
+  return { context, page, errors, requests };
+}
+const canvas = (page) => page.locator('#app canvas');
+const reach = (page, selector, timeout = 30000) => page.locator(`#app canvas${selector}`).waitFor({ state: 'attached', timeout });
+const corner = (page) => page.locator('[data-trial="version"]').textContent();
+const scrolls = (page) => page.evaluate(() => {
+  const main = document.querySelector('[data-trial="page"]');
+  return { need: [main.scrollWidth, main.scrollHeight], have: [main.clientWidth, main.clientHeight] };
+});
+
+async function look() {
+  const out = { run: 'look' };
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    const { context, page, errors } = await open(w, h, 1);
+    await page.screenshot({ path: `${shots}/start-${w}x${h}.png` });
+    out[`${w}x${h}`] = { ...(await scrolls(page)), errors };
+    await context.close();
+  }
+  const { context, page, errors } = await open(1280, 720, 1);
+  const picked = () => page.evaluate(() => [...document.querySelectorAll('[data-trial="picks"] input:checked')].map((i) => i.value));
+  out.startValues = await picked();
+  await page.locator('#seat1-hargrim').check({ force: true });
+  out.afterSwap = await picked();
+  await page.locator('#seat2-hargrim').check({ force: true });
+  out.otherTeamMayRepeat = await picked();
+  await page.locator('#seat0-quillon').check({ force: true });
+  await page.locator('#v4').click();
+  await reach(page, '[data-phase="warmup"]');
+  await page.locator('[data-trial="countdown"]').filter({ hasText: /[123]/ }).waitFor();
+  await page.screenshot({ path: `${shots}/countdown.png` });
+  await reach(page, '[data-phase="round"]');
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${shots}/match-v4.png` });
+  await page.evaluate(() => {
+    const word = document.querySelector('[data-trial="feedback"]');
+    word.textContent = 'Hold broken';
+    word.style.opacity = '1';
+  });
+  await page.screenshot({ path: `${shots}/match-v4-word.png` });
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: `${shots}/menu.png` });
+  await page.locator('#menu [data-action="kit"]').click();
+  out.kitV4 = (await page.locator('#menu [data-kit-slot="Q"]').allTextContents()).join(' | ');
+  await page.screenshot({ path: `${shots}/menu-kit-v4.png` });
+  await page.locator('#menu [data-section="kit"] [data-action="back"]').click();
+  await page.locator('#menu [data-action="select"]').click();
+  await page.screenshot({ path: `${shots}/menu-versions.png` });
+  await page.locator('#menu a[data-arena-id="v1"]').click();
+  await reach(page, '[data-phase="warmup"]');
+  out.afterSwitch = await corner(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#menu [data-action="kit"]').click();
+  out.kitV1 = (await page.locator('#menu [data-kit-slot="Q"]').allTextContents()).join(' | ');
+  await page.locator('#menu [data-section="kit"] [data-action="back"]').click();
+  await page.locator('#menu [data-action="select"]').click();
+  await page.locator('#menu a[data-team-size="start"]').click();
+  await page.locator('[data-trial="page"]').waitFor();
+  out.backToStartKeeps = await picked();
+  out.errors = errors;
   await context.close();
   return out;
-};
-const picked = only.length ? only.map(Number) : [1, 2, 3, 4];
-for (const line of await Promise.all(picked.map(run))) console.log(JSON.stringify(line));
+}
+
+async function version(id) {
+  const n = Number(id.slice(1));
+  const { context, page, errors, requests } = await open(480, 270, 4);
+  const out = { run: id };
+  try {
+    await page.locator(`#${id}`).click();
+    out.name = await (await page.locator('[data-trial="version"]').elementHandle()).textContent();
+    await reach(page, '[data-phase="round"][data-round="1"]');
+    await reach(page, '[data-phase="roundEnd"]', 150000);
+    await reach(page, '[data-phase="warmup"]', 30000);
+    out.countdown = await page.locator('[data-trial="countdown"]').textContent();
+    await reach(page, '[data-phase="round"][data-round="2"]', 30000);
+    out.round2 = true;
+    out.word = await page.locator('[data-trial="feedback"]').textContent();
+    const other = `v${(n % 5) + 1}`;
+    await page.keyboard.press('Escape');
+    await page.locator('#menu [data-action="select"]').click();
+    await page.locator(`#menu a[data-arena-id="${other}"]`).click();
+    await reach(page, '[data-phase="warmup"]');
+    out.switchedTo = await corner(page);
+    await reach(page, '[data-phase="round"]');
+    await page.keyboard.press('Escape');
+    await page.locator('#menu [data-action="restart"]').click();
+    await reach(page, '[data-phase="warmup"][data-round="1"]');
+    out.restarted = await corner(page);
+  } catch (e) {
+    out.failed = e.message.split('\n').slice(0, 4).join(' | ');
+  }
+  Object.assign(out, { errors, requests });
+  await context.close();
+  return out;
+}
+
+async function result() {
+  const { context, page, errors } = await open(960, 540, 4);
+  const out = { run: 'result' };
+  try {
+    await page.locator('#v5').click();
+    await reach(page, '[data-phase="matchEnd"]', 500000);
+    await page.locator('#result a[data-arena-id="v3"]').waitFor();
+    await page.screenshot({ path: `${shots}/result.png` });
+    await page.locator('#result a[data-arena-id="v3"]').click();
+    await reach(page, '[data-phase="warmup"]');
+    out.fromResultPanel = await corner(page);
+  } catch (e) {
+    out.failed = e.message.split('\n').slice(0, 4).join(' | ');
+  }
+  out.errors = errors;
+  await context.close();
+  return out;
+}
+
+for (const name of only.length ? only : ['look', 'v1', 'v2', 'v3', 'v4', 'v5', 'result']) {
+  console.log(JSON.stringify(await (name === 'look' ? look() : name === 'result' ? result() : version(name))));
+}
 await browser.close();
-server.close();

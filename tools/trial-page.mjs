@@ -1,4 +1,5 @@
-// Throwaway (spike/arena-size): puts the built script and stylesheet into one HTML file.
+/* global URL, console */
+// Throwaway (spike/balance-test): puts the built script and stylesheet into one HTML file.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 const dir = new URL('../trial-dist/', import.meta.url);
 const files = readdirSync(new URL('assets/', dir));
@@ -12,5 +13,5 @@ let html = readFileSync(new URL('index.html', dir), 'utf8');
 html = html.replace(/\s*<script type="module"[^>]*><\/script>/, '').replace(/\s*<link rel="stylesheet"[^>]*>/, () => `\n    <style>${one('.css')}</style>`);
 html = html.replace('</body>', () => `<script type="module">${js}</script>\n  </body>`);
 if (/(src|href)="\.\/assets/.test(html)) throw new Error('an asset is still outside the page');
-writeFileSync(new URL('../trial-dist/Arena-Size-Test.html', import.meta.url), html);
-console.log('Arena-Size-Test.html', (html.length / 1e6).toFixed(2), 'MB');
+writeFileSync(new URL('../trial-dist/Balance-Test.html', import.meta.url), html);
+console.log('Balance-Test.html', (html.length / 1e6).toFixed(2), 'MB');
