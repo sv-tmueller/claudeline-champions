@@ -31,7 +31,8 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # orb.png, fuse.png, camera.png, tooltip.png,
                                  # fog.png, fog-floor-arena01.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
-                                 # preview.png
+                                 # preview.png, online.png, online-fog-start.png,
+                                 # online-fog.png, online-fog-ring.png
                                  # in test-results/*/
 npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # matches (nine kits, the energy orb on, each
@@ -64,6 +65,9 @@ npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # --check fails until #356 regenerates it.
 npm run server                   # the online router on ws://127.0.0.1:8787 (PORT and HOST override):
                                  # one ws port, one forked child process per room; Node 22.15+
+npm run online                   # play with friends: builds the page, then page and router on one port (8787)
+                                 # of EVERY network of the computer (PORT and HOST override); accepts a
+                                 # WebSocket only from its own page (docs/online-with-friends.md)
 npm run fixtures:search -- <kit>   # rebuild a kit's scripted roster fixture; Node 22.15+
 npm run assets:validate          # validate_glb.py over assets/models (Python 3.9+, no Blender)
 npm run assets:test              # tools/blender unit tests; the Blender ones skip without Blender

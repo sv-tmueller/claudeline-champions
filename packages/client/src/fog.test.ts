@@ -14,6 +14,46 @@ function marks(array: Uint8Array | undefined, n: number): number[] | undefined {
   return array === undefined ? undefined : Array.from(array.subarray(0, n));
 }
 
+describe('Fog.fromServer', () => {
+  it('marks the champions that `hidden` names unseen, and every projectile and area seen', () => {
+    const state = scene();
+    const shot = debug.spawnProjectile(state, {
+      ownerId: 2,
+      x: 8,
+      y: 0,
+      dirX: 1,
+      dirY: 0,
+      speed: 1,
+      radius: 0.2,
+      lifetimeTicks: 50,
+      pierce: false,
+      effects: [],
+    });
+    expect(shot).not.toBeNull();
+    state.hidden = [3];
+    const fog = new Fog('A', true);
+    fog.fromServer(state);
+    expect(fog.sight.fog).toBe(true);
+    expect(marks(fog.championMarks(), 4)).toEqual([1, 1, 1, 0]);
+    expect(marks(fog.projectileMarks(), state.projectiles.length)).toEqual(state.projectiles.map(() => 1));
+    // The next snapshot's list replaces the last one's.
+    state.hidden = [2];
+    fog.fromServer(state);
+    expect(marks(fog.championMarks(), 4)).toEqual([1, 1, 0, 1]);
+  });
+
+  it('applies in the round phase only, as the sim decides it', () => {
+    const state = scene();
+    state.hidden = [2];
+    const fog = new Fog('A', true);
+    for (const phase of ['warmup', 'roundEnd', 'matchEnd'] as const) {
+      (state.match as NonNullable<GameState['match']>).phase = phase;
+      fog.fromServer(state);
+      expect(fog.championMarks(), phase).toBeUndefined();
+    }
+  });
+});
+
 describe('Fog.update', () => {
   it('marks the champion behind the blocker unseen and the others seen', () => {
     const state = scene();

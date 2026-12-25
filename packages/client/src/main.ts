@@ -7,25 +7,35 @@ import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch, selectLaunch } from './launch';
+import { runOnline, showLost } from './lobby-dom';
+import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
 import { profilesFor } from './realistic/roster';
+import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
+import type { OnlineMatch } from './online-flow';
+import { waitForServer } from './online-lost';
+import { createSeatStore } from './online-seat';
+import { ELSEWHERE } from './online-words';
+import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { buildResult } from './result-dom';
 import { runSelect } from './select-dom';
 import { buildScoreboard } from './scoreboard-dom';
+import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
 import './result.css';
 import './menu.css';
 import './select.css';
+import './lobby.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
-// DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots. The online
-// start (online-start.ts, P4b) takes the same page; the address that selects it and the lobby that hands it a
-// `matchStart` are package P4c, so nothing here reaches it yet.
+// DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
+// `startOnline` (online-start.ts), the match the server plays. The online screen (lobby-dom.ts) runs before
+// any of that is built and hands over the connection and the server's `matchStart`.
 
 // Every arena file under data/arenas joins the match and the select the same
 // way. parseArenaDef validates each one, so a bad file is a page error. Sorted
@@ -43,13 +53,58 @@ const kits = (Object.values(
 ) as KitDef[]).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const kitIds = kits.map((kit) => kit.id);
 
-// A bare address opens the pre-match select, before any renderer or match exists. Start writes the
-// chosen setup into the address, so everything below reads it like any parameter launch (launch.ts).
-// The dev keys are passed only in a dev build, so their names never ship (dev-launch.ts).
-if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
+/** The storage of this tab alone, or undefined where the browser denies it (reading it can throw). */
+function tabStorage(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+const server = serverAddress(location, import.meta.env.DEV);
+const seats = createSeatStore(tabStorage());
+
+function lobbyContainer(): HTMLElement {
+  const lobbyRoot = document.getElementById('lobby');
+  if (!lobbyRoot) throw new Error('missing #lobby container');
+  return lobbyRoot;
+}
+
+// A page opened as this computer asks for the addresses a friend can open. The dev server has no such list.
+const addresses =
+  !import.meta.env.DEV && isLocal(location.hostname)
+    ? () => readAddresses((path) => fetch(path, { signal: AbortSignal.timeout(5000) }))
+    : undefined;
+
+/** The online screen. It returns once the server has started a match. */
+function goOnline(): Promise<OnlineMatch> {
+  return runOnline(lobbyContainer(), kits, {
+    server,
+    code: roomOf(location.search),
+    connect: createSocketTransport,
+    now: () => performance.now(),
+    seats,
+    // The bare path when nothing is left to name: an empty URL would keep the old query.
+    rename: (code) => history.replaceState(null, '', roomSearch(location.search, code) || location.pathname),
+  }, addresses);
+}
+
+// An address that names a server or a room opens the online screen. A bare address opens the pre-match
+// select, before any renderer or match exists. Start writes the chosen setup into the address, so everything
+// below reads it like any parameter launch (launch.ts). The dev keys are passed only in a dev build, so their
+// names never ship (dev-launch.ts).
+// Set when the server plays the match. From its `matchStart` to the handlers of `startOnline` everything here
+// runs without a timer, a network request or a frame (`loadSettings` is a promise over `localStorage`), so no
+// snapshot can arrive before its handler. Keep it so.
+let online: OnlineMatch | undefined;
+if (opensOnline(location.search)) {
+  online = await goOnline();
+} else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   const selectRoot = document.getElementById('select');
   if (!selectRoot) throw new Error('missing #select container');
-  await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
+  const picked = await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
+  if (picked === 'online') online = await goOnline();
 }
 const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
 const arena = arenaById(arenas, launch.arena);
@@ -117,11 +172,36 @@ const page: Page = {
   },
 };
 
-await startLocal(page, {
-  launch,
-  arena,
-  kits,
-  orb: orbPointFor(orbTable, arena),
-  // Dev builds only: Vite replaces the flag with false in a build, and the module goes with it.
-  devLaunch: import.meta.env.DEV ? readDevLaunch(location.search) : undefined,
-});
+if (online) {
+  await startOnline(page, online.transport, online.start, {
+    // Loading the page takes the finished match down: it is the start of "Play with friends" again.
+    onLeave: () => {
+      seats.forget();
+      location.assign(roomSearch(location.search, '') || '?online=1');
+    },
+    onLost(why) {
+      const say = showLost(lobbyContainer());
+      if (why === 'elsewhere') {
+        seats.forget();
+        say(ELSEWHERE);
+      } else if (server !== null) {
+        // The address names the room, so the page that loads finds its seat.
+        waitForServer({
+          connect: () => createSocketTransport(server),
+          now: () => performance.now(),
+          reload: () => location.reload(),
+          say,
+        });
+      }
+    },
+  });
+} else {
+  await startLocal(page, {
+    launch,
+    arena,
+    kits,
+    orb: orbPointFor(orbTable, arena),
+    // Dev builds only: Vite replaces the flag with false in a build, and the module goes with it.
+    devLaunch: import.meta.env.DEV ? readDevLaunch(location.search) : undefined,
+  });
+}

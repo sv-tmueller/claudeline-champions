@@ -108,6 +108,8 @@ function play(
       config: matchConfig,
       arena: live.arena,
       kits: live.kits,
+      kills: matchConfig.players.map(() => 0),
+      deaths: matchConfig.players.map(() => 0),
       snapshotEvery: 3,
       renderDelay: 6,
     }),

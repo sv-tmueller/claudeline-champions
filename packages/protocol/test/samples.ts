@@ -13,9 +13,9 @@ import type {
 export const TOKEN = 'K7MQ2.AbCdEfGhIjKlMnOpQr_-01';
 
 export const firstMessages: FirstMessage[] = [
-  { t: 'createRoom', v: 1, name: 'Ada' },
-  { t: 'joinRoom', v: 1, roomCode: 'K7MQ2', name: 'Bo Li' },
-  { t: 'reconnect', v: 1, token: TOKEN },
+  { t: 'createRoom', v: 2, name: 'Ada' },
+  { t: 'joinRoom', v: 2, roomCode: 'K7MQ2', name: 'Bo Li' },
+  { t: 'reconnect', v: 2, token: TOKEN },
 ];
 
 export const sessionMessages: SessionMessage[] = [
@@ -41,7 +41,7 @@ const state = { tick: 51, rng: 4294967295, champions: [], projectiles: [] } as u
 export const serverMessages: ServerMessage[] = [
   {
     t: 'welcome',
-    v: 1,
+    v: 2,
     roomCode: 'K7MQ2',
     seat: 4,
     token: TOKEN,
@@ -78,6 +78,8 @@ export const serverMessages: ServerMessage[] = [
     },
     arena,
     kits,
+    kills: [2, 0, 1, 0],
+    deaths: [0, 1, 0, 2],
     snapshotEvery: 3,
     renderDelay: 6,
   },
@@ -98,9 +100,9 @@ export const serverMessages: ServerMessage[] = [
 
 /** The golden text of each type, as the encoder must write it (the key order of the spec's tables). */
 export const goldens: Record<string, string> = {
-  createRoom: '{"t":"createRoom","v":1,"name":"Ada"}',
-  joinRoom: '{"t":"joinRoom","v":1,"roomCode":"K7MQ2","name":"Bo Li"}',
-  reconnect: `{"t":"reconnect","v":1,"token":"${TOKEN}"}`,
+  createRoom: '{"t":"createRoom","v":2,"name":"Ada"}',
+  joinRoom: '{"t":"joinRoom","v":2,"roomCode":"K7MQ2","name":"Bo Li"}',
+  reconnect: `{"t":"reconnect","v":2,"token":"${TOKEN}"}`,
   select: '{"t":"select","team":"B","championId":"quillon"}',
   settings: '{"t":"settings","settings":{"teamSize":3,"arenaId":"arena02","difficulty":"hard"}}',
   ready: '{"t":"ready","ready":true}',
@@ -109,7 +111,7 @@ export const goldens: Record<string, string> = {
   leave: '{"t":"leave"}',
   ping: '{"t":"ping","id":9}',
   welcome:
-    `{"t":"welcome","v":1,"roomCode":"K7MQ2","seat":4,"token":"${TOKEN}",` +
+    `{"t":"welcome","v":2,"roomCode":"K7MQ2","seat":4,"token":"${TOKEN}",` +
     '"roster":["hargrim","lumeth","quillon","skerrow"],' +
     '"arenas":[{"id":"arena01","name":"The Yard","maxTeamSize":3},' +
     '{"id":"arena02","name":"Pillars","maxTeamSize":2}]}',
@@ -124,6 +126,7 @@ export const goldens: Record<string, string> = {
     '{"championId":"hargrim","team":"A"},{"championId":"lumeth","team":"A"},' +
     '{"championId":"quillon","team":"B"},{"championId":"hargrim","team":"B"}],"roundsToWin":3},' +
     '"arena":{"id":"arena02","size":[40.5,30]},"kits":[{"id":"hargrim","maxHealth":120.25}],' +
+    '"kills":[2,0,1,0],"deaths":[0,1,0,2],' +
     '"snapshotEvery":3,"renderDelay":6}',
   snapshot:
     '{"t":"snapshot","tick":51,"ack":-1,' +

@@ -5,7 +5,7 @@ import { loadRoomData } from './data';
 import { Room } from './room';
 
 /**
- * How often the loop wakes the Room while a match runs, in milliseconds. A step is 16.7 ms, so the
+ * How often the loop wakes the Room while it waits, in milliseconds. A step is 16.7 ms, so the
  * wake is a few times finer: the Room's fixed-step accumulator turns the wakes into steps and a
  * late wake runs more of them (at most 5, then it drops the backlog).
  */
@@ -19,11 +19,15 @@ export interface RoomChildOptions {
   randomBytes?: (n: number) => Uint8Array;
   /** `DEFAULT_ROUNDS_TO_WIN` unless a test shortens the match. */
   roundsToWin?: number;
+  /** `HOLD_MS` and `EMPTY_MATCH_MS` of the room unless a test shortens them. */
+  holdMs?: number;
+  emptyMatchMs?: number;
 }
 
 /**
  * The body of a room child process (online design section 4): one `Room`, driven by the router's
- * IPC messages, with the timer that calls `wake()` while a match runs and no timer in the lobby.
+ * IPC messages, with the timer that calls `wake()` while the room is waiting (a match runs or a seat
+ * is held) and no timer otherwise.
  * When the room reports that it is empty the child tells the router and closes its channel, which
  * ends the process.
  */
@@ -60,17 +64,19 @@ export function runRoomChild(options: RoomChildOptions): void {
       toRouter({ t: 'empty' }, finish);
     },
     ...(options.roundsToWin === undefined ? {} : { roundsToWin: options.roundsToWin }),
+    ...(options.holdMs === undefined ? {} : { holdMs: options.holdMs }),
+    ...(options.emptyMatchMs === undefined ? {} : { emptyMatchMs: options.emptyMatchMs }),
   });
 
-  /** The timer runs while a match does, and only then. */
+  /** The timer runs while the room waits for time to pass, and only then. */
   const sync = (): void => {
     if (finished) return;
-    if (room.phase === 'match' && timer === null) {
+    if (room.waiting && timer === null) {
       timer = setInterval(() => {
         room.wake();
         sync();
       }, WAKE_MS);
-    } else if (room.phase === 'lobby' && timer !== null) {
+    } else if (!room.waiting && timer !== null) {
       clearInterval(timer);
       timer = null;
     }

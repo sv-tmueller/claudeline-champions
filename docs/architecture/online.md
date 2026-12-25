@@ -3,8 +3,10 @@
 Milestone 6 design. P1, P2, P3, P4a and P4b are built: `packages/protocol` (#151), the
 `packages/server` skeleton (#167), the server's transport and processes (#433), the client's net core
 (#168, no DOM, in `packages/client/src/net/`) and the client's online match path (#434, `online-start.ts`,
-below). The rest is not: the client's lobby and address (P4c) do not exist, so no page reaches the online
-start yet. The approved
+below). The page's way into a room, the lobby's choices, ready and the start of the match are built too
+(the online screen, below), so two browsers play one match. A reload, a lost connection and the end of a
+match lead back to the same seat (Coming back, below). `npm run online` hands out the page for friends in the
+same network (Hosting for friends, below). The approved
 source is the [online design](../superpowers/specs/2026-10-17-online-design.md)
 (batch #134 decision 1), recorded in
 [ADR-006](decisions/ADR-006-online-first-cut.md), and it extends section 7 of
@@ -37,9 +39,11 @@ listed in
   reconnect resets the seat's counter. `ack` in
   each snapshot is the last input tick applied
   ([section 7](../superpowers/specs/2026-10-17-online-design.md#7-inputs)).
-- **Snapshots.** The server sends the full `GameState` as JSON every third tick
-  (20 Hz), without `arena`, `kits` and `events`, which travel once at match
-  start and in per-tick batches. In three measured 3v3 runs a snapshot
+- **Snapshots.** The server sends `GameState` as JSON every third tick (20 Hz),
+  as the client's team may have it ([Fog of war](#fog-of-war)), without
+  `arena`, `kits` and `events`, which travel once at match start and in
+  per-tick batches. With the redaction a snapshot averages 2.5 to 2.8 KB and
+  the largest was 5.8 KB; the numbers that follow are of the whole state. In three measured 3v3 runs a snapshot
   averaged 2.7 to 2.8 KB of state and 3.0 to 3.2 KB with its events, and the
   largest message was 8.1 KB (about 61 to 64 KB/s a client on average, 161 KB/s
   at the largest message). With the roster at six champions (P2) the mean is
@@ -157,26 +161,19 @@ picked where the spec leaves them open:
   lobby that frees the seat, sends `room` and moves the host). Any other
   message resets the count to 0, including those refused with `notHost`,
   `notInLobby` or `teamFull`. Before `welcome`, any failure is fatal.
-- **Snapshots.** `snapshotStateJson` once per snapshot, then `encodeSnapshot`
-  per client with that client's `ack` and its pending batches. A pending batch
+- **Snapshots.** `snapshotStateJson` once per team and snapshot, then
+  `encodeSnapshot` per client with that client's `ack` and its pending batches. A pending batch
   holds a copy of the events, because `step` clears `state.events` in place.
   A client has one pending list. P3 adds the `congested` flag and the 120-tick
   close (see below).
-- **What P2 does in place of P5.** `reconnect` as a first message is a
-  fatal `badToken` (the router routes it by its token's room code, so P3 does not
-  change this). A socket closed during a match leaves the seat with the
-  sim's missing input until the match ends, and the seat is freed then (no
-  grace period and no takeover). `leave` during a match gives the seat to a
-  bot for good. A second `createRoom` into a room that has a host is a fatal
-  `badMessage` (the router never sends one). An empty lobby calls `empty()`, which the child turns into the IPC message
-  `empty` (P3); the close of a match nobody watches after 3600 ticks is P5, so
-  until then a match whose humans are all gone plays on to its end.
+- **Since P2.** A socket closed, `leave` in a match and an empty room are under [Coming back](#coming-back).
+  A second `createRoom` into a room that has a host is a fatal `badMessage` (the router never sends one).
 - **The energy orb.** `Room.startMatch` adds `energyOrb` to the config of every
   match on an arena that has a point in `RoomData.orbs`, and leaves the key out
   otherwise (never `undefined`). `matchStart` carries it (the protocol reads and
   writes a finite `x` and `y` after `roundsToWin`, an absent key staying
   absent; the sim checks the point, the codec only the numbers, and
-  `PROTOCOL_VERSION` stays 1), so the client rebuilds the same match, and
+  it did not change `PROTOCOL_VERSION`), so the client rebuilds the same match, and
   `orbSpawn` and `orbTaken` travel in the event batches like any event (#224).
 
 ## The transport and processes (P3)
@@ -201,11 +198,14 @@ it open:
   dropped its code counts until its child has exited). `joinRoom` and `reconnect` look the code up (a
   token's first five characters), `roomNotFound` when it is not in the table.
   The first message's text goes on to the child unchanged, so the `Room` decides
-  the rest (`matchRunning`, a full room, `badToken` until P5). After that each
+  the rest (`matchRunning`, a full room, `badToken`). After that each
   text frame goes to the child as `{ t: 'text', conn, text }` and back the same
   way, unparsed; a binary frame goes on as the empty text, which no decoder
-  accepts, so it counts as a bad message. A socket silent for 30 s is closed
-  with 1008. The router never reads the match. A child may address only the
+  accepts, so it counts as a bad message. A socket silent for 6 s is cut off
+  without a closing handshake: a dead network never answers one, `ws` waits 30 s
+  for it, and the seat is freed only after that. Every 2 s the router sends each open socket a WebSocket ping, and a
+  pong counts as a sign of life once the socket is in a room (never for the
+  first message), so a player who only waits stays. The router never reads the match. A child may address only the
   connections of its own room: what it says about another room's socket is
   dropped. An error of the listening socket after the start (`accept EMFILE`) is
   logged and the router keeps running.
@@ -217,7 +217,7 @@ it open:
   one `Room` on `process.send`, `performance.now()` and `node:crypto`, and
   reacts to the router's messages (`open`, `text`, `close` and `congested` per
   connection id, `ipc.ts`). A 4 ms `setInterval` calls `wake()` while a match
-  runs and not in the lobby, and the `Room`'s accumulator turns the wakes into
+  runs or a seat is held (`Room.waiting`), and the `Room`'s accumulator turns the wakes into
   60 Hz steps. When the room reports `empty` the child sends `empty` and then
   closes its IPC channel, which ends the process; the router drops the code at
   the message and tells the test hook (`RouterOptions.onRoom`) when the process
@@ -243,11 +243,93 @@ it open:
   option: the socket test starts `test/room-child-fast.ts`, the same
   `runRoomChild` with a clock that runs faster than the wall clock, a shorter
   match and seeded entropy.
-- **Not in P3.** Reconnect and the grace period (P5), the Origin check, rate
-  limits and TLS (P9), the lobby screen and the CI server start (P4c), a
-  Docker image (P8). `ws` is exact in `packages/server/package.json`, with
+- **Not in P3.** An Origin check (`npm run online` has one, below), rate
+  limits and TLS (P9), a Docker image (P8). `ws` is exact in `packages/server/package.json`, with
   `@types/ws` as a dev dependency: `ws` ships no types and `noImplicitAny`
   fails the typecheck without them.
+
+## Hosting for friends
+
+`npm run online` builds the client and runs `host-main.ts`. The player's side is in the
+[guide](../online-with-friends.md). `npm run server` and `npm run dev` are unchanged.
+
+- **One address (`host.ts`).** `startHost` makes an HTTP server and hands it to the router
+  (`RouterOptions.server`), so page and WebSocket share it. It listens on `0.0.0.0` unless `HOST` names one
+  address; `PORT` as for `npm run server`. The router closes the server with everything else, open and
+  half-sent requests included.
+- **The page (`page-files.ts`).** Every regular file of `packages/client/dist` is read into memory at the start,
+  links left out. A request is a lookup of its decoded path in that list, never a path on the disk. GET and HEAD
+  answer with type, `ETag`, `Cache-Control: no-cache` and `nosniff`, and 304 to the same tag. Anything else is
+  404, another method 405. A new build needs a restart.
+- **Who may connect.** The upgrade needs an `Origin` whose host is the `Host` header, else 403. So a page of
+  another site cannot use the server through a friend's browser. It is no protection against a program, which
+  writes what headers it likes, nor against a site whose name is made to resolve to this computer.
+- **Slow clients.** A request has 10 s to arrive, and a connection where nothing moves for 30 s is closed. `ws`
+  takes that limit off a socket it upgrades.
+- **The addresses.** `/addresses.json` gives `http://<address>:<port>` for every IPv4 network of the computer
+  (no loopback, no 169.254.*), or the one `HOST`. Only this computer gets an answer, anyone else a 404: a
+  friend's page never asks, and a friend need not learn the computer's address in another network, such as a
+  VPN. A page opened as `localhost`, `127.0.0.1` or `[::1]`, outside the dev server, reads it once and shows
+  one link for each, since its own would lead a friend nowhere.
+- **Test.** `host.test.ts` sends raw request lines over `node:net`; `host-default.test.ts` checks what
+  `startHost` would listen on with a router that is a fake, and what the command prints.
+
+## The online screen
+
+From "Play with friends" on the select, or from an address with `?server=`, `?room=` or `?online=`, the page
+shows a name, "Create a room", a code and "Join", and then the room
+([client](client.md#the-online-screen)): the code and its link, a champion for each player, both teams or the
+abilities of the champion, the match the host sets, and "Ready". It builds no renderer. When the server starts
+the match the screen hands the open connection to the online start. Every way it can fail ends in a sentence on
+the screen. A lost connection in the room keeps the screen, says so and tries the held seat again (Coming
+back, below).
+
+## Fog of war
+
+A browser never receives what its team cannot see. The rules are the sim's
+([simulation](simulation.md#what-a-team-may-be-sent)); the room only asks them
+(`room.ts`).
+
+- **Sight.** `MatchRun.sights` holds one `TeamSight` a team, written with
+  `teamSight` when the match is created and after every step.
+- **State.** Every snapshot goes through `redactFor` (`stateJsonFor`), the
+  regular one, the one a congested client catches up with and the one after a
+  return. It is written once per team with a connected human.
+- **Events.** Each team's pending batches hold `filterEventsFor` of the step. A
+  team with nothing to hear gets no batch for the tick.
+- **Bots.** `think` gets the sight of its champion's team, a stand-in included.
+- **Public.** `matchStart` with its kills and deaths, `room` and `matchEnd`
+  hold no position.
+- **Test.** `room-fog.test.ts` reads every text each team was sent in a 3v3 and
+  judges it with `lineOfSight` and the server's whole states only. Its list of
+  the event fields that may name an unseen enemy is the list of what is
+  accepted (fog design section 5.1).
+
+The page computes no sight of its own: it draws what the state's `hidden` list leaves
+([client](client.md#the-online-start-p4b)).
+
+## Coming back
+
+A human's seat outlives its socket, and every way back is one: open the page, send `reconnect` with the token,
+and go where the server says, into the lobby or into the running match.
+
+- **The hold (`room.ts`).** A closed socket leaves the seat, not ready. After `HOLD_MS` (10 s) a lobby seat is
+  freed, and in a match a bot drives the champion, which until then stood still. `wake()` settles both, so the
+  child keeps its timer while `Room.waiting`. The end of a match keeps the seats of the absent and starts
+  their 10 s anew.
+- **The return.** `welcome`, `room` and, in a match, `matchStart` with the kills and deaths so far and one
+  snapshot. The stand-in bot goes in the same step, and the seat's input counter and `ack` start again. A
+  socket still on the seat gets a fatal `badToken` and is closed. Ready is cleared either way, so the order of
+  the old socket's close and the new one's arrival does not matter.
+- **The empty room.** `leave` frees at once (in a match a bot takes the champion for good). A lobby with nobody
+  left after the hold ends its child. A match with no human connected for `EMPTY_MATCH_MS` (60 s) is dropped,
+  and one with no human seat at all is dropped at once.
+- **Quiet inputs.** An empty queue repeats the last move and aim for `REPEAT_TICKS` (30), then the champion
+  stands still.
+- **The page.** The token lives in `sessionStorage` (`online-seat.ts`). The lobby retries after 0.5 s,
+  doubling to 4 s, for 60 s, and so does a page that loads with a token. A match is lost on a closed socket or 4 s without a message
+  (`net/link-watch.ts`): the page then waits for the server (`online-lost.ts`) and loads itself again. A running
+  match is never taken apart in the page.
 
 ## The client's two starts (P4b)
 
@@ -269,11 +351,11 @@ are in [client](client.md#starts) and [client, the online start](client.md#the-o
 - **Local champion.** Any id and team (`matchStart.you`): the `data-p0x`, `data-p0y` and `data-f0` hooks, the
   HUD (its score reads the local team first), the sound routing and the colours follow her. They read B, the
   newer snapshot of the pair, so the HUD runs up to one snapshot gap ahead of the drawn poses.
-- **Off online.** Fog (F7, F8), the aim preview (it reads a champion that every snapshot replaces) and
+- **Off online.** Drawing the fog (F8), the aim preview (it reads a champion that every snapshot replaces) and
   prediction (P6) are not in the online start. Fog and the preview stay in the local one.
 - **Menu.** No pause, and Leave in the place of Restart: it sends `leave`, closes the transport, stops the
   frame loop and calls the start's `onLeave`. While the menu is open the inputs sent have no buttons and no
-  step. The result panel has no select links and no Leave: what follows the match is P4c's.
+  step. The result panel has no select links. Its one link, "Back to the lobby", loads the page again.
 - **Check.** `online-start.test.ts`: a scripted server (the real sim, the protocol's encoder) through
   `createFakeTransport` and the fake page, for local champions on both teams.
 
@@ -289,7 +371,8 @@ One line a layer
   room codes, tokens, the version and every server field).
 - Server headless test (the `server` Vitest project, built in P2): `Room` on a
   loopback transport and a manual clock, from create and ready to `matchEnd`,
-  with a checksum match at every snapshot. The reconnect rows are P5's. Its
+  with a checksum match at every snapshot against the state of the client's team. `room-return.test.ts` has the rows of the hold, the return, the
+  stand-in and the empty room, in the orders they can arrive in. Its
   matches play with the energy orb on, as the product does. A second spec,
   `loopback-orb.test.ts`, walks a human to the orb point and checks `energyOrb`
   in `matchStart`, `orbSpawn` and `orbTaken` in both clients' batches at the
@@ -300,7 +383,7 @@ One line a layer
   real `ws` clients and one forked room child a room. A host and a guest who
   joined by code ready up and play a match to `matchEnd` against bot fill, with
   inputs, and the child's pid is gone afterwards; a seeded match in the child has
-  the checksum of the in-process `Room` at every snapshot; and rows for each
+  the checksum of the in-process `Room`'s state for that team at every snapshot; and rows for each
   router refusal (`badMessage`, `version`, `roomNotFound`, `roomFull` at the cap,
   and again at the cap when the one room's child has said `empty` and still runs,
   a token routed to its room, the first-message and idle closes, the 1009 size
@@ -310,8 +393,10 @@ One line a layer
   exit, and only then ends the router, so a room that never ends fails the test.
 - Client units: the snapshot buffer, the render clock, event release, input
   ticks, and the online start through a fake transport (P4b).
-- One Playwright e2e against a local server: the lobby, ready, bots, the round
-  phase and a moving champion.
+- One Playwright e2e against a local server (`e2e/online.spec.ts`): two browsers enter one room, pick, ready
+  up and play into the first round; a reload and a second tab in the lobby; a reload and a cut connection in a
+  match; a match of one round to its result, back to the lobby and into a second one, on the built page that
+  `e2e/short-match-server.ts` hands out as `npm run online` does; and the problems that end in a sentence.
 
 ## Ladder
 

@@ -40,11 +40,11 @@ describe('Room.congested', () => {
     expect(human.of('snapshot').length).toBeGreaterThan(before);
 
     // Every tick that had events is in the batches once and in order, the skipped ones included,
-    // and the state rebuilt from the snapshot after the gap has the server's checksum.
+    // and the state rebuilt from the snapshot after the gap has the checksum of what the team may have.
     const last = human.of('snapshot').at(-1)?.tick ?? 0;
-    const ticks = [...harness.observed.events.keys()].filter((t) => t <= last).sort((a, b) => a - b);
+    const ticks = [...harness.observed.shownEvents.A.keys()].filter((t) => t <= last).sort((a, b) => a - b);
     expect(human.batches.map((b) => b.tick)).toEqual(ticks);
-    for (const { tick, checksum } of human.rebuilt) expect(checksum).toBe(harness.observed.checksums.get(tick));
+    for (const { tick, checksum } of human.rebuilt) expect(checksum).toBe(harness.observed.shown.A.get(tick));
   });
 
   it('closes a client that stays congested for more than 120 ticks, and the match plays on', () => {

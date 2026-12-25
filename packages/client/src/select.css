@@ -171,6 +171,23 @@
   font-weight: 700;
 }
 
+/* Start and the way to the online screen share one row, so the panel keeps its height. */
+#select [data-part='actions'] {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--select-u) * 1.5);
+}
+
+#select [data-action='online'] {
+  padding: calc(var(--select-u) * 0.6) calc(var(--select-u) * 1.2);
+  border: calc(var(--select-u) * 0.15) solid var(--select-text);
+  border-radius: calc(var(--select-u) * 0.5);
+  background: none;
+  color: var(--select-text);
+  font: inherit;
+  cursor: pointer;
+}
+
 /*
  * The kit panel (kit-panel.ts): the abilities flow in three columns, each one block, so a long ability
  * is never split. An ability is its key label and name on one line, its sentence under them and, under
