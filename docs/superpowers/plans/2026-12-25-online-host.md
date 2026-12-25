@@ -75,7 +75,7 @@ interface RouterOptions { /* as before */ server?: HttpServer; accept?(request: 
 
 Built as planned, in three tasks. `npm run online` builds the page and hands it out together with the game on one address. The lobby shows one link for each network of the computer, and [the guide](../../online-with-friends.md) says how to start, invite and what to try.
 
-The review found nothing that breaks Done means, no crash and no data loss, and three minor points. The reviewer sent about 30 broken and hostile requests over raw connections, opened 3,000 silent ones, cut 300 in the middle, stopped the server in every phase (Ctrl+C during the build and in a match, a closed terminal, a hard kill), and brought two browsers into a match by the copied link. The match to its result is what the browser test plays. No file outside the build came back, and no process was left.
+The review found nothing that breaks Done means, no crash and no data loss, and three minor points. The reviewer sent about 30 broken and hostile requests over raw connections, opened 3,000 silent ones, cut 300 in the middle, stopped the server in every phase (Ctrl+C during the build and in a match, a closed terminal, a hard kill), and brought two browsers into a match. The copied link and the match to its result are what the browser test covers. No file outside the build came back, and no process was left.
 
 Three things are changed after the review, in 3acb03e:
 - **The addresses of the computer are told only to the computer itself.** Before, everyone in the network could read all of them, a VPN address included. The approved design promises that friends get nothing but the game. The test failed for every other sender before.
