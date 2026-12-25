@@ -47,7 +47,7 @@ describe('summarise', () => {
   });
 
   it('counts the realistic files that run in every frame', () => {
-    const names = ['animator', 'rig', 'hand-constraint', 'motion', 'profile-hargrim', 'profile-quillon'];
+    const names = ['animator', 'rig', 'hand-constraint', 'motion', 'profile-hargrim', 'profile-quillon', 'profile-lumeth', 'profile-skerrow', 'profile-brimwick', 'profile-ondrel', 'profile-ysmeer', 'profile-durnhal', 'profile-wrenna', 'string-hand'];
     const root = node('', '(root)', 0, [
       ...names.map((name) => node(`${CLIENT}realistic/${name}.ts`, 'f', 8)),
       node(`${CLIENT}realistic/load.ts`, 'loadRealistic', 500),

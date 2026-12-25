@@ -1,0 +1,1572 @@
+{
+ "asset": "wrenna.glb",
+ "version": "1",
+ "id": "wrenna",
+ "kit": "wrenna",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 31242,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 3750332,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5
+ },
+ "creature_height_m": {
+  "bind_pose_to_cap": 1.68,
+  "with_feather": 1.79,
+  "guard_to_cap": 1.58
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "haste_percent": {
+   "SPACE": 25
+  },
+  "dash": {
+   "SPACE": {
+    "distance_m": 5,
+    "ticks": 15,
+    "speed_mps": 20
+   }
+  },
+  "teleport": "none; Fade Step does not move her in this kit",
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "root": "root and model node are never animated; the dash and knockback belong to the client",
+  "scale": "only the joint `arrow` has a scale track: 1 = arrow seen, 0.001 = hidden while the real one flies. It switches within half a tick",
+  "bow": "bow is a child of handL; nock (string) is a child of bow; arrow is a child of handR"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.5,
+   "duration_ticks": 150,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    150
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.27
+    ],
+    "R": [
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.27
+    ],
+    "R": [
+     0.5,
+     0.77
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.26
+    ],
+    "R": [
+     0.5,
+     0.76
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.4333333373069763,
+   "duration_ticks": 26,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    13,
+    26
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.3833,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 13
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.26
+    ],
+    "R": [
+     0.5,
+     0.76
+    ]
+   }
+  },
+  "Longbow": {
+   "role": "cast M1",
+   "duration_s": 0.699999988079071,
+   "duration_ticks": 42,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 6,
+    "arrow_taken": 18,
+    "nocked": 33
+   },
+   "key_ticks": [
+    0,
+    6,
+    18,
+    33,
+    42
+   ],
+   "sections": {
+    "draw": [
+     0,
+     6
+    ],
+    "hold": [
+     6,
+     6
+    ],
+    "release": [
+     6,
+     7
+    ],
+    "follow_through": [
+     7,
+     11
+    ],
+    "reach_quiver": [
+     11,
+     16
+    ],
+    "take_arrow": [
+     16,
+     23
+    ],
+    "nock": [
+     23,
+     33
+    ],
+    "settle": [
+     33,
+     42
+    ]
+   },
+   "string_free_ticks": [
+    5.5,
+    33
+   ],
+   "arrow_hidden_ticks": [
+    6,
+    18
+   ],
+   "movement": "free",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 6,
+    "note": "spawn the projectile at arrow_tip on this tick, flying along the facing; the arrow in the hand is hidden from the same tick",
+    "position_model_space": [
+     0.841,
+     1.051,
+     0.008
+    ],
+    "nock_model_space": [
+     0.141,
+     1.051,
+     0.008
+    ],
+    "direction_model_space": [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  "BarbedArrow": {
+   "role": "cast M2",
+   "duration_s": 0.9333333373069763,
+   "duration_ticks": 56,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18,
+    "arrow_taken": 32,
+    "nocked": 47
+   },
+   "key_ticks": [
+    0,
+    18,
+    32,
+    47,
+    56
+   ],
+   "sections": {
+    "draw": [
+     0,
+     16
+    ],
+    "hold": [
+     16,
+     18
+    ],
+    "release": [
+     18,
+     19
+    ],
+    "follow_through": [
+     19,
+     25
+    ],
+    "reach_quiver": [
+     25,
+     30
+    ],
+    "take_arrow": [
+     30,
+     37
+    ],
+    "nock": [
+     37,
+     47
+    ],
+    "settle": [
+     47,
+     56
+    ]
+   },
+   "string_free_ticks": [
+    17.5,
+    47
+   ],
+   "arrow_hidden_ticks": [
+    18,
+    32
+   ],
+   "movement": "slowed",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 18,
+    "note": "spawn the projectile at arrow_tip on this tick, flying along the facing; the arrow in the hand is hidden from the same tick",
+    "position_model_space": [
+     0.843,
+     1.025,
+     0.026
+    ],
+    "nock_model_space": [
+     0.143,
+     1.025,
+     0.026
+    ],
+    "direction_model_space": [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  "BarbedArrowEX": {
+   "role": "cast EX_M2",
+   "duration_s": 0.9666666388511658,
+   "duration_ticks": 58,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18,
+    "arrow_taken": 34,
+    "nocked": 49
+   },
+   "key_ticks": [
+    0,
+    18,
+    34,
+    49,
+    58
+   ],
+   "sections": {
+    "draw": [
+     0,
+     16
+    ],
+    "hold": [
+     16,
+     18
+    ],
+    "release": [
+     18,
+     19
+    ],
+    "follow_through": [
+     19,
+     27
+    ],
+    "reach_quiver": [
+     27,
+     32
+    ],
+    "take_arrow": [
+     32,
+     39
+    ],
+    "nock": [
+     39,
+     49
+    ],
+    "settle": [
+     49,
+     58
+    ]
+   },
+   "string_free_ticks": [
+    17.5,
+    49
+   ],
+   "arrow_hidden_ticks": [
+    18,
+    34
+   ],
+   "movement": "slowed",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 18,
+    "note": "spawn the projectile at arrow_tip on this tick, flying along the facing; the arrow in the hand is hidden from the same tick; the slow is an effect of the hit and belongs to the client",
+    "position_model_space": [
+     0.864,
+     0.933,
+     0.022
+    ],
+    "nock_model_space": [
+     0.164,
+     0.933,
+     0.022
+    ],
+    "direction_model_space": [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  "Tumble": {
+   "role": "cast SPACE",
+   "duration_s": 0.6666666865348816,
+   "duration_ticks": 40,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "arrow_off_string": 1,
+    "land": 15,
+    "nocked": 25
+   },
+   "key_ticks": [
+    0,
+    1,
+    15,
+    25,
+    40
+   ],
+   "sections": {
+    "launch": [
+     0,
+     2
+    ],
+    "roll": [
+     2,
+     14
+    ],
+    "land": [
+     15,
+     19
+    ],
+    "nock": [
+     19,
+     25
+    ],
+    "recover": [
+     25,
+     40
+    ],
+    "landing": [
+     15,
+     40
+    ]
+   },
+   "string_free_ticks": [
+    0.5,
+    25
+   ],
+   "movement": "free",
+   "effects": [
+    "dash",
+    "applyStatus"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "note": "the sim moves her from this tick; the asset has no root motion. The landing is a separate event (land) and may come early"
+   }
+  },
+  "PinningShot": {
+   "role": "cast Q",
+   "duration_s": 0.9333333373069763,
+   "duration_ticks": 56,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18,
+    "arrow_taken": 32,
+    "nocked": 47
+   },
+   "key_ticks": [
+    0,
+    18,
+    32,
+    47,
+    56
+   ],
+   "sections": {
+    "draw": [
+     0,
+     14
+    ],
+    "hold": [
+     14,
+     18
+    ],
+    "release": [
+     18,
+     19
+    ],
+    "follow_through": [
+     19,
+     25
+    ],
+    "reach_quiver": [
+     25,
+     30
+    ],
+    "take_arrow": [
+     30,
+     37
+    ],
+    "nock": [
+     37,
+     47
+    ],
+    "settle": [
+     47,
+     56
+    ]
+   },
+   "string_free_ticks": [
+    17.5,
+    47
+   ],
+   "arrow_hidden_ticks": [
+    18,
+    32
+   ],
+   "movement": "slowed",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 18,
+    "note": "spawn the projectile at arrow_tip on this tick, flying along the facing; the arrow in the hand is hidden from the same tick; the root is an effect of the hit and belongs to the client",
+    "position_model_space": [
+     0.841,
+     0.763,
+     0.014
+    ],
+    "nock_model_space": [
+     0.144,
+     0.824,
+     0.014
+    ],
+    "direction_model_space": [
+     0.996,
+     -0.087,
+     0.0
+    ]
+   }
+  },
+  "Heartseeker": {
+   "role": "cast E",
+   "duration_s": 1.2000000476837158,
+   "duration_ticks": 72,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 30,
+    "arrow_taken": 48,
+    "nocked": 63
+   },
+   "key_ticks": [
+    0,
+    30,
+    48,
+    63,
+    72
+   ],
+   "sections": {
+    "draw": [
+     0,
+     23
+    ],
+    "hold": [
+     23,
+     30
+    ],
+    "release": [
+     30,
+     31
+    ],
+    "follow_through": [
+     31,
+     41
+    ],
+    "reach_quiver": [
+     41,
+     46
+    ],
+    "take_arrow": [
+     46,
+     53
+    ],
+    "nock": [
+     53,
+     63
+    ],
+    "settle": [
+     63,
+     72
+    ]
+   },
+   "string_free_ticks": [
+    29.5,
+    63
+   ],
+   "arrow_hidden_ticks": [
+    30,
+    48
+   ],
+   "movement": "slowed",
+   "effects": [
+    "projectile",
+    "consumeCounter"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 30,
+    "note": "spawn the projectile at arrow_tip on this tick, flying along the facing; the arrow in the hand is hidden from the same tick; Focus is consumed by the sim, no pose depends on it",
+    "position_model_space": [
+     0.834,
+     1.034,
+     0.022
+    ],
+    "nock_model_space": [
+     0.134,
+     1.034,
+     0.022
+    ],
+    "direction_model_space": [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  "HeartseekerEX": {
+   "role": "cast EX_E",
+   "duration_s": 1.25,
+   "duration_ticks": 75,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 30,
+    "arrow_taken": 51,
+    "nocked": 66
+   },
+   "key_ticks": [
+    0,
+    30,
+    51,
+    66,
+    75
+   ],
+   "sections": {
+    "draw": [
+     0,
+     23
+    ],
+    "hold": [
+     23,
+     30
+    ],
+    "release": [
+     30,
+     31
+    ],
+    "follow_through": [
+     31,
+     44
+    ],
+    "reach_quiver": [
+     44,
+     49
+    ],
+    "take_arrow": [
+     49,
+     56
+    ],
+    "nock": [
+     56,
+     66
+    ],
+    "settle": [
+     66,
+     75
+    ]
+   },
+   "string_free_ticks": [
+    29.5,
+    66
+   ],
+   "arrow_hidden_ticks": [
+    30,
+    51
+   ],
+   "movement": "slowed",
+   "effects": [
+    "projectile"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 30,
+    "note": "spawn the projectile at arrow_tip on this tick, flying along the facing; the arrow in the hand is hidden from the same tick; it pierces, so do not end the projectile at the first hit",
+    "position_model_space": [
+     0.885,
+     0.87,
+     0.021
+    ],
+    "nock_model_space": [
+     0.185,
+     0.87,
+     0.021
+    ],
+    "direction_model_space": [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  "FadeStep": {
+   "role": "cast R",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "screen": 4
+   },
+   "key_ticks": [
+    0,
+    4,
+    30
+   ],
+   "sections": {
+    "sway": [
+     0,
+     4
+    ],
+    "screen": [
+     4,
+     11
+    ],
+    "recover": [
+     11,
+     30
+    ]
+   },
+   "movement": "free",
+   "effects": [
+    "consumeCounter",
+    "shield"
+   ],
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "note": "the kit gives a shield and no movement: she sways back in place and the arrow stays on the string"
+   }
+  },
+  "ArrowStorm": {
+   "role": "cast F",
+   "duration_s": 1.2666666507720947,
+   "duration_ticks": 76,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 36,
+    "arrow_taken": 52,
+    "nocked": 67
+   },
+   "key_ticks": [
+    0,
+    36,
+    52,
+    67,
+    76
+   ],
+   "sections": {
+    "draw": [
+     0,
+     28
+    ],
+    "hold": [
+     28,
+     36
+    ],
+    "release": [
+     36,
+     37
+    ],
+    "follow_through": [
+     37,
+     45
+    ],
+    "reach_quiver": [
+     45,
+     50
+    ],
+    "take_arrow": [
+     50,
+     57
+    ],
+    "nock": [
+     57,
+     67
+    ],
+    "settle": [
+     67,
+     76
+    ]
+   },
+   "string_free_ticks": [
+    35.5,
+    67
+   ],
+   "arrow_hidden_ticks": [
+    36,
+    52
+   ],
+   "movement": "locked",
+   "effects": [
+    "area"
+   ],
+   "launch": {
+    "anchor": "arrow_tip",
+    "tick": 36,
+    "note": "ONE arrow leaves the bow upward on this tick. The rain itself (radius 3 m at the aim point, 120 ticks) comes down elsewhere and belongs to the client",
+    "position_model_space": [
+     0.488,
+     1.489,
+     0.022
+    ],
+    "nock_model_space": [
+     0.192,
+     0.855,
+     0.022
+    ],
+    "direction_model_space": [
+     0.423,
+     0.906,
+     -0.0
+    ]
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2999999523162842,
+   "duration_ticks": 78,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "arrow_off_string": 2,
+    "arrow_drop": 18,
+    "bow_drop": 25,
+    "settled": 54
+   },
+   "key_ticks": [
+    0,
+    2,
+    18,
+    25,
+    54,
+    78
+   ],
+   "sections": {
+    "fall": [
+     0,
+     54
+    ],
+    "held": [
+     54,
+     78
+    ]
+   },
+   "string_free_ticks": [
+    1.5,
+    79
+   ],
+   "hand_free_ticks": {
+    "left": [
+     18,
+     78
+    ]
+   },
+   "left_hand_free_ticks": [
+    18,
+    78
+   ]
+  }
+ },
+ "actions": {
+  "M1": "Longbow",
+  "M2": "BarbedArrow",
+  "EX_M2": "BarbedArrowEX",
+  "SPACE": "Tumble",
+  "Q": "PinningShot",
+  "E": "Heartseeker",
+  "EX_E": "HeartseekerEX",
+  "R": "FadeStep",
+  "F": "ArrowStorm"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "Longbow",
+   "name": "Longbow",
+   "movement": "free",
+   "anchor": "arrow_tip",
+   "fire_tick": 6
+  },
+  "M2": {
+   "clip": "BarbedArrow",
+   "name": "Barbed Arrow",
+   "movement": "slowed",
+   "anchor": "arrow_tip",
+   "fire_tick": 18
+  },
+  "EX_M2": {
+   "clip": "BarbedArrowEX",
+   "name": "Barbed Arrow (EX)",
+   "movement": "slowed",
+   "anchor": "arrow_tip",
+   "fire_tick": 18
+  },
+  "SPACE": {
+   "clip": "Tumble",
+   "name": "Tumble",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "PinningShot",
+   "name": "Pinning Shot",
+   "movement": "slowed",
+   "anchor": "arrow_tip",
+   "fire_tick": 18
+  },
+  "E": {
+   "clip": "Heartseeker",
+   "name": "Heartseeker",
+   "movement": "slowed",
+   "anchor": "arrow_tip",
+   "fire_tick": 30
+  },
+  "EX_E": {
+   "clip": "HeartseekerEX",
+   "name": "Heartseeker (EX)",
+   "movement": "slowed",
+   "anchor": "arrow_tip",
+   "fire_tick": 30
+  },
+  "R": {
+   "clip": "FadeStep",
+   "name": "Fade Step",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "ArrowStorm",
+   "name": "Arrow Storm",
+   "movement": "locked",
+   "anchor": "arrow_tip",
+   "fire_tick": 36
+  }
+ },
+ "bow": {
+  "hand": "left",
+  "draw_hand": "right",
+  "strung_height_m": 1.28,
+  "brace_height_m": 0.225,
+  "arrow_length_m": 0.7,
+  "limbs": "two bending joints per limb (limbU0/1, limbL0/1); the tips tipU and tipL carry the ends of the string",
+  "string": "two straight halves from tipU and tipL to nock",
+  "release": "on the fire tick nock is back at brace height, the arrow is hidden and the hand is still at the anchor; half a tick earlier the string is fully drawn",
+  "rapid_shots": "Longbow is as long as its cooldown (42 ticks) and starts and ends with an arrow on the string, so it can be repeated without a gap"
+ },
+ "upper_body_mask": [
+  "spine",
+  "chest",
+  "clavL",
+  "clavR",
+  "neck",
+  "head",
+  "braid0",
+  "braid1",
+  "braid2",
+  "feather0",
+  "feather1",
+  "plaidA0",
+  "plaidA1",
+  "plaidB0",
+  "plaidB1",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "bow",
+  "grip_L",
+  "limbL0",
+  "limbL1",
+  "tipL",
+  "limbU0",
+  "limbU1",
+  "tipU",
+  "nock",
+  "rest",
+  "fingAL",
+  "fingBL",
+  "palm_L",
+  "thumbL",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "arrow",
+  "arrow_tip",
+  "fingAR",
+  "fingBR",
+  "pinch_R",
+  "thumbR"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "quiver",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "Death"
+  ],
+  "full_body_until_tick": {
+   "Tumble": 15
+  },
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "string_solve": "After blending, while EVERY contributing layer has the string in the fingers: move the right wrist with a two-joint solve (upperR, foreR; elbow keeps its side, hand keeps its rotation) so that pinch_R meets nock, then turn arrow so that its +Y axis points at rest. Clips on their own need no solve. If any contributing layer has the string free, no solve; if any hides the arrow, keep it hidden. Reference code: viewer/src/animator.js in Wrenna-Source.zip.",
+  "moving_casts": "Casts and Hit: upper body from the action; the lower body follows the action only while standing (weight 1 - locomotion weight). M2, Q and E slow her to 2.75 m/s: play the gait at half rate. ArrowStorm locks movement until its fire tick.",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. Rate = speed / 5.5.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_in_with_free_string_hand": 6,
+   "action_out": 6,
+   "interrupt": 6,
+   "interrupt_with_free_string_hand": 10,
+   "dash_landing": 3,
+   "tumble_in": 2,
+   "fade_step_in": 2,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade to locomotion or guard. Before the release the string is let down with the fingers on it and the arrow stays; nothing is launched. After the release the arrow on the string appears when the fade ends.",
+  "dash": "Play Tumble from 0 with the sim dash. Hold tick 14 until the sim reports dashEnded.",
+  "dash_ended": "On dashEnded, early (wall, stun) or on time, freeze the pose, jump to tick 15 (land) and fade over 3 ticks; during the whole Tumble keep the soles above the ground: if the lowest of heel, ball and tip (x = -0.10 and 0.084 m from foot, 0.075 m from toe, along the joint) is below 0, raise pelvis by that amount. While moving the legs return to the gait within 8 ticks of landing."
+ },
+ "attachment": {
+  "arrow_tip": {
+   "parent": "arrow",
+   "use": "launch point of every shot (valid while the arrow is visible; read it on the last tick before fire, or use launch.position_model_space)"
+  },
+  "nock": {
+   "parent": "bow",
+   "use": "nocking point of the string"
+  },
+  "pinch_R": {
+   "parent": "handR",
+   "use": "string fingers"
+  },
+  "rest": {
+   "parent": "bow",
+   "use": "where the shaft crosses the bow"
+  },
+  "grip_L": {
+   "parent": "bow",
+   "use": "grip"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "grip check"
+  },
+  "tipU": {
+   "parent": "limbU1",
+   "use": "upper end of the string"
+  },
+  "tipL": {
+   "parent": "limbL1",
+   "use": "lower end of the string"
+  },
+  "root": {
+   "use": "SPACE, R: effects centred on her"
+  },
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "right": [
+    "pinch_R",
+    "nock"
+   ],
+   "arrow": [
+    "arrow",
+    "nock"
+   ],
+   "limit_mm": 5
+  }
+ },
+ "hand_release_ranges": {
+  "Longbow": {
+   "hand": "right",
+   "free_ticks": [
+    5.5,
+    33
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     5.5,
+     33
+    ],
+    "back_on_string": 33
+   },
+   "arrow_hidden_ticks": [
+    6,
+    18
+   ]
+  },
+  "BarbedArrow": {
+   "hand": "right",
+   "free_ticks": [
+    17.5,
+    47
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     17.5,
+     47
+    ],
+    "back_on_string": 47
+   },
+   "arrow_hidden_ticks": [
+    18,
+    32
+   ]
+  },
+  "BarbedArrowEX": {
+   "hand": "right",
+   "free_ticks": [
+    17.5,
+    49
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     17.5,
+     49
+    ],
+    "back_on_string": 49
+   },
+   "arrow_hidden_ticks": [
+    18,
+    34
+   ]
+  },
+  "Tumble": {
+   "hand": "right",
+   "free_ticks": [
+    0.5,
+    25
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     0.5,
+     25
+    ],
+    "back_on_string": 25
+   }
+  },
+  "PinningShot": {
+   "hand": "right",
+   "free_ticks": [
+    17.5,
+    47
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     17.5,
+     47
+    ],
+    "back_on_string": 47
+   },
+   "arrow_hidden_ticks": [
+    18,
+    32
+   ]
+  },
+  "Heartseeker": {
+   "hand": "right",
+   "free_ticks": [
+    29.5,
+    63
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     29.5,
+     63
+    ],
+    "back_on_string": 63
+   },
+   "arrow_hidden_ticks": [
+    30,
+    48
+   ]
+  },
+  "HeartseekerEX": {
+   "hand": "right",
+   "free_ticks": [
+    29.5,
+    66
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     29.5,
+     66
+    ],
+    "back_on_string": 66
+   },
+   "arrow_hidden_ticks": [
+    30,
+    51
+   ]
+  },
+  "ArrowStorm": {
+   "hand": "right",
+   "free_ticks": [
+    35.5,
+    67
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     35.5,
+     67
+    ],
+    "back_on_string": 67
+   },
+   "arrow_hidden_ticks": [
+    36,
+    52
+   ]
+  },
+  "Death": {
+   "hand": "left",
+   "free_ticks": [
+    18,
+    78
+   ],
+   "right_from_string": {
+    "free_ticks": [
+     1.5,
+     79
+    ],
+    "back_on_string": null
+   },
+   "left_from_bow": {
+    "free_ticks": [
+     18,
+     78
+    ],
+    "back_on_bow": null
+   }
+  }
+ },
+ "hand_release_note": "right hand: off the string from the first number until the second. In Tumble and Death the arrow stays in the fingers after leaving the string. In Death the bow leaves the left hand from tick 18 and lies on the ground by 32; a reset puts everything back",
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk and head joints: local +Y up, +X front. Bow joints: local +Y toward the upper limb, +X the way the arrow flies. Arrow: local +Y from nock to point. Quiver: local +Y out of its mouth. Limb, finger, plaid, braid and feather joints: local +Y from the joint to its child, +X front.",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "quiver": {
+    "parent": "pelvis"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "braid0": {
+    "parent": "head"
+   },
+   "braid1": {
+    "parent": "braid0"
+   },
+   "braid2": {
+    "parent": "braid1"
+   },
+   "feather0": {
+    "parent": "head"
+   },
+   "feather1": {
+    "parent": "feather0"
+   },
+   "plaidA0": {
+    "parent": "chest"
+   },
+   "plaidA1": {
+    "parent": "plaidA0"
+   },
+   "plaidB0": {
+    "parent": "chest"
+   },
+   "plaidB1": {
+    "parent": "plaidB0"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "bow": {
+    "parent": "handL"
+   },
+   "grip_L": {
+    "parent": "bow"
+   },
+   "limbL0": {
+    "parent": "bow"
+   },
+   "limbL1": {
+    "parent": "limbL0"
+   },
+   "tipL": {
+    "parent": "limbL1"
+   },
+   "limbU0": {
+    "parent": "bow"
+   },
+   "limbU1": {
+    "parent": "limbU0"
+   },
+   "tipU": {
+    "parent": "limbU1"
+   },
+   "nock": {
+    "parent": "bow"
+   },
+   "rest": {
+    "parent": "bow"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "arrow": {
+    "parent": "handR"
+   },
+   "arrow_tip": {
+    "parent": "arrow"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "pinch_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "cloth": [
+   "braid0",
+   "braid1",
+   "braid2",
+   "feather0",
+   "feather1",
+   "plaidA0",
+   "plaidA1",
+   "plaidB0",
+   "plaidB1"
+  ],
+  "bow": [
+   "bow",
+   "limbL0",
+   "limbL1",
+   "tipL",
+   "limbU0",
+   "limbU1",
+   "tipU",
+   "nock",
+   "arrow"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "grip_L",
+   "palm_L",
+   "rest",
+   "pinch_R",
+   "arrow_tip"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "A bow with bending limbs, a string joint and one arrow instead of one rigid two-handed weapon.",
+  "The arrow on the string is part of the mesh and is hidden by a scale track while the shot is in the air; no other joint is scaled.",
+  "After a blend the RIGHT hand is solved onto the string (Hargrim: left hand onto the haft).",
+  "Fingers: two joints for the four fingers and one for the thumb on each hand, so the drawing hand can open.",
+  "Plaid end, braid and feather are bone chains baked per clip, the client needs no cloth simulation.",
+  "Stride is 26 ticks instead of 30."
+ ]
+}

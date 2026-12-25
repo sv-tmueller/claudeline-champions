@@ -621,7 +621,7 @@ skeleton with the export's own clips, loaded in the test.
 | --- | --- |
 | Existing classic rendering | `e2e/realistic.spec.ts` "the default address downloads nothing realistic", and the classic e2e specs (`scene`, `match`, `combat`, `walk`) |
 | Existing realistic Hargrim rendering | `e2e/hargrim.spec.ts`, `C/realistic/pose-fixture.test.ts`, `C/realistic/animator.test.ts` |
-| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with both realistic champions" |
+| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the select keeps the setting into a 3v3 with every realistic champion" |
 | Combined realistic rendering | `realistic.spec.ts` "the select keeps the setting ...", `realistic-probe.spec.ts` (Quillon with Hargrim) |
 | Duplicate champion instances | `C/load-views.test.ts` "binds duplicate ... slots with one asset request", `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
 | Independent skeleton animation | `C/realistic/load.test.ts` ("loads the pinned pair once and gives duplicates their own skeletons over shared resources", "gives two clones of one champion their own poses at the same time"), `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
@@ -637,6 +637,69 @@ skeleton with the export's own clips, loaded in the test.
 | Fog visibility | `launch-flash.test.ts` ("ends for good when its champion goes into the fog", "a champion the team does not see"), `realistic.spec.ts` "an unseen realistic enemy has no view or bar ..." (no enemy fires while unseen there, so the flash is left to the unit tests) |
 | Health-bar readability | `C/realistic/bar-sweep.test.ts`, `C/health-bars.test.ts`, `realistic.spec.ts` ("a mixed match shows the realistic and the classic bar ...") |
 | Resource cleanup | `load.test.ts` "releases each shared resource once and every clone's skeleton ...", `load-views.test.ts` "releases every realistic asset once when a classic model fails to load", `realistic.spec.ts` "leaving the page releases every realistic geometry ..." |
+
+### The realistic champions
+
+`C/realistic/champion-checks.ts` declares what every champion on the shared
+player must pass, against its real export, manifest and kit: the pinned export
+loads, each cast and EX plays its clip on the kit's tick, the flashes are
+exactly the casts that fire a projectile, the launch point, the grips, the
+largest joint step (reversals and a cast cutting off the last one included),
+landing, interrupt, the legs after a locked cast or a dash, hit, death, round
+reset and weapon scale. A champion's own test file calls it once
+(`profile-lumeth.test.ts`), with its named exceptions. `bar-sweep.test.ts` has one
+test per champion for what its bar may not hide. `e2e/realistic-roster.spec.ts`
+plays every cast of each in the sandbox, and `e2e/realistic-support.ts` holds
+what it shares with `realistic.spec.ts`. In `realistic.spec.ts` the tests about
+a mixed match answer Lumeth's files with a 404.
+
+### Nine realistic champions coverage
+
+The acceptance points of `docs/superpowers/specs/2026-12-23-realistic-champions.md`, "Done means" and R1 to R6. `C`
+is `packages/client/src`. "shared checks" are `C/realistic/champion-checks.ts`, run by each champion's
+`profile-<id>.test.ts` (Hargrim's and Quillon's own tests stay as they were).
+
+| Point | Tests |
+| --- | --- |
+| All nine picked and played offline; classic the default, online classic | `e2e/realistic-roster.spec.ts` "each of the nine, picked in the select, ...", `C/realistic/roster.test.ts` ("online stays classic", "stays classic without the exact value"), `realistic.spec.ts` "the default address downloads nothing realistic" |
+| A missing, broken or stalled export costs only that champion its look | `realistic-roster.spec.ts` "... only <id> of the 3v3 is classic" (nine) and "with four exports, a stalled GLB of ..." (one, two), `realistic.spec.ts` "... costs only that champion its realistic look", `C/realistic/load.test.ts`, `C/load-views.test.ts` |
+| Every cast and EX plays its clip and releases on its kit tick | shared checks "each cast plays its clip on the kit's tick", `realistic-roster.spec.ts` "every cast of a realistic <name> ..." |
+| Landing, interrupt, death, round reset for the seven | shared checks ("lands on time and early", "an interrupt returns to guard or run", "death holds its last pose", "a round reset clears a cast in progress") |
+| Hargrim and Quillon unchanged | `C/realistic/pose-fixture.test.ts`, `profile-quillon.test.ts`, `e2e/hargrim.spec.ts`, unedited |
+| A browser test over all casts of each new champion, and picture sheets | `realistic-roster.spec.ts`; the sheets are made by the capture script of the evidence directory, outside Git |
+| R1 weapon visibility | `profile-durnhal.test.ts` (throws), `profile-wrenna.test.ts` (arrow), `C/realistic/animator.test.ts` ("a blend never scales a weapon", "a round reset shows a hidden prop at once"), two browser tests in `realistic-roster.spec.ts` |
+| R2 launch points | shared checks ("flashes are exactly the casts that fire a projectile", "the launch point is where the manifest says"), `C/launch-flash.test.ts` ("launches from the midpoint of two joints"), `tools/blender` `test_launch_and_free_ticks` |
+| R3 teleports | `C/interpolate.test.ts` (all four teleports, blocked, others moving, fog), `e2e/teleport.spec.ts` (view, bar, camera, both looks) |
+| R4 Skerrow's legs at tick 30, Ysmeer's exception, Wrenna's fingers, Last Bastion | `profile-skerrow.test.ts` and shared checks "the legs run again", `profile-ysmeer.test.ts` (`jumps`), `C/realistic/string-hand.test.ts` and `profile-wrenna.test.ts`, `profile-durnhal.test.ts` ("plays to its end ...", "ends when he walks after the hit ...") |
+| R4 health bar sweep for all nine | `C/realistic/bar-sweep.test.ts` |
+| R5 cost of start, download, frames and resources | `npm run bench:realistic` (below), `tools/realistic-benchmark.test.ts` for its stops; disposal in `load.test.ts`, `load-views.test.ts`, `realistic.spec.ts` and `realistic-roster.spec.ts` "leaving ..."; the stalled download as above |
+| R6 allocation | `e2e/realistic-probe.spec.ts` (limits unchanged) |
+
+### The realistic benchmark
+
+Manual, on any machine with a checkout; CI neither runs nor builds it.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run build
+npm run bench:realistic -- --headed --out test-results/benchmark
+```
+
+It serves `packages/client/dist` with Vite's preview and plays the production
+page: classic, the default line-up realistic, and four exports with Brimwick
+(the largest file) and with Wrenna (the most work per frame) as the pick, three
+runs each. A run loads the match in a new browser context (cold), again in the
+same page (warm), and times 600 frames from tick 360 (240 on a software
+renderer), the human standing still. A second pass switches Chromium's frame
+limit off. It writes `benchmark.md` and `benchmark.json`, and stops with a
+reason when a champion fell back, a response failed, the page reported an error,
+frames are missing or the tick window is wrong, or the build is older than the
+sources. `--frames <n>` and `--only classic|default|brimwick|wrenna` shorten it.
+
+Use `--headed` for numbers of a real graphics card: a headless Chromium may
+render in software, and the report says so when it does. The viewport is
+1280x720 at pixel ratio 1.
 
 ## Balance reproduction
 
@@ -1438,7 +1501,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
 - The realistic scene (`realistic-probe.spec.ts`): the sandbox with
   `?hargrim=realistic`, M1 held and the champion walking diagonally, south-east
   and north-west in turn, with the pointer west of him so that the arc hurts
-  nobody. A second scene does the same as Quillon
+  nobody. In every scene Lumeth's and Skerrow's manifests are answered with a
+  404, so that they are drawn classic, as when the limits were set. A second scene does the same as Quillon
   (`champion=quillon&graphics=realistic`), where Hargrim, her ally, is drawn
   realistic too and stands idle: two rigs, so it has its own limit,
   `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local
@@ -1447,7 +1511,10 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   answered by a 404, under the one-champion limit (the asserted figure read
   3804 to 3864 B in four attempts; the limit is so far above that one small
   escaping object a frame passes, about 4750 B, and two arrays a frame fail,
-  6940 B). 24 warm-up windows, then five measured ones, asserted with
+  6940 B). A fourth and a fifth scene play Wrenna and Ysmeer alone under the same
+  limit. Ysmeer's manifest holds `{ x, y, z }` records of lists, which cost the
+  poses their double fields while they were literals (6720 B, `PoseRecord` in
+  `interpolate.ts`). 24 warm-up windows, then five measured ones, asserted with
   `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
   counted files are the sandbox's plus the player's per-frame ones
   (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed

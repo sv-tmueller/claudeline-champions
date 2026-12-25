@@ -240,6 +240,8 @@ export interface AnimChampion {
   /** The aim point in whole centimetres: the facing is the direction to it. */
   aimX: number;
   aimY: number;
+  /** The on-hit counter, a key only Wrenna's kit gives a champion. Never read, but it makes her object a second shape. */
+  counter?: unknown;
 }
 
 /** What it reads of the sim: the tick and the champions. `GameState` fits. */
@@ -402,14 +404,33 @@ function stepIdle(d: Float64Array): void {
 // per call, 12 to 16 B, 150 KB in the bench of 12 000 calls. So no double in these steps is the
 // merge of a branch with an integer on one side: a branch stores into the Float64Array, or the
 // choice is arithmetic on a 0 or 1.
+//
+// The same tier boxes every double it loads at a place that has seen two shapes of object, and in a match with Wrenna the
+// champions have two (`counter`): 48 B per call, 6 KB per probe window, for as long as the match runs. So each shape is
+// read at a place of its own, by two functions with one body.
+const moves = new Float64Array(4);
+function readMoves(champion: AnimChampion): void {
+  moves[0] = champion.vx;
+  moves[1] = champion.vy;
+  moves[2] = champion.x;
+  moves[3] = champion.y;
+}
+function readCounterMoves(champion: AnimChampion): void {
+  moves[0] = champion.vx;
+  moves[1] = champion.vy;
+  moves[2] = champion.x;
+  moves[3] = champion.y;
+}
 function stepRun(anim: ChampionAnim, champion: AnimChampion): void {
   const d = anim.d;
   const dt = d[D_DT] as number;
-  const vx = champion.vx;
-  const vy = champion.vy;
+  if (champion.counter === undefined) readMoves(champion);
+  else readCounterMoves(champion);
+  const vx = moves[0] as number;
+  const vy = moves[1] as number;
   // The displacement since the last frame gives a dash its direction: its walk velocity is zero.
-  const x = champion.x;
-  const y = champion.y;
+  const x = moves[2] as number;
+  const y = moves[3] as number;
   const moved = 1 - anim.fresh;
   const dx = (x - (d[D_LAST_X] as number)) * moved;
   const dy = (y - (d[D_LAST_Y] as number)) * moved;

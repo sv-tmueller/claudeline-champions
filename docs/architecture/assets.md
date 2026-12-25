@@ -364,6 +364,12 @@ WebP images of at most 2048 by 2048. The only extension allowed is
   hammer: launch points and the hand constraint leave it out.
 - The upper-body mask, launch anchors, attachment parents, grip pairs, hand
   target and left-hand free ticks are consistent with the skeleton and clips.
+- A launch may name `midpoint_of`, two different joints: the shot then leaves
+  from the point midway between them, and `anchor` still names one joint. The
+  validator checks that both are joints, and that `string_free_ticks` (one range)
+  and `hand_free_ticks` (ranges by hand) lie inside their clip. `Death` alone may
+  end `string_free_ticks` one tick past itself: it holds its last pose and the
+  hand never goes back.
 
 It does not judge visual quality, whether the hands stay on the weapon between
 keys, or how two clips look blended. Those need eyes on the game.

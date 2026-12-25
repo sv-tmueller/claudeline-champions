@@ -9,6 +9,12 @@ Fixed-step accumulator. The sim steps at 60 Hz, rendering runs at the display
 rate and interpolates positions between the last two ticks. Rendering never
 steps the sim.
 
+A teleport has no way between its ends: in the event pass of each tick the
+offline start puts the champion's previous place at the destination of its
+`teleport` event (`snapTeleport` in `interpolate.ts`), seen or not, so the view,
+its bar and the camera are there from that tick on. A blocked teleport moved
+nobody. The online start does not ask for it.
+
 `createFixedStepClock(scale)` takes an integer time scale, 1 by default, which
 multiplies the elapsed time and the step cap (5 steps per frame, times the
 scale). Only the dev-only launch sets it, from `?timescale=<n>` (1 to 200, see
@@ -229,8 +235,12 @@ must not reach a production file (the dist grep).
 `parseLaunch` reads these keys:
 
 - `?champion=<id>`: the champion the human plays. It must be an id with a loaded
-  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it too
-  and keeps it only for Quillon, so the pick shown is the pick played (see Launch and match, the sandbox).
+  kit; anything else reads as the first kit in roster order (Hargrim). The sandbox reads it
+  too, so the pick shown is the pick played. Hargrim (or no pick) and Quillon
+  play the sandbox's four with its two kits. Any other pick is champion 0 beside
+  Hargrim, against Lumeth and Skerrow, with its own kit added; when it is Lumeth
+  or Skerrow, Ysmeer takes that enemy's place, so no enemy has a kit and none
+  deals damage.
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
@@ -329,10 +339,12 @@ orb's view is `orb-view.ts` (see Scene):
   reads local against enemy. (The HUD reads the local team first whichever team she is on, since an
   online player can be on B: see HUD.)
 - The sandbox is the old roster (Hargrim and Quillon against Lumeth and Skerrow)
-  with match flow and exactly the Hargrim and Quillon kits, named in the code, so
-  a later kit file never changes it. `?champion=quillon` swaps the two on team A, so
+  with match flow and the Hargrim and Quillon kits, named in the code, so a later
+  kit file never changes it. `?champion=quillon` swaps the two on team A, so
   Quillon is champion 0 and the human (the probe of the preview key needs a teleport
-  slot, and Hargrim has none; #436); any other pick, or none, is Hargrim.
+  slot, and Hargrim has none; #436). Any other loaded kit is champion 0 beside
+  Hargrim and brings its kit; Ysmeer stands in for Lumeth or Skerrow when the pick
+  is one of them.
   Champions 0 to 2 stand and champion 3 is a
   bot without a kit, which deals no damage. It is the heap probe's steady-state
   scene, since a match of bots is never in one (see the frame path below);
@@ -991,7 +1003,9 @@ representation, and boxes it: 12 to 16 B per call, 150 KB in a bench of 12 000
 calls. So no double in the frame path of these modules is a merge of a branch
 with an integer: a branch stores into the `Float64Array`, and a choice between
 two values is arithmetic on a 0 or 1. The probe counts it: a regression reads
-over 1 KB a window.
+over 1 KB a window. The same tier boxes every double it loads at a place that
+has seen objects of two shapes. Wrenna's champion has a key of its own
+(`counter`), so `stepRun` reads each shape in a function of its own.
 
 The hooks `data-anim0` to `data-animN` hold one of nine texts, in this order:
 `Idle`, `Run`, `Idle+Attack`, `Run+Attack`, `Idle+Cast`, `Run+Cast`,
@@ -1004,7 +1018,7 @@ reads `x` instead (a tenth text), as its `data-barN` does.
 
 A champion may also be drawn with a textured export (`assets/realistic/<id>/`,
 [assets](assets.md)) in place of its classic model, offline and only when asked
-for. Hargrim and Quillon have one. The canvas then reads `data-realistic`, such
+for. All nine champions have one. The canvas then reads `data-realistic`, such
 as `0:quillon 1:hargrim 3:hargrim 4:quillon` (and `data-hargrim-views`, the
 count of Hargrims).
 
@@ -1018,7 +1032,8 @@ count of Hargrims).
 
 - **Files** (`packages/client/src/realistic/`): `rig.ts` samples and mixes poses,
   `animator.ts` is the player (one locomotion layer, one action layer, fades),
-  `hand-constraint.ts` keeps the off hand on a two-handed haft, `motion.ts`
+  `hand-constraint.ts` keeps the off hand on a two-handed haft, `string-hand.ts`
+  keeps a drawing hand on a bowstring, `motion.ts`
   steps the action clock to each sim event, `load.ts` loads and releases,
   `roster.ts` picks the profiles of a match, and `profile.ts` is the type of a
   champion's file, such as `profile-hargrim.ts`. No shared file names a
@@ -1029,28 +1044,58 @@ count of Hargrims).
   body, the full-body clips, the clip of each slot and EX (the manifest's
   `actions` with the profile's on top, an EX without its own using the slot's),
   an optional constraint applied after blending and an optional rule for how an
-  action starts, runs and lands (Hargrim's two dashes). A profile may name a held
+  action starts, runs and lands (Hargrim's two dashes; Durnhal's Last Bastion,
+  which a walk ordered before he has risen ends with the interrupt fade, while a
+  knockback does not). A profile may name a held
   weapon (`held`), whose direction is then blended in model space like the upper
   body's: Quillon turns the hand half a turn on the rod in Lance and Sunspear, and
   without it the rod twirls when such a cast is cut off. A profile may also name,
   per full-body clip, the tick from which the legs follow movement again
   (`legsFree`, Quillon's four locked casts, whose release frees her in the
   simulation while the clip runs on). They hand over across the usual move fade.
+  Five more fields are optional: `fadeIn` (ticks of the fade into a clip when
+  it is not 3, 0 cuts), `holdGait` (a gait that fades out keeps its last turn of
+  the hips, so a reversal does not spin them), `bar` (the champion's own place
+  for the health bar), `fadeLand` (ticks of the fade into a landing when it is
+  not 2) and `release`, for a hand that some clips take off its hold.
+- **A hand off its hold** (Wrenna). `release` names the manifest field with the
+  ticks a clip has the hand off, `string_free_ticks`, and two fade lengths: a
+  fade into a clip (`in`, 6 in place of 3) or after an interrupt (`stop`, 10 in
+  place of 6) that starts with the hand off. A clip's own `fadeIn` and Death's
+  fade stay. The constraint is told whether the hand is held: the playing clip
+  has it on, and so had the frozen pose of a running fade. Held, `string-hand.ts`
+  turns `upperR` and `foreR` (the elbow's skinning joint takes half of the
+  forearm's extra bend) so that `pinch_R` meets `nock`, keeps the hand's turn,
+  and turns the arrow's +Y axis to `rest`. Else it changes nothing.
+- **A fade keeps its arc side.** Its first frame takes the shortest arc from the
+  frozen pose, and later frames continue that side while the live target moves,
+  the long way once it has passed 180 degrees. Otherwise a joint frozen half a
+  turn from the target flips sides in one tick. The gait blend and an action's
+  own fade out are unchanged.
+- **Scale** hides a prop, so it is never mixed by weight. A clip that plays an
+  action gives its own scale, ramps included. While a fade runs, a joint is
+  drawn whole or hidden (0.001): one the frozen pose hides (below 0.5) stays
+  hidden until the fade ends.
 - **Fallback.** The profiles of a match load together. `loadRealistic` never
   rejects: unknown bytes, a parse error, a missing map, clip or joint, or a
-  manifest that does not fit the skeleton (one rig is built at load) leaves that
+  manifest that does not fit the skeleton (one rig is built at load, and every
+  launch joint it names has to exist) leaves that
   champion alone on its classic model. So does a download that takes longer than
   20 s (`DOWNLOAD_LIMIT_MS`, one limit for the champion's two files, bodies
   included): the match waits for these files, so open requests are then aborted.
 - **Health bar.** The bar, pip row and recovery band of a champion whose export
   loaded sit 1.6 m up and 1.4 m north of it (`HealthBars.anchor`), clear of the
-  weapon at release. A classic champion's stay 2.1 m up over it, in a mixed
-  match and after a fallback too. `bar-sweep.test.ts` projects every launching
-  or striking cast of both exports through the client's camera over the arena.
+  weapon at release, or where its profile's `bar` puts it. A classic champion's
+  stay 2.1 m up over it, in a mixed match and after a fallback too. `bar-sweep.test.ts` projects every launching
+  or striking cast of every export through the client's camera over the arena.
+  Durnhal's sits 1.6 m north: at 1.4 m it covers over a quarter of the hammer
+  head he throws northward near the north edge.
 - **Launch flash.** A profile lists the casts that flash (`flashes`, Quillon's
   seven shots). On the sim's `castFired`, gated by the fog like the other
   events, `launch-flash.ts` puts a soft sprite in the team's projectile
-  colour on the clip's `launch.anchor` joint of the drawn pose, over the bar.
+  colour on the drawn pose, over the bar: midway between the clip's
+  `launch.midpoint_of` joints when the manifest names them, else on its
+  `launch.anchor` joint.
   It lasts 8 ticks and ends with a death, a new round or the fog.
   `data-flashes` counts those showing.
 - **Release.** A failed asset releases whatever the parsed scene held. A loaded

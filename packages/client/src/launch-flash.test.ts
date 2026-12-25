@@ -80,7 +80,7 @@ describe('the casts that flash', () => {
     expect(flashes.visibleCount).toBe(anchor === null ? 0 : 1);
     if (anchor !== null) {
       const names = rigs[0]!.mesh.skeleton.bones.map((bone) => bone.name);
-      expect(names[rigs[0]!.motion.flashJoint(slot, ex)]).toBe(anchor);
+      expect(rigs[0]!.motion.launchJoints(slot, ex)!.map((joint) => names[joint])).toEqual([anchor]);
     }
   });
 
@@ -99,6 +99,51 @@ describe('the casts that flash', () => {
     route(10, [{ type: 'castInterrupted', championId: 0, castId: 1, slot: 'E' } as SimEvent]);
     draw(10);
     expect(flashes.visibleCount).toBe(0);
+  });
+});
+
+/** Quillon's export with Lance's launch changed: the manifest and the profile that pins it. */
+async function relaunched(launch: Record<string, unknown>) {
+  const manifest = JSON.parse(new TextDecoder().decode(await read('realistic/quillon/quillon.json')));
+  Object.assign(manifest.clips.Lance.launch, launch);
+  const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+  let hash = 2166136261;
+  for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619);
+  return loadRealistic(
+    { ...QUILLON, json: hash >>> 0 },
+    async (url) => (url.endsWith('.json') ? Uint8Array.from(bytes).buffer : read(url)),
+    parse,
+  );
+}
+
+describe('the launch point', () => {
+  it('launches from the midpoint of two joints', async () => {
+    const asset = (await relaunched({ midpoint_of: ['palm_L', 'palm_R'] }))!;
+    const rig = asset.clone();
+    const { route, draw, sprite } = setup([rig, undefined]);
+    const names = rig.mesh.skeleton.bones.map((bone) => bone.name);
+    rig.motion.cast(1, 'E', false);
+    rig.motion.advance(20);
+    route(20, [fired(0, 'E')]);
+    draw(20);
+    const palms = ['palm_L', 'palm_R'].map((name) => {
+      const at = new Vector3();
+      rig.motion.jointPosition([names.indexOf(name)], at);
+      return at;
+    });
+    expect(palms[0]!.distanceTo(palms[1]!)).toBeGreaterThan(0.1);
+    const middle = palms[0]!.clone().add(palms[1]!).multiplyScalar(0.5);
+    expect(sprite(0).position.distanceTo(middle)).toBeLessThan(1e-12);
+    asset.dispose();
+  });
+
+  it.each([
+    ['anchor', { anchor: 'nowhere' }],
+    ['anchor beside midpoint_of', { anchor: 'nowhere', midpoint_of: ['palm_L', 'palm_R'] }],
+    ['first midpoint_of name', { midpoint_of: ['nowhere', 'palm_R'] }],
+    ['second midpoint_of name', { midpoint_of: ['palm_L', 'nowhere'] }],
+  ])('falls back when a launch joint is missing: the %s', async (_what, launch) => {
+    expect(await relaunched(launch)).toBeUndefined();
   });
 });
 

@@ -15,7 +15,8 @@ const TEXELS = 32;
 
 /** Where the joints of a champion are, in the model space of its view. */
 export interface JointSource {
-  jointPosition(joint: number, out: Vector3): void;
+  /** The mean of the joints' places. */
+  jointPosition(joints: readonly number[], out: Vector3): void;
 }
 
 /** A soft round spot, white so that the material colours it. */
@@ -47,7 +48,7 @@ export class LaunchFlashes {
   private readonly sprites: Sprite[] = [];
   private readonly views: (Object3D | undefined)[] = [];
   private readonly sources: (JointSource | undefined)[] = [];
-  private readonly joints: number[] = [];
+  private readonly joints: (readonly number[])[] = [];
   private readonly startTicks: number[] = [];
   private readonly active: boolean[] = [];
   private readonly at = new Vector3();
@@ -71,7 +72,7 @@ export class LaunchFlashes {
       this.sprites.push(sprite);
       this.views.push(undefined);
       this.sources.push(undefined);
-      this.joints.push(0);
+      this.joints.push([]);
       this.startTicks.push(0);
       this.active.push(false);
     }
@@ -83,10 +84,10 @@ export class LaunchFlashes {
     this.sources[id] = source;
   }
 
-  /** Starts the flash of champion `id` on `joint` at `tick`. The next `draw` places it. */
-  fire(id: number, tick: number, joint: number): void {
+  /** Starts the flash of champion `id` midway between `joints` at `tick`. The next `draw` places it. */
+  fire(id: number, tick: number, joints: readonly number[]): void {
     if (this.sources[id] === undefined) return;
-    this.joints[id] = joint;
+    this.joints[id] = joints;
     this.startTicks[id] = tick;
     if (!this.active[id]) this.visibleCount += 1;
     this.active[id] = true;
@@ -118,7 +119,7 @@ export class LaunchFlashes {
         continue;
       }
       const view = this.views[i] as Object3D;
-      (this.sources[i] as JointSource).jointPosition(this.joints[i] as number, this.at);
+      (this.sources[i] as JointSource).jointPosition(this.joints[i] as readonly number[], this.at);
       this.at.applyQuaternion(view.quaternion).add(view.position);
       sprite.position.copy(this.at);
       const progress = Math.max(age, 0) / LAUNCH_FLASH_TICKS;

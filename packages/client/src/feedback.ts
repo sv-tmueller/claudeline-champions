@@ -20,6 +20,7 @@ import {
 } from './champion-anim';
 import { delivered, type FogView } from './fog';
 import { RING_TINT_ALLY, RING_TINT_ENEMY, RING_TINT_YELLOW, type ImpactRings, type RingTint } from './impact-rings';
+import { snapTeleport, type Pose } from './interpolate';
 import type { KillFeed } from './kill-feed';
 import type { LaunchFlashes } from './launch-flash';
 import { ORB_HIDDEN, ORB_UP, ORB_WARNING, type OrbView } from './orb-view';
@@ -75,8 +76,12 @@ export interface FeedbackHandlers {
  * that the Hit clip follows the gated `damage` event: an unseen champion's cast, dash and death still move its
  * clip, whose view is hidden, so a view that comes into sight shows what it is doing and no clip is left running
  * when a dash ends out of sight. Without `fog`, or with the fog off, every event is routed.
+ *
+ * `previous` is the offline start's: the poses the next draw comes from, which a teleport moves to its destination,
+ * seen or not. That is done here, and not in a pass of its own beside `step`, for V8: it inlined the small pass into
+ * the tick loop, whose optimized code then died with the event objects at every collection (#304).
  */
-export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: FogView): void {
+export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: FogView, previous?: Pose[]): void {
   const events = state.events;
   const tick = state.tick;
   for (let i = 0; i < events.length; i++) {
@@ -125,6 +130,9 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: 
         break;
       case 'orbTaken':
         handlers.orbTaken(tick, event.championId);
+        break;
+      case 'teleport':
+        if (previous !== undefined) snapTeleport(event, previous);
         break;
       default:
         // Heal, area and the other spawn events have no feedback yet.
@@ -218,8 +226,8 @@ export class CombatFeedback implements FeedbackHandlers {
 
   fired(tick: number, event: CastFiredEvent): void {
     const id = event.championId;
-    const joint = this.realistic[id]?.flashJoint(event.slot, event.ex) ?? -1;
-    if (joint >= 0) this.launches?.fire(id, tick, joint);
+    const joints = this.realistic[id]?.launchJoints(event.slot, event.ex);
+    if (joints !== undefined) this.launches?.fire(id, tick, joints);
   }
 
   interrupt(tick: number, event: CastInterruptedEvent): void {

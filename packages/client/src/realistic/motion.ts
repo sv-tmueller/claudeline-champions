@@ -1,9 +1,11 @@
 import type { Slot } from '@claudeline/sim';
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { DrawFrame } from '../match-scene';
 import type { Pose } from '../interpolate';
 import type { Animator } from './animator';
 import type { ActionKey, RealisticProfile } from './profile';
+
+const at = new Vector3();
 
 /** Step the action clock to each event before applying it, even when several sim steps precede one draw. */
 export class RealisticMotion {
@@ -11,17 +13,19 @@ export class RealisticMotion {
   constructor(
     private readonly animator: Animator,
     private readonly actions: NonNullable<RealisticProfile['actions']>,
-    /** The launch joint of each cast that flashes. */
-    private readonly flashes: Partial<Record<ActionKey, number>> = {},
+    /** The launch joints of each cast that flashes. */
+    private readonly flashes: Partial<Record<ActionKey, readonly number[]>> = {},
   ) {}
-  /** The joint the cast flashes on as it fires, or -1. An EX is looked up as `cast` looks up its clip. */
-  flashJoint(slot: Slot, ex: boolean): number {
+  /** The joints the cast flashes midway between as it fires, if it flashes. An EX is looked up as `cast` looks up its clip. */
+  launchJoints(slot: Slot, ex: boolean): readonly number[] | undefined {
     const key: ActionKey = ex && this.actions[`EX_${slot}`] ? `EX_${slot}` : slot;
-    return this.flashes[key] ?? -1;
+    return this.flashes[key];
   }
-  /** Where a joint is in the current pose, in model space. */
-  jointPosition(joint: number, out: Vector3): void {
-    this.animator.rig.modelP(this.animator.out, joint, out);
+  /** The mean of the joints' places in the current pose, in model space. */
+  jointPosition(joints: readonly number[], out: Vector3): void {
+    out.set(0, 0, 0);
+    for (let i = 0; i < joints.length; i++) out.add(this.animator.rig.modelP(this.animator.out, joints[i]!, at));
+    out.divideScalar(joints.length);
   }
   advance(tick: number) {
     const elapsed = this.lastTick < 0 ? 0 : Math.max(0, tick - this.lastTick);

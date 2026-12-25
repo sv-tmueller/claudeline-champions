@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { AnimationClip, Bone, Group, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { expect, it } from 'vitest';
-import { Animator } from './animator';
+import { Animator, FADE } from './animator';
 import { RealisticMotion } from './motion';
 import type { RealisticProfile } from './profile';
 import { HARGRIM } from './profile-hargrim';
@@ -155,7 +155,8 @@ it('a rig without arms, weapon or constraint plays', () => {
   expect(rig.bones[rig.index.hips!]!.position.y).toBe(hips());
 });
 
-it('hides a prop its clip scales away and fades it back in when the cast is cut off', () => {
+// The bare rig with a prop on the waist, which Strike sees until 0.1 s and scales to nothing by 0.2 s.
+function propped(profile: RealisticProfile = BARE) {
   const rig = bare();
   const { waist } = Object.fromEntries(rig.bones.map((bone) => [bone.name, bone]));
   const prop = Object.assign(new Bone(), { name: 'prop' });
@@ -163,7 +164,6 @@ it('hides a prop its clip scales away and fades it back in when the cast is cut 
   prop.position.set(0.2, 0, 0);
   tip.position.set(0, 0.7, 0);
   waist!.add(prop.add(tip));
-  // Strike with its prop: seen until 0.1 s, gone from 0.2 s on.
   const animations = Object.entries(rig.clips).map(
     ([name, { duration }]) =>
       new AnimationClip(name, duration, [
@@ -175,11 +175,16 @@ it('hides a prop its clip scales away and fades it back in when the cast is cut 
   );
   const scene = rig.bones[0]!.parent!;
   const mask = ['waist', 'prop', 'tip'];
-  const anim = new Animator(new Rig({ scene, animations }, { ...rig.manifest, upper_body_mask: mask }), BARE);
+  const anim = new Animator(new Rig({ scene, animations }, { ...rig.manifest, upper_body_mask: mask }), profile);
   const shown = () => {
     anim.write();
     return prop.scale.toArray();
   };
+  return { anim, shown, waist: waist!, motion: new RealisticMotion(anim, { M1: 'Strike', M2: 'StrikeEx' }) };
+}
+
+it('hides a prop its clip scales away and shows it again after a cast cut off', () => {
+  const { anim, shown, waist } = propped();
   anim.update(1 / 60);
   anim.play('Strike');
   anim.update(0.1);
@@ -188,14 +193,134 @@ it('hides a prop its clip scales away and fades it back in when the cast is cut 
   for (const value of shown()) expect(value).toBeCloseTo(0.5);
   anim.update(0.1);
   expect(shown()).toEqual([0, 0, 0]);
-  expect(waist!.scale.toArray()).toEqual([1, 1, 1]);
+  expect(waist.scale.toArray()).toEqual([1, 1, 1]);
   // A launch flash sits on the tip: hidden or not, it is where the prop would be.
   expect(anim.rig.modelP(anim.out, anim.rig.index.tip!, new Vector3()).toArray()).toEqual([0.2, 1.7, 0]);
   anim.stop();
   anim.update(3 / 60);
-  for (const value of shown()) expect(value).toBeCloseTo(0.5);
+  expect(shown()).toEqual([0.001, 0.001, 0.001]);
   anim.update(3 / 60);
   expect(shown()).toEqual([1, 1, 1]);
+});
+
+const HIDDEN = [0.001, 0.001, 0.001];
+const SHOWN = [1, 1, 1];
+
+it('a blend never scales a weapon', () => {
+  // A prop hidden when the pose is frozen stays hidden to the end of the fade, and is back on the tick it ends.
+  for (const [name, ticks] of [
+    ['interrupt', FADE.interrupt],
+    ['StrikeEx', FADE.in],
+    ['Death', FADE.death],
+  ] as const) {
+    const { anim, shown } = propped();
+    anim.update(1 / 60);
+    anim.play('Strike');
+    anim.update(0.25);
+    if (name === 'interrupt') anim.stop();
+    else anim.play(name);
+    for (let i = 1; i < ticks; i++) {
+      anim.update(1 / 60);
+      expect(shown(), `${name}, fade tick ${i}`).toEqual(HIDDEN);
+    }
+    anim.update(1 / 60);
+    expect(shown(), `${name}, fade over`).toEqual(SHOWN);
+  }
+  // Half through its ramp the frozen prop counts as hidden below 0.5 and as shown from 0.5 on.
+  for (const [at, expected] of [
+    [0.14, SHOWN],
+    [0.16, HIDDEN],
+  ] as const) {
+    const { anim, shown } = propped();
+    anim.update(1 / 60);
+    anim.play('Strike');
+    anim.update(at);
+    anim.stop();
+    for (let i = 1; i < FADE.interrupt; i++) {
+      anim.update(1 / 60);
+      expect(shown(), `frozen at ${at}, fade tick ${i}`).toEqual(expected);
+    }
+  }
+  // Without a fade the authored ramp is played exactly: every tick of the clip past the fade into it.
+  const { anim, shown } = propped();
+  const authored = anim.rig.pose();
+  anim.update(1 / 60);
+  anim.play('Strike');
+  for (let i = 1; i <= 20; i++) {
+    anim.update(1 / 60);
+    if (i <= FADE.in) continue;
+    anim.rig.sample('Strike', anim.t, authored);
+    const prop = 3 * anim.rig.index.prop!;
+    expect(shown(), `tick ${i}`).toEqual([...authored.s.slice(prop, prop + 3)]);
+  }
+});
+
+it('a round reset shows a hidden prop at once', () => {
+  const { shown, motion } = propped();
+  motion.cast(1, 'M1', false);
+  motion.advance(16);
+  expect(shown()).toEqual([0, 0, 0]);
+  motion.reset(17);
+  motion.advance(17);
+  expect(shown()).toEqual(SHOWN);
+});
+
+it('a clip with its own fade', () => {
+  const rig = bare();
+  const anim = new Animator(rig, { ...BARE, fadeIn: { Strike: 1, StrikeEx: 0 } });
+  const apart = (q: Float64Array) => {
+    let worst = 0;
+    for (let j = 0; j < rig.n; j++) {
+      // Float32 keys are not quite unit, which `angleTo` would read as a turn.
+      const a = new Quaternion().fromArray(anim.out.q, 4 * j).normalize();
+      worst = Math.max(worst, a.angleTo(new Quaternion().fromArray(q, 4 * j).normalize()));
+    }
+    return worst;
+  };
+  const off = (name: string) => apart(rig.sample(name, anim.t, rig.pose()).q);
+  anim.update(1 / 60);
+  anim.play('StrikeEx');
+  anim.update(0);
+  expect(off('StrikeEx')).toBeLessThan(1e-6);
+  anim.reset();
+  anim.update(1 / 60);
+  const guard = anim.out.q.slice();
+  anim.play('Strike');
+  anim.update(0);
+  expect(apart(guard)).toBeLessThan(1e-6);
+  anim.update(1 / 60);
+  expect(off('Strike')).toBeLessThan(1e-6);
+});
+
+it('a gait that fades out in a reversal keeps its turn of the hips', () => {
+  /** The largest turn and the largest change of it in one tick of a gait that has weight before and after, degrees. */
+  const worst = (profile: RealisticProfile, angle: number) => {
+    const anim = new Animator(bare(), profile);
+    let turn = 0;
+    let change = 0;
+    for (const sign of [1, -1, 1]) {
+      anim.velocity(sign * 5.5 * Math.cos(angle), sign * 5.5 * Math.sin(angle));
+      for (let i = 0; i < 20; i++) {
+        const before = [...anim.turn];
+        const weights = [...anim.gw];
+        anim.update(1 / 60);
+        for (let g = 0; g < 4; g++) {
+          if (!(anim.gw[g]! > 0)) continue;
+          turn = Math.max(turn, Math.abs(anim.turn[g]!));
+          if (weights[g]! > 0) change = Math.max(change, Math.abs(anim.turn[g]! - before[g]!));
+        }
+      }
+    }
+    return { turn: (turn * 180) / Math.PI, change: (change * 180) / Math.PI };
+  };
+  for (const angle of [0, Math.PI / 4]) {
+    const held = worst({ ...BARE, holdGait: true }, angle);
+    expect(held.turn).toBeLessThan(53.01);
+    // The chosen gait still follows the direction as it settles.
+    expect(held.change).toBeLessThan(15);
+  }
+  expect(worst(BARE, 0).turn).toBeGreaterThan(179);
+  expect(worst(BARE, Math.PI / 4).change).toBeGreaterThan(90);
 });
 
 it('an EX without its own clip uses the slot clip', () => {
@@ -280,4 +405,189 @@ it("stopping a moving champion's full-body clip fades the legs from the frozen p
   for (let i = 0; i < 10; i++) anim.update(1 / 60);
   // The first faded tick is still near the frozen pose, far from where the legs end up.
   expect(next.angleTo(held)).toBeLessThan(turn(anim.out.q).angleTo(held) / 2);
+});
+
+// The bare rig whose Guard turns legL and the waist about X from 150 to 210 degrees in half a second, 2 degrees a tick,
+// while every other clip leaves them at rest. A cast cut off then fades towards a target that passes 180 degrees from it.
+function turning(profile: RealisticProfile = BARE) {
+  const rig = bare();
+  const about = (angle: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (angle * Math.PI) / 180);
+  const animations = Object.entries(rig.clips).map(
+    ([name, { duration }]) =>
+      new AnimationClip(
+        name,
+        duration,
+        ['legL', 'waist'].map(
+          (bone) =>
+            new QuaternionKeyframeTrack(
+              `${bone}.quaternion`,
+              [0, duration],
+              [...about(name === 'Guard' ? 150 : 0).toArray(), ...about(name === 'Guard' ? 210 : 0).toArray()],
+            ),
+        ),
+      ),
+  );
+  const anim = new Animator(new Rig({ scene: rig.bones[0]!.parent!, animations }, rig.manifest), profile);
+  /** The turn of a joint about X in the composed pose, in (-180, 180] degrees. Model space is the same here: nothing
+   *  above either joint turns. */
+  const turn = (name: string) => {
+    const q = anim.out.q;
+    const o = 4 * anim.rig.index[name]!;
+    const angle = (2 * Math.atan2(q[o]!, q[o + 3]!) * 180) / Math.PI;
+    return angle > 180 ? angle - 360 : angle <= -180 ? angle + 360 : angle;
+  };
+  /** Cuts off a cast on the tick Guard reads about 178 degrees. */
+  const cut = () => {
+    anim.update(1 / 60);
+    anim.play('Strike');
+    for (let i = 0; i < 13; i++) anim.update(1 / 60);
+    anim.stop();
+  };
+  return { anim, turn, cut };
+}
+
+it.each([
+  ['a joint', 'legL', BARE],
+  ['the split joint', 'waist', BARE],
+  ['a held weapon', 'legL', { ...BARE, held: 'legL' }],
+] as const)('a fade keeps its arc side when the target passes 180 degrees: %s', (_what, joint, profile) => {
+  const { anim, turn, cut } = turning(profile);
+  cut();
+  let before = turn(joint);
+  expect(before).toBeCloseTo(0, 3);
+  for (let i = 1; i <= FADE.interrupt; i++) {
+    anim.update(1 / 60);
+    // Unwrapped, since the target itself ends past 180.
+    const now = turn(joint) < -90 ? turn(joint) + 360 : turn(joint);
+    expect(now - before, `tick ${i}`).toBeGreaterThan(0);
+    expect(now - before, `tick ${i}`).toBeLessThan(60);
+    before = now;
+  }
+  // The last tick of the fade is the target exactly.
+  const target = anim.rig.sample('Guard', anim.guardT, anim.rig.pose());
+  const o = 4 * anim.rig.index[joint]!;
+  const is = new Quaternion().fromArray(anim.out.q, o).normalize();
+  expect(is.angleTo(new Quaternion().fromArray(target.q, o).normalize())).toBeLessThan(1e-6);
+  expect(before).toBeGreaterThan(180);
+});
+
+it('a second cast in the middle of such a fade starts afresh, the short way', () => {
+  const { anim, turn, cut } = turning();
+  cut();
+  for (let i = 0; i < 4; i++) anim.update(1 / 60);
+  let before = turn('legL');
+  expect(before).toBeGreaterThan(90);
+  anim.play('StrikeEx');
+  for (let i = 1; i <= FADE.in; i++) {
+    anim.update(1 / 60);
+    for (const joint of ['legL', 'waist']) expect(turn(joint), `${joint} tick ${i}`).toBeGreaterThanOrEqual(-1e-3);
+    expect(turn('legL'), `tick ${i}`).toBeLessThan(before);
+    before = turn('legL');
+  }
+  expect(before).toBeCloseTo(0, 3);
+});
+
+/** The bare rig with a hold that Strike lets go from tick 6 to tick 18, and what the constraint was last told of it. */
+function holding(more: Partial<RealisticProfile> = {}) {
+  const rig = bare();
+  rig.manifest.clips.Strike!.string_free_ticks = [5.5, 18];
+  const seen: boolean[] = [];
+  const anim = new Animator(rig, {
+    ...BARE,
+    release: { ticks: 'string_free_ticks', in: 6, stop: 10 },
+    ...more,
+    constrain: () => (_pose, _action, _tick, held) => void seen.push(held),
+  });
+  const ticks = (count: number) => Array.from({ length: count }, () => (anim.update(1 / 60), seen.at(-1)!));
+  ticks(1);
+  return { anim, ticks };
+}
+const times = (count: number, held: boolean) => Array<boolean>(count).fill(held);
+
+it('the hand is off its hold inside the free ticks of its clip, not at their ends', () => {
+  const { anim, ticks } = holding();
+  anim.play('Strike');
+  expect(ticks(20)).toEqual([...times(5, true), ...times(12, false), ...times(3, true)]);
+});
+
+it('a fade that starts with the hand off its hold is longer and leaves it off until it ends', () => {
+  for (const [what, act, fade] of [
+    ['cast', (anim: Animator) => anim.play('StrikeEx'), 6],
+    ['interrupt', (anim: Animator) => anim.stop(), 10],
+    ['death', (anim: Animator) => anim.play('Death'), FADE.death],
+  ] as const) {
+    const { anim, ticks } = holding();
+    anim.play('Strike');
+    ticks(9);
+    act(anim);
+    expect(anim.fadeN, what).toBe(fade);
+    expect(ticks(fade), what).toEqual([...times(fade - 1, false), true]);
+  }
+});
+
+it('a fade that starts with the hand on its hold keeps its usual length and the hand on it', () => {
+  for (const at of [5, 19]) {
+    for (const [act, fade] of [
+      [(anim: Animator) => anim.play('StrikeEx'), FADE.in],
+      [(anim: Animator) => anim.stop(), FADE.interrupt],
+    ] as const) {
+      const { anim, ticks } = holding();
+      anim.play('Strike');
+      ticks(at);
+      act(anim);
+      expect(anim.fadeN, `at ${at}`).toBe(fade);
+      expect(ticks(fade), `at ${at}`).toEqual(times(fade, true));
+    }
+  }
+});
+
+it('a clip with its own fade keeps it from a free hand, and the clip fading in can still let go', () => {
+  const { anim, ticks } = holding({ fadeIn: { StrikeEx: 2 } });
+  anim.play('Strike');
+  ticks(9);
+  anim.play('StrikeEx');
+  expect(anim.fadeN).toBe(2);
+  expect(ticks(2)).toEqual([false, true]);
+  // Strike lets go inside its own fade in: on the blend the hand is off from then on.
+  anim.play('Strike');
+  expect(ticks(7)).toEqual([...times(5, true), false, false]);
+});
+
+it('casts in a row, each before the last fade has ended, hand the free hand on', () => {
+  const { anim, ticks } = holding();
+  anim.play('Strike');
+  ticks(9);
+  for (const name of ['StrikeEx', 'StrikeEx', 'StrikeEx']) {
+    anim.play(name);
+    expect(anim.fadeN).toBe(6);
+    expect(ticks(3)).toEqual(times(3, false));
+  }
+  expect(ticks(3)).toEqual([false, false, true]);
+});
+
+it('a reset puts the hand back on its hold, after death too', () => {
+  const { anim, ticks } = holding();
+  anim.play('Strike');
+  ticks(9);
+  anim.reset();
+  expect(ticks(1)).toEqual([true]);
+  anim.play('StrikeEx');
+  expect(anim.fadeN).toBe(FADE.in);
+  anim.play('Strike');
+  ticks(9);
+  anim.play('Death');
+  ticks(60);
+  anim.reset();
+  expect(ticks(1)).toEqual([true]);
+  anim.play('StrikeEx');
+  expect(anim.fadeN).toBe(FADE.in);
+});
+
+it('a landing may fade for longer than usual', () => {
+  const { anim } = holding({ fadeLand: 3 });
+  anim.rig.manifest.clips.Strike!.sections.landing = [20, 30];
+  anim.play('Strike');
+  anim.update(4 / 60);
+  anim.land();
+  expect(anim.fadeN).toBe(3);
 });

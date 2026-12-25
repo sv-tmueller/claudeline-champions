@@ -63,14 +63,17 @@ describe('parseLaunch', () => {
     expect(parseLaunch('?scene=sandbox&champion=nobody', KITS, ARENAS, true).champion).toBe('hargrim');
   });
 
-  // The menu's kit view and the result screen show `launch.champion`, so it must be the champion the sandbox plays:
-  // another loaded kit (Lumeth here) is not one of the sandbox's two, and reads as Hargrim, who is the one played.
-  it('reads a loaded kit the sandbox does not play as Hargrim, so the pick shown is the pick played', () => {
+  // The menu's kit view and the result screen show `launch.champion`, so it must be the champion the sandbox plays: any
+  // loaded kit (createLocalMatch).
+  it('reads any loaded kit in the sandbox, which plays it, and an unknown one as Hargrim', () => {
     const kits = ['hargrim', 'quillon', 'lumeth'];
-    expect(parseLaunch('?scene=sandbox&champion=lumeth', kits, ARENAS, true).champion).toBe('hargrim');
-    expect(parseLaunch('?scene=sandbox&champion=hargrim', kits, ARENAS, true).champion).toBe('hargrim');
-    expect(parseLaunch('?scene=sandbox&champion=quillon', kits, ARENAS, true).champion).toBe('quillon');
-    expect(parseLaunch('?champion=lumeth', kits, ARENAS, true).champion, 'a match plays any loaded kit').toBe('lumeth');
+    for (const id of kits) expect(parseLaunch(`?scene=sandbox&champion=${id}`, kits, ARENAS, true).champion, id).toBe(id);
+    expect(parseLaunch('?scene=sandbox&champion=nobody', kits, ARENAS, true).champion).toBe('hargrim');
+  });
+
+  it('ignores the sandbox and its pick rules in a production build', () => {
+    const kits = ['hargrim', 'quillon', 'lumeth'];
+    expect(parseLaunch('?scene=sandbox&champion=lumeth', kits, ARENAS, false)).toMatchObject({ scene: 'match', champion: 'lumeth' });
   });
 
   it('keeps the difficulty in the sandbox', () => {
