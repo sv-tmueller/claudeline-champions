@@ -58,7 +58,7 @@ Drawing the fog (online-fog-view). Until then the page shows an unseen enemy at 
 
 Built as planned, in two tasks. The room sends each team only what it may see, and every online bot, stand-ins included, thinks with its team's sight.
 
-The review found no leak, no crash and no data loss, so nothing was changed after it. The reviewer wrote a second check with rules of their own and compared 32,513 snapshots and 54,628 delivered events of five matches, with returns, congestion and stand-in bots in the mix: no deviation. Twelve faults put in on purpose were all found by that check, ten of them by the committed test.
+The review found no leak, no crash and no data loss, so nothing was changed after it. The reviewer wrote a second check with rules of their own and compared 32,513 snapshots and 54,628 events, each checked for one player, from five matches with returns, congestion and stand-in bots in the mix: no deviation. Twelve faults put in on purpose were all found by that check, ten of them by the committed test.
 
 **Checks** on ef18fd4: every part of `npm run check` and the production build pass, with 5,843 unit tests (23 skipped), 225 asset tests (3 skipped) and 105 Playwright tests without a retry. Afterwards only this file changed.
 
@@ -83,4 +83,4 @@ So the fog costs about 0.02 ms per tick and saves about a fifth of the traffic. 
 
 **Not verified:** a second computer, a real network, and message sizes and tick times with bots (only six humans were measured). Until online-fog-view the page shows an unseen enemy at the middle of the arena.
 
-**Measurements:** plan started 18:01 UTC, developer 18:01 to 18:13, review 18:14 to 18:26, check done 18:36. Interruptions 0. Agent runs 2: developer Sonnet 5.6 (26 answers, 52,833 output tokens, 5,062,801 input tokens with 4,816,130 from the cache, peak input 259,838), reviewer Opus 5.6 (12 answers, 18,375 output tokens, 1,382,376 input tokens with 1,233,311 from the cache, peak input 149,041), both at medium effort. Review findings: 1 minor, a gap in a test, deferred.  Scope changes none. Added lines: source 53, tests 474, documents 194 without this section.
+**Measurements:** plan started 18:01 UTC, developer 18:01 to 18:13, review 18:14 to 18:26, check done 18:36. Interruptions 0. Agent runs 2: developer Sonnet 5.6 (26 answers, 52,833 output tokens, 5,062,801 input tokens with 4,816,130 from the cache, peak input 259,838), reviewer Opus 5.6 (12 answers, 18,375 output tokens, 1,382,376 input tokens with 1,233,311 from the cache, peak input 149,041), both at medium effort. Review findings: 1 minor, a gap in a test, deferred. Scope changes none. Added lines: source 53, tests 474, documents 194 without this section.
