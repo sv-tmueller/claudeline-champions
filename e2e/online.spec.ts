@@ -412,9 +412,12 @@ test('the room fits full of long names', async ({ page, browser }, testInfo) => 
     await expect(page.locator(`${ROOM} [data-free="false"]`)).toHaveCount(6);
     await expect(page.locator(`${ROOM} [data-part="state"]`).filter({ hasText: 'Ready' })).toHaveCount(2);
 
-    // Every place is taken, so "Switch team" says so in today's sentence, the longest the ring holds.
+    // Every place is taken, so "Switch team" says so in today's sentence.
     await action(page, 'switch').click();
     await expect(message(page)).toHaveText('That team is full.');
+    // And the longest sentence the ring has to hold.
+    await page.locator(`${ROOM} [data-team-size="2"]`).click();
+    await expect(message(page)).toHaveText('Not everyone fits into 2v2. Someone has to switch team, or leave and join again.');
     for (const [player, side] of [[page, ''], [guest, '-east']] as const) {
       await player.evaluate(() => document.fonts.ready);
       for (const [viewport, size] of [[{ width: 1920, height: 1080 }, '-1080'], [{ width: 1280, height: 720 }, '']] as const) {
