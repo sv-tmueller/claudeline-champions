@@ -36,7 +36,7 @@
 - Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
 - Champion portraits (needs Higgsfield) — generate nine for the select screen, with the realistic models as reference
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
-- Next milestones, in this order (Thomas's decisions up to 2026-12-26; the designs are on local branches until each milestone starts):
+- Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
   1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`
   2. `new-menus` — waits for Thomas's approval; proposed for the time while the courts are rebuilt; branch `design/menus`
   3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the larger arenas design lists what the scripts need
