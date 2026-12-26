@@ -419,7 +419,7 @@ colour moved from the reserved value of decision 2 of batch #134, linear
 (0.72, 0.19, 0.00), about `#dd7900`, by decision 1 of batch #147. The
 reserved value passed the model test's colour set, but it is 64.7 from the
 HUD's energy colour `#ffb000`, and the client's `hud-palette.test.ts` holds
-every body 80 from the colours of the HUD and the menus. The
+every body 80 from the colours of the HUD. The
 body moved 24.1 from the reserved value, and the HUD and its screenshots
 stayed. The nearest colours are Hargrim at 84.7, the HUD energy colour at
 85.2 and the enemy health bar `#ff4d4f` at 87.5, then the enemy projectile
