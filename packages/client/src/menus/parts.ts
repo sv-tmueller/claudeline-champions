@@ -1,6 +1,9 @@
-// The parts of the drawing that more than one screen uses: the graduated ring with its orb, the disc and the buttons.
+// The parts of the drawing that more than one screen uses: the graduated ring with its orb, the disc, the plinth, the
+// buttons and the pictures of the champions.
 // `ringPaths` is pure, so the unit tests run without a DOM; the rest builds elements.
 import { make } from '../hud-dom';
+import { CHAMPION_TEXTS } from './champion-texts';
+import { championPicture, figureShape, place } from './pictures';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -71,7 +74,76 @@ export function addDisc(stage: HTMLElement, x: number, y: number, radius: number
   return disc;
 }
 
-/** `go`: the one filled button for the next step. `line`: the others. */
-export function addButton(parent: HTMLElement, action: string, text: string, look: 'go' | 'line'): HTMLButtonElement {
+/** `go`: the one filled button for the next step. `line`: the others. `quiet` and `link`: plain words. */
+export function addButton(parent: HTMLElement, action: string, text: string, look: 'go' | 'line' | 'quiet' | 'link'): HTMLButtonElement {
   return make(parent, 'button', { type: 'button', class: look, 'data-action': action }, text) as HTMLButtonElement;
+}
+
+/** The stand a champion's feet are on: a flat drum with marks round its edge, its top centred on (x, y). */
+export function addPlinth(stage: HTMLElement, x: number, y: number, radius = 150): void {
+  const width = radius + 10;
+  const plinth = svg(stage, 'svg', { class: 'abs plinth', width: String(2 * width), height: '72', viewBox: `${-width} -36 ${2 * width} 72`, 'aria-hidden': 'true' });
+  plinth.style.left = `${x - width}px`;
+  plinth.style.top = `${y - 36}px`;
+  const ellipse = (name: string, cx: number, cy: number, rx: number, ry: number) =>
+    svg(plinth, 'ellipse', { class: name, cx: String(cx), cy: String(cy), rx: String(rx), ry: String(ry) });
+  ellipse('side', 0, 5, radius, 27);
+  ellipse('top', 0, 0, radius, 27);
+  ellipse('inner', 0, 0, radius - 14, 22.5);
+  let marks = '';
+  for (let i = 0; i < 72; i++) {
+    const angle = (i * Math.PI) / 36;
+    const inner = i % 6 ? 0.955 : 0.93;
+    const point = (share: number) => `${(radius * share * Math.cos(angle)).toFixed(1)} ${(27 * share * Math.sin(angle)).toFixed(1)}`;
+    marks += `M${point(1)}L${point(inner)}`;
+  }
+  svg(plinth, 'path', { class: 'marks', d: marks });
+  ellipse('shadow', 4, 1, radius * 0.62, 13);
+}
+
+/** The two strokes in the corner of an EX form. */
+export function addCross(parent: Element): void {
+  const cross = svg(parent, 'svg', { width: '24', height: '24', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  svg(cross, 'path', { d: 'M6 4L14 12M12 2L20 10' });
+}
+
+/** A picture of the menus. One that cannot be loaded goes out of sight, or the browser would outline its box. */
+export function addPicture(parent: HTMLElement, src: string): HTMLImageElement {
+  const picture = make(parent, 'img', { alt: '', draggable: 'false' }) as HTMLImageElement;
+  picture.addEventListener('error', () => {
+    picture.style.visibility = 'hidden';
+  });
+  picture.src = src;
+  return picture;
+}
+
+/** A champion's bust in a round frame of its own colour, `size` pixels across. */
+export function addMedal(parent: HTMLElement, champion: string, size: number): HTMLElement {
+  const medal = make(parent, 'span', { class: 'medal' });
+  medal.style.setProperty('--d', `${size}px`);
+  medal.style.setProperty('--own', CHAMPION_TEXTS[champion]?.colour ?? '');
+  make(medal, 'i', {});
+  addPicture(make(medal, 'span', {}), championPicture(champion, 'bust'));
+  return medal;
+}
+
+/**
+ * A champion, its feet at (x, y). `side` is the edge of the window it keeps to; the one on the right looks the other
+ * way. Nothing waits for its picture.
+ */
+export function addFigure(
+  stage: HTMLElement,
+  champion: string,
+  kind: 'stand' | 'action',
+  x: number,
+  y: number,
+  scale: number,
+  side?: 'left' | 'right',
+): HTMLElement {
+  const flipped = side === 'right';
+  const figure = make(stage, 'div', { class: `abs figure${side ? ` ${side}` : ''}${flipped ? ' flip' : ''}` });
+  const box = place(figureShape(champion, kind), x, y, scale, flipped);
+  for (const [name, value] of Object.entries(box)) figure.style.setProperty(name, `${value}px`);
+  addPicture(figure, championPicture(champion, kind));
+  return figure;
 }

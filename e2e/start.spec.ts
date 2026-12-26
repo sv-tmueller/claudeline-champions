@@ -128,3 +128,10 @@ test('a double click presses nothing on the next screen', async ({ page }) => {
   await expect(page.locator(`${LOBBY} [data-part="message"]`)).toHaveText('');
   expect(problems).toEqual([]);
 });
+
+test('leaves no box of a picture that cannot be loaded', async ({ page }) => {
+  await page.route('**/menus/*.webp', (route) => route.abort());
+  await page.goto('/');
+  for (const name of ['hargrim-action', 'quillon-action']) await expect(picture(page, name)).toBeHidden();
+  await expect(button(page, 'bots')).toBeFocused();
+});
