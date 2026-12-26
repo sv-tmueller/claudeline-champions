@@ -44,6 +44,12 @@
   --warn: #FFB59A;
   --behind: #17233BDE;
   --lost: #D3CDBF;
+  /* The two teams as in the match, and the windows of the room code. */
+  --ally: #3DDC84;
+  --enemy: #FF6B6B;
+  --window-edge: #0E1728;
+  --window: #1B2944;
+  --thin: #17233B99;
   --live-near: #17233BB0;
   --live-far: #17233B40;
   position: fixed;

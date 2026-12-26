@@ -56,6 +56,8 @@ describe('the colours of the menus', () => {
     ['--pale', '--ex-plate'],
     ['--lit', '--ex-plate'],
     ['--warn', '--ink'],
+    ['--pale', '--window'],
+    ['--pale', '--window-edge'],
   ])('makes text in %s on %s readable', (text, behind) => {
     expect(contrast(text, behind)).toBeGreaterThanOrEqual(4.5);
   });
@@ -65,6 +67,8 @@ describe('the colours of the menus', () => {
     ['--orb', '--ink'],
     ['--copper', '--plate'],
     ['--copper', '--disc-top'],
+    ['--ally', '--ink'],
+    ['--enemy', '--ink'],
   ])('keeps a line or mark in %s visible on %s', (mark, behind) => {
     expect(contrast(mark, behind)).toBeGreaterThanOrEqual(3);
   });

@@ -1,0 +1,273 @@
+/* The room: a team at each side of the ring, the code in its middle, and the setup below. */
+#menus .team {
+  top: 76px;
+  width: 392px;
+  height: 530px;
+}
+#menus .team.west {
+  left: 48px;
+}
+#menus .team.east {
+  right: 48px;
+}
+#menus .team.own {
+  --side: var(--ally);
+}
+#menus .team.other {
+  --side: var(--enemy);
+}
+#menus .team h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 32px;
+}
+#menus .team h2 span {
+  margin-top: 8px;
+  color: var(--quiet);
+  font: 400 18px 'Alegreya Sans', sans-serif;
+}
+#menus .team h2 svg {
+  margin-top: 4px;
+  fill: var(--side);
+}
+#menus .team.east h2 {
+  justify-content: flex-end;
+}
+#menus .team ul {
+  position: absolute;
+  inset: 44px 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#menus .team li {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+#menus .team li[hidden] {
+  display: none;
+}
+#menus .team.east li {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+#menus .badge {
+  position: relative;
+  flex: none;
+  margin: 0 12px;
+}
+#menus .sign {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+#menus .sign circle {
+  fill: none;
+  stroke: var(--side);
+  stroke-width: 3;
+}
+#menus [data-free='true'] .sign circle {
+  stroke: var(--quiet);
+  stroke-width: 2.5;
+  stroke-dasharray: 3 9;
+}
+#menus .away .badge {
+  opacity: 0.4;
+}
+#menus .empty {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--window);
+}
+#menus .txt {
+  min-width: 0;
+  flex: 1;
+}
+/* A long name takes a second line rather than losing its end. */
+#menus .txt h3 {
+  overflow-wrap: anywhere;
+  font-size: 30px;
+  line-height: 34px;
+}
+#menus .txt h3.long {
+  font-size: 21px;
+  line-height: 24px;
+}
+#menus .txt .c {
+  font-size: 19px;
+  line-height: 24px;
+}
+#menus .txt .s {
+  color: var(--quiet);
+  font-size: 17px;
+  line-height: 22px;
+}
+#menus .txt .s .yes {
+  color: var(--lit);
+  font-weight: 700;
+}
+#menus .mine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+#menus .team.east .mine {
+  align-items: flex-end;
+}
+/* Three places a team are lower. */
+#menus .team.n3 .txt .mine {
+  gap: 1px;
+  margin-top: 2px;
+}
+
+#menus [data-screen='room'] .ring {
+  transition: opacity 0.3s;
+}
+#menus [data-screen='room'] .ring[data-lit='false'] {
+  opacity: 0.28;
+}
+@media (prefers-reduced-motion: reduce) {
+  #menus [data-screen='room'] .ring {
+    transition: none;
+  }
+}
+
+#menus .room {
+  left: 490px;
+  top: 206px;
+  width: 300px;
+  text-align: center;
+}
+#menus .room p {
+  color: var(--quiet);
+}
+#menus .room h1 {
+  margin: 2px 0 14px;
+  font-size: 76px;
+  line-height: 1;
+}
+#menus .room .wait {
+  width: 250px;
+  margin: 16px auto 0;
+  color: var(--pale);
+  line-height: 23px;
+  text-wrap: balance;
+}
+#menus .room .wait.error {
+  color: var(--warn);
+}
+#menus .room .note {
+  width: 270px;
+  margin: 12px auto 0;
+  color: var(--warn);
+  line-height: 21px;
+  text-wrap: balance;
+}
+#menus .room .note:empty {
+  display: none;
+}
+#menus .links {
+  display: grid;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+#menus .small {
+  height: 38px;
+  min-width: 176px;
+  font-size: 18px;
+  line-height: 38px;
+}
+#menus .small::before {
+  border-width: 14px;
+}
+/* The field of the link: out of sight, but in the page, so it can be selected and copied. */
+#menus .byhand {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#menus [data-screen='room'] .foot .maps {
+  flex: none;
+}
+#menus .aside {
+  flex: 1;
+  min-width: 0;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+#menus [data-screen='room'] .foot > [data-action='ready'] {
+  flex: none;
+  margin-left: auto;
+}
+#menus [data-screen='room'] .foot.locked [role='radio']:disabled:not([aria-checked='true']) {
+  opacity: 0.45;
+}
+#menus [data-screen='room'] .foot.locked [role='radio']:disabled[aria-checked='true'] {
+  opacity: 1;
+}
+
+/* With more than one button in the middle it starts higher, and its code is smaller. */
+#menus .room.many {
+  top: 172px;
+}
+#menus .room.many h1 {
+  margin-bottom: 8px;
+  font-size: 60px;
+}
+#menus .room .pick {
+  text-wrap: balance;
+}
+/* Three networks in sight, the others by scrolling. The padding keeps the focus outline inside. */
+#menus .room.many .links {
+  max-height: calc(3 * 32px + 2 * 5px + 12px);
+  margin-top: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+#menus .room.many .small {
+  height: 32px;
+  font-size: 17px;
+  line-height: 32px;
+}
+#menus .links .small[hidden] {
+  display: none;
+}
+#menus [data-screen='room'] .byhand.shown {
+  position: static;
+  display: block;
+  width: 306px;
+  height: 38px;
+  margin: 0 auto 8px -3px;
+  border: 1px solid var(--copper);
+  background: var(--plate);
+  color: var(--pale);
+  font: 400 15px/36px 'Alegreya Sans', sans-serif;
+  text-align: center;
+  opacity: 1;
+  pointer-events: auto;
+  user-select: text;
+}
+#menus .byhand::selection {
+  background: var(--copper);
+  color: var(--ink);
+}
+#menus .badge > div {
+  height: 100%;
+}

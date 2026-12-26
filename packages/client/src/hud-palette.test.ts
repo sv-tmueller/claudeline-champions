@@ -63,7 +63,6 @@ interface Sheet {
 
 const SHEETS: readonly Sheet[] = [
   { file: 'hud.css', root: '#hud', prefix: '--hud-', unit: '--hud-u' },
-  { file: 'lobby.css', root: '#lobby', prefix: '--lobby-', unit: '--lobby-u' },
 ];
 
 function load(sheet: Sheet) {
@@ -406,13 +405,5 @@ describe('pointer events', () => {
         if (property === 'pointer-events') expect(value, rule.selector).toBe('none');
       }
     }
-  });
-
-  it('reach the lobby panel only', () => {
-    const { rules } = load(SHEETS[1] as Sheet);
-    const root = rules.find((rule) => rule.selector === '#lobby');
-    expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
-    const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
-    expect(taking.map((rule) => rule.selector)).toEqual(["#lobby [data-lobby='panel']"]);
   });
 });

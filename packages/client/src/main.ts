@@ -7,13 +7,14 @@ import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch, relaunch, selectLaunch, type Launch } from './launch';
-import { runOnline, showLost } from './lobby-dom';
 import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { addPause } from './menus/pause';
 import { addResult } from './menus/result';
 import { loadViews } from './load-views';
+import { showLost } from './menus/lost';
 import { openChampions } from './menus/champions';
+import { runOnline } from './menus/online';
 import { createScreens, type Screen } from './menus/screens';
 import { addSettings } from './menus/settings';
 import { openStart } from './menus/start';
@@ -22,7 +23,7 @@ import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address
 import type { OnlineMatch } from './online-flow';
 import { waitForServer } from './online-lost';
 import { createSeatStore } from './online-seat';
-import { ELSEWHERE } from './online-words';
+import { ELSEWHERE, MATCH_NOT_LOADED } from './online-words';
 import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
@@ -31,19 +32,20 @@ import { buildScoreboard } from './scoreboard-dom';
 import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
-import './lobby.css';
 import './menus/base.css';
 import './menus/start.css';
 import './menus/champions.css';
 import './menus/settings.css';
 import './menus/pause.css';
 import './menus/result.css';
+import './menus/friends.css';
+import './menus/room.css';
+import './menus/lost.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
-// `startOnline` (online-start.ts), the match the server plays. The menus (menus/) and the online screen
-// (lobby-dom.ts) run before any of that is built. The online screen hands over the connection and the
-// server's `matchStart`.
+// `startOnline` (online-start.ts), the match the server plays. The menus (menus/) run before any of that is built.
+// "Play with friends" and the room (menus/online.ts) hand over the connection and the server's `matchStart`.
 
 // Every arena file under data/arenas joins the match and the champion screen the same
 // way. parseArenaDef validates each one, so a bad file is a page error. Sorted
@@ -73,21 +75,23 @@ function tabStorage(): Storage | undefined {
 const server = serverAddress(location, import.meta.env.DEV);
 const seats = createSeatStore(tabStorage());
 
-function lobbyContainer(): HTMLElement {
-  const lobbyRoot = document.getElementById('lobby');
-  if (!lobbyRoot) throw new Error('missing #lobby container');
-  return lobbyRoot;
-}
-
 // A page opened as this computer asks for the addresses a friend can open. The dev server has no such list.
 const addresses =
   !import.meta.env.DEV && isLocal(location.hostname)
     ? () => readAddresses((path) => fetch(path, { signal: AbortSignal.timeout(5000) }))
     : undefined;
 
-/** The online screen. It returns once the server has started a match. */
-function goOnline(): Promise<OnlineMatch> {
-  return runOnline(lobbyContainer(), kits, {
+/** Takes "Play with friends" and the room down, once the match they led to shows. */
+let leaveOnline: (() => void) | undefined;
+
+/** "Play with friends" and the room, `champion` beside the form. It returns once the server has started a match. */
+async function goOnline(champion: string): Promise<OnlineMatch> {
+  const { match, remove } = await runOnline(screens, {
+    kits,
+    settings,
+    champion,
+    addresses,
+    back: () => location.assign(location.pathname),
     server,
     code: roomOf(location.search),
     connect: createSocketTransport,
@@ -95,7 +99,9 @@ function goOnline(): Promise<OnlineMatch> {
     seats,
     // The bare path when nothing is left to name: an empty URL would keep the old query.
     rename: (code) => history.replaceState(null, '', roomSearch(location.search, code) || location.pathname),
-  }, addresses);
+  });
+  leaveOnline = remove;
+  return match;
 }
 
 /** The browser's storage, or undefined where the browser denies it (reading it can throw). */
@@ -115,9 +121,14 @@ const settings = new PlayerSettings(await platform.loadSettings(), platform);
 // A page that goes, by a reload or a closed tab, takes a slider that is still held with it unless it is saved now.
 window.addEventListener('pagehide', () => settings.leave());
 
+function menusContainer(): HTMLElement {
+  const root = document.getElementById('menus');
+  if (!root) throw new Error('missing #menus container');
+  return root;
+}
+
 // The screens of the menus belong to the page, since the match asks which one is open.
-const menusRoot = document.getElementById('menus');
-if (!menusRoot) throw new Error('missing #menus container');
+const menusRoot = menusContainer();
 // Under any screen but the menu with friends, of the match only the scoreboard can show (hud.css).
 const screens = createScreens(menusRoot, window, (top) =>
   document.getElementById('hud')?.setAttribute('data-behind', String(top !== undefined && top !== 'menu')),
@@ -168,6 +179,10 @@ function openMenus(picks: Launch) {
   return {
     /** Resolves with the way taken. For the match against bots the address holds its setup. */
     choice,
+    /** The champion of the setup, as it stands. */
+    get champion() {
+      return picks.champion;
+    },
     /** The match shows its first picture: the menus go. */
     shown(): void {
       start.remove();
@@ -192,12 +207,13 @@ let online: OnlineMatch | undefined;
 /** The menus that stay over a match against bots until it shows. */
 let menus: ReturnType<typeof openMenus> | undefined;
 if (opensOnline(location.search)) {
-  online = await goOnline();
+  online = await goOnline(selectLaunch(location.search, kitIds, arenaIds).champion);
 } else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   menus = openMenus(selectLaunch(location.search, kitIds, arenaIds));
   if ((await menus.choice) === 'online') {
+    const { champion } = menus;
     menus = undefined;
-    online = await goOnline();
+    online = await goOnline(champion);
   }
 }
 
@@ -282,7 +298,7 @@ async function play(): Promise<void> {
         location.assign(roomSearch(location.search, '') || '?online=1');
       },
       onLost(why) {
-        const say = showLost(lobbyContainer());
+        const say = showLost(menusRoot);
         if (why === 'elsewhere') {
           seats.forget();
           say(ELSEWHERE);
@@ -315,6 +331,9 @@ try {
   // An address that starts a match against bots comes here without menus. It needs a way on just as well, or a
   // match that fails twice would end on an empty page.
   if (!online) (menus ?? openMenus(parseLaunch(location.search, kitIds, arenaIds, false))).failed();
+  // The room stays, resting, so the plate says the way on.
+  else showLost(menusRoot)(MATCH_NOT_LOADED);
   throw error;
 }
 menus?.shown();
+leaveOnline?.();
