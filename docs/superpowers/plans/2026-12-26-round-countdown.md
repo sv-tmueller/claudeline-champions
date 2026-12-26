@@ -98,3 +98,28 @@ What `CombatFeedback.roundStarted` does today (flashes cleared, realistic champi
 - [x] Run the whole browser suite once. Correct the specs whose moments moved, by the rule above. Commit.
 
 After task 4 run lint, typecheck, the unit tests and the asset checks once in the checkout, and stop. The review and the final `npm run check` follow.
+
+## Outcome
+
+Built as planned, in four tasks. Every round starts with a 3, 2, 1, against bots and online, and from its first moment the champions stand at their spawns at full health with the start view.
+
+The review found nothing critical or important, so no code was changed after it. It found four sentences in the documents that no longer held, which were corrected (1796ed9).
+
+**Checks** on 1796ed9: lint, typecheck, asset checks (227 tests, 3 skipped), 6,137 unit tests (23 skipped) and the production build pass. The browser suite gave 133 passed and **1 failed**: `fog.spec.ts`, the memory probe of the live match with fog. It stopped with "found 11 window markers, expected 10", so it counted its own markers wrongly and never compared the game's figures. Repeated alone it passed three times of three, with 336 to 648 bytes against a limit of 780, and it had passed in the developer's run. This plan does not touch the probe. Why it saw an eleventh marker is not known. Afterwards only documents changed.
+
+**Rulings**
+- Two recorded matches of more than one round were recorded again: `scripted-rounds-arena01-2v2` (12,500 ticks instead of 11,700) and `scripted-orb-arena01-2v2` (4,500 instead of 4,300). The reviewer compared them with the old ones: no difference besides the added countdowns. No recorded match of one round changed.
+- Bots play other matches when later rounds start later, so the measured lengths and budgets in the bot tests are new. The reviewer played 600 matches per case for the large jumps of Lumeth in 3v3: chance, except on Arena 2 in 3v3, where later rounds last about 13 percent longer, closer to the first round.
+- The server of the two-player browser test runs at 1.5 times the normal speed instead of 4. A page catches up at most twice as fast, so at 4 it fell behind and the test measured that.
+- `realistic.spec.ts` checks the guard pose at the start of the countdown, where the reset now happens, and again at the round's start.
+- The HUD table in `rules.md` has a row for the countdown.
+
+**Deferred**
+- `countdown.spec.ts` does not notice a number that is there but invisible. One `toBeVisible()` closes that, in large-switch, which changes this file anyway.
+- Two protections have no test of their own: `standReady` runs after the released batches online, and it hides the orb.
+- In `docs/later.md`: bots that wait at their spawns for about 12 s, a fallen champion online after a stall of more than about 3.4 s over a round's end, and the probe's eleventh marker.
+- Stale end ticks in comments and constants of `match-setup.test.ts` and `match-end.spec.ts`. They hide nothing.
+
+**Not verified:** a person playing it, a real graphics card, a real slow network, and Arena 3 or other champions and difficulties in the reviewer's bot matches. `balance --check` still waits for #356.
+
+**Measurements:** milestone claimed 08:58 UTC, developer 09:04 to 10:22, review 10:23 to 10:57, check and repeats 10:58 to 11:15. Interruptions 0. Agent runs 2, both at medium effort: developer Sonnet 5.6 (115 answers, 109,388 output tokens, 22,802,863 input tokens with 21,817,670 from the cache, peak input 366,971), reviewer Opus 5.6 (31 answers, 38,887 output tokens, 6,738,673 input tokens with 6,468,984 from the cache, peak input 282,848). Review findings: 4 minor, 1 fixed, 3 left. Scope changes none. Added lines: source 104, tests 732, recorded matches 146, documents 337 without this section.
