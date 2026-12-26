@@ -260,16 +260,16 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
     await expect(page.locator('[data-screen="result"]')).toHaveAttribute('data-visible', 'false');
     await expect(page.locator('[data-screen="result"]')).toBeHidden();
     // The champion screen of this match, from the pause, holds its setup: all nine champions in roster order,
-    // every arena in id order, and "Start match" writes the whole setup into the address.
+    // the offered arenas in their order, and "Start match" writes the whole setup into the address.
     expect(await readSetup(page)).toEqual({
       champions: ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'],
       champion: 'hargrim',
-      arenas: ['arena01', 'arena02', 'arena03'],
-      arena: 'arena01',
+      arenas: ['quarry', 'lockworks', 'meridian'],
+      arena: 'quarry',
       teamSize: '2',
       difficulty: 'normal',
       graphics: 'classic',
-      start: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
+      start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2',
     });
 
     // The timer follows the phase: the full round in the warmup, then the round clock.
@@ -398,8 +398,8 @@ test('opens the small arena02 from its address and lists it nowhere', async ({ p
     const canvas = page.locator('canvas');
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1100);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The setup carries the arena.
-    expect(await readSetup(page)).toMatchObject({ arena: 'arena02', start: '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=2' });
+    // The champion screen of this match lists the offered arenas only, so it opens with the first of them.
+    expect(await readSetup(page)).toMatchObject({ arenas: ['quarry', 'lockworks', 'meridian'], arena: 'quarry', start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2' });
     await page.screenshot({ path: testInfo.outputPath('scene-arena02.png') });
   } finally {
     expect(problems).toEqual([]);
@@ -415,8 +415,8 @@ test('opens the small arena03 from its address and lists it nowhere', async ({ p
     const canvas = page.locator('canvas');
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1100);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The setup carries the arena.
-    expect(await readSetup(page)).toMatchObject({ arena: 'arena03', start: '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=2' });
+    // The champion screen of this match lists the offered arenas only, so it opens with the first of them.
+    expect(await readSetup(page)).toMatchObject({ arenas: ['quarry', 'lockworks', 'meridian'], arena: 'quarry', start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2' });
     await page.screenshot({ path: testInfo.outputPath('scene-arena03.png') });
   } finally {
     expect(problems).toEqual([]);
@@ -438,7 +438,7 @@ test('starts a 3v3 from the launch address', async ({ page }) => {
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1700);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
     // The setup keeps the size.
-    expect(await readSetup(page)).toMatchObject({ teamSize: '3', start: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3' });
+    expect(await readSetup(page)).toMatchObject({ teamSize: '3', start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=3' });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -447,19 +447,19 @@ test('starts a 3v3 from the launch address', async ({ page }) => {
 test('starts on the hard tier from the launch address, and reads an unknown tier as normal', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3&zoom=1');
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
+    await page.goto('/?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3&zoom=1');
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]'), failed);
     // Hard is the current tier, and the setup carries it with the rest.
     expect(await readSetup(page)).toMatchObject({
       champion: 'quillon',
-      arena: 'arena02',
+      arena: 'lockworks',
       teamSize: '3',
       difficulty: 'hard',
-      start: '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3',
+      start: '?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3',
     });
 
     await page.goto('/?difficulty=brutal&zoom=1');
-    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
     expect(await readSetup(page)).toMatchObject({ difficulty: 'normal' });
   } finally {
     expect(problems).toEqual([]);

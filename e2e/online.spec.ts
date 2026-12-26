@@ -471,11 +471,11 @@ test('a guest sees the setup, the host changes it', async ({ page, browser }, te
       await expect(team(other).locator('[data-place="0"] .sign circle')).toHaveCSS('stroke', ENEMY);
     }
 
-    await page.locator(`${ROOM} [data-arena-id="arena02"]`).click();
+    await page.locator(`${ROOM} [data-arena-id="lockworks"]`).click();
     await page.locator(`${ROOM} [data-team-size="3"]`).click();
     await page.locator(`${ROOM} [data-difficulty="hard"]`).click();
     for (const player of [page, guest]) {
-      await expect(current(player, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+      await expect(current(player, 'data-arena-id')).toHaveAttribute('data-arena-id', 'lockworks');
       await expect(current(player, 'data-team-size')).toHaveAttribute('data-team-size', '3');
       await expect(current(player, 'data-difficulty')).toHaveAttribute('data-difficulty', 'hard');
       // One piece a place. A free one is lit: a bot plays there.

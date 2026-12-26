@@ -250,7 +250,7 @@ test('opens the champion screen with the setup of the match, starts another aren
     await mark(page);
     await openMenu(page);
     await inPause(page, 'change').click();
-    await chosen('arena01', '2', 'normal');
+    await chosen('quarry', '2', 'normal');
     // The match is still paused behind it.
     const paused = await readHooks(page);
     await useProbeViewport(page);
@@ -258,15 +258,15 @@ test('opens the champion screen with the setup of the match, starts another aren
     expect((await readHooks(page)).tick).toBe(paused.tick);
     await page.setViewportSize(SCREENSHOT_VIEWPORT);
 
-    await radio('data-arena-id', 'arena02').click();
+    await radio('data-arena-id', 'lockworks').click();
     await radio('data-team-size', '3').click();
     await radio('data-difficulty', 'hard').click();
     await page.locator(`${CHAMPIONS} [data-action="start"]`).click();
     await waitForReload(page, failed);
     expect(await isMarked(page), 'a new page').toBe(false);
-    const search = '?champion=hargrim&difficulty=hard&arena=arena02&teamsize=3';
+    const search = '?champion=hargrim&difficulty=hard&arena=lockworks&teamsize=3';
     expect(new URL(page.url()).search).toBe(search);
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]'), failed);
     let after = await readHooks(page);
     expect(after.bars, 'a 3v3 has six bars').toBe(6);
     expect(after.menuVisible, 'the pause is closed again').toBe('false');
@@ -274,12 +274,12 @@ test('opens the champion screen with the setup of the match, starts another aren
     await mark(page);
     await openMenu(page);
     await inPause(page, 'change').click();
-    await chosen('arena02', '3', 'hard');
+    await chosen('lockworks', '3', 'hard');
     await page.locator(`${CHAMPIONS} [data-action="back"]`).click();
     await inPause(page, 'restart').click();
     await waitForReload(page, failed);
     expect(await isMarked(page), 'a new page').toBe(false);
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]'), failed);
     after = await readHooks(page);
     expect(new URL(page.url()).search, 'still the same after Restart').toBe(search);
     expect(after.phase).toBe('warmup');
@@ -292,13 +292,13 @@ test('Back returns to the pause', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
-    await open(page, '/?champion=quillon&difficulty=easy&arena=arena02&teamsize=2&graphics=realistic', failed);
+    await open(page, '/?champion=quillon&difficulty=easy&arena=lockworks&teamsize=2&graphics=realistic', failed);
     await runFrames(page, 30);
     await openMenu(page);
     const before = await readHooks(page);
     for (const leave of [() => page.locator(`${CHAMPIONS} [data-action="back"]`).click(), () => page.keyboard.press('Escape')]) {
       await inPause(page, 'change').click();
-      for (const chosen of ['champion="quillon"', 'arena-id="arena02"', 'team-size="2"', 'difficulty="easy"', 'graphics="realistic"']) {
+      for (const chosen of ['champion="quillon"', 'arena-id="lockworks"', 'team-size="2"', 'difficulty="easy"', 'graphics="realistic"']) {
         await expect(page.locator(`${CHAMPIONS} [data-${chosen}]`)).toHaveAttribute('aria-checked', 'true');
       }
       await leave();
@@ -438,7 +438,7 @@ test('shows the pause of every champion with nothing cut', async ({ page }, test
     await page.clock.pauseAt(PAUSE_AT_MS);
     for (const champion of ROSTER) {
       await page.setViewportSize(PROBE_VIEWPORT);
-      await page.goto(`/?champion=${champion}&difficulty=normal&arena=arena01&teamsize=2`);
+      await page.goto(`/?champion=${champion}&difficulty=normal&arena=quarry&teamsize=2`);
       await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
       await runFrames(page, 2);
       await openMenu(page);
@@ -459,7 +459,7 @@ test('shows the kit of the local champion from the pause, and Escape goes back t
   const { problems, failed } = watchProblems(page);
   try {
     // Quillon, not the default Hargrim: the view shows the local champion's kit.
-    await open(page, '/?champion=quillon&difficulty=normal&arena=arena01&teamsize=2', failed);
+    await open(page, '/?champion=quillon&difficulty=normal&arena=quarry&teamsize=2', failed);
     await openMenu(page);
     // The list of the pause names her abilities with their keys.
     await expect(page.locator(`${PAUSE} [data-ab]`)).toHaveCount(7);
@@ -814,10 +814,10 @@ test('sets the volume from the menu slider at once, saves it on release, and kee
     // The mute is a separate switch: it keeps the volume in the store and in the slider, and the
     // unmute returns to it.
     await sound('off').click();
-    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 4, muted: true, volume: 0.25 });
+    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 5, muted: true, volume: 0.25 });
     await expect(slider).toHaveValue('0.25');
     await sound('on').click();
-    expect(await readSaved(page)).toMatchObject({ version: 4, muted: false, volume: 0.25 });
+    expect(await readSaved(page)).toMatchObject({ version: 5, muted: false, volume: 0.25 });
     expect((await readAudio(page)).master, 'the unmute returns to the slider volume').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
 
     // A rebind does not reset the volume.
@@ -887,9 +887,9 @@ test('sets the default zoom from the menu, saves it on release, and a new match 
   const slider = inSettings(page, '[data-action="zoom"]');
   try {
     await open(page, DEFAULT_MATCH, failed);
-    expect(await sessionZoom(page), 'the match starts on the default zoom of the settings').toBe('0.4');
+    expect(await sessionZoom(page), 'the match starts on the default zoom of the settings').toBe('0.24');
     await openSettings(page);
-    await expect(slider).toHaveValue('0.4');
+    await expect(slider).toHaveValue('0.24');
     await expect(inSettings(page, '.dial:has([data-action="zoom"]) > span').first()).toHaveText('Zoom at the start of a round');
 
     // The store is written on the release, and the zoom of this session stays where it is.
@@ -940,7 +940,7 @@ test('saves the default zoom when the settings close before the slider is releas
     expect(await readSaved(page)).toBeNull();
     await page.keyboard.press('Escape');
     await expect(page.locator(SETTINGS)).toBeHidden();
-    expect(await readSaved(page), 'the close commits the move').toMatchObject({ version: 4, zoom: 0.2 });
+    expect(await readSaved(page), 'the close commits the move').toMatchObject({ version: 5, zoom: 0.2 });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -969,11 +969,11 @@ test('migrates a stored version 3 text: the rebind, the mute and the volume surv
     // The settings of a player of version 3: ten actions, no zoom keys and no zoom.
     await seedSettings(page, { version: 3, bindings: TEN_ACTIONS, muted: true, volume: 0.3 });
     await open(page, DEFAULT_MATCH, failed);
-    expect(await sessionZoom(page), 'the match starts on the default zoom').toBe('0.4');
+    expect(await sessionZoom(page), 'the match starts on the default zoom').toBe('0.24');
     await openSettings(page);
     await expect(inSettings(page, '[data-sound="off"]')).toHaveAttribute('aria-checked', 'true');
     await expect(inSettings(page, '[data-action="volume"]')).toHaveValue('0.3');
-    await expect(inSettings(page, '[data-action="zoom"]')).toHaveValue('0.4');
+    await expect(inSettings(page, '[data-action="zoom"]')).toHaveValue('0.24');
     await expect(keyOf(page, 'right')).toHaveText('L');
     await expect(keyOf(page, 'zoomIn')).toHaveText('=');
     await expect(keyOf(page, 'zoomOut')).toHaveText('-');
@@ -1034,7 +1034,7 @@ test('starts the preview key unbound when a saved set binds V to another action,
     await expect(says(page)).toHaveClass(/error/);
     await page.keyboard.press('KeyB');
     await expect(keyOf(page, 'preview')).toHaveText('B');
-    expect(await readSaved(page)).toMatchObject({ version: 4, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
+    expect(await readSaved(page)).toMatchObject({ version: 5, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
 
     // The saved key is read back.
     await page.reload();

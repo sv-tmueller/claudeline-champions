@@ -969,7 +969,8 @@ the follow update on a zoomed camera.
   human on the first spawn and writes `scene-<id>.png`, and one on the default match reads
   the start zoom 0.24 (`scene-quarry-start.png`). The rows on `/?arena=arena02` and
   `/?arena=arena03` (`scene-arena02.png`, `scene-arena03.png`) show that the dev server
-  opens a small arena from its address. A row on
+  opens a small arena from its address, and that its champion screen still lists only the
+  offered ones, with Quarry Court chosen. A row on
   `/?teamsize=3` reads `data-bar0` to `data-bar5` at 100 and no `data-bar6` and the
   human at (-1700, 200). A row on `/?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3`
   reads that setup back from the champion screen, and `/?difficulty=brutal` reads normal.
@@ -1223,7 +1224,8 @@ the follow update on a zoomed camera.
   1954 before the dodge and 1557 with two Quillons a side). Each row logs its wall time, and a row
   over 40 s gets its own timeout. The result screen takes no click
   at once (`result.png`, `result-1080.png`); a 2v2 row then plays again on the same setup, and a 3v3 row goes to
-  the champion screen, back, and on to a match as Quillon on the same arena and team size. The arena01 2v2 row
+  the champion screen, back, and on to a match as Quillon with the same team size, on Quarry Court, which the screen
+  has chosen because it does not list a test arena. The arena01 2v2 row
   also holds Tab at the match end: the scoreboard shows over the result screen,
   its deaths column sums to `data-deaths` (every death counts for its victim),
   its kills column is at most that (a ring death credits no kill), and
@@ -1239,7 +1241,8 @@ the follow update on a zoomed camera.
   the tick as it was, and the 10 frames after Resume run at most 10 ticks (8 with the clock reset of the resume,
   13 without it, which catches up the paused 960 ms to the 5 step cap). Restart reloads the page on the same
   champion and arena. "Change champion or arena" opens the champion screen with the setup of the match, starts
-  another arena, 3v3 and Hard, and Restart keeps them; Back returns to the pause; "Leave the match" reaches the
+  another arena, 3v3 and Hard, and Restart keeps them; from a test arena the screen opens with Quarry Court chosen;
+  Back returns to the pause; "Leave the match" reaches the
   start screen. Keys of the match still work the menus, and what is held over the pause starts nothing in the
   match but a movement key. The pause of every champion and all numbers, whose rows are what `abilityStats` gives
   for the kit file (`expectKitRows` of `support.ts`, so the spec holds no number and follows every balance
