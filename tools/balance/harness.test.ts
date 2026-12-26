@@ -38,7 +38,7 @@ import {
 import type { Cell, Config, MatchRecord, Vision } from './harness.ts';
 import { loadInputs } from './inputs.ts';
 
-const DATA = loadInputs(new URL('../../', import.meta.url));
+const DATA = loadInputs(new URL('../../', import.meta.url), 'test');
 const KIT_IDS = DATA.kits.map((kit) => kit.id);
 // The runs below play the four v1 kits whatever HARNESS_KITS holds, so their cost does not grow when
 // the roster does (the six-kit shape is the cell plan test, which plays nothing).

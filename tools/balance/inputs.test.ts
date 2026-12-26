@@ -34,17 +34,15 @@ describe('the harness roster', () => {
   });
 
   it('plays the arenas of data/arena-order.json, in its order, and all by id without the file', () => {
-    expect(loadInputs(ROOT).arenas.map((arena) => arena.id)).toEqual(['arena01', 'arena02', 'arena03']);
+    expect(loadInputs(ROOT).arenas.map((arena) => arena.id)).toEqual(['quarry', 'lockworks', 'meridian']);
     const dir = mkdtempSync(join(tmpdir(), 'inputs-'));
     try {
       cpSync(fileURLToPath(new URL('data/kits/', ROOT)), join(dir, 'data', 'kits'), { recursive: true });
       cpSync(fileURLToPath(new URL('data/arenas/', ROOT)), join(dir, 'data', 'arenas'), { recursive: true });
       const root = pathToFileURL(`${dir}/`);
-      expect(loadInputs(root).arenas.map((arena) => arena.id)).toEqual(
-        ['arena01', 'arena02', 'arena03', 'lockworks', 'meridian', 'quarry'],
-      );
-      writeFileSync(join(dir, 'data', 'arena-order.json'), JSON.stringify(['arena03', 'arena01']));
-      expect(loadInputs(root).arenas.map((arena) => arena.id)).toEqual(['arena03', 'arena01']);
+      expect(loadInputs(root).arenas.map((arena) => arena.id)).toEqual(['lockworks', 'meridian', 'quarry']);
+      writeFileSync(join(dir, 'data', 'arena-order.json'), JSON.stringify(['quarry', 'lockworks']));
+      expect(loadInputs(root).arenas.map((arena) => arena.id)).toEqual(['quarry', 'lockworks']);
       writeFileSync(join(dir, 'data', 'arena-order.json'), JSON.stringify([]));
       expect(() => loadInputs(root)).toThrow('Invalid arena order: the list is empty');
     } finally {
@@ -52,12 +50,18 @@ describe('the harness roster', () => {
     }
   });
 
+  it('plays the small test arenas, sorted by id and without a list, for the pinned matches', () => {
+    const { arenas, orbs } = loadInputs(ROOT, 'test');
+    expect(arenas.map((arena) => arena.id)).toEqual(['arena01', 'arena02', 'arena03']);
+    expect([...orbs.keys()].sort()).toEqual(['arena01', 'arena02', 'arena03']);
+  });
+
   it('loads the orb point of every arena from data/orbs.json', () => {
     const { orbs } = loadInputs(ROOT);
-    expect([...orbs.keys()].sort()).toEqual(['arena01', 'arena02', 'arena03']);
-    expect(orbs.get('arena01')).toEqual({ x: 0, y: 2.5 });
-    expect(orbs.get('arena02')).toEqual({ x: 0, y: 0 });
-    expect(orbs.get('arena03')).toEqual({ x: 0, y: 2.5 });
+    expect([...orbs.keys()].sort()).toEqual(['lockworks', 'meridian', 'quarry']);
+    expect(orbs.get('quarry')).toEqual({ x: 0, y: 2.5 });
+    expect(orbs.get('lockworks')).toEqual({ x: 0, y: 0 });
+    expect(orbs.get('meridian')).toEqual({ x: 0, y: 2.5 });
   });
 
   it('throws on a listed kit with no file', () => {

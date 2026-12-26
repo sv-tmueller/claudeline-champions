@@ -22,7 +22,7 @@ import {
 } from '@claudeline/sim';
 import { Group } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { interpolatePoses, createPoses } from './interpolate';
 import { createFakeTransport, type FakeTransport } from './net/fake-transport';
 import { cmText, facingKey, facingText } from './hook-text';

@@ -6,13 +6,10 @@ looks, cover density, gaps, how far a player is from cover and whether the end
 circle of the sudden death ring is open floor. Standard library only, no
 Blender.
 
-The test globs `data/arenas/*.json`, so a new arena is checked without an edit
-here. Every arena must break no rule, except the ids in ALLOWED_DEVIATIONS.
-arena01, arena02 and arena03 are the small arenas, which are too narrow for the
-spawn distance of the large ones. arena01 is also grandfathered and breaks two
-more rules, and it cannot change because every sim fixture checksums
-`state.arena`. The test pins every deviation, so another one, or a repair that
-goes unnoticed, fails here.
+The test globs `data/arenas/*.json`, the arenas the game offers, so a new arena is checked without
+an edit here. Every one must break no rule. The small arenas of `data/test-arenas` are for tests only
+and the rules do not apply to them: they are too narrow for the spawn distance, and arena01 cannot
+change because every sim fixture checksums `state.arena`.
 """
 import copy
 import json
@@ -24,6 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ARENAS_DIR = REPO / "data" / "arenas"
+TEST_ARENAS_DIR = REPO / "data" / "test-arenas"
 
 CHAMPION_RADIUS = 0.5
 OPPOSING_SPAWNS = (30.0, 36.0)
@@ -41,17 +39,6 @@ MIN_END_CIRCLE_AREA = 20.0
 COVER_GRID = 0.25
 AREA_GRID = 0.05
 EPS = 1e-9
-
-
-# The rules an arena may break, by id, in the order CHECKS reports them. arena01's heights and
-# cover reach are grandfathered by decision 14 on issue #63. The three small arenas stand 20 to 26 m
-# apart; the large-switch plan of the larger arenas moves them out of this folder. No other arena
-# may break a rule, so a new arena needs no entry here.
-ALLOWED_DEVIATIONS = {
-    "arena01": ["opposing spawns", "heights", "cover reach"],
-    "arena02": ["opposing spawns"],
-    "arena03": ["opposing spawns"],
-}
 
 
 def load_arena(arena_id, directory=ARENAS_DIR):
@@ -283,12 +270,12 @@ def rule_names(problems):
     return [p.split(":")[0] for p in problems]
 
 
-def unexpected_deviations(directory):
-    """Every arena of the directory whose broken rules differ from its allowed ones, by id."""
+def broken_rules(directory):
+    """The rules each arena of the directory breaks, by id. An arena that breaks none is left out."""
     found = {}
     for arena_id in committed_arena_ids(directory):
         broken = rule_names(principle_problems(load_arena(arena_id, directory)))
-        if broken != ALLOWED_DEVIATIONS.get(arena_id, []):
+        if broken:
             found[arena_id] = broken
     return found
 
@@ -300,53 +287,25 @@ def mutated(arena_id, change):
 
 
 class CommittedArenaTests(unittest.TestCase):
-    def test_every_committed_arena_has_only_its_allowed_deviations(self):
-        self.assertEqual(unexpected_deviations(ARENAS_DIR), {})
+    def test_every_offered_arena_follows_every_principle(self):
+        self.assertEqual(broken_rules(ARENAS_DIR), {})
 
-    def test_the_glob_finds_every_committed_arena(self):
-        ids = committed_arena_ids(ARENAS_DIR)
-        self.assertIn("arena01", ids)
-        self.assertIn("arena02", ids)
+    def test_the_glob_finds_every_offered_arena(self):
+        self.assertEqual(committed_arena_ids(ARENAS_DIR), ["lockworks", "meridian", "quarry"])
 
     def test_the_glob_catches_a_new_arena_that_breaks_a_principle(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for arena_id in ("arena01", "arena02"):
+            for arena_id in ("quarry", "meridian"):
                 shutil.copy(ARENAS_DIR / ("%s.json" % arena_id), tmp)
             broken = load_arena("lockworks")
             broken["id"] = "newyard"
             broken["obstacles"][0]["height"] = 1.0
             with open(Path(tmp) / "newyard.json", "w") as f:
                 json.dump(broken, f)
-            self.assertEqual(unexpected_deviations(tmp), {"newyard": ["heights"]})
-
-    def test_the_glob_catches_a_repaired_grandfathered_arena(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for arena_id in ("arena01", "arena02"):
-                shutil.copy(ARENAS_DIR / ("%s.json" % arena_id), tmp)
-            repaired = load_arena("lockworks")
-            repaired["id"] = "arena01"
-            with open(Path(tmp) / "arena01.json", "w") as f:
-                json.dump(repaired, f)
-            self.assertEqual(unexpected_deviations(tmp), {"arena01": []})
-
-    def test_every_arena_but_the_grandfathered_one_follows_every_principle(self):
-        for arena_id in committed_arena_ids(ARENAS_DIR):
-            if arena_id in ALLOWED_DEVIATIONS:
-                continue
-            with self.subTest(arena=arena_id):
-                self.assertEqual(principle_problems(load_arena(arena_id)), [])
-
-    def test_arena01_breaks_exactly_its_known_deviations(self):
-        # The spawns are 24 m apart, six blocking obstacles are 1.5 m high, and the corners are
-        # 10.7 m from blocking cover.
-        problems = principle_problems(load_arena("arena01"))
-        self.assertEqual(rule_names(problems), ["opposing spawns", "heights", "cover reach"], problems)
-        self.assertIn("24.00 m apart", problems[0])
-        self.assertIn("1.5 m high", problems[1])
-        self.assertIn("10.7", problems[2])
+            self.assertEqual(broken_rules(tmp), {"newyard": ["heights"]})
 
     def test_arena02_layout_numbers(self):
-        arena = load_arena("arena02")
+        arena = load_arena("arena02", TEST_ARENAS_DIR)
         share = sum(area(o) for o in arena["obstacles"]) / (arena["size"]["width"] * arena["size"]["height"])
         self.assertAlmostEqual(share, 0.0602, places=3)
         self.assertAlmostEqual(max_cover_distance(arena), 7.49, places=2)
@@ -462,6 +421,13 @@ class PrincipleCheckTests(unittest.TestCase):
             a["spawns"]["teamB"] = [[12, 2], [12, -2], [13.5, 0]]
 
         self.assertBreaks("opposing spawns", change)
+
+    def test_opposing_distance_too_far(self):
+        # Team B 1.5 m further out: the third spawns are 36.5 m apart, the others 33.5 to 36 m.
+        def change(a):
+            a["spawns"]["teamB"] = [[17.5, 2], [17.5, -2], [19, 0]]
+
+        self.assertBreaks("opposing spawns", change, "36.50 m apart")
 
     def test_pair_spacing(self):
         # 5.00 m apart and mirrored, so only the spacing message applies.

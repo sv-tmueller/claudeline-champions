@@ -15,14 +15,14 @@ import {
 import type { ArenaDef, GameState, SimEvent, TeamId } from '@claudeline/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HOLD_MS } from '../src/room';
-import { Harness, roomData } from './loopback';
+import { Harness, smallArenaData } from './loopback';
 import type { TestClient } from './loopback';
 
 // Fog of war online (play with friends design, and the fog design sections 5.1 and 6.1): each team
 // is sent what it may see, and its bots see no more. A whole 3v3 on arena02, which has walls, with a
 // human on each team.
 
-const data = roomData();
+const data = smallArenaData();
 const ARENA_ID = 'arena02';
 const DIFFICULTY: Difficulty = 'hard';
 const TEAMS = ['A', 'B'] as const;
@@ -34,7 +34,7 @@ interface Played {
 }
 
 function setUp(entropy: number): Played {
-  const harness = new Harness({ entropy, roundsToWin: 2, keepStates: true });
+  const harness = new Harness({ entropy, roundsToWin: 2, keepStates: true, data });
   const host = harness.client();
   host.create('Ada');
   harness.flush();

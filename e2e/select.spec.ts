@@ -8,7 +8,7 @@ import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKit as
 // the Start link without leaving the page, Start plays the setup, and an address that names a
 // key skips it. The match itself is covered by the other specs, which enter with a key.
 const ROSTER = ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'];
-const PICKED = '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3';
+const PICKED = '?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3';
 const PANEL = '[data-select="panel"]';
 // The bare address, the one that opens the select; every spec that wants the default match
 // enters with DEFAULT_MATCH.
@@ -73,12 +73,12 @@ test('opens on the select at a bare address, with the defaults current and no ca
     // line and the panel, whole, inside the 1280 x 720 viewport (the entries are tighter than they
     // were with eight, see select.css).
     await expectChampionRowFits(page, PANEL, ROSTER);
-    expect(current(read.arenas)).toEqual(['arena01']);
-    expect(read.arenas.map((row) => row.key)).toEqual(['arena01', 'arena02', 'arena03']);
+    expect(current(read.arenas)).toEqual(['quarry']);
+    expect(read.arenas.map((row) => row.key)).toEqual(['quarry', 'lockworks', 'meridian']);
     expect(current(read.teams)).toEqual(['2']);
     expect(current(read.difficulties)).toEqual(['normal']);
     expect(read.start).toBe(DEFAULT_MATCH.slice(1));
-    expect(read.start).toBe('?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2');
+    expect(read.start).toBe('?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2');
     await page.screenshot({ path: testInfo.outputPath('select.png') });
   } finally {
     expect(problems).toEqual([]);
@@ -92,13 +92,13 @@ test('picks update the rows and the Start link on the page, and Start plays the 
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
 
     await page.click(`${PANEL} [data-champion="quillon"]`);
-    await page.click(`${PANEL} [data-arena-id="arena02"]`);
+    await page.click(`${PANEL} [data-arena-id="lockworks"]`);
     await page.click(`${PANEL} [data-team-size="3"]`);
     await page.click(`${PANEL} [data-difficulty="hard"]`);
 
     const picked = await readRows(page, PANEL);
     expect(current(picked.champions)).toEqual(['quillon']);
-    expect(current(picked.arenas)).toEqual(['arena02']);
+    expect(current(picked.arenas)).toEqual(['lockworks']);
     expect(current(picked.teams)).toEqual(['3']);
     expect(current(picked.difficulties)).toEqual(['hard']);
     expect(picked.start).toBe(PICKED);
@@ -107,7 +107,7 @@ test('picks update the rows and the Start link on the page, and Start plays the 
     expect(await page.locator('canvas').count()).toBe(0);
 
     await page.click(`${PANEL} [data-action="start"]`);
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-tick]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-tick]'), failed);
     await orFail(page.waitForSelector('canvas[data-bar5]'), failed);
     expect(new URL(page.url()).search).toBe(PICKED);
     expect(await page.locator('[data-hud="health-bar"] [data-part="health-text"]').textContent()).toBe('120 / 120');
@@ -119,7 +119,7 @@ test('picks update the rows and the Start link on the page, and Start plays the 
       const read = await readRows(page, root);
       expect(current(read.champions), root).toEqual(['quillon']);
       expect(read.champions.find((row) => row.key === 'quillon')?.href, root).toBe(PICKED);
-      expect(current(read.arenas), root).toEqual(['arena02']);
+      expect(current(read.arenas), root).toEqual(['lockworks']);
       expect(current(read.teams), root).toEqual(['3']);
       expect(current(read.difficulties), root).toEqual(['hard']);
       for (const row of [...read.arenas, ...read.difficulties]) expect(row.href, root).toContain('champion=quillon');
@@ -128,7 +128,7 @@ test('picks update the rows and the Start link on the page, and Start plays the 
 
     // A reload goes straight into the same match: the address is the setup.
     await page.reload();
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]'), failed);
     expect(await page.locator(PANEL).count()).toBe(0);
     expect(new URL(page.url()).search).toBe(PICKED);
   } finally {

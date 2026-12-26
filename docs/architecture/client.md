@@ -244,10 +244,10 @@ must not reach a production file (the dist grep).
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
-- `?arena=<id>`: the arena of the match, an id with a loaded definition (arena01,
-  arena02 and arena03); anything else reads as arena01, or as the first loaded id when
-  arena01 is missing. The sandbox ignores it and always plays arena01, since the
-  walk spec and the heap probe stand on its coordinates.
+- `?arena=<id>`: the arena of the match, `quarry`, `lockworks` or `meridian`; anything
+  else reads as the first offered one, `quarry`. The dev server also takes the small
+  test arenas arena01, arena02 and arena03. The sandbox ignores it and always plays
+  arena01, since the walk spec and the heap probe stand on its coordinates.
 - `?teamsize=2|3`: the team size of the match, 2v2 or 3v3. Only the exact
   string `3` reads as 3; anything else (empty, `4`, `3v3`, `03`) reads as 2,
   and so does the sandbox, whose roster is four champions. The address asks and
@@ -298,7 +298,8 @@ Brimwick, a Durnhal, a Wrenna or a Ysmeer (a pick of any of them gets bot allies
 usual rows). `createMatch`
 validates the kits, and a bad kit file shows up as a page error. The arenas work
 almost the same way: every file under `data/arenas/` goes through `parseArenaDef` (a
-bad file is a page error too), `pageArenas` in `arenas.ts` keeps the ones
+bad file is a page error too; the dev build reads `data/test-arenas/` too and can play
+those by their address, without listing them), `pageArenas` in `arenas.ts` keeps the ones
 `data/arena-order.json` lists, in its order (a wrong list is a page error), and
 `arenaById` hands the chosen one to `createLocalMatch`. `arenaModelUrl(arena.id)` and
 `data-arena` follow the id, so `arena02.glb` loads with no change in
@@ -415,7 +416,8 @@ module; it is now five files:
   `main.ts` as it was, moved: the frame path and the figures of the heap probes are the ones of #424 and
   before. The start-up order changed in three places, none of which a frame can see: the settings load
   before the match and the HUD are built (the scene reads them), `data-zoom` is first written when the scene
-  is built, and `startRoundZoom` falls back to `settings.zoom` while the menu does not exist yet.
+  is built, and `startRoundZoom` falls back to `settings.zoom` while the menu does not exist yet. Since the
+  larger arenas the scene calls `startRoundZoom` itself when it is built, which writes the first `data-zoom`.
 - **`online-start.ts`, the online path.** See Online.
 
 What each path does with the features that main gained after the design was written:
@@ -452,16 +454,20 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
   to the last bit (`camera.test.ts` compares them with `Object.is`, and keeps the
   old aim functions as the oracle above it).
 - A match and every round of it start on the default zoom of the settings
-  (`Settings.zoom`, `START_ZOOM` 0.4 until the player sets another: about 25 m
-  of ground across at 16:9). The address parameter `zoom` (0 to 1, a plain
+  (`Settings.zoom`, `START_ZOOM` 0.24 until the player sets another: about 25 m
+  of ground across at 16:9 on 42 x 28 m). The stored zoom is meant for an arena
+  42 m wide or wider; `startZoom(zoom, arenaWidth)` divides it by 0.6 (two
+  decimals, at most 1) on a narrower one, which only tests play, so 0.24 is 0.4
+  there and the camera distance at the start is the same on both sizes. The address parameter `zoom` (0 to 1, a plain
   decimal; anything else reads as absent, so the stored zoom stands) overrides
   it for that match (`parseZoom(search, stored)`), and the e2e specs that map
-  pixels to ground points launch with `zoom=1`. `main.ts` loads the settings
-  before it makes the `CameraRig`, so the rig starts on the right zoom, and it is
+  pixels to ground points launch with `zoom=1`, which is never divided. `main.ts`
+  loads the settings before it makes the `CameraRig`; the match's scene sets the
+  zoom for the arena it plays (online the server's) when it is built, and it is
   set again at the start of the countdown of every later round: `CombatFeedback`
   calls a hook that `match-scene.ts` gives it, which writes `cameraRig.zoom` (the
-  address zoom parsed once at startup, else `Menu.defaultZoom`, the stored zoom
-  or the slider's last save) and `data-zoom`. That runs once per round (see
+  address zoom parsed once at startup, else `startZoom` of `Menu.defaultZoom`, the
+  stored zoom or the slider's last save) and `data-zoom`. That runs once per round (see
   Getting ready for a round), and the wheel and the zoom keys change the zoom
   only until the next countdown. Only the menu's default-zoom row stores one (see
   Menu and keybinding), and it sets where the next countdown starts, not the
@@ -755,14 +761,14 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   and not up to 8 ticks later.
 - **The unseen floor.** `FloorOverlay` (`floor-overlay.ts`, design 5B) is a plane at y = 0.02, above the floor and
   under the area discs (0.03), the impact rings and the orb ring, drawn before the other transparent things
-  (`renderOrder` -1). Its texture is 60 by 40 bytes on the arenas, one a cell of the bots' grid
+  (`renderOrder` -1). Its texture is 84 by 56 bytes on the offered arenas (60 by 40 on the small test arenas), one a cell of the bots' grid
   (`NAV_CELL_SIZE`, 0.5 m, row 0 south), 0 where a living ally has a line of sight to the cell's centre and 255
   where none has; the texture is `RedFormat`, one channel, and the material is black with its map chunk patched to read the red channel as alpha (an alpha-only texture cannot be immutable storage), so the byte is the plane's
   alpha (opacity 0.55 at 255), with linear filtering, so the edge of a shadow is soft by about a cell. `stepSim`
   calls `floorOverlay.update(state, fog)` after `fog.update`, which refreshes on the first tick of the fog and
-  then on the ticks divisible by 3 (20 Hz): 2400 cells, each tested against the living allies and stopping at the
+  then on the ticks divisible by 3 (20 Hz): 4704 cells (2400 on a small arena), each tested against the living allies and stopping at the
   first that sees it, with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), written in
-  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of 2400 B. "Allocation-free"
+  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of a byte a cell. "Allocation-free"
   covers the client's write and not three's upload: each 20 Hz upload calls `getTextureCacheKey` in three's `initTexture`
   (three 0.186.1), which builds a 14-item array and a joined string, and three is not in the heap probe's `COMBAT_CODE`,
   so the probe never counts it. The
@@ -1240,7 +1246,7 @@ It has nine elements, named by `data-hud` after
   ticks before sudden death it counts down "Sudden death in 10" to 1 from
   `phaseTicks` (one tick before the ring is made it still reads 1, since the sim
   makes the ring in the step that starts at 5400 phase ticks). Once `match.ring`
-  exists it shows "Ring 18.0 m", the ring's own radius, which falls to 3.0 m. While
+  exists it shows "Ring 25.2 m", the ring's own radius, which falls to 3.0 m. While
   the local champion is alive and outside the ring (`dx² + dy² > r²`, the sim's
   own test: exactly on the radius is inside) `data-outside` is true: the distance
   past the edge shows ("1.3 m outside") and a red edge draws along the viewport.
@@ -1323,7 +1329,7 @@ before any renderer, match, HUD or model exists. On a bare address it awaits
 result panel and the menu (`buildSelect` in `result-dom.ts`, so there is no
 third copy of the rows, with the label "Play as") and a Start link
 (`data-action="start"`). The first choice is `selectLaunch`: Hargrim,
-normal, arena01, 2v2, plus the graphics setting of the address. The champion row is `selectEntries`, that is the roster
+normal, Quarry Court, 2v2, plus the graphics setting of the address. The champion row is `selectEntries`, that is the roster
 ids in roster order, each available once its kit file loads; it lists every
 registered id, and a kit file the client has not registered is not on it.
 
@@ -1359,7 +1365,7 @@ gaps, Start button and padding are tighter than before the stat rows (`select.cs
 cost in height.
 
 The last choice is not stored: the settings stay
-`{ version: 4, bindings, muted, volume, zoom }` and the select opens on the defaults on every
+`{ version: 5, bindings, muted, volume, zoom }` and the select opens on the defaults on every
 visit. A stored choice added later may only pre-fill the select, never skip it
 or override the address, and needs a later version with a migration. The online
 design's lobby follows this screen (section 9), which is why it is built in the
@@ -1719,7 +1725,7 @@ settings methods return Promises, so an Electron renderer reaches files over IPC
 with no change of signature. `sound` is a sub-object, `SoundOutput` (see Audio),
 so a desktop build can swap it; it is an amendment under spec section 5, and
 `createBrowserPlatform(storage, makeContext = browserAudioContext)` builds the
-browser one. `Settings` is `{ version: 4, bindings, muted, volume, zoom }`, `volume` a number from 0 to 1 (the master volume, 1 by default) and `zoom` a number from 0 to 1 (the default zoom a match starts on, `START_ZOOM` 0.4 by default, #344).
+browser one. `Settings` is `{ version: 5, bindings, muted, volume, zoom }`, `volume` a number from 0 to 1 (the master volume, 1 by default) and `zoom` a number from 0 to 1 (the default zoom a match starts on, `START_ZOOM` 0.24 by default, #344).
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
@@ -1729,12 +1735,12 @@ that was not released, and `main.ts` awaits `loadSettings` before it makes the
 camera rig and applies the bindings, the mute and the volume before it binds the
 input; the rig starts on the stored zoom unless the `zoom` address parameter
 overrides it, and so does every round start.
-`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`, `zoom: 0.4`), when the
+`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`, `zoom: 0.24`), when the
 stored text is unusable, since a per-field merge could create a duplicate: no
-text, bad JSON, a version other than the numbers 1, 2, 3 and 4, a version 2, 3 or
-4 text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
-or 4 text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
-range and an overflowing literal such as `1e999` are refused), a version 4 text
+text, bad JSON, a version other than the numbers 1 to 5, a version 2 or newer
+text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
+or newer text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
+range and an overflowing literal such as `1e999` are refused), a version 4 or 5 text
 whose `zoom` is not one either, a missing action (the two zoom actions and the preview
 action apart, which are filled), or a code that is not a string, is reserved or is shared (the
 preview action alone may be the empty code, unbound). A
@@ -1742,6 +1748,9 @@ version 1 text, which has bindings only, migrates: its bindings stay, `muted` is
 false, `volume` is 1 and `zoom` the default. A version 2 text migrates with its
 bindings and its mute, and `volume` is 1 and `zoom` the default. A version 3 text
 migrates with its bindings, its mute and its volume, and `zoom` is the default.
+A version 4 text keeps everything, and its `zoom`, saved for the 30 x 20 m
+arenas, reads multiplied by 0.6 (two decimals), except 1, which stays the whole
+arena.
 A `zoom` in a version 1, 2 or 3 text is ignored, as a `volume` in a version 2
 one is. A text older than 4 holds ten actions, and gains the zoom keys (`Equal`
 and `Minus`), or reads the defaults whole when it binds one of them to another
@@ -1751,7 +1760,8 @@ gains `KeyV` for it, or leaves it unbound when another action holds `KeyV` (see 
 before the self-cast key (nine actions) has a missing action, so it loads as
 the defaults whole and `muted` resets to false too, with no version bump
 (`platform.test.ts` pins it); a saved rebinding is lost once. Loading never
-writes, so a version 1, 2 or 3 store becomes version 4 on its first change. A throwing
+writes, so a version 1 to 4 store becomes version 5 on its first change, and
+until then the factor 0.6 applies on every read of a version 4 text. A throwing
 `getItem` reads the defaults, and a throwing `setItem` resolves after a
 `console.warn`, because a console error fails every e2e.
 

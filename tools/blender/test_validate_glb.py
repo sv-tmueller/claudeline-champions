@@ -16,11 +16,11 @@ from unittest import mock
 import validate_glb
 
 REPO = Path(__file__).resolve().parents[2]
+# The small arenas are for tests only (data/test-arenas). The game offers the large ones (data/arenas).
 SMALL_ARENA_IDS = ("arena01", "arena02", "arena03")
-# The large arenas. Their models are made with Blender on the owner's Mac, so a definition of one of
-# these may be here before its model. Every other definition needs one.
-MODEL_PENDING_IDS = ("lockworks", "meridian", "quarry")
-ARENA_IDS = SMALL_ARENA_IDS + MODEL_PENDING_IDS
+LARGE_ARENA_IDS = ("lockworks", "meridian", "quarry")
+ARENA_IDS = SMALL_ARENA_IDS + LARGE_ARENA_IDS
+ARENA_DATA_DIRS = (REPO / "data" / "arenas", REPO / "data" / "test-arenas")
 ARENAS_DIR = REPO / "assets" / "models" / "arenas"
 ARENA_GLB = ARENAS_DIR / "arena01.glb"
 CHAMPIONS_DIR = REPO / "assets" / "models" / "champions"
@@ -33,15 +33,25 @@ def arena_set_problems(glbs, definitions):
     """What is wrong with a set of model ids beside a set of definition ids. Empty means nothing."""
     known = set(ARENA_IDS)
     return (
-        ["%s: no model" % i for i in sorted(definitions - glbs - set(MODEL_PENDING_IDS))]
+        ["%s: no model" % i for i in sorted(definitions - glbs)]
         + ["%s: a model without a definition" % i for i in sorted(glbs - definitions)]
         + ["%s: not a known arena" % i for i in sorted(definitions - known)]
         + ["%s: no definition" % i for i in sorted(known - definitions)]
     )
 
 
+def arena_path(arena_id):
+    """The definition of the arena, in whichever of the two folders holds it."""
+    return validate_glb.arena_json_path(arena_id)
+
+
+def arena_definitions():
+    """The ids of every definition, offered and test arenas."""
+    return {p.stem for folder in ARENA_DATA_DIRS for p in folder.glob("*.json")}
+
+
 def load_arena(arena_id="arena01"):
-    with open(REPO / "data" / "arenas" / ("%s.json" % arena_id)) as f:
+    with open(arena_path(arena_id)) as f:
         return json.load(f)
 
 
@@ -961,11 +971,9 @@ class ArenaSetTests(unittest.TestCase):
     def test_every_arena_with_its_model_is_fine(self):
         self.assertEqual(arena_set_problems(self.ALL, self.ALL), [])
 
-    def test_a_large_arena_may_wait_for_its_model(self):
-        self.assertEqual(arena_set_problems(set(SMALL_ARENA_IDS), self.ALL), [])
-
-    def test_a_small_arena_without_a_model_fails(self):
-        self.assertEqual(arena_set_problems(self.ALL - {"arena02"}, self.ALL), ["arena02: no model"])
+    def test_an_arena_without_a_model_fails(self):
+        for arena_id in ("arena02", "quarry"):
+            self.assertEqual(arena_set_problems(self.ALL - {arena_id}, self.ALL), ["%s: no model" % arena_id])
 
     def test_a_model_without_a_definition_fails(self):
         self.assertIn("quarry: a model without a definition", arena_set_problems(self.ALL, self.ALL - {"quarry"}))
@@ -982,14 +990,22 @@ class ArenaSetTests(unittest.TestCase):
 class CommittedModelTests(unittest.TestCase):
     def test_committed_arena_glbs_are_exactly_the_known_arenas(self):
         glbs = {p.stem for p in ARENAS_DIR.glob("*.glb")}
-        definitions = {p.stem for p in (REPO / "data" / "arenas").glob("*.json")}
+        definitions = arena_definitions()
         self.assertEqual(arena_set_problems(glbs, definitions), [])
+
+    def test_every_offered_arena_has_a_model(self):
+        with open(REPO / "data" / "arena-order.json") as f:
+            offered = json.load(f)
+        missing = [i for i in offered if not (ARENAS_DIR / ("%s.glb" % i)).is_file()]
+        self.assertEqual(missing, [])
+
+    def test_a_definition_is_in_one_folder_only(self):
+        offered, test = ({p.stem for p in folder.glob("*.json")} for folder in ARENA_DATA_DIRS)
+        self.assertEqual((offered, test), (set(LARGE_ARENA_IDS), set(SMALL_ARENA_IDS)))
 
     def test_committed_arena_glbs_pass(self):
         for arena_id in ARENA_IDS:
             path = ARENAS_DIR / ("%s.glb" % arena_id)
-            if arena_id in MODEL_PENDING_IDS and not path.exists():
-                continue
             with self.subTest(arena=arena_id):
                 self.assertIsNone(validate_glb.validate_file(path))
 

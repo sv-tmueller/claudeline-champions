@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import arena01 from '../../../data/arenas/arena01.json';
+import arena01 from '../../../data/test-arenas/arena01.json';
 import { MAX_ARENA_METERS, offeredArenas, parseArenaDef } from '../src/index';
 
 function clone(): Record<string, unknown> {

@@ -1,6 +1,6 @@
 import { createMatch, parseArenaDef, step, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createInputCore, type InputCore } from './input';
 import { LUMETH_KIT, TEST_KITS } from './test-kits';
 

@@ -22,8 +22,8 @@ export interface Launch {
   graphics?: 'realistic';
 }
 
-/** The arena the page plays when the address names none that exists. */
-const DEFAULT_ARENA = 'arena01';
+/** The arena of the dev-only sandbox: the walk spec and the heap probe stand on its coordinates. */
+const SANDBOX_ARENA = 'arena01';
 
 /**
  * Reads the query string. `kitIds` are the ids with a loaded kit, `arenaIds`
@@ -32,9 +32,9 @@ const DEFAULT_ARENA = 'arena01';
  * honoured only when `dev` is true. Takes the string, not the location, so a
  * later platform layer can pass its own launch arguments. The champion is the
  * first kit of the roster order unless the query names another kit, in the
- * sandbox too (`createLocalMatch` says how it takes the pick). The arena is the id the query names if it is loaded,
- * else arena01, else the first loaded id; the sandbox ignores it too, since
- * the walk spec and the heap probe stand on the coordinates of arena01.
+ * sandbox too (`createLocalMatch` says how it takes the pick). The arena is the id the query names if it is in
+ * `arenaIds`, else the first of them, which is the first offered one. The sandbox ignores the query and plays
+ * arena01, a test arena that only a dev build loads.
  * The team size is 3 only for the exact string "3", else 2, and the sandbox
  * (a four-champion roster) reads 2. `graphics` is set for the exact value `realistic` only.
  */
@@ -50,9 +50,8 @@ export function parseLaunch(
   const sandbox = dev && params.get('scene') === 'sandbox';
   const champion = kitIds.includes(asked) ? asked : fallback;
   const difficulty = DIFFICULTIES.find((tier) => tier === params.get('difficulty')) ?? 'normal';
-  const fallbackArena = arenaIds.includes(DEFAULT_ARENA) ? DEFAULT_ARENA : (arenaIds[0] ?? DEFAULT_ARENA);
-  const askedArena = params.get('arena') ?? '';
-  const arena = !sandbox && arenaIds.includes(askedArena) ? askedArena : fallbackArena;
+  const askedArena = sandbox ? SANDBOX_ARENA : (params.get('arena') ?? '');
+  const arena = arenaIds.includes(askedArena) ? askedArena : (arenaIds[0] ?? '');
   const teamSize = !sandbox && params.get('teamsize') === '3' ? 3 : 2;
   const graphics: Pick<Launch, 'graphics'> = params.get('graphics') === 'realistic' ? { graphics: 'realistic' } : {};
   return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize, ...graphics };

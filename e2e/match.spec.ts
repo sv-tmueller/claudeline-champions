@@ -116,7 +116,7 @@ async function runUntil(
 const ROWS = [
   { id: 'arena01', size: 2, address: `${WHOLE_ARENA_MATCH}${FOG_OFF}`, picture: 'match.png' },
   { id: 'arena02', size: 2, address: `/?arena=arena02&zoom=1${FOG_OFF}`, picture: 'match-arena02.png' },
-  { id: 'arena01', size: 3, address: `/?teamsize=3&zoom=1${FOG_OFF}`, picture: 'match-3v3.png', projectile: 267, hit: 290 },
+  { id: 'arena01', size: 3, address: `/?arena=arena01&teamsize=3&zoom=1${FOG_OFF}`, picture: 'match-3v3.png', projectile: 267, hit: 290 },
   { id: 'arena02', size: 3, address: `/?arena=arena02&teamsize=3&zoom=1${FOG_OFF}`, picture: 'match-3v3-arena02.png', projectile: 271, hit: 319 },
 ] as const;
 

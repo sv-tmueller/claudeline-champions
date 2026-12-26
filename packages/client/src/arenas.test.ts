@@ -1,8 +1,8 @@
 import { parseArenaDef } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
-import arena02Json from '../../../data/arenas/arena02.json';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import lockworksJson from '../../../data/arenas/lockworks.json';
 import meridianJson from '../../../data/arenas/meridian.json';
 import quarryJson from '../../../data/arenas/quarry.json';
@@ -27,15 +27,17 @@ describe('pageArenas', () => {
   // By file name, as the page reads them.
   const files = [arena01Json, arena02Json, arena03Json, lockworksJson, meridianJson, quarryJson];
   const ids = pageArenas(files).map((arena) => arena.id);
+  const offered = ['quarry', 'lockworks', 'meridian'];
 
-  it('gives the select the three arenas of data/arena-order.json', () => {
-    expect(ids).toEqual(['arena01', 'arena02', 'arena03']);
+  it('gives the select the three arenas of data/arena-order.json, Quarry Court first', () => {
+    expect(ids).toEqual(offered);
+    expect(pageArenas(files).map((arena) => arena.name)).toEqual(['Quarry Court', 'The Lockworks', 'The Meridian']);
   });
 
-  it('starts the default arena for an address that names an arena outside the list', () => {
-    for (const id of ['quarry', 'lockworks', 'meridian']) {
-      expect(parseLaunch(`?arena=${id}`, ['hargrim'], ids, false).arena, id).toBe('arena01');
-      expect(selectLaunch(`?arena=${id}`, ['hargrim'], ids).arena, id).toBe('arena01');
+  it('starts Quarry Court for an address that names an arena outside the list, a small one included', () => {
+    for (const id of ['arena01', 'arena02', 'arena03', 'yard']) {
+      expect(parseLaunch(`?arena=${id}`, ['hargrim'], ids, false).arena, id).toBe('quarry');
+      expect(selectLaunch(`?arena=${id}`, ['hargrim'], ids).arena, id).toBe('quarry');
     }
   });
 });

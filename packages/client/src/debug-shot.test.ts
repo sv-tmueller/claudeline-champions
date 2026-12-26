@@ -1,6 +1,6 @@
 import { createMatch, parseArenaDef, step, type GameState } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { bindDebugShot, fireDebugArea, fireDebugShot } from './debug-shot';
 
 function match(): GameState {

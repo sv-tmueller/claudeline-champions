@@ -3,8 +3,8 @@
 // whole flow. The oracle numbers are written out here again, not imported from the source.
 import { describe, expect, it } from 'vitest';
 import orbsJson from '../../../data/orbs.json';
-import arena02Json from '../../../data/arenas/arena02.json';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import lockworksJson from '../../../data/arenas/lockworks.json';
 import meridianJson from '../../../data/arenas/meridian.json';
 import quarryJson from '../../../data/arenas/quarry.json';

@@ -1,6 +1,6 @@
 import { SLOTS, createMatch, parseArenaDef, step, type GameState, type MatchState } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { Hud, type HudHandles } from './hud';
 import { KILL_FEED_LINES, createKillFeed } from './kill-feed';
 import { fake } from './test-fake';

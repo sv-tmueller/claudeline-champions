@@ -1,7 +1,7 @@
 import { createMatch, debug, parseArenaDef, step, type GameState } from '@claudeline/sim';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createAreaViews, type EntityViews } from './entity-views';
 
 // The armed look of a fused area (rules 2.7), driven by the real sim in the order main.ts uses:

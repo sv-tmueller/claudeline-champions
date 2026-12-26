@@ -1,4 +1,4 @@
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { CHAMPION_RADIUS, RECOVERABLE_PERCENT, cloneState, parseArenaDef } from '../src/index';
 import type {
   ArenaDef,

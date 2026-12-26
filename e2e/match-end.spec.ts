@@ -77,9 +77,9 @@ const TEST_TIMEOUT_MS = 60_000;
 // test.setTimeout. None does: the 3v3 rows ran in 0.7 s here (the runner's frame costs
 // about ten times more, so about 7 s), under the 60 s default.
 const ROWS = [
-  { id: 'arena01', size: 2, query: '', budgetTicks: MATCH_BUDGET_TICKS, budgetFrames: MATCH_BUDGET_FRAMES },
+  { id: 'arena01', size: 2, query: 'arena=arena01&', budgetTicks: MATCH_BUDGET_TICKS, budgetFrames: MATCH_BUDGET_FRAMES },
   { id: 'arena02', size: 2, query: 'arena=arena02&', budgetTicks: 15_000, budgetFrames: 182 },
-  { id: 'arena01', size: 3, query: 'teamsize=3&', budgetTicks: 24_000, budgetFrames: 275, expected: 'Defeat 0 : 3 at about tick 7 557' },
+  { id: 'arena01', size: 3, query: 'arena=arena01&teamsize=3&', budgetTicks: 24_000, budgetFrames: 275, expected: 'Defeat 0 : 3 at about tick 7 557' },
   { id: 'arena02', size: 3, query: 'arena=arena02&teamsize=3&', budgetTicks: 25_000, budgetFrames: 286, expected: 'Defeat 0 : 3 at about tick 8 780' },
 ] as const;
 

@@ -114,7 +114,8 @@ first.
   (champion, arena, team size and difficulty), and any launch key plays a match
   as before. Not built: music, the other three `Platform` methods (`identity`,
   `unlockAchievement`, `openUrl`).
-- Content: arena01, arena02 and arena03 (JSON and committed models); the Hargrim,
+- Content: the arenas Quarry Court, The Lockworks and The Meridian, and arena01,
+  arena02 and arena03 for tests only (JSON and committed models); the Hargrim,
   Quillon, Skerrow and Lumeth kits, and the Ondrel and Brimwick kits (bot
   profiles since #165); Durnhal's kit as data (#204) with his bot profile
   (#211); Wrenna's kit as data (#270), the first with a counter, with her bot
@@ -245,8 +246,9 @@ Batch decisions that shaped the structure (none of them is a new ADR):
   [Bots](bots.md#in-the-browser).
 - arena01's two deviations are grandfathered:
   [batch #63 decision 14](https://github.com/sv-tmueller/claudeline-champions/issues/63#issuecomment-6002137472).
-  Recorded in [the arena design](../design/arenas.md#8-the-arenas) and pinned
-  in `tools/blender/test_arena_principles.py`.
+  Recorded in [the arena design](../design/arenas.md#8-the-arenas). Since the
+  larger arenas it is an arena for tests only, and nothing checks its layout
+  against the rules.
 - The bot think allocates 0 B in the optimizing tiers, returns the bot's own record, and
   has a heap check and an identity harness:
   [batch #53 decision 7](https://github.com/sv-tmueller/claudeline-champions/issues/53#issuecomment-5996786969),

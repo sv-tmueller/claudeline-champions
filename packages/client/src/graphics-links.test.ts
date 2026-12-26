@@ -73,3 +73,32 @@ describe('the graphics setting in the links', () => {
     });
   }
 });
+
+describe('a match on an arena that the lists do not offer', () => {
+  // A dev build opens a small arena by address. The menu and the result list only the offered ones.
+  const offered = [
+    { id: 'quarry', name: 'Quarry Court', spawns: spawns },
+    { id: 'lockworks', name: 'The Lockworks', spawns: spawns },
+  ];
+  const launch = parseLaunch('?arena=arena01', KIT_IDS, ['quarry', 'lockworks', 'arena01'], true);
+
+  it('builds the menu and the result, with no arena current and links that keep the played one', () => {
+    expect(launch.arena).toBe('arena01');
+    for (const build of [
+      (root: HTMLElement) => buildMenu(root, KIT_IDS, offered, launch, kits),
+      (root: HTMLElement) => buildResult(root, KIT_IDS, offered, launch),
+    ]) {
+      const root = new FakeElement();
+      build(root as unknown as HTMLElement);
+      const all = (element: FakeElement): FakeElement[] => [element, ...element.children.flatMap(all)];
+      const arenas = all(root).filter((element) => element.attributes['data-arena-id'] !== undefined);
+      expect(arenas.map((element) => element.attributes['data-arena-id'])).toEqual(['quarry', 'lockworks']);
+      expect(arenas.map((element) => element.attributes['data-current'])).toEqual(['false', 'false']);
+      const teams = all(root).filter((element) => element.attributes['data-team-size'] !== undefined);
+      expect(teams.map((element) => element.attributes['href'])).toEqual([
+        expect.stringContaining('arena=arena01&teamsize=2'),
+        expect.stringContaining('arena=arena01&teamsize=3'),
+      ]);
+    }
+  });
+});

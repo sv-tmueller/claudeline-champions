@@ -1,7 +1,7 @@
 import { createMatch, parseArenaDef, type ChampionState } from '@claudeline/sim';
 import type { Sprite } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createHealthBars, type HealthBars } from './health-bars';
 import type { Pose } from './interpolate';
 

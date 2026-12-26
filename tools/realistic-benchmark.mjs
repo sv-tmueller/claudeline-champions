@@ -236,7 +236,7 @@ async function measure(browser, origin, setup, wanted) {
     });
     await page.addInitScript(instrument, { frames: wanted, firstTick: FIRST_TICK });
     const net = await watchNetwork(context, page);
-    const url = `${origin}/?champion=${setup.pick}&teamsize=3&arena=arena01${setup.realistic ? '&graphics=realistic' : ''}`;
+    const url = `${origin}/?champion=${setup.pick}&teamsize=3&arena=quarry${setup.realistic ? '&graphics=realistic' : ''}`;
 
     const load = async (kind) => {
       net.bytes = 0;
@@ -376,7 +376,7 @@ export function report(record) {
     `${record.browser}, ${record.headed ? 'headed' : 'headless'}. Renderer: ${record.renderer} (${record.software ? 'software' : 'not a software renderer'}).`,
     `CPU: ${record.cpu}, ${record.platform}. Load average (1, 5, 15 min) at the start ${record.loadStart}, at the end ${record.loadEnd}.`,
     `Viewport ${VIEWPORT.width}x${VIEWPORT.height}, pixel ratio 1, display rate as measured ${record.displayHz.toFixed(1)} Hz.`,
-    `3v3 on arena01 against normal bots, the human standing still. ${record.frames} frames from tick ${FIRST_TICK} on, on the warm page. ${RUNS} runs of each setup in rotating order; a range is the lowest and highest of the runs.`,
+    `3v3 on Quarry Court against normal bots, the human standing still. ${record.frames} frames from tick ${FIRST_TICK} on, on the warm page. ${RUNS} runs of each setup in rotating order; a range is the lowest and highest of the runs.`,
     'The time in the frame callback is the script alone: what the browser draws after it is not in it.',
     'Server cache headers:',
     ...record.cacheHeaders.map((line) => `- ${line}`),

@@ -63,7 +63,7 @@
   justify-items: center;
   align-items: start;
   align-content: start;
-  column-gap: calc(var(--select-u) * 4);
+  column-gap: calc(var(--select-u) * 2);
   row-gap: calc(var(--select-u) * 0.5);
 }
 
@@ -136,6 +136,11 @@
   border-radius: calc(var(--select-u) * 0.5);
   color: var(--select-text);
   text-decoration: none;
+}
+
+/* An arena's name stays on one line: a wrapped row is higher, and the panel is then taller than 720 px. */
+#select [data-arena-id] {
+  white-space: nowrap;
 }
 
 /*

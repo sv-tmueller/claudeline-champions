@@ -8,7 +8,7 @@ import {
   type StatusInstance,
 } from '@claudeline/sim';
 import { describe, expect, it, vi } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { DEFAULT_BINDINGS } from './bindings';
 import { Hud, type HudHandles } from './hud';
 import { KILL_FEED_LINES, KILL_FEED_TICKS, createKillFeed, type KillFeed } from './kill-feed';

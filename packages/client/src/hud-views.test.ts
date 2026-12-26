@@ -14,7 +14,7 @@ import {
   type MatchState,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import {
   TIMER_TEXT,
   counterCap,

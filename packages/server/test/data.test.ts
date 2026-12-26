@@ -30,6 +30,16 @@ describe('loadRoomData on the shipped data', () => {
     expect(data.roster.length).toBeGreaterThanOrEqual(4);
   });
 
+  it('lists Quarry Court, The Lockworks and The Meridian, in this order, each with room for 3v3', () => {
+    expect(data.listings).toEqual([
+      { id: 'quarry', name: 'Quarry Court', maxTeamSize: 3 },
+      { id: 'lockworks', name: 'The Lockworks', maxTeamSize: 3 },
+      { id: 'meridian', name: 'The Meridian', maxTeamSize: 3 },
+    ]);
+    // A new room starts on the first listing.
+    expect(createLobby(data).settings.arenaId).toBe('quarry');
+  });
+
   it('holds the arenas of arena-order.json, in its order, with a listing each', () => {
     const order = JSON.parse(readFileSync(new URL('arena-order.json', repoData), 'utf8')) as string[];
     expect(data.arenas.map((a) => a.id)).toEqual(data.listings.map((l) => l.id));
@@ -46,15 +56,15 @@ describe('loadRoomData on the shipped data', () => {
 describe('loadRoomData orb points', () => {
   it('holds the shipped orb point of each arena, read from data/orbs.json', () => {
     const data = loadRoomData();
-    expect(data.orbs.get('arena01')).toEqual({ x: 0, y: 2.5 });
-    expect(data.orbs.get('arena02')).toEqual({ x: 0, y: 0 });
+    expect(data.orbs.get('quarry')).toEqual({ x: 0, y: 2.5 });
+    expect(data.orbs.get('lockworks')).toEqual({ x: 0, y: 0 });
     expect(data.orbs.size).toBe(data.arenas.length);
   });
 });
 
 describe('loadRoomData on a data directory of its own', () => {
   function arenaFile(id: string, teamA: number, teamB: number): string {
-    const base = JSON.parse(readFileSync(new URL('arenas/arena01.json', repoData), 'utf8')) as {
+    const base = JSON.parse(readFileSync(new URL('test-arenas/arena01.json', repoData), 'utf8')) as {
       id: string;
       name: string;
       spawns: { teamA: [number, number][]; teamB: [number, number][] };
