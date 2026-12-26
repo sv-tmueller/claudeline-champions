@@ -32,7 +32,8 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # fog.png, fog-floor-arena01.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
                                  # preview.png, online.png, online-fog-start.png,
-                                 # online-fog.png, online-fog-ring.png
+                                 # online-fog.png, online-fog-ring.png,
+                                 # start.png, start-1080.png
                                  # in test-results/*/
 npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # matches (nine kits, the energy orb on, each

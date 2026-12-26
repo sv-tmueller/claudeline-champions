@@ -12,6 +12,9 @@ import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
+import { bindGroups } from './menus/keys';
+import { bindStage } from './menus/stage';
+import { runStart } from './menus/start';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
 import type { OnlineMatch } from './online-flow';
@@ -31,6 +34,8 @@ import './result.css';
 import './menu.css';
 import './select.css';
 import './lobby.css';
+import './menus/base.css';
+import './menus/start.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
@@ -90,8 +95,8 @@ function goOnline(): Promise<OnlineMatch> {
   }, addresses);
 }
 
-// An address that names a server or a room opens the online screen. A bare address opens the pre-match
-// select, before any renderer or match exists. Start writes the chosen setup into the address, so everything
+// An address that names a server or a room opens the online screen. A bare address opens the start screen,
+// which leads to the pre-match select or to the online screen, before any renderer or match exists. Start writes the chosen setup into the address, so everything
 // below reads it like any parameter launch (launch.ts). The dev keys are passed only in a dev build, so their
 // names never ship (dev-launch.ts).
 // Set when the server plays the match. From its `matchStart` to the handlers of `startOnline` everything here
@@ -101,9 +106,16 @@ let online: OnlineMatch | undefined;
 if (opensOnline(location.search)) {
   online = await goOnline();
 } else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
-  const selectRoot = document.getElementById('select');
-  if (!selectRoot) throw new Error('missing #select container');
-  const picked = await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
+  const menus = document.getElementById('menus');
+  if (!menus) throw new Error('missing #menus container');
+  bindStage(menus, window);
+  bindGroups(menus);
+  let picked: 'bots' | 'local' | 'online' = await runStart(menus);
+  if (picked === 'bots') {
+    const selectRoot = document.getElementById('select');
+    if (!selectRoot) throw new Error('missing #select container');
+    picked = await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
+  }
   if (picked === 'online') online = await goOnline();
 }
 const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);

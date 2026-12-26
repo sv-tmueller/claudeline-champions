@@ -2,17 +2,14 @@ import { EX_ENERGY_COST } from '@claudeline/sim';
 import type { KitDef } from '@claudeline/sim';
 import { expect, test, type Page } from '@playwright/test';
 import { abilityGlyph } from '../packages/client/src/ability-glyphs';
-import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKit as readKitFile, readKitPanel, watchProblems } from './support';
+import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, openSelect, orFail, readKit as readKitFile, readKitPanel, watchProblems } from './support';
 
-// The pre-match select: the page opens on it at a bare address, the picks update the rows and
+// The pre-match select: "Play against bots" on the start screen leads to it, the picks update the rows and
 // the Start link without leaving the page, Start plays the setup, and an address that names a
 // key skips it. The match itself is covered by the other specs, which enter with a key.
 const ROSTER = ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'];
 const PICKED = '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3';
 const PANEL = '[data-select="panel"]';
-// The bare address, the one that opens the select; every spec that wants the default match
-// enters with DEFAULT_MATCH.
-const BARE = '/';
 
 interface Row {
   key: string | null;
@@ -56,10 +53,10 @@ function current(rows: Row[]): (string | null)[] {
   return rows.filter((row) => row.current === 'true').map((row) => row.key);
 }
 
-test('opens on the select at a bare address, with the defaults current and no canvas', async ({ page }, testInfo) => {
+test('opens the select from the start screen, with the defaults current and no canvas', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto(BARE);
+    await openSelect(page);
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
     expect(await page.locator('canvas').count()).toBe(0);
     expect(await page.locator('#select').count()).toBe(1);
@@ -88,7 +85,7 @@ test('opens on the select at a bare address, with the defaults current and no ca
 test('picks update the rows and the Start link on the page, and Start plays the setup', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto(BARE);
+    await openSelect(page);
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
 
     await page.click(`${PANEL} [data-champion="quillon"]`);
@@ -144,7 +141,7 @@ test('skips the select when the address names a key, and opens it for an unrelat
       await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
       expect(await page.locator(PANEL).count(), address).toBe(0);
     }
-    await page.goto('/?foo=1');
+    await openSelect(page, '/?foo=1');
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
     expect(await page.locator('canvas').count()).toBe(0);
   } finally {
@@ -155,7 +152,7 @@ test('skips the select when the address names a key, and opens it for an unrelat
 test('keeps the keyboard focus on the picked entry after the rows are rebuilt', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto(BARE);
+    await openSelect(page);
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
 
     // A pick rebuilds the rows, so the entry that held the focus is a new element: the focus
@@ -195,7 +192,7 @@ const readKit = (page: Page) => readKitPanel(page, PANEL);
 test('shows the kit panel of the picked champion, and rewrites it on a pick', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto(BARE);
+    await openSelect(page);
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
 
     const hargrim = await readKit(page);
@@ -280,7 +277,7 @@ test('shows the kit panel of the picked champion, and rewrites it on a pick', as
 test('draws one glyph on each line of the kit panel, the HUD box glyph of its slot, at both viewports', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto(BARE);
+    await openSelect(page);
     await orFail(page.waitForSelector(`${PANEL}[data-visible="true"]`), failed);
 
     let solidCount = 0;

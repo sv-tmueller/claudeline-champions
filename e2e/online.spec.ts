@@ -7,7 +7,7 @@ import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/
 import { orFail, readKit, waitForPhase, watchProblems } from './support';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
-// the select, two browsers in one room, the match the two start from there, and the problems that end in a
+// the start screen, two browsers in one room, the match the two start from there, and the problems that end in a
 // sentence.
 
 const LOBBY = '[data-lobby="panel"]';
@@ -40,17 +40,17 @@ async function deadPort(): Promise<number> {
   return port;
 }
 
-test('"Play with friends" opens the online screen, and Back returns to the select', async ({ page }) => {
+test('"Play with friends" opens the online screen, and Back returns to the start screen', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
     await page.goto('/');
-    await page.locator('[data-select="panel"] [data-action="online"]').click();
+    await page.locator('[data-screen="start"] [data-action="online"]').click();
     await orFail(step(page, 'start').waitFor(), failed);
-    await expect(page.locator('[data-select="panel"]')).toHaveCount(0);
+    await expect(page.locator('[data-screen="start"]')).toHaveCount(0);
     await expect(message(page)).toHaveText('');
     expect(new URL(page.url()).search).toBe('');
     await action(page, 'back').click();
-    await orFail(page.locator('[data-select="panel"]').waitFor(), failed);
+    await orFail(page.locator('[data-screen="start"]').waitFor(), failed);
     await expect(page.locator(LOBBY)).toHaveCount(0);
     expect(await page.locator('canvas').count()).toBe(0);
   } finally {
@@ -505,7 +505,7 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     // The page was opened as this computer, so it asks for the addresses a friend can open. This host
     // listens on 127.0.0.1 alone, and that is the one it names.
     const addresses = page.waitForResponse(`http://${HOSTED}/addresses.json`);
-    await page.locator('[data-select="panel"] [data-action="online"]').click();
+    await page.locator('[data-screen="start"] [data-action="online"]').click();
     expect(await (await addresses).json()).toEqual([`http://${HOSTED}`]);
     await field(page, 'name').fill('Ada');
     await action(page, 'create').click();
