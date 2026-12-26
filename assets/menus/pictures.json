@@ -128,14 +128,14 @@
     }
   },
   "arenas": {
-    "arena01": {
-      "model": "fabc1219e80634bb"
+    "lockworks": {
+      "model": "bc9863309c023910"
     },
-    "arena02": {
-      "model": "388ef5f48ce9e04a"
+    "meridian": {
+      "model": "41beb312f717c121"
     },
-    "arena03": {
-      "model": "55cd5da3f888bfb6"
+    "quarry": {
+      "model": "702f7da6c462f713"
     }
   }
 }
