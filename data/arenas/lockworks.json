@@ -1,0 +1,28 @@
+{
+  "id": "lockworks",
+  "name": "The Lockworks",
+  "size": { "width": 42, "height": 28 },
+  "spawns": {
+    "teamA": [[-16, 2], [-16, -2], [-17.5, 0]],
+    "teamB": [[16, 2], [16, -2], [17.5, 0]]
+  },
+  "obstacles": [
+    { "type": "rect", "x": -7, "y": 0, "w": 1, "h": 5.5, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": 7, "y": 0, "w": 1, "h": 5.5, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -16.5, "y": 7.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 16.5, "y": 7.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -16.5, "y": -7.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 16.5, "y": -7.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -9, "y": 8.5, "r": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 9, "y": 8.5, "r": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -9, "y": -8.5, "r": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 9, "y": -8.5, "r": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 0, "y": 10.5, "r": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 0, "y": -10.5, "r": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": -4, "y": 5.5, "w": 3.5, "h": 1, "height": 0.6, "blocksProjectiles": false },
+    { "type": "rect", "x": 4, "y": 5.5, "w": 3.5, "h": 1, "height": 0.6, "blocksProjectiles": false },
+    { "type": "rect", "x": -4, "y": -5.5, "w": 3.5, "h": 1, "height": 0.6, "blocksProjectiles": false },
+    { "type": "rect", "x": 4, "y": -5.5, "w": 3.5, "h": 1, "height": 0.6, "blocksProjectiles": false }
+  ],
+  "ring": { "startRadius": 25.2, "endRadius": 3, "damagePerSecond": 10 }
+}
