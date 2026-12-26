@@ -200,3 +200,28 @@ export function parseArenaDef(data: unknown): ArenaDef {
     ring: readRing(ring),
   };
 }
+
+function failOrder(problem: string): never {
+  throw new Error(`Invalid arena order: ${problem}`);
+}
+
+/**
+ * The arenas the game offers, in the order it shows them. `order` is the parsed `data/arena-order.json`,
+ * a list of ids: the result holds those arenas in that order and leaves out every other one. A wrong
+ * list throws, so it fails at load and not in a match. `undefined` means there is no such file, as in
+ * the data folders tests make: then all arenas, sorted by id.
+ */
+export function offeredArenas(arenas: readonly ArenaDef[], order: unknown): ArenaDef[] {
+  if (order === undefined) return [...arenas].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (!Array.isArray(order)) return failOrder('not a list of ids');
+  if (order.length === 0) return failOrder('the list is empty');
+  const seen = new Set<string>();
+  return order.map((id: unknown, i) => {
+    if (typeof id !== 'string') return failOrder(`entry ${i} is not a text: ${JSON.stringify(id)}`);
+    if (seen.has(id)) return failOrder(`the id "${id}" is listed twice`);
+    seen.add(id);
+    const arena = arenas.find((candidate) => candidate.id === id);
+    if (!arena) return failOrder(`no arena has the id "${id}"`);
+    return arena;
+  });
+}

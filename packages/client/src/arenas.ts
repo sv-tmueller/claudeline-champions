@@ -1,4 +1,15 @@
-import type { ArenaDef } from '@claudeline/sim';
+import { offeredArenas, parseArenaDef, type ArenaDef } from '@claudeline/sim';
+import arenaOrder from '../../../data/arena-order.json';
+
+/**
+ * The arenas of the page, for the match, the select and the online screen: the ones
+ * data/arena-order.json lists, in its order. `files` is every parsed file of
+ * data/arenas, each validated by parseArenaDef, so a bad file is a page error, and so
+ * is a wrong list. An arena that is not listed cannot be reached.
+ */
+export function pageArenas(files: readonly unknown[]): ArenaDef[] {
+  return offeredArenas(files.map((json) => parseArenaDef(json)), arenaOrder);
+}
 
 /**
  * The arena with the id. The launch only ever names an id from the loaded list,

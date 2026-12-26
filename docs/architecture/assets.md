@@ -127,9 +127,11 @@ The commands and file list are in `tools/blender/README.md`.
   arena glb, an arena definition or a case is missing. The walls sit at
   x = +-15 and y = +-10 in each. `arena02` and `arena03` needed no generator
   change: `gen_arena.py` is driven by the JSON.
-- The client loads every arena under `data/arenas` by id: `?arena=<id>` picks
-  the model (`arena02.glb` for `arena02`), `arena01` is the default and the
-  sandbox's arena, and the arena select links to each.
+- The client offers the arenas `data/arena-order.json` lists, in its order:
+  `?arena=<id>` picks one of them and so its model (`arena02.glb` for
+  `arena02`), `arena01` is the default and the sandbox's arena, and the arena
+  select links to each. A definition that is not listed cannot be reached, so
+  it may be here before its model.
 - `test_arena_principles.py` checks every arena definition against the
   [arena principles](../design/arenas.md). `arena01` is grandfathered for two
   deviations, and the test pins them.

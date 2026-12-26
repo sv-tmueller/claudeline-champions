@@ -297,9 +297,10 @@ sandbox roster hold none of the five, so no bot team and no probe scene plays an
 Brimwick, a Durnhal, a Wrenna or a Ysmeer (a pick of any of them gets bot allies and enemies of the
 usual rows). `createMatch`
 validates the kits, and a bad kit file shows up as a page error. The arenas work
-the same way: every file under `data/arenas/` goes through `parseArenaDef` (a
-bad file is a page error too), sorted by id, and `arenaById` in `arenas.ts`
-hands the chosen one to `createLocalMatch`. `arenaModelUrl(arena.id)` and
+almost the same way: every file under `data/arenas/` goes through `parseArenaDef` (a
+bad file is a page error too), `pageArenas` in `arenas.ts` keeps the ones
+`data/arena-order.json` lists, in its order (a wrong list is a page error), and
+`arenaById` hands the chosen one to `createLocalMatch`. `arenaModelUrl(arena.id)` and
 `data-arena` follow the id, so `arena02.glb` loads with no change in
 `models.ts`. Of the pure modules, `launch` takes the kit ids and the arena ids,
 `match-setup` takes the kit list and the arena, and `result-dom` and `menu-dom`

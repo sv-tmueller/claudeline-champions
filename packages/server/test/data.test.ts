@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { loadRoomData } from '../src/data';
+import { createLobby } from '../src/lobby';
 
 // The server is the authority on data (online design section 5, Lists): all kits sorted by id, the
 // arenas through parseArenaDef, the roster and the listings with each arena's largest team size.
@@ -29,10 +30,10 @@ describe('loadRoomData on the shipped data', () => {
     expect(data.roster.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('holds every arena file, sorted by id, with a listing each', () => {
+  it('holds the arenas of arena-order.json, in its order, with a listing each', () => {
+    const order = JSON.parse(readFileSync(new URL('arena-order.json', repoData), 'utf8')) as string[];
     expect(data.arenas.map((a) => a.id)).toEqual(data.listings.map((l) => l.id));
-    expect(data.arenas.length).toBe(jsonNames('arenas/').length);
-    expect([...data.arenas.map((a) => a.id)].sort()).toEqual(data.arenas.map((a) => a.id));
+    expect(data.arenas.map((a) => a.id)).toEqual(order);
     for (const listing of data.listings) {
       const arena = data.arenas.find((a) => a.id === listing.id);
       expect(listing.name).toBe(arena?.name);
@@ -93,6 +94,28 @@ describe('loadRoomData on a data directory of its own', () => {
       { id: 'zz', name: 'Arena zz', maxTeamSize: 3 },
     ]);
     expect(data.arenas.map((a) => a.id)).toEqual(['bb', 'mm', 'zz']);
+  });
+
+  it('offers the arenas of arena-order.json in its order, and no other', () => {
+    const { root, dir } = dataDir();
+    for (const id of ['aa', 'bb', 'cc']) writeFileSync(join(dir, 'arenas', `${id}.json`), arenaFile(id, 3, 3));
+    writeFileSync(join(dir, 'arena-order.json'), JSON.stringify(['bb', 'aa']));
+    writeFileSync(join(dir, 'orbs.json'), JSON.stringify({ bb: { x: 0, y: 2.5 }, cc: { x: 0, y: 2.5 } }));
+    const data = loadRoomData(root);
+    expect(data.listings.map((l) => l.id)).toEqual(['bb', 'aa']);
+    expect(data.arenas.map((a) => a.id)).toEqual(['bb', 'aa']);
+    expect([...data.orbs.keys()]).toEqual(['bb']);
+    // A new room starts on the first listing.
+    expect(createLobby(data).settings.arenaId).toBe('bb');
+  });
+
+  it('throws on a broken arena-order.json', () => {
+    const { root, dir } = dataDir();
+    writeFileSync(join(dir, 'arenas', 'a.json'), arenaFile('aa', 3, 3));
+    writeFileSync(join(dir, 'arena-order.json'), '["aa",');
+    expect(() => loadRoomData(root)).toThrow(SyntaxError);
+    writeFileSync(join(dir, 'arena-order.json'), JSON.stringify(['aa', 'zz']));
+    expect(() => loadRoomData(root)).toThrow('Invalid arena order: no arena has the id "zz"');
   });
 
   it('has no orb for a data directory without orbs.json, and none for an arena without a row', () => {

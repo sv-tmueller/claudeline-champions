@@ -1,7 +1,7 @@
-import { orbPointFor, parseArenaDef, type KitDef } from '@claudeline/sim';
+import { orbPointFor, type KitDef } from '@claudeline/sim';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import orbTable from '../../../data/orbs.json';
-import { arenaById } from './arenas';
+import { arenaById, pageArenas } from './arenas';
 import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
@@ -37,12 +37,8 @@ import './lobby.css';
 // `startOnline` (online-start.ts), the match the server plays. The online screen (lobby-dom.ts) runs before
 // any of that is built and hands over the connection and the server's `matchStart`.
 
-// Every arena file under data/arenas joins the match and the select the same
-// way. parseArenaDef validates each one, so a bad file is a page error. Sorted
-// by id, so the order does not depend on the file system.
-const arenas = Object.values(import.meta.glob('../../../data/arenas/*.json', { eager: true, import: 'default' }))
-  .map((json) => parseArenaDef(json))
-  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+// The arenas data/arena-order.json lists, in its order (arenas.ts).
+const arenas = pageArenas(Object.values(import.meta.glob('../../../data/arenas/*.json', { eager: true, import: 'default' })));
 const arenaIds = arenas.map((candidate) => candidate.id);
 
 // Every kit file under data/kits joins the match and the select without a client
