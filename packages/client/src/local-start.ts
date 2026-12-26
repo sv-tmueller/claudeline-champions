@@ -89,6 +89,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
       // Every step: the sim clears its events at the start of the next one. The feedback, the sounds and the orb
       // (after the events: the warning becomes the orb when the state reads 1200 ticks of the round).
       scene.routeEvents(state, scene.previousPoses);
+      scene.standReady(state, state.tick);
     }
     // `step` replaces the projectile and area arrays, so read them fresh here.
     scene.projectileViews.sync(state.projectiles, fog.projectileMarks());

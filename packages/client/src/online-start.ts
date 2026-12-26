@@ -307,6 +307,8 @@ export async function startOnline(
       const batches = release.release(renderTick);
       for (let i = 0; i < batches.length; i++) routeBatch(batches[i] as EventBatch);
       if (paired) settleDashes();
+      // After the batches: a death of the round before is told before the champions are stood up.
+      scene.standReady(frameRecord.state, tick);
       scene.orbView.sync(frameRecord.state);
       scene.writeHooks();
       scene.writeCombatHooks();

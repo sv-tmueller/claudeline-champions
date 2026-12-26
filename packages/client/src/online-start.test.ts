@@ -937,6 +937,75 @@ describe('the fog of an online match', () => {
     expect(run.session.scene.feedback.deaths).toBe(1);
   });
 
+  // A round decided in the step that makes tick 33, so its countdown begins at tick 212 and round 2 at 392.
+  const nextRound = (tick: number): Scripted => {
+    if (tick < 33) return {};
+    if (tick < 213) {
+      return {
+        phase: 'roundEnd',
+        edit: (s) => {
+          s.champions[2]!.alive = false;
+          s.champions[2]!.health = 0;
+        },
+        events: tick === 33 ? [{ type: 'death', targetId: 2, sourceId: 0 }] : [],
+      };
+    }
+    const match = (s: GameState): NonNullable<GameState['match']> => s.match as NonNullable<GameState['match']>;
+    if (tick < 393) {
+      return {
+        phase: 'warmup',
+        edit: (s) => {
+          match(s).round = 1;
+          match(s).phaseTicks = tick - 212;
+        },
+      };
+    }
+    return { edit: (s) => void (match(s).round = 2), events: tick === 393 ? [{ type: 'roundStarted', round: 2 }] : [] };
+  };
+  const anims = (run: Run): unknown[] => [0, 1, 2, 3].map((id) => hook(run, `data-anim${id}`));
+  const IDLE = ['Idle', 'Idle', 'Idle', 'Idle'];
+
+  it('has everyone up and the start zoom from the first frame of the countdown, and keeps a zoom chosen in it', async () => {
+    const run = await fogged(script(420, nextRound));
+    run.show(210);
+    expect(hook(run, 'data-anim2')).toBe('Death');
+    run.fake.page.cameraRig.zoom = 1;
+    run.show(213);
+    expect(anims(run)).toEqual(IDLE);
+    expect([run.fake.page.cameraRig.zoom, hook(run, 'data-zoom')]).toEqual([0.4, '0.4']);
+    run.fake.page.cameraRig.zoom = 0.7;
+    run.show(399);
+    expect(run.fake.page.cameraRig.zoom).toBe(0.7);
+  });
+
+  it('a page that slept from before the last death until the countdown has everyone up too', async () => {
+    const run = await fogged(script(420, nextRound));
+    run.show(30);
+    run.fake.page.cameraRig.zoom = 1;
+    run.sleep(270);
+    run.on(3);
+    expect(run.session.scene.frame.state.match?.phase).toBe('warmup');
+    expect(run.session.scene.feedback.deaths).toBe(1);
+    expect(anims(run)).toEqual(IDLE);
+    expect(run.fake.page.cameraRig.zoom).toBe(0.4);
+  });
+
+  it('a page loaded in the middle of a later countdown shows everyone standing', async () => {
+    const run = await fogged(
+      script(60, (tick) => ({
+        phase: 'warmup',
+        edit: (s) => {
+          const match = s.match as NonNullable<GameState['match']>;
+          match.round = 2;
+          match.phaseTicks = 60 + tick;
+        },
+      })),
+    );
+    run.show(30);
+    run.on(2);
+    expect(anims(run)).toEqual(IDLE);
+  });
+
   it('outside the round phase every mark is undefined', async () => {
     const run = await fogged(
       script(75, (tick) => {

@@ -456,14 +456,15 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
   decimal; anything else reads as absent, so the stored zoom stands) overrides
   it for that match (`parseZoom(search, stored)`), and the e2e specs that map
   pixels to ground points launch with `zoom=1`. `main.ts` loads the settings
-  before it makes the `CameraRig`, so the rig starts on the right zoom, and the
-  sim's `roundStarted` event sets it again at every round start: `CombatFeedback`
-  calls a hook that `main.ts` gives it, which writes `cameraRig.zoom` (the
+  before it makes the `CameraRig`, so the rig starts on the right zoom, and it is
+  set again at the start of the countdown of every later round: `CombatFeedback`
+  calls a hook that `match-scene.ts` gives it, which writes `cameraRig.zoom` (the
   address zoom parsed once at startup, else `Menu.defaultZoom`, the stored zoom
-  or the slider's last save) and `data-zoom`. That runs once per round and not in
-  a frame, and the wheel and the zoom keys change the zoom only until the next
-  round starts. Only the menu's default-zoom row stores one (see Menu and
-  keybinding), and it sets where the next round starts, not the running one.
+  or the slider's last save) and `data-zoom`. That runs once per round (see
+  Getting ready for a round), and the wheel and the zoom keys change the zoom
+  only until the next countdown. Only the menu's default-zoom row stores one (see
+  Menu and keybinding), and it sets where the next countdown starts, not the
+  running round.
 - The wheel steps the zoom by `ZOOM_STEP` (0.1) per event, whatever the size of
   the delta (`zoomAfterWheel`): wheel up zooms in, wheel down zooms out, clamped
   to 0 and 1 and rounded to hundredths, so ten steps from 0 land on exactly 1.
@@ -677,7 +678,7 @@ sim steps first and the views read its state afterwards.
   radius on it. No glb. The mode is a small integer, `ORB_HIDDEN`,
   `ORB_WARNING` (the ring) or `ORB_UP` (the ring and the sphere). The handlers
   of `CombatFeedback` write it: `orbSpawn` sets the warning, and `orbTaken`,
-  `roundEnded` and `roundStarted` set hidden. `OrbView.sync(state)`, called by
+  `roundEnded` and getting ready for a round set hidden. `OrbView.sync(state)`, called by
   `stepSim` after every step's events, moves the warning to up once
   `match.phaseTicks` reads 1200 (`ORB_COLLECTIBLE_TICKS`). `step` adds one to
   `phaseTicks` after the orb, so the state that emits `orbSpawn` reads 1021 and
@@ -918,7 +919,7 @@ The transitions are tuned constants in ticks at 60 Hz:
 | a cast while an overlay plays | the new overlay, entered from the weight the last frame showed, with Spine and both arms crossfaded from the pose last drawn | 3 |
 | damage with `sourceId >= 0`, when no Attack or Cast plays and no Hit runs | Hit, 18 ticks | in 2, out over its last 6 |
 | death, the ring's included | Death, held on its last frame | in 6, from the pose of the moment |
-| roundStarted | Idle at time 0 | snap |
+| countdown of the next round (or roundStarted, for a page that missed it) | Idle at time 0 | snap |
 
 Run's time scale is `speed * 2 / 5.5`, so it is 2 at 5.5 m/s: a step covers
 1.83 m of ground against 0.92 m of foot travel in the clip, and the feet would
@@ -982,7 +983,7 @@ Where it runs. The triggers ride `routeEvents`' existing pass: `CombatFeedback`
 takes the animation records and its handlers write pending integers per
 champion in the step loop (`cast` and `interrupt` take the sim's event record
 and read the champion id and the slot only, `damage` and `death` forward their
-ids, `dash` follows `dashStarted` and `dashEnded`, `roundStarted` snaps), and
+ids, `dash` follows `dashStarted` and `dashEnded`, getting ready for a round snaps), and
 `stepSim` has no line of its own for it. The handlers run cold, a few times a
 window, in V8's interpreter, where every double a function loads or computes
 allocates a heap number, so they store integers. The dash is an event and not a
@@ -1272,8 +1273,20 @@ ring (`RING_SOURCE_ID`) counts a death and no kill. They are match totals and
 never reset: a page is one match, and Restart reloads it. The constructor of
 `CombatFeedback` has an optional sixth parameter since #224, the `OrbView`
 (a feedback built without one, as most tests do, writes the feed and skips the
-view) and an optional seventh, a round-start hook that `roundStarted` calls once
-(#344: `main.ts` sets the camera's start zoom in it, see Camera).
+view) and an optional seventh, a round-start hook that it calls once a round
+(#344: `match-scene.ts` sets the camera's start zoom in it, see Camera).
+
+**Getting ready for a round.** A round's countdown (the sim's `warmup`) stands
+everyone at their spawns, so the page gets ready at its start and not at
+`roundStarted`, 3 s later: launch flashes cleared, realistic champions reset,
+the orb view hidden, the clips snapped to Idle and the start zoom. Both starts
+call `MatchScene.standReady(state, tick)`, the local one after the events of
+every step and the online one once a frame after the released batches. It runs
+when the phase is `warmup`, the page is not ready for the next round yet and
+`tick` is past the deciding step of the round before, so that a death still to
+be told online cannot lay a champion down again. `roundStarted` does it only for
+a page that was not ready for that round, one that slept through the countdown.
+A new page stands ready for round 1.
 
 `Scoreboard.update` (`scoreboard.ts`, in the heap probe's counted code) runs
 once per stepping frame after `Hud.update`, and once at startup. It writes
