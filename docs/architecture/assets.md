@@ -135,10 +135,10 @@ The commands and file list are in `tools/blender/README.md`.
   and so its model (`lockworks.glb` for `lockworks`), and the arena select
   links to each. The small arenas of `data/test-arenas` are listed nowhere;
   the dev server opens one by its address, and `arena01` is the sandbox's.
-- `test_arena_principles.py` checks every arena definition of both folders
-  against the [arena principles](../design/arenas.md). The three small arenas
-  break the spawn distance of the larger size, and `arena01` two more rules.
-  The large arenas break none.
+- `test_arena_principles.py` checks every arena definition of `data/arenas`
+  against the [arena principles](../design/arenas.md), and none may break one.
+  The small arenas of `data/test-arenas` are not checked: they break the spawn
+  distance of the larger size, and `arena01` two more rules.
 
 ### Champion model
 

@@ -1119,7 +1119,7 @@ the follow update on a zoomed camera.
   and the left button held do nothing, a wheel step made in it survives the
   round's start, and then she moves.
 - `camera.spec.ts`: the follow camera (`camera.png`, the zoomed-in match at
-  1280x720), on the default match without `zoom`, so it starts at 0.4. The hooks
+  1280x720), on arena01 without `zoom`, so it starts at 0.4 (0.24 on a large arena). The hooks
   are `data-zoom` (the session zoom, written by the wheel handler) and
   `data-view` (`follow`, or `arena` at zoom 1 and while the champion is dead).
   It checks the start zoom, the wheel's steps (0.4, 0.5, 0.3, down to 0, up to
@@ -1182,15 +1182,15 @@ the follow update on a zoomed camera.
   the ring and the flash of an unseen enemy are `fog-routing.test.ts`, on the real sim. The ghost marker
   test holds the human south until Lumeth is hidden and reads `data-ghosts` 110 ticks later (still showing)
   and 130 ticks later (gone) with her still hidden: the marker lasts the 120 ticks of `GHOST_TICKS`. The
-  floor test runs once for each arena, in the default match at the round's start at 1280x720: `data-floor`
+  floor test runs once for each small arena, in a 2v2 at the round's start at 1280x720: `data-floor`
   is `on`, the bytes are lit or dark with 3 to 70 percent of them dark and the cell under the human lit,
   and a second page loads the same address with `fog=off` and the same tick (to a frame): the pictures are
   compared pixel by pixel in the page, and the floor is darker where the fog is on in 3 to 30 percent of the
   pixels (10.6 to 15.1 percent read; a floor that does not sample its texture is dark whole, about half
   of the viewport, which the upper bound catches: the first alpha-only format did exactly that). The two
   heap-probe scenes are below.
-- `live-probe.spec.ts`: the heap probe's second scene, the default match
-  (`DEFAULT_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
+- `live-probe.spec.ts`: the heap probe's second scene, Hargrim's 2v2 on arena01
+  (`WHOLE_ARENA_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
   window, no picture (see the heap probe below). It also reads the clips of the
   match: `data-anim0` starts with Run at every measured read (the human walks,
   with M1 held), a bot reads Cast and a champion reads Hit in some read, and the
@@ -1560,7 +1560,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   fails it. The block test of the marker is the sim's `lineOfSight`, whose bytes the probe files under `sim/`
   and does not count; `packages/sim/test/vision-allocation.test.ts` measures it. The window proves that the
   counted code of a held key on a teleport slot is clean.
-- The live scene is the default match, entered on `DEFAULT_MATCH` (a bare `/`
+- The live scene is Hargrim's 2v2 on arena01, entered on `WHOLE_ARENA_MATCH` (a bare `/`
   opens the select), at time scale 1, where the hooks and the HUD change in
   every window (the human's `data-p0x` and `data-f0` on every tick, projectiles,
   hits and bars as the bots fight) and a pointer moves before every window. It
@@ -2245,7 +2245,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   every attempt of every clean run.
 - The lingering-area path runs in neither scene: the sandbox is Hargrim and
   Quillon against Lumeth and Skerrow with only the Hargrim and Quillon kits,
-  and the live probe is `DEFAULT_MATCH` on `ENEMY_ROSTER`, so neither plays an
+  and the live probe is `WHOLE_ARENA_MATCH` on `ENEMY_ROSTER`, so neither plays an
   Ondrel and no area outlives its tick in a measured window. Neither scene
   changed with the roster at six (batch #177, package C): the live round 3 still
   begins by tick 4289 and the windows stay at 4349 to 4499 (until #213: the measured round

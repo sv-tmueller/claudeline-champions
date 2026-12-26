@@ -244,10 +244,10 @@ must not reach a production file (the dist grep).
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
   reads as normal. The select offers the three tiers and every link writes
   the one it keeps (see Result screen and champion select).
-- `?arena=<id>`: the arena of the match, an id with a loaded definition (arena01,
-  arena02 and arena03); anything else reads as arena01, or as the first loaded id when
-  arena01 is missing. The sandbox ignores it and always plays arena01, since the
-  walk spec and the heap probe stand on its coordinates.
+- `?arena=<id>`: the arena of the match, `quarry`, `lockworks` or `meridian`; anything
+  else reads as the first offered one, `quarry`. The dev server also takes the small
+  test arenas arena01, arena02 and arena03. The sandbox ignores it and always plays
+  arena01, since the walk spec and the heap probe stand on its coordinates.
 - `?teamsize=2|3`: the team size of the match, 2v2 or 3v3. Only the exact
   string `3` reads as 3; anything else (empty, `4`, `3v3`, `03`) reads as 2,
   and so does the sandbox, whose roster is four champions. The address asks and
@@ -761,14 +761,14 @@ The sim owns the question: `teamSight` and `lineOfSight` (`vision.ts`, F1) and `
   and not up to 8 ticks later.
 - **The unseen floor.** `FloorOverlay` (`floor-overlay.ts`, design 5B) is a plane at y = 0.02, above the floor and
   under the area discs (0.03), the impact rings and the orb ring, drawn before the other transparent things
-  (`renderOrder` -1). Its texture is 60 by 40 bytes on the arenas, one a cell of the bots' grid
+  (`renderOrder` -1). Its texture is 84 by 56 bytes on the offered arenas (60 by 40 on the small test arenas), one a cell of the bots' grid
   (`NAV_CELL_SIZE`, 0.5 m, row 0 south), 0 where a living ally has a line of sight to the cell's centre and 255
   where none has; the texture is `RedFormat`, one channel, and the material is black with its map chunk patched to read the red channel as alpha (an alpha-only texture cannot be immutable storage), so the byte is the plane's
   alpha (opacity 0.55 at 255), with linear filtering, so the edge of a shadow is soft by about a cell. `stepSim`
   calls `floorOverlay.update(state, fog)` after `fog.update`, which refreshes on the first tick of the fog and
-  then on the ticks divisible by 3 (20 Hz): 2400 cells, each tested against the living allies and stopping at the
+  then on the ticks divisible by 3 (20 Hz): 4704 cells (2400 on a small arena), each tested against the living allies and stopping at the
   first that sees it, with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), written in
-  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of 2400 B. "Allocation-free"
+  place into one `Uint8Array` that the texture holds, and the texture flagged for one upload of a byte a cell. "Allocation-free"
   covers the client's write and not three's upload: each 20 Hz upload calls `getTextureCacheKey` in three's `initTexture`
   (three 0.186.1), which builds a 14-item array and a joined string, and three is not in the heap probe's `COMBAT_CODE`,
   so the probe never counts it. The
@@ -1329,7 +1329,7 @@ before any renderer, match, HUD or model exists. On a bare address it awaits
 result panel and the menu (`buildSelect` in `result-dom.ts`, so there is no
 third copy of the rows, with the label "Play as") and a Start link
 (`data-action="start"`). The first choice is `selectLaunch`: Hargrim,
-normal, arena01, 2v2, plus the graphics setting of the address. The champion row is `selectEntries`, that is the roster
+normal, Quarry Court, 2v2, plus the graphics setting of the address. The champion row is `selectEntries`, that is the roster
 ids in roster order, each available once its kit file loads; it lists every
 registered id, and a kit file the client has not registered is not on it.
 

@@ -5,7 +5,7 @@ import type { FogView } from './fog';
 
 /*
  * The unseen floor (fog of war F4, docs/superpowers/specs/2026-12-07-fog-of-war-design.md, section 8, option 5B):
- * a texture of one byte a cell, the cell being the bots' 0.5 m grid (`NAV_CELL_SIZE`), 60 by 40 on the three
+ * a texture of one byte a cell, the cell being the bots' 0.5 m grid (`NAV_CELL_SIZE`), 84 by 56 on the offered
  * arenas, that darkens the floor no living champion of the local team has a line of sight to. It is a plane
  * just above the floor, black, whose alpha is the texture, sampled with linear filtering, so the edge of a
  * shadow is soft by about a cell. The exact test decides what is drawn (the champion views, the projectiles
@@ -29,9 +29,9 @@ export const FLOOR_Y = 0.02;
  * The floor's plane and its texture. `update` is called after every step, with the sight record of that step:
  * outside the fog (`fog.sight.fog` false: free play, the warmup, the round end, `fog=off`) the plane is hidden
  * and nothing is computed; in the fog it refreshes on the first tick and then every third. A refresh tests the
- * centre of each of the 2400 cells against the living allies, stopping at the first that has a clear segment,
+ * centre of each of the 4704 cells against the living allies, stopping at the first that has a clear segment,
  * with the sim's allocation-free `lineOfSight` (the test `teamSight` calls), and writes the byte in place; the
- * client's write allocates nothing, and flags the texture for one upload of 2400 B. That upload is three's, at
+ * client's write allocates nothing, and flags the texture for one upload of 4704 B. That upload is three's, at
  * 20 Hz, and is not covered by "allocates nothing": `getTextureCacheKey` in three's `initTexture` builds an
  * array and a string each time, and three is not in the heap probe's `COMBAT_CODE`, so the probe never counts it.
  */

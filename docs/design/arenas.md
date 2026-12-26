@@ -95,9 +95,9 @@ Every obstacle also has a `height` and a `blocksProjectiles` flag.
 
 The layouts of the three arenas the game offers are in `data/arenas/<id>.json`, and each uses the ring values of section 7. `arena01`, `arena02` and `arena03` are the small arenas. They are for tests only, in `data/test-arenas/<id>.json`: the dev server opens one by its address and lists it nowhere, and the built page does not hold them (amended 2026-12-26, larger arenas).
 
-`arena01` breaks two rules of this document, and it is grandfathered. Six of its blocking obstacles are 1.5 m high, where section 5 asks for at least 1.8 m. Its corners are 10.7 m from the nearest blocking obstacle, where section 6 asks for at most 8 m. It cannot change, because every sim fixture checksums `state.arena`, so a new height or a new obstacle would move every checksum. The three small arenas also break the spawn distance of section 3, which is meant for the large floor (amended 2026-12-26, larger arenas). No arena may break any other rule.
+`arena01` breaks two rules of this document, and it is grandfathered. Six of its blocking obstacles are 1.5 m high, where section 5 asks for at least 1.8 m. Its corners are 10.7 m from the nearest blocking obstacle, where section 6 asks for at most 8 m. It cannot change, because every sim fixture checksums `state.arena`, so a new height or a new obstacle would move every checksum. The three small arenas also break the spawn distance of section 3, which is meant for the large floor. The rules apply to the arenas the game offers, and none of those may break one (amended 2026-12-26, larger arenas).
 
-`tools/blender/test_arena_principles.py` checks sections 3 to 7 against every file in `data/arenas` and `data/test-arenas`, so a new arena is checked without an edit to the test. It expects no problem from the three large arenas, the spawn distance from each small arena and the two further deviations from `arena01`, so another deviation, or a repair of one of these, fails the test (amended 2026-12-26, larger arenas).
+`tools/blender/test_arena_principles.py` checks sections 3 to 7 against every file in `data/arenas`, so a new arena is checked without an edit to the test, and it expects no problem from any. It does not check the small arenas of `data/test-arenas` (amended 2026-12-26, larger arenas).
 
 ## 9. The energy orb point
 

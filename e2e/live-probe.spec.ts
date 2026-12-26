@@ -12,9 +12,8 @@ import {
 import { createDriver } from './live-driver';
 import { FOG_OFF, orFail, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
-// The second heap-probe scene: the default match, entered on `WHOLE_ARENA_MATCH`
-// (`DEFAULT_MATCH` at zoom 1, which the facing reads below map pixels for; a
-// bare `/` opens the select) at time scale 1, where the hooks and the HUD change
+// The second heap-probe scene: Hargrim's 2v2 on arena01, entered on `WHOLE_ARENA_MATCH`
+// (at zoom 1, which the facing reads below map pixels for; a bare `/` opens the select) at time scale 1, where the hooks and the HUD change
 // in every window (the position and facing of the human on every tick,
 // projectiles, hits and bars as the bots fight). The first scene, combat.spec.ts,
 // is a steady state. This one counts the table-driven change writes with real

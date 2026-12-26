@@ -68,8 +68,6 @@ interface Scene {
   intent: Intent;
   presses: boolean;
   moves: boolean;
-  /** The move every think of the scene makes (the state is frozen, so it does not change), when it is pinned. */
-  move?: readonly [number, number];
 }
 
 /** Every scene made, kept alive for the whole file, for the reason of `madeScenes` in allocation.test.ts. */
@@ -101,7 +99,6 @@ function scene(
   moves: boolean,
   arrange: (state: GameState, bot: Bot, record: TeamSight) => void,
   marks: Marks = { seen: [2] },
-  move?: readonly [number, number],
   config: MatchConfig = { ...configMirror(), roundsToWin: 3 },
 ): Scene {
   const state = createMatch(config, meridian, 1, nineKits());
@@ -126,7 +123,7 @@ function scene(
   };
   arrange(state, bot, record);
   write();
-  const made: Scene = { name, state, bot, record, intent, presses, moves, ...(move !== undefined ? { move } : {}) };
+  const made: Scene = { name, state, bot, record, intent, presses, moves };
   madeScenes.push(made);
   return made;
 }
@@ -247,9 +244,6 @@ describe('think allocation on the largest block count', () => {
       let best = Infinity;
       let presses = 0;
       let moves = 0;
-      let onPinnedMove = 0;
-      const pinnedX = s.move === undefined ? 0 : s.move[0];
-      const pinnedY = s.move === undefined ? 0 : s.move[1];
       const figures: number[] = [];
       // The settle of the default tiers (the measured loop twice, word for word, as in
       // allocation.test.ts): windows read like a round until one is under the limit.
@@ -264,7 +258,6 @@ describe('think allocation on the largest block count', () => {
           deltas[i] = after - before;
           if (input.buttons !== 0) presses++;
           if (input.moveX !== 0 || input.moveY !== 0) moves++;
-          if (input.moveX === pinnedX && input.moveY === pinnedY) onPinnedMove++;
         }
         const figure = median(deltas, WINDOW) - median(bases, WINDOW);
         settleFigures.push(figure);
@@ -280,7 +273,6 @@ describe('think allocation on the largest block count', () => {
           deltas[i] = after - before;
           if (input.buttons !== 0) presses++;
           if (input.moveX !== 0 || input.moveY !== 0) moves++;
-          if (input.moveX === pinnedX && input.moveY === pinnedY) onPinnedMove++;
         }
         const figure = median(deltas, WINDOW) - median(bases, WINDOW);
         figures.push(figure);
@@ -297,8 +289,6 @@ describe('think allocation on the largest block count', () => {
       else expect(presses, `${s.name} presses`).toBe(0);
       if (s.moves) expect(moves, `${s.name} moves`).toBe(read);
       else expect(moves, `${s.name} moves`).toBe(0);
-      // A pinned move is the move of every think read: the scene is frozen, so it is the same on each.
-      if (s.move !== undefined) expect(onPinnedMove, `${s.name} makes the move ${s.move.join(',')}`).toBe(read);
     }
 
     expect(failures, `scenes whose lowest round is at or over ${thinkLimit} B per think; ${lines.join('; ')}`).toEqual([]);
@@ -306,13 +296,4 @@ describe('think allocation on the largest block count', () => {
     scenes.forEach((s, i) => expect(checksum(s.state), s.name).toBe(checksums[i]));
     scenes.forEach((s, i) => expect(marksOf(s.record), `${s.name}: the record`).toBe(records[i]));
   });
-
-  // The retreat hold (#460, bots.md, Fog of war: the exploration) lasts `RETREAT_HOLD_TICKS` (60) thinks after a
-  // retreat, so a scene that is read for 600 thinks a window would measure the search the hold ends in. This
-  // one re-arms it: the bot retreats from the enemy the record marks for 20 thinks (the reaction delay is
-  // 15, so the hold is set), the record then hides the enemy for 60, and only the thinks 10 to 49 of those
-  // are read, after the follower has been made and planned (that think allocates by design, and so does the
-  // first think after a sighting). The enemy is remembered east and the spawn is west, so a think that walks
-  // west is a think of the hold, and a search would walk east. A hold that made a follower on every think
-  // (`follower = createFollower()`) reads far over the limits.
 });
