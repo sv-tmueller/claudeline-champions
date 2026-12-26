@@ -2,7 +2,7 @@ import type { RoomMessage, SeatInfo } from '@claudeline/protocol';
 import type { KitDef, TeamId } from '@claudeline/sim';
 import { make } from './hud-dom';
 import { buildKitPanel } from './kit-panel';
-import { DIFFICULTIES } from './launch';
+import { DIFFICULTIES, DIFFICULTY_LABELS } from './launch';
 import { copyText, friendLinks } from './lobby-link';
 import {
   createOnlineFlow,
@@ -12,7 +12,6 @@ import {
   type OnlineView,
 } from './online-flow';
 import { roomSentence, seatState } from './online-words';
-import { DIFFICULTY_LABELS } from './result-dom';
 import { championName } from './roster';
 
 // The online screen under `#lobby`: it draws the flow's view and passes the clicks on. The panel is

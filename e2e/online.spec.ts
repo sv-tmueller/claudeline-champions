@@ -4,7 +4,8 @@ import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
-import { orFail, readKit, waitForPhase, watchProblems } from './support';
+import { orFail, readKit, waitForPhase, watchProblems, expectRing, expectUncut } from './support';
+import { SETTINGS_KEY } from '../packages/client/src/platform';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
 // the start screen, two browsers in one room, the match the two start from there, and the problems that end in a
@@ -211,8 +212,27 @@ test('two players pick in one room, the room fits for every champion, and both p
     await guest.screenshot({ path: testInfo.outputPath('online.png') });
     await page.keyboard.up('w');
 
+    // The menu with friends: four buttons and no Restart, over the left side of a match that goes on.
+    const menu = guest.locator('[data-screen="menu"]');
+    const tick = async () => Number(await guest.locator('canvas').getAttribute('data-tick'));
     await guest.keyboard.press('Escape');
-    await guest.locator('[data-menu="panel"] [data-action="leave"]').click();
+    await expect(menu.locator('button')).toHaveText(['Resume', 'Abilities', 'Settings', 'Leave the room']);
+    await expect(menu.locator('.stop p')).toHaveText('The match goes on while this is open.');
+    await expect(guest.locator('[data-hud="cooldown-icons"]')).toBeVisible();
+    const opened = await tick();
+    await orFail(expect.poll(tick, { timeout: 30_000 }).toBeGreaterThan(opened), joined.failed);
+    await guest.evaluate(() => document.fonts.ready);
+    await expectUncut(guest);
+    await guest.screenshot({ path: testInfo.outputPath('online-menu.png') });
+    // Abilities shows the numbers with the player's own keys.
+    await menu.locator('[data-action="settings"]').click();
+    await guest.locator('[data-screen="settings"] [data-binding="Q"]').click();
+    await guest.keyboard.press('t');
+    await guest.keyboard.press('Escape');
+    await menu.locator('[data-action="numbers"]').click();
+    await expect(guest.locator('[data-screen="numbers"] [data-kit-slot="Q"] [data-part="key"]').first()).toHaveText('T');
+    await guest.keyboard.press('Escape');
+    await menu.locator('[data-action="leave"]').click();
     await orFail(step(guest, 'start').waitFor(), joined.failed);
     expect(new URL(guest.url()).search).toBe(`?server=${encodeURIComponent(SERVER)}`);
     expect(await guest.locator('canvas').count()).toBe(0);
@@ -523,10 +543,43 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
-    const back = (player: Page) => player.locator('#result [data-action="lobby"]');
+    const back = (player: Page) => player.locator('[data-screen="result"] [data-action="lobby"]');
+    // The guest has the settings open and a slider held when the match ends: the result takes their place.
+    await orFail(waitForPhase(guest, 'round', joined.failed), joined.failed);
+    // The match goes on under the menu with friends, so its display stays. Under the settings it is hidden.
+    const health = guest.locator('[data-hud="health-bar"]');
+    await guest.keyboard.press('Escape');
+    await expect(guest.locator('[data-screen="menu"]')).toBeVisible();
+    await expect(health).toBeVisible();
+    await guest.locator('[data-screen="menu"] [data-action="settings"]').click();
+    await expect(health).toBeHidden();
+    const volume = guest.locator('[data-screen="settings"] [data-action="volume"]');
+    const box = (await volume.boundingBox())!;
+    await guest.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+    await guest.mouse.down();
+    await expect(volume).not.toHaveValue('1');
+    const held = Number(await volume.inputValue());
     await orFail(expect(back(page)).toBeVisible({ timeout: 240_000 }), host.failed);
     await orFail(expect(back(guest)).toBeVisible(SLOW), joined.failed);
+    await guest.mouse.up();
+    expect(await guest.evaluate((name) => JSON.parse(localStorage.getItem(name) ?? 'null') as unknown, SETTINGS_KEY)).toMatchObject({ volume: held });
+    await expect(guest.locator('[data-screen="settings"]')).toBeHidden();
     await expect(back(page)).toHaveText('Back to the lobby');
+    for (const player of [page, guest]) await expect(player.locator('[data-screen="result"] button')).toHaveText(['Back to the lobby']);
+    const titles: string[] = [];
+    for (const player of [page, guest]) {
+      const title = await player.locator('[data-screen="result"] [data-part="title"]').textContent();
+      titles.push(title ?? '');
+      await expect(player.locator('[data-screen="result"] [data-action="lobby"]')).toBeFocused();
+      await expectRing(player);
+      await player.evaluate(() => document.fonts.ready);
+      for (const [viewport, size] of [[{ width: 1920, height: 1080 }, '-1080'], [{ width: 1280, height: 720 }, '']] as const) {
+        await player.setViewportSize(viewport);
+        await expectUncut(player);
+        await player.screenshot({ path: testInfo.outputPath(`${title === 'Victory' ? 'result' : 'defeat'}${size}.png`) });
+      }
+    }
+    expect(titles.sort()).toEqual(['Defeat', 'Victory']);
     await page.screenshot({ path: testInfo.outputPath('online-result.png') });
 
     await back(page).click();

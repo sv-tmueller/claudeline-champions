@@ -35,6 +35,10 @@ export async function openChampions(page: Page, address = '/'): Promise<void> {
  * text in it hides a part of it, nothing lies outside the window, and the parts of the drawing do not overlap.
  */
 export async function expectUncut(page: Page): Promise<void> {
+  // The board follows a new window size with its `resize` event, which may come after the call that set the size.
+  const behind = () =>
+    page.evaluate(() => Math.abs(Number(document.getElementById('menus')!.style.getPropertyValue('--s')) - Math.min(innerWidth / 1280, innerHeight / 720)));
+  await expect.poll(behind).toBeLessThan(0.001);
   const found = await page.evaluate(() => {
     const screen = [...document.querySelectorAll<HTMLElement>('#menus [data-screen][data-visible="true"]')].at(-1);
     if (!screen) return ['no open screen'];
@@ -53,7 +57,7 @@ export async function expectUncut(page: Page): Promise<void> {
       if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`hidden in part: ${name(e)}`);
     }
     // Blocks that must not touch each other.
-    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .keys, .mychamp, .stop, .after, .score, .choices button, .game-name';
+    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .sound > *, .keys, .keys .cap > *, .bindings button, .mychamp, .stop, .stop h1, .stop p, .stop nav button, .after, .after button, .score, .score h1, .score p, .hint, .choices button, .game-name';
     const parts = [...screen.querySelectorAll<HTMLElement>(blocks)].filter((e) => e.offsetParent && (e.textContent ?? '').trim());
     for (const [i, p] of parts.entries()) {
       for (const q of parts.slice(i + 1)) {
@@ -68,6 +72,122 @@ export async function expectUncut(page: Page): Promise<void> {
     return out;
   });
   expect(found).toEqual([]);
+}
+
+/** The picks of the champion screen, and the address of its "Start match". */
+export interface Setup {
+  champions: string[];
+  champion: string | null;
+  arenas: string[];
+  arena: string | null;
+  teamSize: string | null;
+  difficulty: string | null;
+  graphics: string | null;
+  start: string | null;
+}
+
+/** Reads the setup of a running match: the pause, "Change champion or arena", and back to the match. */
+export async function readSetup(page: Page): Promise<Setup> {
+  await page.keyboard.press('Escape');
+  await page.locator('[data-screen="pause"] [data-action="change"]').click();
+  const setup = await page.evaluate(() => {
+    const screen = document.querySelector('[data-screen="champions"]')!;
+    const all = (mark: string) => [...screen.querySelectorAll(`[${mark}]`)].map((entry) => entry.getAttribute(mark)!);
+    const checked = (mark: string) => screen.querySelector(`[${mark}][aria-checked="true"]`)?.getAttribute(mark) ?? null;
+    return {
+      champions: all('data-champion'),
+      champion: checked('data-champion'),
+      arenas: all('data-arena-id'),
+      arena: checked('data-arena-id'),
+      teamSize: checked('data-team-size'),
+      difficulty: checked('data-difficulty'),
+      graphics: checked('data-graphics'),
+      start: screen.querySelector('[data-action="start"]')?.getAttribute('href') ?? null,
+    };
+  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
+  return setup;
+}
+
+/** The result shows the closed ring with the orb after a victory, and the broken one after a defeat. */
+export async function expectRing(page: Page): Promise<void> {
+  const result = page.locator('[data-screen="result"]');
+  const won = (await result.locator('[data-part="title"]').textContent()) === 'Victory';
+  await expect(result.locator('.orb')).toBeVisible({ visible: won });
+  await expect(result.locator('.ring:not(.dim)')).toBeVisible({ visible: won });
+  await expect(result.locator('.ring.dim')).toBeVisible({ visible: !won });
+}
+
+export interface FakeAudio {
+  /** The master gain's value now: the gain constant times the volume, or -1 before the master is made. */
+  master: number;
+  contexts: number;
+  resumes: number;
+  /** One count per voice, in SOUNDS order: hit, cast, death, round start, round end, orb warning. */
+  plays: number[];
+}
+
+/**
+ * Replaces `AudioContext` with a counting fake before any page script runs, so the platform's
+ * factory builds it. The voices are the gains made after the master, in creation order, which is
+ * the order of SOUNDS; a play is one `cancelScheduledValues` on its voice's gain (the client's
+ * unit test pins that a play makes exactly one). The fake's `currentTime` throws, so the page
+ * fails if a play ever reads it.
+ */
+export async function installFakeAudio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const fake: FakeAudio = { master: -1, contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] };
+    (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio = fake;
+    class FakeParam {
+      private current = 0;
+      constructor(private readonly voice: number) {}
+      get value(): number {
+        return this.current;
+      }
+      set value(next: number) {
+        this.current = next;
+        if (this.voice < 0) fake.master = next;
+      }
+      cancelScheduledValues(): void {
+        if (this.voice >= 0) fake.plays[this.voice] = (fake.plays[this.voice] ?? 0) + 1;
+      }
+      setValueAtTime(): void {}
+      setTargetAtTime(): void {}
+    }
+    class FakeContext {
+      state = 'suspended';
+      destination = {};
+      private gains = 0;
+      constructor() {
+        fake.contexts += 1;
+      }
+      get currentTime(): number {
+        throw new Error('a play read currentTime');
+      }
+      createGain(): { gain: FakeParam; connect(): void } {
+        // The first gain is the master, the next six the voices.
+        return { gain: new FakeParam(this.gains++ - 1), connect() {} };
+      }
+      createOscillator(): { type: string; frequency: { value: number }; connect(): void; start(): void } {
+        return { type: 'sine', frequency: { value: 0 }, connect() {}, start() {} };
+      }
+      resume(): Promise<void> {
+        fake.resumes += 1;
+        this.state = 'running';
+        return Promise.resolve();
+      }
+    }
+    (window as unknown as { AudioContext: typeof FakeContext }).AudioContext = FakeContext;
+  });
+}
+
+export async function readAudio(page: Page): Promise<FakeAudio> {
+  return page.evaluate(() => {
+    const fake = (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio;
+    return { master: fake.master, contexts: fake.contexts, resumes: fake.resumes, plays: [...fake.plays] };
+  });
 }
 
 export interface Problems {
@@ -184,99 +304,6 @@ export async function countPixels(
  */
 export async function waitForPhase(page: Page, phase: string, failed: Problems['failed']): Promise<void> {
   await orFail(page.waitForSelector(`canvas[data-phase="${phase}"]`), failed);
-}
-
-/** A box in CSS pixels. */
-interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
-/** A panel with a champion row: the panel's box and the box of each champion entry, in DOM order. */
-interface ChampionRow {
-  panel: Box;
-  /** The panel's horizontal padding in px: a row wider than the panel's content box squeezes it. */
-  padding: { left: number; right: number };
-  /**
-   * The computed column gap and horizontal entry padding of the champion row and of the arena row of the
-   * same panel, in px. The champion row is tighter than the arena row (a gap of 1.0u against 1.5u, a
-   * padding of 0.8u against 1.2u): a rule of the champion row that a later shared rule overrides leaves
-   * its own measure at the arena row's, and the row is still one line, only wider.
-   */
-  tight: { gap: number; padding: number; arenaGap: number; arenaPadding: number };
-  entries: { id: string | null; box: Box }[];
-}
-
-/** Reads the box of the panel at `panel` and of each entry of its champion row (`[data-part="select"]`). */
-export async function readChampionRow(page: Page, panel: string): Promise<ChampionRow> {
-  return page.evaluate((selector) => {
-    const read = (element: Element): Box => {
-      const { left, right, top, bottom } = element.getBoundingClientRect();
-      return { left, right, top, bottom };
-    };
-    const root = document.querySelector(selector);
-    if (root === null) throw new Error(`no panel at ${selector}`);
-    const style = getComputedStyle(root);
-    const px = (value: string): number => Number.parseFloat(value);
-    const row = root.querySelector('[data-part="select"]');
-    const arenaRow = root.querySelector('[data-part="arena-select"]');
-    const entry = root.querySelector('[data-champion]');
-    const arenaEntry = root.querySelector('[data-arena-id]');
-    if (row === null || arenaRow === null || entry === null || arenaEntry === null) {
-      throw new Error(`no champion row or arena row in ${selector}`);
-    }
-    return {
-      tight: {
-        gap: px(getComputedStyle(row).columnGap),
-        padding: px(getComputedStyle(entry).paddingLeft),
-        arenaGap: px(getComputedStyle(arenaRow).columnGap),
-        arenaPadding: px(getComputedStyle(arenaEntry).paddingLeft),
-      },
-      panel: read(root),
-      padding: { left: Number.parseFloat(style.paddingLeft), right: Number.parseFloat(style.paddingRight) },
-      entries: [...root.querySelectorAll('[data-part="select"] > *')].map((entry) => ({
-        id: entry.getAttribute('data-champion'),
-        box: read(entry),
-      })),
-    };
-  }, panel);
-}
-
-/**
- * The champion row of a panel is one line, inside the panel's padding, and the panel lies whole inside a
- * 1280 x 720 viewport (#307: with nine champions the row has no room to wrap, so the entries are tighter,
- * not on a second line).
- * `ids` are the champions in order. The measured sizes are logged, rounded to a pixel.
- */
-export async function expectChampionRowFits(page: Page, panel: string, ids: readonly string[]): Promise<void> {
-  const viewport = page.viewportSize();
-  expect(viewport).toEqual({ width: 1280, height: 720 });
-  const row = await readChampionRow(page, panel);
-  expect(row.entries.map((entry) => entry.id)).toEqual(ids);
-  expect(row.panel.left, `${panel} starts inside the viewport`).toBeGreaterThanOrEqual(0);
-  expect(row.panel.right, `${panel} ends inside the viewport`).toBeLessThanOrEqual(1280);
-  expect(row.panel.top, `${panel} starts inside the viewport`).toBeGreaterThanOrEqual(0);
-  expect(row.panel.bottom, `${panel} ends inside the viewport`).toBeLessThanOrEqual(720);
-  const first = row.entries[0];
-  // The champion row's own measures are in force: 1.0u of 1.5u for the gap, 0.8u of 1.2u for the padding.
-  expect(row.tight.gap / row.tight.arenaGap, `${panel} champion row gap against the arena row's`).toBeCloseTo(1 / 1.5, 2);
-  expect(row.tight.padding / row.tight.arenaPadding, `${panel} champion entry padding against the arena entry's`).toBeCloseTo(0.8 / 1.2, 2);
-  // The panel keeps its padding: the panel is a flex item that shrinks to the viewport, so a row too
-  // wide for the content box would leave the entries inside the panel but across its padding.
-  const inner = { left: row.panel.left + row.padding.left, right: row.panel.right - row.padding.right };
-  for (const { id, box } of row.entries) {
-    expect(box.left, `${id} starts inside the panel's padding`).toBeGreaterThanOrEqual(inner.left - 0.5);
-    expect(box.right, `${id} ends inside the panel's padding`).toBeLessThanOrEqual(inner.right + 0.5);
-    expect(box.top, `${id} is on the first line`).toBe(first?.box.top);
-  }
-  const rowWidth = (row.entries[row.entries.length - 1]?.box.right ?? 0) - (first?.box.left ?? 0);
-  console.log(
-    `${panel}: ${Math.round(row.panel.right - row.panel.left)} x ${Math.round(row.panel.bottom - row.panel.top)} px, ` +
-      `champion row ${Math.round(rowWidth)} px of ${row.entries.length} entries, ` +
-      `entries ${row.entries.map((e) => Math.round(e.box.right - e.box.left)).join(' ')} px`,
-  );
 }
 
 /** One ability line of a kit panel, by its hooks: the stat rows as `[label, value]` pairs in page order. */

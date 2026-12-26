@@ -3,7 +3,7 @@ import { SLOTS } from '@claudeline/sim';
 import { abilityGlyph } from '../packages/client/src/ability-glyphs';
 import { ABILITY_TEXT } from '../packages/client/src/ability-text';
 import { GLYPH_BADGES, GLYPH_PRIMARIES } from '../packages/client/src/glyph-svg';
-import { orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems } from './support';
+import { orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems, readSetup } from './support';
 
 // The slots in the order of SLOTS in the sim, which is the order on screen.
 const SLOT_NAMES = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'];
@@ -46,13 +46,6 @@ interface HudRead {
   round: string | undefined;
   visibleLines: number;
   hudElements: (string | null)[];
-  result: {
-    visible: string | null;
-    entries: { champion: string | null; available: string | null; href: string | null; text: string }[];
-    arenas: { id: string | null; current: string | null; href: string | null; text: string }[];
-    teams: { size: string | null; current: string | null; available: string | null; href: string | null; text: string }[];
-    difficulties: { tier: string | null; current: string | null; href: string | null; text: string }[];
-  };
 }
 
 // One evaluate reads everything, so the tick and the timer come from the same frame.
@@ -82,34 +75,6 @@ async function readHud(page: Page): Promise<HudRead> {
       round: canvas.dataset['round'],
       visibleLines: document.querySelectorAll('[data-line][data-visible="true"]').length,
       hudElements: [...document.querySelectorAll('[data-hud]')].map((el) => el.getAttribute('data-hud')),
-      result: {
-        visible: document.querySelector('[data-result="panel"]')?.getAttribute('data-visible') ?? null,
-        entries: [...document.querySelectorAll<HTMLElement>('[data-result="panel"] [data-champion]')].map((entry) => ({
-          champion: entry.getAttribute('data-champion'),
-          available: entry.getAttribute('data-available'),
-          href: entry.getAttribute('href'),
-          text: entry.textContent ?? '',
-        })),
-        arenas: [...document.querySelectorAll<HTMLElement>('[data-result="panel"] [data-arena-id]')].map((entry) => ({
-          id: entry.getAttribute('data-arena-id'),
-          current: entry.getAttribute('data-current'),
-          href: entry.getAttribute('href'),
-          text: entry.textContent ?? '',
-        })),
-        teams: [...document.querySelectorAll<HTMLElement>('[data-result="panel"] [data-team-size]')].map((entry) => ({
-          size: entry.getAttribute('data-team-size'),
-          current: entry.getAttribute('data-current'),
-          available: entry.getAttribute('data-available'),
-          href: entry.getAttribute('href'),
-          text: entry.textContent ?? '',
-        })),
-        difficulties: [...document.querySelectorAll<HTMLElement>('[data-result="panel"] [data-difficulty]')].map((entry) => ({
-          tier: entry.getAttribute('data-difficulty'),
-          current: entry.getAttribute('data-current'),
-          href: entry.getAttribute('href'),
-          text: entry.textContent ?? '',
-        })),
-      },
     };
   });
 }
@@ -290,40 +255,21 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
     // The scoreboard exists and stays hidden until Tab is held (hud.spec.ts).
     expect(await page.locator('[data-hud="scoreboard"]').getAttribute('data-visible')).toBe('false');
     expect(await page.locator('[data-hud="scoreboard"]').isVisible()).toBe(false);
-    // The result panel exists and stays hidden until the match ends. Its select
-    // lists the roster in order: the champions with a kit link to a relaunch on the
-    // arena being played, the others are greyed and have no link. The arena row
-    // lists every arena in id order, each linking with the current champion. Every
-    // link writes the team size, 2 included, and the team row has 2v2 as the current. The
-    // difficulty row lists the three tiers with normal as the current, each link writing
-    // the whole setup with its own tier.
-    expect(hud.result.visible).toBe('false');
-    expect(hud.result.entries).toEqual([
-      { champion: 'hargrim', available: 'true', href: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2', text: 'Hargrim' },
-      { champion: 'quillon', available: 'true', href: '?champion=quillon&difficulty=normal&arena=arena01&teamsize=2', text: 'Quillon' },
-      { champion: 'lumeth', available: 'true', href: '?champion=lumeth&difficulty=normal&arena=arena01&teamsize=2', text: 'Lumeth' },
-      { champion: 'skerrow', available: 'true', href: '?champion=skerrow&difficulty=normal&arena=arena01&teamsize=2', text: 'Skerrow' },
-      { champion: 'ondrel', available: 'true', href: '?champion=ondrel&difficulty=normal&arena=arena01&teamsize=2', text: 'Ondrel' },
-      { champion: 'brimwick', available: 'true', href: '?champion=brimwick&difficulty=normal&arena=arena01&teamsize=2', text: 'Brimwick' },
-      { champion: 'durnhal', available: 'true', href: '?champion=durnhal&difficulty=normal&arena=arena01&teamsize=2', text: 'Durnhal' },
-      { champion: 'wrenna', available: 'true', href: '?champion=wrenna&difficulty=normal&arena=arena01&teamsize=2', text: 'Wrenna' },
-      { champion: 'ysmeer', available: 'true', href: '?champion=ysmeer&difficulty=normal&arena=arena01&teamsize=2', text: 'Ysmeer' },
-    ]);
-    expect(hud.result.arenas).toEqual([
-      { id: 'arena01', current: 'true', href: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2', text: 'Arena 1' },
-      { id: 'arena02', current: 'false', href: '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=2', text: 'Arena 2' },
-      { id: 'arena03', current: 'false', href: '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=2', text: 'Arena 3' },
-    ]);
-    expect(hud.result.teams).toEqual([
-      { size: '2', current: 'true', available: 'true', href: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2', text: '2v2' },
-      { size: '3', current: 'false', available: 'true', href: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3', text: '3v3' },
-    ]);
-    expect(hud.result.difficulties).toEqual([
-      { tier: 'easy', current: 'false', href: '?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2', text: 'Easy' },
-      { tier: 'normal', current: 'true', href: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2', text: 'Normal' },
-      { tier: 'hard', current: 'false', href: '?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2', text: 'Hard' },
-    ]);
-    expect(await page.locator('[data-result="panel"]').isVisible()).toBe(false);
+    // The result screen exists and stays hidden until the match ends.
+    await expect(page.locator('[data-screen="result"]')).toHaveAttribute('data-visible', 'false');
+    await expect(page.locator('[data-screen="result"]')).toBeHidden();
+    // The champion screen of this match, from the pause, holds its setup: all nine champions in roster order,
+    // every arena in id order, and "Start match" writes the whole setup into the address.
+    expect(await readSetup(page)).toEqual({
+      champions: ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'],
+      champion: 'hargrim',
+      arenas: ['arena01', 'arena02', 'arena03'],
+      arena: 'arena01',
+      teamSize: '2',
+      difficulty: 'normal',
+      graphics: 'classic',
+      start: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
+    });
 
     // The timer follows the phase: the full round in the warmup, then the round clock.
     await waitForPhase(page, 'round', failed);
@@ -451,24 +397,8 @@ test('starts on arena02 from the launch address', async ({ page }, testInfo) => 
     const canvas = page.locator('canvas');
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1100);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The select carries the arena: the champion links stay on it, and arena02 is the current one.
-    const hud = await readHud(page);
-    expect(hud.result.entries.map((entry) => entry.href)).toEqual([
-      '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=quillon&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=lumeth&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=skerrow&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=ondrel&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=brimwick&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=durnhal&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=wrenna&difficulty=normal&arena=arena02&teamsize=2',
-      '?champion=ysmeer&difficulty=normal&arena=arena02&teamsize=2',
-    ]);
-    expect(hud.result.arenas.map((entry) => [entry.id, entry.current])).toEqual([
-      ['arena01', 'false'],
-      ['arena02', 'true'],
-      ['arena03', 'false'],
-    ]);
+    // The setup carries the arena.
+    expect(await readSetup(page)).toMatchObject({ arena: 'arena02', start: '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=2' });
     await page.screenshot({ path: testInfo.outputPath('scene-arena02.png') });
   } finally {
     expect(problems).toEqual([]);
@@ -484,24 +414,8 @@ test('starts on arena03 from the launch address', async ({ page }, testInfo) => 
     const canvas = page.locator('canvas');
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1100);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The select carries the arena: the champion links stay on it, and arena03 is the current one.
-    const hud = await readHud(page);
-    expect(hud.result.entries.map((entry) => entry.href)).toEqual([
-      '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=quillon&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=lumeth&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=skerrow&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=ondrel&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=brimwick&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=durnhal&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=wrenna&difficulty=normal&arena=arena03&teamsize=2',
-      '?champion=ysmeer&difficulty=normal&arena=arena03&teamsize=2',
-    ]);
-    expect(hud.result.arenas.map((entry) => [entry.id, entry.current])).toEqual([
-      ['arena01', 'false'],
-      ['arena02', 'false'],
-      ['arena03', 'true'],
-    ]);
+    // The setup carries the arena.
+    expect(await readSetup(page)).toMatchObject({ arena: 'arena03', start: '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=2' });
     await page.screenshot({ path: testInfo.outputPath('scene-arena03.png') });
   } finally {
     expect(problems).toEqual([]);
@@ -522,32 +436,8 @@ test('starts a 3v3 from the launch address', async ({ page }) => {
     // The human stands on the first team A spawn, (-12, 2).
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1200);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The select keeps the size: 3v3 is the current one, and every link carries it.
-    const hud = await readHud(page);
-    expect(hud.result.teams.map((entry) => [entry.size, entry.current])).toEqual([
-      ['2', 'false'],
-      ['3', 'true'],
-    ]);
-    expect(hud.result.entries.map((entry) => entry.href)).toEqual([
-      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=quillon&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=lumeth&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=skerrow&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=ondrel&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=brimwick&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=durnhal&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=wrenna&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=ysmeer&difficulty=normal&arena=arena01&teamsize=3',
-    ]);
-    expect(hud.result.arenas.map((entry) => entry.href)).toEqual([
-      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3',
-      '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=3',
-      '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=3',
-    ]);
-    expect(hud.result.teams.map((entry) => entry.href)).toEqual([
-      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
-      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3',
-    ]);
+    // The setup keeps the size.
+    expect(await readSetup(page)).toMatchObject({ teamSize: '3', start: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3' });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -558,32 +448,18 @@ test('starts on the hard tier from the launch address, and reads an unknown tier
   try {
     await page.goto('/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
-    // Hard is the current tier, and every link outside the difficulty row carries it, with the
-    // rest of the setup.
-    const hud = await readHud(page);
-    expect(hud.result.difficulties.map((entry) => [entry.tier, entry.current])).toEqual([
-      ['easy', 'false'],
-      ['normal', 'false'],
-      ['hard', 'true'],
-    ]);
-    const outside = [...hud.result.entries, ...hud.result.arenas, ...hud.result.teams].map((entry) => entry.href);
-    expect(outside).toHaveLength(14);
-    for (const href of outside) expect(href, 'a link keeps the tier').toContain('difficulty=hard');
-    // The difficulty row's own links write each tier, with the champion, the arena and the size kept.
-    expect(hud.result.difficulties.map((entry) => entry.href)).toEqual([
-      '?champion=quillon&difficulty=easy&arena=arena02&teamsize=3',
-      '?champion=quillon&difficulty=normal&arena=arena02&teamsize=3',
-      '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3',
-    ]);
+    // Hard is the current tier, and the setup carries it with the rest.
+    expect(await readSetup(page)).toMatchObject({
+      champion: 'quillon',
+      arena: 'arena02',
+      teamSize: '3',
+      difficulty: 'hard',
+      start: '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3',
+    });
 
     await page.goto('/?difficulty=brutal&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
-    const unknown = await readHud(page);
-    expect(unknown.result.difficulties.map((entry) => [entry.tier, entry.current])).toEqual([
-      ['easy', 'false'],
-      ['normal', 'true'],
-      ['hard', 'false'],
-    ]);
+    expect(await readSetup(page)).toMatchObject({ difficulty: 'normal' });
   } finally {
     expect(problems).toEqual([]);
   }

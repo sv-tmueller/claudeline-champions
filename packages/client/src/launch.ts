@@ -3,6 +3,7 @@ import { ROSTER_IDS } from './roster';
 
 /** The bot tiers, easiest first. A test checks each one against the bots package. */
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 export type SceneName = 'match' | 'sandbox';
 

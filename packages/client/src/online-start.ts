@@ -18,7 +18,6 @@ import { createInputSender } from './net/input-sender';
 import { createRenderClock } from './net/render-clock';
 import { createSnapshotBuffer, type BufferView } from './net/snapshot-buffer';
 import type { Transport } from './net/transport';
-import type { Menu } from './menu';
 import type { Page } from './page';
 
 // The online start (online design section 9, package P4b): the match as the server plays it. There is no sim
@@ -270,18 +269,15 @@ export async function startOnline(
 
   const stepClock = createFixedStepClock(1);
 
-  // The Escape menu, bound once the models are in. Online it does not pause, so the loop keeps sending.
-  const bound: { menu: Menu | undefined } = { menu: undefined };
-  // What goes out while the menu is open: no buttons and no step, the aim where it was when the menu opened.
-  // A click on a menu button or a key pressed to rebind still reaches the input core (the window hears
-  // both), and must not reach the server as M1 or a step.
+  // What goes out while a screen is over the match: no buttons and no step, the aim where it was when the screen
+  // opened. The menu does not pause online, so the loop keeps sending.
   const idleInput: PlayerInput = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 };
 
   function frame(nowMs: number): void {
     // The input at 60 Hz, as the local start steps: one message a sampled tick, counted from 0.
     const steps = stepClock.advance(nowMs);
     if (steps > 0 && sending) {
-      if (bound.menu?.isOpen === true) {
+      if (page.top() !== undefined) {
         for (let i = 0; i < steps; i++) sender.send(idleInput);
       } else {
         scene.sampleAim();
@@ -313,9 +309,9 @@ export async function startOnline(
       scene.updateUi();
     }
     scene.draw();
-    // Not while the menu is open: its `setPaused` hid the tooltip, and a pointer resting on an ability box
-    // would show it again on the next frame.
-    if (bound.menu?.isOpen !== true) scene.abilityTooltips.update(input.pointer);
+    // Not under a screen: the menu's `setPaused` hid the tooltip, and a pointer resting on an ability box would
+    // show it again on the next frame.
+    if (page.top() === undefined) scene.abilityTooltips.update(input.pointer);
   }
 
   let left = false;
@@ -340,8 +336,8 @@ export async function startOnline(
   scene.markReady();
 
   // The menu does not pause online: the match runs under it, so its pause is only a hidden tooltip, and its
-  // Restart button is Leave (menu-dom.ts).
-  bound.menu = scene.bindControls({
+  // Restart button is "Leave the room" (menus/pause.ts).
+  scene.bindControls({
     setPaused(on) {
       if (on) scene.abilityTooltips.hide();
     },

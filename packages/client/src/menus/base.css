@@ -41,9 +41,13 @@
   --stand-side: #101A2E;
   --stand-top: #24365A;
   --stand-shadow: #0B1322;
+  --warn: #FFB59A;
+  --behind: #17233BDE;
+  --lost: #D3CDBF;
+  --live-near: #17233BB0;
+  --live-far: #17233B40;
   position: fixed;
   inset: 0;
-  z-index: 10;
   pointer-events: none;
 }
 #menus:empty {
@@ -292,6 +296,7 @@
 
 /* An ability's glyph, the HUD's drawing, in the colour of its line. */
 #menus svg[data-glyph] {
+  pointer-events: none;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;

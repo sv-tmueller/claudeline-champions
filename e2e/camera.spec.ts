@@ -92,14 +92,14 @@ test('the wheel does nothing while the menu is open', async ({ page }) => {
   try {
     await openMatch(page, failed);
     await page.keyboard.press('Escape');
-    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await orFail(page.waitForSelector('[data-screen="pause"][data-visible="true"]'), failed);
     await page.mouse.wheel(0, 100);
     await page.mouse.wheel(0, -100);
     await page.mouse.wheel(0, -100);
     expect(await canvasHook(page, 'data-zoom')).toBe('0.4');
 
     await page.keyboard.press('Escape');
-    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+    await orFail(page.waitForSelector('[data-screen="pause"][data-visible="false"]', { state: 'attached' }), failed);
     await page.mouse.wheel(0, 100);
     await waitForHook(page, 'data-zoom', '0.5', failed);
   } finally {
@@ -217,22 +217,24 @@ test('the zoom keys step the zoom like the wheel, do nothing while the menu is o
 
     // While the menu is open the keys do nothing.
     await page.keyboard.press('Escape');
-    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await orFail(page.waitForSelector('[data-screen="pause"][data-visible="true"]'), failed);
     await page.keyboard.press('Equal');
     await page.keyboard.press('Minus');
     expect(await canvasHook(page, 'data-zoom')).toBe('0.9');
 
-    // Rebind zoom in to Z in the keys view, which names both zoom actions.
-    await page.locator('[data-menu="panel"] [data-action="keys"]').click();
-    await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="action"]')).toHaveText('Zoom in');
-    await expect(page.locator('[data-menu="panel"] [data-binding="zoomOut"] [data-part="action"]')).toHaveText('Zoom out');
-    await page.locator('[data-menu="panel"] [data-rebind="zoomIn"]').click();
+    // Rebind zoom in to Z in the settings, which name both zoom actions.
+    await page.locator('[data-screen="pause"] [data-action="settings"]').click();
+    const settings = '[data-screen="settings"]';
+    await expect(page.locator(`${settings} [data-binding="zoomIn"] [data-part="action"]`)).toHaveText('Zoom in');
+    await expect(page.locator(`${settings} [data-binding="zoomOut"] [data-part="action"]`)).toHaveText('Zoom out');
+    await page.locator(`${settings} [data-rebind="zoomIn"]`).click();
     await page.keyboard.press('KeyZ');
-    await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="key"]')).toHaveText('Z');
-    // The capture swallowed the key: the zoom is as it was.
+    await expect(page.locator(`${settings} [data-binding="zoomIn"] [data-part="key"]`)).toHaveText('Z');
+    // The question swallowed the key: the zoom is as it was.
     expect(await canvasHook(page, 'data-zoom')).toBe('0.9');
     await page.keyboard.press('Escape');
-    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-screen="pause"][data-visible="false"]', { state: 'attached' }), failed);
 
     await page.keyboard.press('KeyZ');
     await waitForHook(page, 'data-zoom', '0.8', failed);
@@ -370,18 +372,20 @@ test('the next round starts on a default zoom saved from the menu during the mat
     await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
     await waitForPhase(page, 'round', failed);
 
-    // The slider of the menu, moved and released: the store is 0.7 and the running zoom stays 0.4.
+    // The slider of the settings, moved and released: the store is 0.7 and the running zoom stays 0.4.
     await page.keyboard.press('Escape');
-    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
+    await orFail(page.waitForSelector('[data-screen="pause"][data-visible="true"]'), failed);
+    await page.locator('[data-screen="pause"] [data-action="settings"]').click();
     await page.evaluate(() => {
-      const slider = document.querySelector<HTMLInputElement>('[data-menu="panel"] [data-action="zoom"]');
+      const slider = document.querySelector<HTMLInputElement>('[data-screen="settings"] [data-action="zoom"]');
       if (!slider) throw new Error('no zoom slider');
       slider.value = '0.7';
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       slider.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await page.keyboard.press('Escape');
-    await orFail(page.waitForSelector('[data-menu="panel"][data-visible="false"]', { state: 'attached' }), failed);
+    await page.keyboard.press('Escape');
+    await orFail(page.waitForSelector('[data-screen="pause"][data-visible="false"]', { state: 'attached' }), failed);
     expect(await canvasHook(page, 'data-zoom'), 'the running zoom is not moved by the slider').toBe('0.4');
 
     await waitForNextRound(page, failed);

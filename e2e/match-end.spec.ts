@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { countPixels, expectChampionRowFits, orFail, watchProblems, type ColourRange } from './support';
+import { countPixels, expectRing, expectUncut, orFail, watchProblems, type ColourRange } from './support';
 
 // Two tests on a dev-only time scale (`?timescale=100`, packages/client/src/dev-launch.ts):
 // the default match played to its result screen, and the ring warning in the sandbox.
@@ -13,6 +13,9 @@ const PAUSE_AT_MS = 60_000;
 const STEP_FRAMES = 5;
 const PROBE_VIEWPORT = { width: 320, height: 180 };
 const SCREENSHOT_VIEWPORT = { width: 1280, height: 720 };
+const LARGE_VIEWPORT = { width: 1920, height: 1080 };
+// The buttons of the result rest this long (menus/result.ts).
+const REST_MS = 500;
 // The sim's clock, in ticks (spec section 4, rules.md section 1): the warmup, the round, and the 10 s countdown.
 const WARMUP_TICKS = 180;
 const ROUND_TICKS = 5400;
@@ -43,7 +46,6 @@ const RING_BUDGET_TICKS = 8000;
 const RING_BUDGET_FRAMES = 100;
 // The human stands at (-12, 2): the ring passes it when its radius falls below sqrt(148) m.
 const HUMAN_DISTANCE_M = Math.sqrt(12 * 12 + 2 * 2);
-const ROSTER = ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'];
 // Red pixels: the red edge is #ff4d4f at about 70 % over the dark background at its
 // rim and fainter inwards. The box keeps green and blue under 100, which an orange
 // edge (the energy colour) at that strength would pass. Anything else red in the
@@ -90,10 +92,9 @@ interface Hooks {
   /** "a : b" and "first to N" of the round score element. */
   score: string;
   firstTo: number;
-  panelVisible: string | null;
+  resultVisible: string | null;
   title: string;
   resultScore: string;
-  entries: { champion: string | null; available: string | null; href: string | null; tag: string }[];
   /** `data-bar0` to `data-bar6` that exist on the canvas, as the ids. */
   barIds: number[];
   ring: {
@@ -120,15 +121,9 @@ async function readHooks(page: Page): Promise<Hooks> {
       round: Number(d['round']),
       score: scoreElement?.querySelector('[data-part="score"]')?.textContent ?? '',
       firstTo: Number(/first to (\d+)/.exec(scoreElement?.textContent ?? '')?.[1]),
-      panelVisible: document.querySelector('[data-result="panel"]')?.getAttribute('data-visible') ?? null,
-      title: text('[data-result="panel"] [data-part="title"]'),
-      resultScore: text('[data-result="panel"] [data-part="score"]'),
-      entries: [...document.querySelectorAll<HTMLElement>('[data-result="panel"] [data-champion]')].map((entry) => ({
-        champion: entry.getAttribute('data-champion'),
-        available: entry.getAttribute('data-available'),
-        href: entry.getAttribute('href'),
-        tag: entry.tagName,
-      })),
+      resultVisible: document.querySelector('[data-screen="result"]')?.getAttribute('data-visible') ?? null,
+      title: text('[data-screen="result"] [data-part="title"]'),
+      resultScore: text('[data-screen="result"] [data-part="score"]'),
       barIds: [0, 1, 2, 3, 4, 5, 6].filter((id) => d[`bar${id}`] !== undefined),
       ring: {
         visible: ring?.getAttribute('data-visible') ?? null,
@@ -209,8 +204,8 @@ async function runUntil(
 for (const arena of ROWS) {
   const title =
     arena.size === 2
-      ? `plays the default match on ${arena.id} to the result screen and relaunches from its select`
-      : `plays the 3v3 match on ${arena.id} to the result screen and relaunches from its select`;
+      ? `plays the default match on ${arena.id} to the result screen and plays it again`
+      : `plays the 3v3 match on ${arena.id} to the result screen and changes the champion there`;
   test(title, async ({ page }, testInfo) => {
     test.setTimeout(TEST_TIMEOUT_MS);
     const { problems, failed } = watchProblems(page);
@@ -219,7 +214,7 @@ for (const arena of ROWS) {
       const startedAt = Date.now();
       await open(page, `/?${arena.query}timescale=${SCALE}`, failed);
 
-      // The human sends no input. Until the phase is matchEnd the panel stays hidden.
+      // The human sends no input. Until the phase is matchEnd the result stays hidden.
       const { hooks, frames } = await runUntil(
         page,
         'the match end',
@@ -227,14 +222,14 @@ for (const arena of ROWS) {
         arena.budgetFrames,
         (h) => h.phase === 'matchEnd',
         (h) => {
-          if (h.phase !== 'matchEnd') expect(h.panelVisible, `the panel at tick ${h.tick}, phase ${h.phase}`).toBe('false');
+          if (h.phase !== 'matchEnd') expect(h.resultVisible, `the result at tick ${h.tick}, phase ${h.phase}`).toBe('false');
         },
       );
 
-      // The panel is up, with Victory exactly when the local score reached "first to N".
+      // The result is up, with Victory exactly when the local score reached "first to N".
       const [local, other] = hooks.score.split(' : ').map(Number) as [number, number];
-      expect(hooks.panelVisible).toBe('true');
-      expect(await page.locator('[data-result="panel"]').isVisible()).toBe(true);
+      expect(hooks.resultVisible).toBe('true');
+      expect(await page.locator('[data-screen="result"]').isVisible()).toBe(true);
       expect(hooks.firstTo).toBe(3);
       expect(hooks.title).toBe(local === hooks.firstTo ? 'Victory' : 'Defeat');
       expect(hooks.resultScore, 'the result score is the HUD score').toBe(hooks.score);
@@ -245,23 +240,6 @@ for (const arena of ROWS) {
       );
       // One bar hook per champion, and no more.
       expect(hooks.barIds, 'the bar hooks').toEqual(Array.from({ length: 2 * arena.size }, (_, id) => id));
-
-      // The select: the roster in order, a link per champion with a kit and no link for the rest.
-      expect(hooks.entries.map((entry) => entry.champion)).toEqual(ROSTER);
-      for (const entry of hooks.entries) {
-        if (entry.available === 'true') {
-          expect(entry.tag, entry.champion ?? '').toBe('A');
-          expect(entry.href, entry.champion ?? '').toBe(
-            `?champion=${entry.champion}&difficulty=normal&arena=${arena.id}&teamsize=${arena.size}`,
-          );
-        } else {
-          expect(entry.available, entry.champion ?? '').toBe('false');
-          expect(entry.href, entry.champion ?? '').toBeNull();
-        }
-      }
-      const available = hooks.entries.filter((entry) => entry.available === 'true').map((entry) => entry.champion);
-      expect(available).toContain('hargrim');
-      expect(available).toContain('quillon');
 
       // The scoreboard works in every phase, so over the result panel too: held at the match end
       // it shows the final tally. Every death counts for its victim, so the deaths column is the
@@ -281,24 +259,73 @@ for (const arena of ROWS) {
 
       await page.setViewportSize(SCREENSHOT_VIEWPORT);
       await runFrames(page, 2);
-      // The champion row of the result panel is one line of nine, and the panel lies inside the viewport.
-      await expectChampionRowFits(page, '[data-result="panel"]', ROSTER);
-      await page.screenshot({ path: testInfo.outputPath('result.png') });
+      const result = page.locator('[data-screen="result"]');
+      const button = (action: string) => result.locator(`[data-action="${action}"]`);
+      await expect(result.locator('button')).toHaveText(['Play again', 'Change champion or arena', 'Back to start']);
+      await expectRing(page);
+      const search = new URL(page.url()).search;
+      await page.evaluate(() => {
+        (window as unknown as { __old: true }).__old = true;
+      });
+      const old = () => page.evaluate(() => (window as unknown as { __old?: true }).__old === true);
+      /** A mouse click where the button is: `locator.click` would wait until it takes clicks. */
+      const clickAt = async (action: string) => {
+        const box = (await button(action).boundingBox())!;
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      };
 
-      // Following a link reloads the page as that champion on the same arena and team size:
-      // Quillon has 120 health, the new match has the same number of bars, and it starts with
-      // the panel hidden.
-      await page.locator('[data-result="panel"] [data-champion="quillon"]').click();
-      await orFail(page.waitForSelector(`canvas[data-arena="${arena.id}"][data-tick]`), failed);
-      const reloaded = await readHooks(page);
-      expect(reloaded.panelVisible).toBe('false');
-      expect(page.url()).toContain(`teamsize=${arena.size}`);
-      await orFail(page.waitForSelector(`canvas[data-bar${2 * arena.size - 1}]`), failed);
-      expect((await readHooks(page)).barIds, 'the bars after the reload').toEqual(
-        Array.from({ length: 2 * arena.size }, (_, id) => id),
-      );
-      expect(await page.locator('[data-hud="health-bar"] [data-part="health-text"]').textContent()).toBe('120 / 120');
-      expect(reloaded.phase).not.toBe('matchEnd');
+      // A click at once does nothing: it may still be on its way from the match.
+      await clickAt('again');
+      expect(await old()).toBe(true);
+      await runFrames(page, Math.ceil(REST_MS / FRAME_MS));
+      await expect(button('again')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(result).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const [viewport, shot] of [[LARGE_VIEWPORT, 'result-1080.png'], [SCREENSHOT_VIEWPORT, 'result.png']] as const) {
+        await page.setViewportSize(viewport);
+        await expectUncut(page);
+        if (arena.id === 'arena01' && arena.size === 2) await page.screenshot({ path: testInfo.outputPath(shot) });
+      }
+
+      const bars = async () => {
+        await orFail(page.waitForSelector(`canvas[data-arena="${arena.id}"][data-bar${2 * arena.size - 1}]`), failed);
+        const fresh = await readHooks(page);
+        expect(fresh.barIds, 'the bars of the new match').toEqual(Array.from({ length: 2 * arena.size }, (_, id) => id));
+        expect(fresh.resultVisible).toBe('false');
+        expect(fresh.phase).not.toBe('matchEnd');
+      };
+      if (arena.size === 2) {
+        // "Play again" is one click to the same setup.
+        await clickAt('again');
+        await orFail(page.waitForFunction(() => (window as unknown as { __old?: true }).__old !== true), failed);
+        await bars();
+        expect(new URL(page.url()).search).toBe(search);
+      } else {
+        const champions = page.locator('[data-screen="champions"]');
+        // Back returns to the result.
+        await button('change').click();
+        await expect(champions).toBeVisible();
+        await champions.locator('[data-action="back"]').click();
+        await expect(button('change')).toBeFocused();
+        // Tab moves the focus on the champion screen, and shows the scoreboard on the result.
+        await page.keyboard.down('Tab');
+        expect((await readTotals(page)).visible).toBe('true');
+        await expect(button('change')).toBeFocused();
+        await page.keyboard.up('Tab');
+        await button('change').click();
+        const focused = await champions.locator(':focus').getAttribute('data-champion');
+        await page.keyboard.press('Tab');
+        await expect(champions.locator(`[data-champion="${focused}"]`)).not.toBeFocused();
+        expect((await readTotals(page)).visible).toBe('false');
+        // Quillon on the same arena, teams and bots. He has 120 health.
+        await champions.locator('[data-champion="quillon"]').click();
+        await champions.locator('[data-action="start"]').click();
+        await orFail(page.waitForFunction(() => (window as unknown as { __old?: true }).__old !== true), failed);
+        await bars();
+        expect(new URL(page.url()).search).toBe(`?champion=quillon&difficulty=normal&arena=${arena.id}&teamsize=3`);
+        expect(await page.locator('[data-hud="health-bar"] [data-part="health-text"]').textContent()).toBe('120 / 120');
+      }
     } finally {
       expect(problems).toEqual([]);
     }

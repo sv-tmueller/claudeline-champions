@@ -15,6 +15,7 @@
 - Online: `redactFor` also filters the events of the state, which the snapshot leaves out — a little wasted work
 - Menus: `npm run pictures -- --all`, stopped with Ctrl+C after a change in `FIGURES`, leaves new pictures beside the old sizes in `pictures.json`, and nothing notices — write the list after every champion, or run it once more
 - Menus: a model that never answers leaves the champion screen resting without a message — say so after some seconds, with a way back
+- Firefox opens its own menu on Shift + right click whatever a page says, and that is the EX of the right-click ability. Players on Firefox need a second key for the EX, or a hint to use another browser. Read in Mozilla's documentation, not tried here.
 - Realistic champions: Astra's independent review of `6f6a926..3994f39` and the merge `74036a9` — merged on a pre-review by Fable; `docs/milestones/realistic-champions.md` says where to look first
 - Realistic champions: Wrenna's Longbow shows no arrow in chained shots — Thomas decides by eye on the Mac; try a 2-tick fade into Longbow, or let the arrow follow the new clip from the start of the fade
 - Realistic champions: the feet of all nine dip below the floor — decide the correction again on the new figures; if at all, once in the shared player after blending, which changes Hargrim's and Quillon's recorded poses

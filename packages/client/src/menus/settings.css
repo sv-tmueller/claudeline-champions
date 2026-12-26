@@ -1,0 +1,119 @@
+/* The settings: sound and zoom at the left, the keys in two columns at the right. Over a match it is seen through. */
+#menus [data-screen='settings'][data-over='match'] {
+  background: var(--behind);
+}
+/* The pause under another screen goes out of sight, or it would show through this one. */
+#menus [data-screen='pause'][inert],
+#menus [data-screen='menu'][inert] {
+  visibility: hidden;
+}
+
+#menus .sound {
+  left: 48px;
+  top: 136px;
+  width: 400px;
+  display: grid;
+  gap: 40px;
+}
+#menus .dial {
+  display: block;
+}
+#menus .dial > span:first-child {
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 20px;
+}
+#menus .dial input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  cursor: pointer;
+  background:
+    linear-gradient(var(--copper), var(--copper)) 0 25px / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--copper) 0 1px, transparent 1px calc((100% - 1px) / 20)) 0 18px / 100% 7px no-repeat;
+}
+#menus .dial input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 34px;
+  background: var(--lit);
+  clip-path: polygon(50% 40%, 100% 74%, 100% 100%, 0 100%, 0 74%);
+}
+#menus .dial input::-moz-range-thumb {
+  border: 0;
+  border-radius: 0;
+  width: 18px;
+  height: 34px;
+  background: var(--lit);
+  clip-path: polygon(50% 40%, 100% 74%, 100% 100%, 0 100%, 0 74%);
+}
+#menus .ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 22px;
+}
+#menus .ends i {
+  font-style: normal;
+}
+
+#menus .keys {
+  left: 548px;
+  top: 124px;
+  width: 692px;
+}
+#menus .keys .cap {
+  height: 44px;
+  border-bottom: 1px solid var(--copper);
+}
+#menus .keys .cap h2 {
+  color: var(--pale);
+  font-size: 28px;
+}
+#menus .bindings {
+  display: grid;
+  grid-template-rows: repeat(7, 54px);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  column-gap: 44px;
+  margin-top: 8px;
+}
+#menus .bindings button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 19px;
+}
+#menus .bindings b {
+  min-width: 64px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--copper);
+  background: var(--plate);
+  font-weight: 500;
+  line-height: 36px;
+  text-align: center;
+}
+#menus .bindings button:hover b {
+  border-color: var(--lit);
+  color: var(--lit);
+}
+#menus .bindings button:focus-visible {
+  outline-offset: -4px;
+}
+#menus .bindings .asks b {
+  border-color: var(--lit);
+  background: var(--lit);
+  color: var(--ink);
+  font-weight: 700;
+}
+#menus .keys .says {
+  margin-top: 12px;
+  min-height: 52px;
+}
+#menus .keys .says.error {
+  color: var(--warn);
+}

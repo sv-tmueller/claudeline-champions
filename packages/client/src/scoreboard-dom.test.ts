@@ -91,6 +91,14 @@ describe('bindScoreboard', () => {
     expect(down.defaultPrevented).toBe(false);
   });
 
+  it('hides what it showed on Tab up, even if something opened over the match meanwhile', () => {
+    const { calls, state, win } = setup();
+    win.dispatchEvent(key('keydown', { code: 'Tab' }));
+    state.menuOpen = true;
+    win.dispatchEvent(key('keyup', { code: 'Tab' }));
+    expect(calls).toEqual(['show', 'hide']);
+  });
+
   it('acts again once the menu has closed', () => {
     const { calls, state, win } = setup(true);
     win.dispatchEvent(key('keydown', { code: 'Tab' }));

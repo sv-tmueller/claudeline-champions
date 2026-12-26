@@ -48,7 +48,7 @@ async function readHooks(page: Page): Promise<Hooks> {
       phase: canvas.dataset['phase'] ?? '',
       m1Ready: document.querySelector('[data-slot="M1"]')?.getAttribute('data-ready') ?? null,
       m2Ready: document.querySelector('[data-slot="M2"]')?.getAttribute('data-ready') ?? null,
-      menuVisible: document.querySelector('[data-menu="panel"]')?.getAttribute('data-visible') ?? null,
+      menuVisible: document.querySelector('[data-screen="pause"]')?.getAttribute('data-visible') ?? null,
     };
   });
 }
@@ -203,7 +203,7 @@ test('names the abilities under the boxes and shows a tooltip while the pointer 
     await page.clock.runFor(FRAME_MS);
     expect(await shown(page), 'pointer off the boxes').toEqual([]);
 
-    // 7. The Escape menu hides a tooltip that shows, and the tooltip comes back with the game.
+    // 7. The pause hides a tooltip that shows, and the tooltip comes back with the game.
     await hover(page, 'Q');
     expect(await shown(page)).toEqual(['Q']);
     await page.keyboard.press('Escape');

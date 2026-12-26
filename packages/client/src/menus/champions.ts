@@ -3,9 +3,8 @@
 import type { ArenaDef, KitDef } from '@claudeline/sim';
 import type { Bindings } from '../bindings';
 import { make } from '../hud-dom';
-import { DIFFICULTIES, relaunch, type Launch } from '../launch';
+import { DIFFICULTIES, DIFFICULTY_LABELS, relaunch, type Launch } from '../launch';
 import { playableTeamSize } from '../match-setup';
-import { DIFFICULTY_LABELS } from '../result-dom';
 import { ROSTER_IDS, championName } from '../roster';
 import { LIST_TOP, RING, addAbilities, reading } from './abilities';
 import { CHAMPION_TEXTS } from './champion-texts';
@@ -188,7 +187,13 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
   screen.open(champions.root.querySelector<HTMLElement>('[aria-checked="true"]') ?? undefined);
 
   return {
-    ...screen,
+    root: screen.root,
+    stage: screen.stage,
+    open: screen.open,
+    close: screen.close,
+    get isOpen() {
+      return screen.isOpen;
+    },
     remove() {
       numbers.screen.remove();
       screen.remove();

@@ -55,6 +55,7 @@ describe('the colours of the menus', () => {
     ['--ink', '--lit'],
     ['--pale', '--ex-plate'],
     ['--lit', '--ex-plate'],
+    ['--warn', '--ink'],
   ])('makes text in %s on %s readable', (text, behind) => {
     expect(contrast(text, behind)).toBeGreaterThanOrEqual(4.5);
   });

@@ -10,10 +10,12 @@ import { opensSelect, parseLaunch, relaunch, selectLaunch, type Launch } from '.
 import { runOnline, showLost } from './lobby-dom';
 import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
-import { buildMenu } from './menu-dom';
+import { addPause } from './menus/pause';
+import { addResult } from './menus/result';
 import { loadViews } from './load-views';
 import { openChampions } from './menus/champions';
 import { createScreens, type Screen } from './menus/screens';
+import { addSettings } from './menus/settings';
 import { openStart } from './menus/start';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
@@ -24,17 +26,18 @@ import { ELSEWHERE } from './online-words';
 import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
-import { buildResult } from './result-dom';
+import { PlayerSettings } from './player-settings';
 import { buildScoreboard } from './scoreboard-dom';
 import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
-import './result.css';
-import './menu.css';
 import './lobby.css';
 import './menus/base.css';
 import './menus/start.css';
 import './menus/champions.css';
+import './menus/settings.css';
+import './menus/pause.css';
+import './menus/result.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
@@ -108,13 +111,21 @@ const platform = createBrowserPlatform(browserStorage());
 // The settings load before the first menu, which shows the player's keys, and before the camera, since the stored
 // default zoom is where the match starts. The saved keys, the mute and the volume apply before the first key is
 // read; the first gesture unlocks the sound.
-const settings = await platform.loadSettings();
+const settings = new PlayerSettings(await platform.loadSettings(), platform);
+// A page that goes, by a reload or a closed tab, takes a slider that is still held with it unless it is saved now.
+window.addEventListener('pagehide', () => settings.leave());
+
+// The screens of the menus belong to the page, since the match asks which one is open.
+const menusRoot = document.getElementById('menus');
+if (!menusRoot) throw new Error('missing #menus container');
+// Under any screen but the menu with friends, of the match only the scoreboard can show (hud.css).
+const screens = createScreens(menusRoot, window, (top) =>
+  document.getElementById('hud')?.setAttribute('data-behind', String(top !== undefined && top !== 'menu')),
+);
+const settingsScreen = addSettings(screens, settings);
 
 /** The menus before a match, from the start screen on. `picks` is the setup the champion screen opens with. */
 function openMenus(picks: Launch) {
-  const root = document.getElementById('menus');
-  if (!root) throw new Error('missing #menus container');
-  const screens = createScreens(root, window);
   let champions: Screen | undefined;
   /** True once a match could not load. What is left of it goes with the next one, which loads the page anew. */
   let broken = false;
@@ -122,6 +133,10 @@ function openMenus(picks: Launch) {
   const choice = new Promise<'bots' | 'online'>((resolve) => (picked = resolve));
   const start = openStart(screens, {
     bots: showChampions,
+    settings() {
+      settingsScreen.root.removeAttribute('data-over');
+      settingsScreen.open();
+    },
     online() {
       if (broken) return location.assign('?online=1');
       start.remove();
@@ -195,12 +210,6 @@ async function play(): Promise<void> {
   if (!container) throw new Error('missing #app container');
   const hudRoot = document.getElementById('hud');
   if (!hudRoot) throw new Error('missing #hud container');
-  const resultRoot = document.getElementById('result');
-  if (!resultRoot) throw new Error('missing #result container');
-
-  const menuRoot = document.getElementById('menu');
-  if (!menuRoot) throw new Error('missing #menu container');
-
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setClearColor(new Color('#1b2230'));
   container.appendChild(renderer.domElement);
@@ -220,6 +229,13 @@ async function play(): Promise<void> {
   // The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
   const addressZoom = parseZoom(location.search, Number.NaN);
 
+  // The champion screen with the setup of this match. Back returns; "Start match" is a plain link to the next one.
+  function changeSetup(): void {
+    const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch, back: () => champions.remove() });
+  }
+  // The bare path: the start screen.
+  const leaveMatch = () => location.assign(location.pathname);
+
   const page: Page = {
     renderer,
     window,
@@ -231,13 +247,30 @@ async function play(): Promise<void> {
     cameraRig,
     addressZoom,
     now: () => performance.now(),
+    top: () => screens.top,
     loadViews: (arena, ids, online) => loadViews(arena.id, ids, profilesFor(location.search, online, ids)),
     dom: {
       hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
       scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),
-      // The result panel builds no select online, so it needs only the address's launch, local or online.
-      result: (_setup, online) => buildResult(resultRoot, kitIds, arenas, launch, online),
-      menu: (setup, online) => buildMenu(menuRoot, kitIds, arenas, online ? { ...launch, ...setup } : launch, kits, online),
+      result: (_setup, online) =>
+        addResult(screens, {
+          // The address is the setup, or the room: loading it again plays it again.
+          again: () => location.reload(),
+          change: online ? undefined : changeSetup,
+          leave: leaveMatch,
+        }),
+      menu: (setup, online) =>
+        addPause(screens, {
+          champion: setup.champion,
+          kits,
+          settings,
+          openSettings() {
+            settingsScreen.root.setAttribute('data-over', 'match');
+            settingsScreen.open();
+          },
+          change: online ? undefined : changeSetup,
+          leave: leaveMatch,
+        }),
     },
   };
 

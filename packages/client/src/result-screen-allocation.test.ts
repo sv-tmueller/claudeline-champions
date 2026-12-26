@@ -61,27 +61,31 @@ const STATES = [
   { name: 'round', phase: 'round', score: { A: 3, B: 1 }, title: null },
 ] as const;
 
+function handles() {
+  const shown: boolean[] = [];
+  return { title: fake(), score: fake(), shown, show: (won: boolean) => shown.push(won), hide: () => undefined };
+}
+
 describe('the result screen allocation', () => {
   it.each(STATES)('allocates nothing per steady update in the $name state', ({ name, phase, score, title }) => {
-    const elements = { panel: fake(), title: fake(), score: fake() };
+    const elements = handles();
     const screen = new ResultScreen(elements, 'A', 3);
     const state = stateAt(phase, score);
     screen.update(state);
-    const writes = elements.panel.log.length + elements.title.log.length + elements.score.log.length;
+    const writes = elements.shown.length + elements.title.log.length + elements.score.log.length;
 
     const figure = bytesPerCall((s) => screen.update(s), state);
 
     expect(figure, `bytes per ${name} update (limit ${LIMIT_BYTES_PER_CALL})`).toBeLessThan(LIMIT_BYTES_PER_CALL);
-    // The measured calls were steady ones: they wrote nothing, and `matchEnd` showed the panel.
-    expect(elements.panel.log.length + elements.title.log.length + elements.score.log.length).toBe(writes);
-    expect(elements.panel.log).toEqual(phase === 'matchEnd' ? ['data-visible=true'] : []);
+    // The measured calls were steady ones: they wrote nothing, and `matchEnd` showed the screen.
+    expect(elements.shown.length + elements.title.log.length + elements.score.log.length).toBe(writes);
+    expect(elements.shown).toEqual(phase === 'matchEnd' ? [title === 'Victory'] : []);
     // The title is the arm the state pins: Victory for the won match, Defeat for the lost one.
     expect(elements.title.textContent).toBe(title ?? '');
   });
 
   it('reads a template string made on every call over the limit (the control)', () => {
-    const elements = { panel: fake(), title: fake(), score: fake() };
-    const screen = new ResultScreen(elements, 'A', 3);
+    const screen = new ResultScreen(handles(), 'A', 3);
     const state = stateAt('matchEnd', { A: 3, B: 1 });
     // The mutation of #378, in the control: a string per call, kept reachable so that the compiler
     // cannot drop it, from a value it cannot know.

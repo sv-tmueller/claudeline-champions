@@ -146,7 +146,7 @@ test('the keyboard alone sets up a match and starts it', async ({ page }) => {
   expect(new URL(page.url()).search).toBe('');
   await page.keyboard.press('Enter');
   await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]', { timeout: 60_000 }), failed);
-  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
+  await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(new URL(page.url()).search).toBe(PICKED);
   await expect(page.locator('[data-hud="health-bar"] [data-part="health-text"]')).toHaveText('120 / 120');
   await page.reload();
@@ -285,7 +285,7 @@ test('stays until the first picture', async ({ page }) => {
   expect(await page.locator('canvas').count()).toBe(1);
   release();
   await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-bar3]', { timeout: 60_000 }), failed);
-  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
+  await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
@@ -300,8 +300,9 @@ test('works again when the match cannot load', async ({ page }) => {
   // The error reaches the console.
   await expect.poll(() => problems.length, { timeout: 60_000 }).toBeGreaterThan(0);
   await expect(champion(page, 'quillon')).toBeFocused();
-  // The screen works: a pick, back to the start, and in again.
-  await champion(page, 'lumeth').click();
+  // The screen works: a pick with the Space bar, back to the start, and in again.
+  await champion(page, 'lumeth').focus();
+  await page.keyboard.press('Space');
   await expect(champion(page, 'lumeth')).toHaveAttribute('aria-checked', 'true');
   await on(page, '[data-action="back"]').click();
   await page.locator(`${START} [data-action="bots"]`).click();
@@ -310,7 +311,7 @@ test('works again when the match cannot load', async ({ page }) => {
   await start(page).click();
   await page.waitForSelector('canvas[data-arena="arena01"][data-bar3]', { timeout: 60_000 });
   expect(new URL(page.url()).searchParams.get('champion')).toBe('lumeth');
-  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
+  await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(problems).toHaveLength(before);
 });
 
@@ -335,7 +336,7 @@ test('works again every time the match cannot load', async ({ page }) => {
   await page.unroute(ARENA_MODEL);
   await start(page).click();
   await page.waitForSelector('canvas[data-arena="arena02"][data-bar5]', { timeout: 60_000 });
-  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
+  await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
 });
 
 test('still reaches the friends after a match that cannot load', async ({ page }) => {
