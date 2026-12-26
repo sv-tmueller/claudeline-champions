@@ -140,7 +140,7 @@ export function difficultyEntries(
  * arena row, `data-part="arena-select"`, a team row, `data-part="team-select"`,
  * and a difficulty row, `data-part="difficulty-select"`.
  * Static: a link per champion with a kit (`data-available="true"`, `data-current`
- * on the launch's champion, which only select.css draws), a greyed entry for
+ * on the launch's champion, which no style sheet draws), a greyed entry for
  * each without one, a link per arena (`data-arena-id`, `data-current` on the
  * one being played), a link per team size (`data-team-size`, `data-current` on
  * the one being played, greyed for 3v3 on an arena that cannot play it) and a

@@ -65,7 +65,6 @@ const SHEETS: readonly Sheet[] = [
   { file: 'hud.css', root: '#hud', prefix: '--hud-', unit: '--hud-u' },
   { file: 'result.css', root: '#result', prefix: '--result-', unit: '--result-u' },
   { file: 'menu.css', root: '#menu', prefix: '--menu-', unit: '--menu-u' },
-  { file: 'select.css', root: '#select', prefix: '--select-', unit: '--select-u' },
   { file: 'lobby.css', root: '#lobby', prefix: '--lobby-', unit: '--lobby-u' },
 ];
 
@@ -430,19 +429,10 @@ describe('pointer events', () => {
   });
 
   it('reach the lobby panel only', () => {
-    const { rules } = load(SHEETS[4] as Sheet);
+    const { rules } = load(SHEETS[3] as Sheet);
     const root = rules.find((rule) => rule.selector === '#lobby');
     expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
     const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
     expect(taking.map((rule) => rule.selector)).toEqual(["#lobby [data-lobby='panel']"]);
-  });
-
-  it('reach the select panel only while it is visible', () => {
-    const { rules } = load(SHEETS[3] as Sheet);
-    const root = rules.find((rule) => rule.selector === '#select');
-    expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
-    const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
-    expect(taking.map((rule) => rule.selector)).toEqual(["#select [data-select='panel'][data-visible='true']"]);
-    expect(taking[0]?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('auto');
   });
 });

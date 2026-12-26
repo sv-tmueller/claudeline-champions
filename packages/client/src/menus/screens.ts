@@ -1,0 +1,119 @@
+// The screens of the menus, one over the other: a new one opens over the open ones, which rest until it closes.
+// Here are also the keys they all hear and the two things a press must not do.
+import { moveInGroup } from './keys';
+import { addScreen, bindStage } from './stage';
+
+export interface Screen {
+  /** Covers the window: `data-screen`, `data-visible`. */
+  readonly root: HTMLElement;
+  /** The 1280 x 720 board in it. */
+  readonly stage: HTMLElement;
+  /** Opens it over the open ones, which rest (`inert`) until it closes. The focus goes to `focus`. */
+  open(focus?: HTMLElement): void;
+  /** Closes it, and gives the focus back to what had it before. */
+  close(): void;
+  /** Closes it and takes it out of the page. */
+  remove(): void;
+}
+
+export interface Screens {
+  /** Adds a closed screen. Once open it lies above those opened before it. `back` answers Escape while it is the topmost. */
+  add(name: string, options?: { back?(): void }): Screen;
+}
+
+interface Layer {
+  root: HTMLElement;
+  back: (() => void) | undefined;
+  /** What had the focus when it opened. */
+  returnTo: Element | null;
+}
+
+const firstButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('button:enabled');
+
+/** Fits the menus to the window and hears their keys, as long as the page lives. Called once. */
+export function createScreens(menus: HTMLElement, window: Window): Screens {
+  bindStage(menus, window);
+  /** The open screens, the topmost last. */
+  const open: Layer[] = [];
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      const back = open[open.length - 1]?.back;
+      if (!back) return;
+      event.preventDefault();
+      // A held key goes back one screen, not through all of them.
+      if (!event.repeat) back();
+    } else if (menus.contains(event.target as Node)) {
+      moveInGroup(event);
+    }
+  });
+
+  // A press beside the controls would take the focus away, and the keys with it.
+  menus.addEventListener('mousedown', (event) => {
+    if (!(event.target as Element).closest('button:enabled, a[href], input, select, textarea')) event.preventDefault();
+  });
+
+  // The later clicks of a double click were meant for what was there at the first one. The screens that are not
+  // built here are the children of the body.
+  let began: Element | null = null;
+  window.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as Element;
+      const screen = target.closest('[data-screen]') ?? target.closest('body > *');
+      if (event.detail <= 1) began = screen;
+      else if (screen !== began) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true,
+  );
+
+  return {
+    add(name, options) {
+      const { root, stage } = addScreen(menus, name);
+      const layer: Layer = { root, back: options?.back, returnTo: null };
+
+      function close(): void {
+        const at = open.indexOf(layer);
+        if (at < 0) return;
+        open.splice(at, 1);
+        root.setAttribute('data-visible', 'false');
+        const above = open[at];
+        if (above) {
+          above.returnTo = layer.returnTo;
+          return;
+        }
+        const below = open[at - 1];
+        if (!below) return;
+        below.root.inert = false;
+        const had = layer.returnTo;
+        if (had instanceof HTMLElement && below.root.contains(had) && !had.matches(':disabled')) had.focus();
+        else firstButton(below.root)?.focus();
+      }
+
+      return {
+        root,
+        stage,
+        open(focus) {
+          if (open.includes(layer)) return;
+          layer.returnTo = document.activeElement;
+          const below = open[open.length - 1];
+          if (below) below.root.inert = true;
+          open.push(layer);
+          // The last child lies on top.
+          menus.appendChild(root);
+          root.inert = false;
+          root.setAttribute('data-visible', 'true');
+          (focus ?? firstButton(root))?.focus();
+        },
+        close,
+        remove() {
+          close();
+          root.remove();
+        },
+      };
+    },
+  };
+}

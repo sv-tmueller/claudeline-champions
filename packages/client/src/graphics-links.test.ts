@@ -1,13 +1,12 @@
-// The graphics setting lives in the address, so every link of the select, the menu and the result panel must carry it.
+// The graphics setting lives in the address, so every link of the menu and the result panel must carry it.
 import type { ArenaDef, KitDef } from '@claudeline/sim';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseLaunch, type Launch } from './launch';
 import { buildMenu } from './menu-dom';
 import { buildResult } from './result-dom';
-import { runSelect } from './select-dom';
 
-/** Only what the three builders ask of an element. */
+/** Only what the two builders ask of an element. */
 class FakeElement {
   readonly attributes: Record<string, string> = {};
   readonly children: FakeElement[] = [];
@@ -38,11 +37,6 @@ const ARENAS = ['arena01', 'arena02'].map((id) => ({ id, name: id, spawns }));
 const launchOf = (search: string): Launch => parseLaunch(search, KIT_IDS, ['arena01', 'arena02'], false);
 
 const panels = {
-  select(launch: Launch) {
-    const root = new FakeElement();
-    void runSelect(root as unknown as HTMLElement, KIT_IDS, ARENAS, launch, kits);
-    return root;
-  },
   menu(launch: Launch) {
     const root = new FakeElement();
     buildMenu(root as unknown as HTMLElement, KIT_IDS, ARENAS, launch, kits);

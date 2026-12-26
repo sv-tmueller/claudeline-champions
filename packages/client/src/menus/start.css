@@ -1,20 +1,4 @@
-/* The start screen. The figures move out to the edges of a wide window and down to the bottom of a tall one. */
-#menus .figure {
-  pointer-events: none;
-}
-#menus .figure img {
-  width: 100%;
-  height: 100%;
-}
-#menus .figure.left {
-  translate: calc(-1 * var(--side, 0px)) var(--below, 0px);
-}
-#menus .figure.right {
-  translate: var(--side, 0px) var(--below, 0px);
-}
-#menus .flip {
-  transform: scaleX(-1);
-}
+/* The start screen. */
 #menus .game-name {
   left: 340px;
   top: 158px;

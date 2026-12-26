@@ -1,0 +1,202 @@
+/* The champion screen: the nine at the left, the champion in the ring, who it is at the right, the match below. */
+#menus .gallery {
+  position: absolute;
+  left: 38px;
+  top: 132px;
+  display: grid;
+  grid-template-columns: repeat(3, 112px);
+  gap: 21px 0;
+}
+#menus .gallery button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 112px;
+  height: 130px;
+  text-align: center;
+}
+#menus .gallery .n {
+  margin-top: 8px;
+  color: var(--quiet);
+  font-family: 'Federo', 'Alegreya Sans', sans-serif;
+  font-size: 18px;
+  line-height: 24px;
+}
+#menus .gallery button:hover .n {
+  color: var(--pale);
+}
+#menus .gallery [aria-checked='true'] .n {
+  color: var(--lit);
+}
+/* The rings of the chosen and of the focused one lie around the medallion, not around the button. */
+#menus .gallery [aria-checked='true'] .medal::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 3px solid var(--lit);
+  border-radius: 50%;
+}
+#menus .gallery button:focus-visible {
+  outline: none;
+}
+#menus .gallery .medal {
+  border-radius: 50%;
+}
+/* An outline adds nothing to the width of the button, so its name is never counted as cut. */
+#menus .gallery button:focus-visible .medal {
+  outline: 2px solid var(--pale);
+  outline-offset: 10px;
+}
+
+#menus .needle {
+  fill: var(--lit);
+  transition: transform 0.25s cubic-bezier(0.3, 0, 0.2, 1);
+}
+#menus .needle .shaft {
+  stroke: var(--lit);
+  stroke-width: 1.4;
+}
+#menus .reading {
+  height: 0;
+  border-top: 1px solid var(--lit);
+  transition:
+    top 0.25s cubic-bezier(0.3, 0, 0.2, 1),
+    left 0.25s cubic-bezier(0.3, 0, 0.2, 1),
+    width 0.25s cubic-bezier(0.3, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  #menus .needle,
+  #menus .reading {
+    transition: none;
+  }
+}
+
+#menus .who {
+  left: 918px;
+  top: 34px;
+  width: 322px;
+}
+#menus .who h2 {
+  font-size: 48px;
+  line-height: 50px;
+}
+#menus .who .title {
+  color: var(--lit);
+  font-size: 20px;
+  line-height: 24px;
+}
+#menus .role {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 22px;
+}
+#menus .role span:last-child {
+  white-space: nowrap;
+}
+#menus .plays {
+  margin-top: 3px;
+  color: var(--quiet);
+  font-size: 17px;
+  line-height: 21px;
+}
+
+/* The match: pictures of the arenas, and scales with a mark on the chosen value. */
+#menus .foot {
+  left: 48px;
+  right: 40px;
+  top: 618px;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 102px;
+  border-top: 1px solid var(--copper);
+}
+#menus .foot .go {
+  margin-left: auto;
+  text-decoration: none;
+}
+#menus .maps {
+  display: flex;
+  gap: 10px;
+}
+#menus .maps button {
+  width: 100px;
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+}
+#menus .maps img {
+  width: 96px;
+  height: 64px;
+  margin: 0 2px;
+  object-fit: cover;
+  opacity: 0.62;
+}
+#menus .maps button:hover img,
+#menus .maps [aria-checked='true'] img {
+  opacity: 1;
+}
+#menus .maps button:hover:enabled {
+  color: var(--pale);
+}
+#menus .maps button[aria-checked='true'] {
+  color: var(--lit);
+  font-weight: 700;
+}
+#menus .maps [aria-checked='true'] img {
+  box-shadow: 0 0 0 2px var(--lit);
+}
+#menus .maps button:focus-visible {
+  outline-offset: 2px;
+}
+#menus .setting > span {
+  display: block;
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 20px;
+}
+#menus .scale {
+  display: flex;
+  gap: 20px;
+  width: max-content;
+  border-bottom: 1px solid var(--copper);
+}
+#menus .scale button {
+  position: relative;
+  height: 36px;
+  font-size: 19px;
+  line-height: 30px;
+  white-space: nowrap;
+}
+#menus .scale button::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--copper);
+}
+#menus .scale button:hover:enabled {
+  color: var(--lit);
+}
+#menus .scale button[aria-checked='true'] {
+  color: var(--lit);
+  font-weight: 700;
+}
+#menus .scale [aria-checked='true']::after {
+  width: 12px;
+  height: 8px;
+  margin-left: -6px;
+  background: var(--lit);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#menus .scale button:focus-visible {
+  outline-offset: 1px;
+}

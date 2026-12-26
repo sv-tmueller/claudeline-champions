@@ -53,6 +53,8 @@ describe('the colours of the menus', () => {
     ['--pale', '--plate'],
     ['--ink', '--copper'],
     ['--ink', '--lit'],
+    ['--pale', '--ex-plate'],
+    ['--lit', '--ex-plate'],
   ])('makes text in %s on %s readable', (text, behind) => {
     expect(contrast(text, behind)).toBeGreaterThanOrEqual(4.5);
   });

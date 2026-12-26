@@ -24,9 +24,9 @@ import {
   walkTo,
   type CastingChampion,
 } from './realistic-support';
-import { FOG_OFF, openSelect, watchProblems } from './support';
+import { FOG_OFF, openChampions, watchProblems } from './support';
 
-// `?graphics=realistic`: every finished realistic champion of the match, kept through the select, and a fallback per
+// `?graphics=realistic`: every finished realistic champion of the match, kept through the champion screen, and a fallback per
 // champion. The 3v3 of the Quillon pick holds two Quillons (0 and 4), two Hargrims (1 and 3) and two Lumeths (2 and 5).
 // The tests about a mixed match answer Lumeth's files with a 404, so that she stays classic in them.
 
@@ -45,13 +45,13 @@ async function cast(page: Page, slot: string, down: () => Promise<void>, up: () 
   await up();
 }
 
-test('the select keeps the setting into a 3v3 with every realistic champion', async ({ page }) => {
+test('the champion screen keeps the setting into a 3v3 with every realistic champion', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems } = watchProblems(page);
   const files = await observe(page);
-  await openSelect(page, '/?graphics=realistic');
-  await page.locator('[data-select] [data-champion="quillon"]').click();
-  await page.locator('[data-select] [data-team-size="3"]').click();
+  await openChampions(page, '/?graphics=realistic');
+  await page.locator('[data-screen="champions"] [data-champion="quillon"]').click();
+  await page.locator('[data-screen="champions"] [data-team-size="3"]').click();
   await page.locator('[data-action="start"]').click();
   const canvas = page.locator('canvas[data-phase="round"]');
   await canvas.waitFor();
@@ -199,7 +199,7 @@ test('the default address downloads nothing realistic', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems } = watchProblems(page);
   const files = await observe(page);
-  await openSelect(page);
+  await openChampions(page);
   await page.locator('[data-action="start"]').click();
   const canvas = page.locator('canvas[data-phase="round"]');
   await canvas.waitFor();

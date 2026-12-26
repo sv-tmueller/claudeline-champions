@@ -199,8 +199,7 @@
  * columns, each one block, so a long ability is never split. The kit title takes the place of the
  * panel's own title. An ability is its key label and name on one line, its sentence under them and,
  * under that, its stat rows as a wrapping line of label and value pairs; the text is the one off-white,
- * dimmed by opacity, since a new colour would break the palette. The select of the pre-match screen
- * draws the same panel in select.css.
+ * dimmed by opacity, since a new colour would break the palette.
  */
 #menu [data-menu='panel'][data-view='kit'] {
   width: calc(var(--menu-u) * 92);

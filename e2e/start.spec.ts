@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { watchProblems } from './support';
+import { orFail, watchProblems } from './support';
 
 // The start screen at a bare address: the game's own fonts and pictures, the two ways on, and the two figures that keep
 // to the edges of windows of other shapes.
 
 const START = '[data-screen="start"]';
-const SELECT = '[data-select="panel"]';
+const CHAMPIONS = '[data-screen="champions"]';
 const LOBBY = '[data-lobby="panel"]';
 
 const button = (page: Page, action: string) => page.locator(`${START} [data-action="${action}"]`);
@@ -51,8 +51,7 @@ test('Enter plays against bots, and the arrow keys reach the friends', async ({ 
   await page.goto('/');
   await expect(button(page, 'bots')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator(SELECT)).toBeVisible();
-  await expect(page.locator(START)).toHaveCount(0);
+  await expect(page.locator(CHAMPIONS)).toBeVisible();
 
   await page.goto('/');
   await expect(button(page, 'bots')).toBeFocused();
@@ -63,6 +62,17 @@ test('Enter plays against bots, and the arrow keys reach the friends', async ({ 
   await expect(page.locator(START)).toHaveCount(0);
   await page.locator(`${LOBBY} [data-action="back"]`).click();
   await expect(page.locator(START)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('an address without a setup opens it, any part of a setup skips it', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  await page.goto('/?foo=1');
+  await expect(button(page, 'bots')).toBeFocused();
+  expect(await page.locator('canvas').count()).toBe(0);
+  await page.goto('/?difficulty=brutal');
+  await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
@@ -103,6 +113,35 @@ test('works before a picture arrives', async ({ page }) => {
   await page.route('**/menus/fonts/*', () => {});
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await button(page, 'bots').click();
-  await expect(page.locator(SELECT)).toBeVisible();
+  await expect(page.locator(CHAMPIONS)).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test('a click beside the buttons keeps the keys', async ({ page }) => {
+  const { problems } = watchProblems(page);
+  await page.goto('/');
+  await expect(button(page, 'bots')).toBeFocused();
+  await page.mouse.click(60, 660);
+  await expect(button(page, 'bots')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('a double click presses nothing on the next screen', async ({ page }) => {
+  const { problems } = watchProblems(page);
+  await page.goto('/');
+  const found = await box(button(page, 'online'));
+  await page.mouse.dblclick(found.x + found.width / 2, found.y + found.height - 6);
+  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  await expect(page.locator(`${LOBBY} [data-part="message"]`)).toHaveText('');
+  expect(problems).toEqual([]);
+});
+
+test('leaves no box of a picture that cannot be loaded', async ({ page }) => {
+  await page.route('**/menus/*.webp', (route) => route.abort());
+  await page.goto('/');
+  for (const name of ['hargrim-action', 'quillon-action']) await expect(picture(page, name)).toBeHidden();
+  await expect(button(page, 'bots')).toBeFocused();
 });

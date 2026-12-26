@@ -1,4 +1,5 @@
-/* What every screen of the menus shares: the fonts, the colours, the drawing board, the ring and the buttons.
+/* What more than one screen of the menus shares: the fonts, the colours, the drawing board, the ring, the buttons, the
+   figures, the ability list and all numbers.
    All sizes are pixels of the 1280 x 720 board, which stage.ts scales with the window. */
 @font-face {
   font-family: 'Federo';
@@ -34,6 +35,12 @@
   --disc-top: #2B4069;
   --disc-mid: #1C2A47;
   --disc-edge: #19263F;
+  --medal: #2A3D63;
+  --ex-plate: #2B3D61;
+  --energy: #F2C66B;
+  --stand-side: #101A2E;
+  --stand-top: #24365A;
+  --stand-shadow: #0B1322;
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -182,4 +189,253 @@
 }
 #menus .line:hover::before {
   border-image-source: url('./frames/line-over.svg');
+}
+
+/* Words that are buttons: back, and the way to all numbers. */
+#menus .quiet {
+  color: var(--quiet);
+  font-size: 18px;
+}
+#menus .quiet:hover {
+  color: var(--pale);
+}
+#menus .link {
+  border-bottom: 1px solid var(--copper);
+  color: var(--lit);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 22px;
+}
+#menus .link:hover {
+  color: var(--pale);
+}
+
+#menus .head {
+  left: 48px;
+  top: 30px;
+}
+#menus .head h1 {
+  margin-top: 10px;
+  font-size: 34px;
+}
+
+/* A champion's figure. Those that keep to an edge move out to it in a wide window, and down in a tall one. */
+#menus .figure {
+  pointer-events: none;
+}
+#menus .figure img {
+  width: 100%;
+  height: 100%;
+}
+#menus .figure.left {
+  translate: calc(-1 * var(--side, 0px)) var(--below, 0px);
+}
+#menus .figure.right {
+  translate: var(--side, 0px) var(--below, 0px);
+}
+#menus .flip {
+  transform: scaleX(-1);
+}
+
+#menus .plinth .side {
+  fill: var(--stand-side);
+}
+#menus .plinth .top {
+  fill: var(--stand-top);
+  stroke: var(--copper);
+  stroke-width: 2;
+}
+#menus .plinth .inner,
+#menus .plinth .marks {
+  fill: none;
+  stroke: var(--copper);
+  stroke-width: 1;
+}
+#menus .plinth .shadow {
+  fill: var(--stand-shadow);
+  opacity: 0.75;
+  filter: blur(5px);
+}
+
+/* Medallions: the bust, its head above the rim, in a ring of the champion's colour (--own). */
+#menus .medal {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+}
+#menus .medal i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--medal);
+  box-shadow: inset 0 0 0 1.5px var(--copper), inset 0 0 0 4px var(--ink), inset 0 0 0 6.5px var(--own);
+}
+#menus .medal > span {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  height: calc(var(--d) * 1.22);
+  overflow: hidden;
+  border-radius: 0 0 calc(var(--d) / 2) calc(var(--d) / 2);
+}
+#menus .medal img {
+  position: absolute;
+  width: calc(var(--d) * 1.46);
+  max-width: none;
+  height: auto;
+  left: calc(var(--d) * -0.27);
+  top: calc(var(--d) * 0.04);
+}
+
+/* An ability's glyph, the HUD's drawing, in the colour of its line. */
+#menus svg[data-glyph] {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#menus svg[data-glyph] [data-fill='solid'] {
+  fill: currentColor;
+}
+
+/* The list of abilities. The rows never move: the text of the open one stands below them. */
+#menus .abil {
+  left: 918px;
+  width: 322px;
+  border-top: 1px solid var(--copper);
+}
+#menus .abil.wide {
+  left: 760px;
+  width: 400px;
+}
+#menus .cap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 32px;
+  color: var(--quiet);
+  font-size: 17px;
+}
+#menus .cap .link {
+  font-size: 16px;
+  line-height: 20px;
+}
+#menus .rows button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 27px;
+  color: var(--pale);
+  font-size: 18px;
+}
+#menus .rows i {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+}
+#menus .rows svg {
+  width: 24px;
+  height: 24px;
+}
+#menus .rows b {
+  margin-left: auto;
+  color: var(--quiet);
+  font-weight: 400;
+  font-size: 17px;
+}
+#menus .rows button:hover span {
+  color: var(--lit);
+}
+#menus .rows button[aria-pressed='true'] {
+  color: var(--lit);
+}
+#menus .rows [aria-pressed='true'] span {
+  font-weight: 700;
+}
+#menus .rows [aria-pressed='true'] b {
+  color: var(--lit);
+  font-weight: 700;
+}
+#menus .rows button:focus-visible {
+  outline-offset: 1px;
+}
+#menus .open {
+  margin-top: 7px;
+  font-size: 17px;
+  line-height: 21px;
+}
+#menus .ex {
+  position: relative;
+  margin-top: 8px;
+  padding: 6px 12px 9px;
+  background: var(--ex-plate);
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  font-size: 16px;
+  line-height: 20px;
+}
+#menus .ex > svg {
+  position: absolute;
+  right: 4px;
+  top: 5px;
+  stroke: var(--energy);
+  stroke-width: 2.5;
+}
+#menus .meta {
+  display: flex;
+  justify-content: space-between;
+  margin-right: 26px;
+}
+#menus .meta b {
+  color: var(--lit);
+}
+
+/* All numbers. */
+#menus .table {
+  left: 48px;
+  top: 122px;
+  width: 1192px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 32px;
+}
+#menus .table section {
+  padding-top: 8px;
+  border-top: 1px solid var(--copper);
+  font-size: 16px;
+  line-height: 19px;
+}
+#menus .table h3 {
+  display: flex;
+  align-items: center;
+  font: 700 18px/24px 'Alegreya Sans', sans-serif;
+}
+#menus .table h3 svg {
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+}
+#menus .table h3 b {
+  margin-left: auto;
+  color: var(--lit);
+  font-weight: 700;
+  font-size: 17px;
+}
+#menus .table p {
+  margin-top: 2px;
+}
+#menus .nums {
+  color: var(--quiet);
+}
+#menus .nums [data-part='stat'] {
+  display: inline-block;
+  margin-right: 10px;
+}
+#menus .nums b {
+  color: var(--pale);
+  font-weight: 500;
 }
