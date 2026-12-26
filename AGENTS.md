@@ -31,15 +31,22 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # orb.png, fuse.png, camera.png, tooltip.png,
                                  # fog.png, fog-floor-arena01.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
-                                 # preview.png, friends.png, room.png, room-1080.png,
-                                 # lost.png, online.png, online-fog-start.png,
-                                 # online-fog.png, online-fog-ring.png,
-                                 # settings.png, settings-1080.png, pause.png,
-                                 # pause-1080.png, online-menu.png,
-                                 # result-1080.png, defeat.png,
+                                 # preview.png, friends.png, friends-start.png,
+                                 # room.png, room-1080.png, room-two.png,
+                                 # room-guest.png, room-champions.png,
+                                 # room-east.png, room-east-1080.png,
+                                 # room-networks.png, room-byhand.png,
+                                 # room-away.png, lost.png,
+                                 # match-not-loaded.png, online.png,
+                                 # online-fog-start.png, online-fog.png,
+                                 # online-fog-ring.png, online-menu.png,
+                                 # online-result.png, settings.png, settings-says.png,
+                                 # settings-1080.png, pause.png, pause-1080.png,
+                                 # result-1080.png, defeat.png, defeat-1080.png,
                                  # start.png, start-1080.png, champions.png,
-                                 # champions-1080.png, numbers.png
-                                 # in test-results/*/
+                                 # champions-1080.png, numbers.png, and of
+                                 # menus.spec one of each state of the menus at
+                                 # 1280 and 1920 wide, in test-results/*/
 npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # matches (nine kits, the energy orb on, each
                                  # bot with its team's sight) and writes the

@@ -14,7 +14,7 @@ This document defines how a match plays and how it is controlled. The sim, the c
 - Where this document and the issue acceptance criteria seem to disagree, the spec governs. One such case is in section 3.2.
 - Difficulty tiers for bots (easy, normal, hard) change only reaction delay,
   aim error and dodge probability. They do not change any rule in this
-  document `[spec]`. The select in the result panel and in the menu offers
+  document `[spec]`. The champion screen offers
   the three tiers, and the address (`?difficulty=`) picks one, normal by
   default `[tuned]`.
 
@@ -349,7 +349,7 @@ Default controls `[spec]`:
 | Tab | Scoreboard |
 | Escape | Menu |
 
-- Rebinding arrives in milestone 5 `[spec]`. The thirteen keys of the movement, the slots, the self-cast, the zoom and the preview can be rebound in the menu's keys view: W, A, S, D, Space, Q, E, R, F, C, = and -, and V `[tuned]`. The mouse buttons, Shift, Tab, Escape and the debug keys stay fixed `[tuned]`. A key that another action already uses is refused, and so is a reserved key (Escape, Tab, F3, F4, Shift, Control, Alt and Meta) `[tuned]`. Reset restores the table above `[tuned]`. The bindings are saved through the platform and read back on the next launch `[tuned]`. A set saved before the zoom keys existed keeps its bindings and gains = and - for the two zoom actions, unless it already binds one of them to another action: that set reads as the defaults, whole, as any other duplicate does `[tuned]` (amended 2026-12-12 by #344). A set saved before the preview key existed keeps every binding and gains V for the preview action, unless it already binds V to another action: the preview key then starts unbound, shown as "unbound" in the keys view, and nobody loses a binding `[tuned]` (amended 2026-12-14 by #436, on the owner's sign-off of batch #431/#432).
+- Rebinding arrives in milestone 5 `[spec]`. The thirteen keys of the movement, the slots, the self-cast, the zoom and the preview can be rebound in the settings: W, A, S, D, Space, Q, E, R, F, C, = and -, and V `[tuned]`. The mouse buttons, Shift, Tab, Escape and the debug keys stay fixed `[tuned]`. A key that another action already uses is refused, and so is a reserved key (Escape, Tab, F3, F4, Shift, Control, Alt and Meta) `[tuned]`. Reset restores the table above `[tuned]`. The bindings are saved through the platform and read back on the next launch `[tuned]`. A set saved before the zoom keys existed keeps its bindings and gains = and - for the two zoom actions, unless it already binds one of them to another action: that set reads as the defaults, whole, as any other duplicate does `[tuned]` (amended 2026-12-12 by #344). A set saved before the preview key existed keeps every binding and gains V for the preview action, unless it already binds V to another action: the preview key then starts unbound, shown as "unbound" in the settings, and nobody loses a binding `[tuned]` (amended 2026-12-14 by #436, on the owner's sign-off of batch #431/#432).
 - Hold C to self-cast `[spec]`. Hold it and cast a slot: while C is held the aim is the champion's own position, so a projectile with ally effects lands on her at once (section 2.5). Releasing C before the cast fires returns the aim to the mouse. Shift, C and a slot self-cast the EX variant. The rule reaches every ally projectile that ships: Lumeth's Mend Bolt (M1), Soothing Surge (M2) and its EX; there is no exception. The ally effects of an area or on the caster already include her, so C changes nothing for Aegis Veil, Dawnbloom, Hargrim's haste circle or any shield or haste the champion puts on herself. Any other aimed ability cast with C lands at her feet, which is the player's choice. C sets no button bit.
 - Sound is generated in code, with no sound files and no music `[tuned]`. It
   plays a hit (a projectile that touches a champion, and a melee arc with at
@@ -357,10 +357,10 @@ Default controls `[spec]`:
   (every death), a round start, a round end and the energy orb's warning,
   and nothing for the match end or the orb's pickup `[tuned]` (amended
   2026-11-02 by #224). The browser starts it on the first key press or mouse press
-  `[tuned]`. The menu's sound toggle mutes all of it, and the mute is saved
+  `[tuned]`. The sound switch of the settings mutes all of it, and the mute is saved
   through the platform with the bindings and read back on the next launch
   `[tuned]`.
-  The menu also has a volume slider for the master volume, from 0
+  The settings also have a volume slider for the master volume, from 0
   to 1 and 1 by default `[tuned]` (amended 2026-12-07 by #339). The sound
   follows the slider while it moves, and the volume is saved with the
   bindings and the mute when the slider is released `[tuned]`. The mute is a
@@ -371,14 +371,14 @@ Default controls `[spec]`:
   death always counts for the champion that died; a kill counts for the
   champion that dealt the last damage, so a death by the sudden death ring
   counts a death and no kill `[tuned]`. It shows in every phase, over the
-  result panel too, where the final tally is the useful one `[tuned]`, and
-  not while the menu is open (Tab then moves focus in the menu) `[tuned]`.
+  result screen too, where the final tally is the useful one `[tuned]`, and
+  not under any other screen (Tab then moves focus there) `[tuned]`.
 - In local matches the menu pauses the sim `[tuned]`. It opens in every phase
   and has these actions: Resume (Escape again does the same), Restart the
-  match with the same champion, difficulty, arena and team size, back to the
-  champion, arena, team size and difficulty select, the keys view and the
-  sound toggle `[tuned]`. Online play never pauses: Escape opens the menu over
-  the running match, and the menu offers Leave in place of Restart
+  match with the same champion, difficulty, arena and team size, change
+  champion or arena, settings and leave the match `[tuned]`. Online play never
+  pauses: Escape opens the menu over the running match, and the menu offers
+  Leave the room in place of Restart
   ([batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441), designed in the
   [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering)).
 - The browser context menu is suppressed on the game canvas so the right mouse button can cast M2 `[tuned]`.
@@ -390,7 +390,7 @@ Default controls `[spec]`:
 - The camera follows the local champion `[spec]` (amended 2026-12-07 by #336). There is no rotation and no free panning `[spec]`.
 - It is tilted about 55 degrees from horizontal, with a vertical field of view of 40 degrees, at every zoom `[spec]`.
 - Zoom is a number from 0 to 1. At 1 the camera is the former fixed one, placed so the whole arena fits the viewport with margin. At 0 it is 12 m from its look-at point, which is the champion's drawn position. In between, the look-at point is her position times (1 - zoom) and the distance runs linearly between the two `[spec]`.
-- A match and every round of it start at zoom 0.4 `[spec]`, about 25 m of ground across at 16:9 `[tuned]`, or at the default zoom of the settings, which is 0.4 until the player sets another `[tuned]` (amended 2026-12-12 by #344). The menu's main view has a default-zoom slider next to the volume slider, from 0 to 1, saved with the bindings, the mute and the volume when it is released and read back on the next launch `[tuned]`. It sets where the next round starts and does not move the zoom of the round that is running `[tuned]`. The address parameter `zoom` (0 to 1) overrides the start zoom of every round of that match, whatever the settings hold `[spec]`. The wheel and the zoom keys change the zoom until the next round starts, where it is the start zoom again, and nothing stores it `[tuned]`.
+- A match and every round of it start at zoom 0.4 `[spec]`, about 25 m of ground across at 16:9 `[tuned]`, or at the default zoom of the settings, which is 0.4 until the player sets another `[tuned]` (amended 2026-12-12 by #344). The settings have a slider for the zoom at the start of a round, next to the volume slider, from 0 to 1, saved with the bindings, the mute and the volume when it is released and read back on the next launch `[tuned]`. It sets where the next round starts and does not move the zoom of the round that is running `[tuned]`. The address parameter `zoom` (0 to 1) overrides the start zoom of every round of that match, whatever the settings hold `[spec]`. The wheel and the zoom keys change the zoom until the next round starts, where it is the start zoom again, and nothing stores it `[tuned]`.
 - The mouse wheel steps the zoom by 0.1 per event, clamped to 0 and 1, whatever the size of the wheel's delta, and does nothing while the menu is open `[tuned]`. A wheel with Ctrl or Cmd held is the browser's own zoom `[tuned]`.
 - The zoom keys step the zoom as one wheel event does: the zoom-in key as wheel up, the zoom-out key as wheel down, clamped to 0 and 1, and nothing while the menu is open `[tuned]`. They are = and - until rebound (section 6). With Ctrl or Cmd held the key is the browser's own zoom, and with Alt held it is ignored `[tuned]`. A key held down repeats its step as the system repeats the key `[tuned]`.
 - While the local champion is dead the view is the whole arena `[spec]`, and the zoom is back from the round that revives her `[tuned]`. The fog of war is drawn from her living allies then, so the dead player sees what the team sees, and a dead champion adds no sight (amended 2026-12-14 by #410) `[spec]`.
@@ -433,4 +433,4 @@ Every champion also carries a world-space health bar above its model. It is gree
 - Arena definitions list up to three spawn points per team, and a 2v2 uses the first two `[spec]`.
 - The round and ring timings, energy values, health values and status rules are the same in both modes.
 - The scoreboard shows more entries in 3v3. The kill feed keeps its five lines and the HUD layout is the same `[tuned]`.
-- Local matches offer both sizes in the select (the result panel and the menu) and in the address (`?teamsize=`), and the default is 2v2 `[tuned]`. A 3v3 is the human with two ally bots against three enemy bots, so five bots play. An arena with two spawn points per team plays 2v2, and its 3v3 choice is greyed `[tuned]`.
+- Local matches offer both sizes on the champion screen and in the address (`?teamsize=`), and the default is 2v2 `[tuned]`. A 3v3 is the human with two ally bots against three enemy bots, so five bots play. An arena with two spawn points per team plays 2v2, and its 3v3 choice is greyed `[tuned]`.

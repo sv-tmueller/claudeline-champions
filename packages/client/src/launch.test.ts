@@ -63,7 +63,7 @@ describe('parseLaunch', () => {
     expect(parseLaunch('?scene=sandbox&champion=nobody', KITS, ARENAS, true).champion).toBe('hargrim');
   });
 
-  // The menu's kit view and the result screen show `launch.champion`, so it must be the champion the sandbox plays: any
+  // The pause and the champion screen show `launch.champion`, so it must be the champion the sandbox plays: any
   // loaded kit (createLocalMatch).
   it('reads any loaded kit in the sandbox, which plays it, and an unknown one as Hargrim', () => {
     const kits = ['hargrim', 'quillon', 'lumeth'];

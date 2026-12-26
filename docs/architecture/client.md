@@ -79,7 +79,8 @@ before it joins `held`, so `toPlayerInput` and its tables are the same whatever
 the bindings, except the two zoom actions (#344), which are presses and stay
 out of the translation (see Camera). A key held across a rebinding is cleared by
 the `releaseAll` the menu runs on close. Escape opens the menu (see Menu and
-keybinding).
+keybinding). While a screen is over the match, no key and no button starts
+anything, and releases still count.
 
 `parseBindings` requires the ten actions before the zoom keys, as #162 decided for
 the self-cast key, and fills `zoomIn` and `zoomOut` with `Equal` and `Minus` when a
@@ -172,15 +173,15 @@ core ignores it, since it is not in the translation. While it is held,
 `bindScoreboard` (`scoreboard-dom.ts`) shows the scoreboard (see HUD,
 Scoreboard). A keydown of Tab, repeats included and not with Ctrl, Alt or Meta
 held, calls `preventDefault` and `show`; a keyup hides it, and so do a blur and
-a visibility change, which can swallow the keyup. While the menu is open the
-listener does nothing and leaves the default alone, so Tab keeps moving focus
-in the menu. The listener is event code, not frame path.
+a visibility change, which can swallow the keyup. Under any screen but the
+result the listener does nothing and leaves the default alone, so Tab keeps
+moving the focus there. The listener is event code, not frame path.
 
 Two keys are not game input. F3 toggles the debug overlay. F4 fires a debug
 shot from the local champion towards the aim point, and Shift+F4 spawns a fused
 one-hit area at the aim point (fuse 90 ticks, radius 2.5 m, 30 damage to the
 enemy team, through `debug.spawnArea`): only Ysmeer's kit has fuses (45 ticks on her
-M2 and its EX, 90 on F; she is in the select since #307), and the sandbox plays the
+M2 and its EX, 90 on F; she is on the champion screen since #307), and the sandbox plays the
 Hargrim and Quillon kits, so this is how `e2e/fuse.spec.ts` shows the armed look. Both
 are dev-only keys.
 `main.ts` imports `debug-shot.ts` behind `import.meta.env.DEV`, so a
@@ -203,31 +204,31 @@ page always has the fog).
 
 ## Launch and match
 
-`main.ts` builds the page and starts one match, the local one or, from the lobby, the
+`main.ts` builds the page and starts one match, the local one or, from a room, the
 online one (see Starts). Three functions read the address, and all
 of them take the string, so a later platform layer can pass its own arguments
 instead:
 
 - `opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])` in
-  `launch.ts` decides whether the pre-match select comes first (see Pre-match
-  select).
+  `launch.ts` decides whether the menus come first, from the start screen on (see
+  [Menus](menus.md)).
 - `parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV)` in
-  `launch.ts` reads the setup of the match. After the select, it reads the
-  address Start wrote, so a select launch and a parameter launch take the same
+  `launch.ts` reads the setup of the match. After the menus, it reads the address
+  "Start match" wrote, so a menu launch and a parameter launch take the same
   path.
 - `readDevLaunch(location.search)` in `dev-launch.ts` reads `?timescale`, in a
   dev build only.
 
 `relaunch(champion, difficulty, arena, teamSize)` in `launch.ts` is the writer:
-the query of every select link and of Start, which writes all four keys. The
+the query of "Start match", which writes all four keys. The
 address is the whole setup (batch #91 decision 5).
 
-The entry rule: the select opens exactly when the query string has none of
+The entry rule: the start screen opens exactly when the query string has none of
 `champion`, `difficulty`, `arena` or `teamsize`, and in a dev build none of
 `scene` or `timescale` either. "Has" is `URLSearchParams.has`: a key with any
-value, an empty or unknown one included, skips the screen, so `?champion=`,
+value, an empty or unknown one included, skips the menus, so `?champion=`,
 `?difficulty=brutal` and `?teamsize=4` play a match as they always did. A bare
-`/`, `/?` and unrelated keys (`?utm_source=x`) open the select. Keys are
+`/`, `/?` and unrelated keys (`?utm_source=x`) open the start screen. Keys are
 case-sensitive, as `parseLaunch` reads them. The dev keys sit in
 `DEV_LAUNCH_KEYS` (`dev-launch.ts`), not in `launch.ts`: the name `timescale`
 must not reach a production file (the dist grep).
@@ -242,8 +243,8 @@ must not reach a production file (the dist grep).
   or Skerrow, Ysmeer takes that enemy's place, so no enemy has a kit and none
   deals damage.
 - `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
-  reads as normal. The select offers the three tiers and every link writes
-  the one it keeps (see Result screen and champion select).
+  reads as normal. The champion screen offers the three tiers and "Start match"
+  writes the one chosen.
 - `?arena=<id>`: the arena of the match, an id with a loaded definition (arena01,
   arena02 and arena03); anything else reads as arena01, or as the first loaded id when
   arena01 is missing. The sandbox ignores it and always plays arena01, since the
@@ -277,22 +278,10 @@ roster-v2.md, then Durnhal, Wrenna and Ysmeer of roster-v3.md, each with a name 
 `?champion=ondrel`, `?champion=brimwick`, `?champion=durnhal`, `?champion=wrenna` and
 `?champion=ysmeer` play their own model, health and name (batch #177, package C; Durnhal in
 #212; Wrenna in #281, the first pick whose HUD shows counter pips, three of them; Ysmeer in
-#307, the first pick with a fused area and an end area, and the roster's last). The select
-shows those nine, each available once its kit file exists, so a kit without a
-roster entry is not on it until the client registers it (batch #147 decision 3,
-part 3). The roster is frozen at nine (roadmap, 2026-11-13), so the champion row of the select, the result
-panel and the menu is one line of nine, the final case: the entries take 0.8u of horizontal
-padding (1.2u for the arena, team and difficulty entries) and the row a gap of 1.0u (1.5u), in
-`select.css`, `result.css` and `menu.css`. At 1280 x 720 the select panel is 1216 x 647 px (704 px with
-the longest kit panel, see Pre-match select) with a
-row of 1114 px, the result panel 1208 x 679 (a row of 1106 px) and the menu's select 1208 x 666 (the same row), so the panels keep their
-heights (a 3x3 grid would have added at least 104 px to panels with 56 and 40 px to spare, as they were
-before the stat rows of the kit panel). `e2e`
-(`expectChampionRowFits` in `support.ts`, called by `select.spec`, `match-end.spec` and `menu.spec`)
-measures that the nine entries are on one line, inside the panel's padding, and the panel inside
-the viewport, and that the row's gap and the entries' padding are the tight ones, not a shared
-rule's (the rules of the champion row come after the shared ones in all three files, since a later
-rule of the same specificity wins); a tenth entry would need the grid or a two-column panel. `ENEMY_ROSTER` and the
+#307, the first pick with a fused area and an end area, and the roster's last). The champion
+screen shows those nine in a grid of three columns, each available once its kit file exists, so a
+kit without a roster entry is not on it until the client registers it (batch #147 decision 3,
+part 3). The roster is frozen at nine (roadmap, 2026-11-13). `ENEMY_ROSTER` and the
 sandbox roster hold none of the five, so no bot team and no probe scene plays an Ondrel, a
 Brimwick, a Durnhal, a Wrenna or a Ysmeer (a pick of any of them gets bot allies and enemies of the
 usual rows). `createMatch`
@@ -302,8 +291,8 @@ bad file is a page error too), sorted by id, and `arenaById` in `arenas.ts`
 hands the chosen one to `createLocalMatch`. `arenaModelUrl(arena.id)` and
 `data-arena` follow the id, so `arena02.glb` loads with no change in
 `models.ts`. Of the pure modules, `launch` takes the kit ids and the arena ids,
-`match-setup` takes the kit list and the arena, and `result-dom` and `menu-dom`
-take ids and `{ id, name, spawns }` records (`bot-driver`, `models` and `roster`
+`match-setup` takes the kit list and the arena, and the champion screen takes
+the arenas as `{ id, name, spawns }` records (`bot-driver`, `models` and `roster`
 take none of them), so the unit tests load the files statically instead:
 `tsconfig.tools.json` has `types: ["node"]` and rejects `import.meta.glob`.
 
@@ -377,20 +366,20 @@ Since #434 (P4b of the [online design](../superpowers/specs/2026-10-17-online-de
 the page has two starts that share one scene. `main.ts` used to be both the page and the match, in one
 module; it is now five files:
 
-- **`main.ts`, the page.** The address, the select gate, the `import.meta.glob` of the arenas and kits, the
+- **`main.ts`, the page.** The address, the gate of the menus, the `import.meta.glob` of the arenas and kits, the
   DOM roots, the `WebGLRenderer`, the three `Scene` with its lights, the camera, the platform and the
   settings (loaded before the `CameraRig`), the input core, the model loader (`loadViews`: GLTF, the clone
   of each champion view and its clip rig) and the DOM builders. It builds one `Page` and calls
   `startLocal(page, { launch, arena, kits, orb, devLaunch })`. It is the only module that reads
-  `location.search`, and it reads `import.meta.env` for the dev time scale and the select gate (the dev-only
-  hooks of `local-start.ts` sit behind the same flag). Before the select gate it asks `opensOnline`: an
+  `location.search`, and it reads `import.meta.env` for the dev time scale and the gate of the menus (the dev-only
+  hooks of `local-start.ts` sit behind the same flag). Before that gate it asks `opensOnline`: an
   address with `?server=`, `?room=` or `?online=` runs the [online screen](#the-online-screen) instead, as
-  does the select's "Play with friends" button. The screen resolves with the connection and the server's
+  does the start screen's "Play with friends" button. The screen resolves with the connection and the server's
   `matchStart`, and `main.ts` then calls `startOnline` in place of `startLocal`. From that message to the
   handlers of `startOnline` it waits for no timer, request or frame, so no snapshot is lost.
 - **`page.ts`, the seam.** Types only: `Page` (the renderer, the window, the scene, the camera, the input
   core, the platform and settings, the `CameraRig`, the address zoom, `now()`, `loadViews` and the `MatchDom`
-  builders for the HUD, the scoreboard, the result panel and the menu), and the three small ports the page
+  builders for the HUD, the scoreboard, the result screen and the menu), and the three small ports the page
   needs of the browser (`PageRenderer`, `PageCanvas`, `PageWindow`; `WebGLRenderer`, the canvas and `window`
   are each one). The starts and the match scene take a `Page`, so the online start runs in a unit test in
   node over `test-page.ts` (a fake page: the real three scene, camera and input core, a counting canvas, a
@@ -406,7 +395,7 @@ module; it is now five files:
   the ghost markers and the flashes age by) and `drawn` (online only, the render tick for the clips). Then it
   calls `draw()`, and `writeHooks()`, `writeCombatHooks()` and `updateUi()` after it changes the state.
   `routeEvents(state)` is the event pass of one tick (feedback, sounds, the orb view) and `bindControls(...)`
-  builds the Escape menu from the controls the paths share (the release of the input and of the scoreboard,
+  builds the menu over the match from the controls the paths share (the release of the input and of the scoreboard,
   the HUD key labels, the wheel, the zoom keys and Tab); each path gives it only what differs.
 - **`local-start.ts`, the local path.** `HUMAN_ID = 0`, `createLocalMatch`, the bots, the fixed-step clock,
   the fog's update and the bot sights, `stepSim`, `frame`, `frameMany` and the dev-only hooks
@@ -458,23 +447,25 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
   pixels to ground points launch with `zoom=1`. `main.ts` loads the settings
   before it makes the `CameraRig`, so the rig starts on the right zoom, and the
   sim's `roundStarted` event sets it again at every round start: `CombatFeedback`
-  calls a hook that `main.ts` gives it, which writes `cameraRig.zoom` (the
-  address zoom parsed once at startup, else `Menu.defaultZoom`, the stored zoom
-  or the slider's last save) and `data-zoom`. That runs once per round and not in
+  calls a hook that `match-scene.ts` gives it, which writes `cameraRig.zoom` (the
+  address zoom parsed once at startup, else `settings.zoom`, the stored zoom
+  or where the slider stands) and `data-zoom`. That runs once per round and not in
   a frame, and the wheel and the zoom keys change the zoom only until the next
-  round starts. Only the menu's default-zoom row stores one (see Menu and
-  keybinding), and it sets where the next round starts, not the running one.
+  round starts. Only the slider of the settings stores one (see
+  [Menus](menus.md#settings)), and it sets where the next round starts, not the
+  running one.
 - The wheel steps the zoom by `ZOOM_STEP` (0.1) per event, whatever the size of
   the delta (`zoomAfterWheel`): wheel up zooms in, wheel down zooms out, clamped
   to 0 and 1 and rounded to hundredths, so ten steps from 0 land on exactly 1.
   `bindWheel` in `input.ts` skips a wheel with Ctrl or Cmd held (the browser's
-  zoom and the trackpad pinch), and `main.ts` ignores it while the menu is open.
+  zoom and the trackpad pinch), and `match-scene.ts` ignores it while a screen is
+  over the match.
   The zoom keys (`zoomIn` and `zoomOut`, `=` and `-` until rebound) step it the
   same way: `InputCore.zoomDelta(code, mods)` gives the `deltaY` a wheel would
   (-1 for zoom in, 1 for zoom out, 0 for any other key and for a key with Ctrl,
   Cmd or Alt held), and `bindZoomKeys` in `input.ts` hands it to the same
-  `stepZoom` handler of `main.ts` as the wheel, which ignores it while the menu
-  is open and prevents the browser default when it takes the key. The zoom
+  `stepZoom` handler of `match-scene.ts` as the wheel, which ignores it while a
+  screen is over the match and prevents the browser default when it takes the key. The zoom
   actions are presses, not held state, so the core's translation table leaves
   them out: `keyDown` does not see them, `held` never holds them, and the
   handler allocates nothing (a string compare of the code against the two bound
@@ -529,7 +520,7 @@ sim steps first and the views read its state afterwards.
   heap-probe window plays a fused area, so that path is not measured. The
   armed look ends in the step of the first `areaTick`, and a fused one-hit area,
   which pulses and expires in that step, is released from the armed look to
-  nothing. Only Ysmeer's kit has fuses (#271; she is in the select since #307, and no e2e
+  nothing. Only Ysmeer's kit has fuses (#271; she is on the champion screen since #307, and no e2e
   plays her cast); `entity-views-fuse.test.ts`
   plays the armed look on the real sim and `e2e/fuse.spec.ts` (`fuse.png`) in
   the browser. The pool of 16 covers the most Ondrel has alive, five, since each
@@ -1024,11 +1015,11 @@ count of Hargrims).
 
 - **The setting.** `?graphics=realistic`, that exact value, draws every champion
   of the match that has an export with it. It is part of the launch
-  (`Launch.graphics`), not a launch key: a bare address with it opens the select,
-  and every link of the select, the menu and the result panel writes it on
-  (`relaunch`). `?hargrim=realistic` is the older key, Hargrim's alone: it skips
-  the select and no link keeps it. No other champion has such a key, and an
-  online match is always classic.
+  (`Launch.graphics`), not a launch key: a bare address with it opens the start
+  screen, the champion screen offers it (Graphics), and "Start match" writes it
+  on (`relaunch`). `?hargrim=realistic` is the older key, Hargrim's alone: it
+  skips the menus and "Start match" does not keep it. No other champion has such
+  a key, and an online match is always classic.
 
 - **Files** (`packages/client/src/realistic/`): `rig.ts` samples and mixes poses,
   `animator.ts` is the player (one locomotion layer, one action layer, fades),
@@ -1167,12 +1158,12 @@ eighth, under the same root.
   own. The key label starts as the slot's name and follows the bindings: `HudHandles.slots[i].key` is the
   element, and `Hud.writeKeys(bindings)` writes `keyLabel(bindings[slot])` for SPACE, Q, E, R and F (M1
   and M2 are the mouse buttons and are never written), only where it differs from the label last written.
-  It is event code, not the frame path: `main.ts` calls it once after it applies the saved bindings, and
-  the menu calls it through `MenuActions.bindingsChanged` (see Menu and keybinding), so the heap probe
-  sees no write. The same call writes the key into the tooltip of the slot (`tip-key`) and into its EX line
+  It is event code, not the frame path: `match-scene.ts` calls it once after it applies the saved
+  bindings, and again when the settings change them, so the heap probe sees no write. The same call writes the key into the tooltip of the slot (`tip-key`) and into its EX line
   (`tip-ex-key`, `Shift + <key>`, in a span of its own so that the rest of the line is not rewritten); a
   slot with no tooltip or no EX line has no such handle (`HudHandles.slots[i].tipKey` and `exKey`), and M1
-  and M2 keep their own names there too. The kit panel is still the slot's name.
+  and M2 keep their own names there too. `kitPanelLines` keeps the slot's name; the menus write the
+  bound key.
   `hud-views.ts` turns a champion into seven `SlotView`s: whole seconds
   of cooldown left, a windup flag, a blocked flag and a silenced flag. Its
   source is the sim's own fields, `Pick<ChampionState, 'energy' | 'cooldowns' |
@@ -1212,7 +1203,7 @@ eighth, under the same root.
   object as at the last update (a move makes a new one). Only a change of the
   hovered box writes, `data-visible` true on one tooltip and false on the old one
   through `setAttribute`, so a steady frame allocates nothing; `hud-tooltip.ts` is
-  in `COMBAT_CODE` of the heap probe. The Escape menu stops the animation loop, so
+  in `COMBAT_CODE` of the heap probe. The pause stops the animation loop, so
   no frame would hide a tooltip: `setPaused(true)` calls `hide()`, and the first
   frame after Resume shows it again if the pointer still rests over a box.
   `e2e/tooltip.spec.ts` covers it, with `tooltip.png`.
@@ -1273,7 +1264,7 @@ never reset: a page is one match, and Restart reloads it. The constructor of
 `CombatFeedback` has an optional sixth parameter since #224, the `OrbView`
 (a feedback built without one, as most tests do, writes the feed and skips the
 view) and an optional seventh, a round-start hook that `roundStarted` calls once
-(#344: `main.ts` sets the camera's start zoom in it, see Camera).
+(#344: `match-scene.ts` sets the camera's start zoom in it, see Camera).
 
 `Scoreboard.update` (`scoreboard.ts`, in the heap probe's counted code) runs
 once per stepping frame after `Hud.update`, and once at startup. It writes
@@ -1285,126 +1276,29 @@ values, so the first update writes nothing. `show` and `hide` write
 `data-visible` once per change.
 
 The scoreboard works in every phase, `matchEnd` included, because the final
-tally is the useful one there. It draws above the result panel: its rule has
-`z-index: 1`, since `#hud` has no stacking context and `#result` comes later
-in the page. It takes no pointer events, so the result links under it still
-click; Tab's focus movement over those links is given up while it is held.
-Opening the menu hides it: the menu's `releaseInput` action also calls
-`scoreboard.hide()`.
+tally is the useful one there. It draws above the result screen: its rule has
+`z-index: 1`, and neither `#hud` nor `#menus` makes a stacking context of its
+own. It takes no pointer events, so the buttons under it still click; Tab's
+focus movement over them is given up while it is held. Opening the menu hides
+it: the menu's `releaseInput` action also calls `scoreboard.hide()`.
 
-### Pre-match select
+The screens before, over and after a match are in [Menus](menus.md).
 
-A fourth root, `#select`, follows `#menu` in `index.html`. `main.ts` gates on
-`opensSelect` right after the kit ids are read and before `parseLaunch`, so
-before any renderer, match, HUD or model exists. On a bare address it awaits
-`runSelect` (`select-dom.ts`), which builds the panel
-(`data-select="panel"`, `data-visible="true"`): a title, the select of the
-result panel and the menu (`buildSelect` in `result-dom.ts`, so there is no
-third copy of the rows, with the label "Play as") and a Start link
-(`data-action="start"`). The first choice is `selectLaunch`: Hargrim,
-normal, arena01, 2v2, plus the graphics setting of the address. The champion row is `selectEntries`, that is the roster
-ids in roster order, each available once its kit file loads; it lists every
-registered id, and a kit file the client has not registered is not on it.
+### Result screen
 
-A pick is a plain click on a row entry, handled by one listener on the panel. An
-entry's href already is the next whole setup, so the click reads it back with
-`parseLaunch`, rebuilds the rows from the new choice, puts the keyboard focus on
-the same place of the same row and sets the Start href to `relaunch(choice)`. A
-greyed entry is a span with no href, so availability comes for free. The page
-address does not change on a pick. A click with a modifier key is left to the
-browser and opens that setup in a new tab, straight into a match. Start calls
-`preventDefault`, writes the Start href with `history.replaceState`, empties
-`#select` and resolves; `main.ts` then builds the match from the address with
-the one reader, and the page looks like a parameter launch: the Restart of the
-menu and a reload play the same setup, and the result and menu links reload with
-full addresses, which skip the screen. The cost of Start not reloading is that
-Back from the match leaves the site, as `/` always did. A reload Start would
-need a top-level await that never settles in `main.ts`. The match itself has left `main.ts` since #434
-(see Starts), and the heap probe counts `match-scene.ts` and `local-start.ts` with it.
-
-The rows are a grid of three columns in `select.css`: the champion row (its label and the row) spans
-all three, below it the arena, team size and difficulty rows are one column each (a label over its row),
-and the kit panel of the picked champion spans the three again (`data-part="kit"` in the rows, the last
-child, built by `buildKitPanel` from `kit-panel.ts` over the kit files `main.ts` passes to `runSelect`; see
-Ability text). A pick builds the rows again, so it writes the panel again for `choice.champion`. The kit
-panel has no `data-champion` hook, which belongs to the row's entries, but `data-kit` with the id. The panel
-flows its abilities in four CSS columns, each ability one block that is never split: the key label (`M1` ...
-`F`, and `Shift + M2` for an EX line) and the name on one line, the sentence under them and, under that, the
-stat rows of the ability as a wrapping line of label and value pairs (`contain: inline-size`, so a long row
-never widens the panel). The select panel is 647 px tall at Hargrim and 704 px at most (Ondrel), over the
-nine kits, inside the 720 px of the viewport; `e2e/select.spec.ts` picks each of the nine and measures it,
-so a longer sentence or a longer row set that pushes a kit out of the viewport fails there. Its title,
-gaps, Start button and padding are tighter than before the stat rows (`select.css`), which is what the rows
-cost in height.
-
-The last choice is not stored: the settings stay
-`{ version: 4, bindings, muted, volume, zoom }` and the select opens on the defaults on every
-visit. A stored choice added later may only pre-fill the select, never skip it
-or override the address, and needs a later version with a migration. The online
-design's lobby follows this screen (section 9), which is why it is built in the
-page from the shared row builder and not as reload-only links.
-
-`select-dom.ts`, `launch.ts` and `result-dom.ts` are outside the counted heap
-code: they never run in a frame, and `select-dom.ts` never runs in either probe,
-whose addresses carry a key (testing.md). `select.css` is the palette of
-`result.css` with `--select-u` and `#select`, and `buildSelect` writes
-`data-current` on the champion entries, which only `select.css` draws, so the
-result and menu pictures do not move. `e2e/select.spec.ts` covers the screen.
-
-### Result screen and champion select
-
-A second root, `#result`, sits next to `#hud` in `index.html` and is built once
-by `result-dom.ts`. Its panel is hidden (`data-visible="false"`) until the phase
-is `matchEnd`, and `ResultScreen.update` (`result-screen.ts`), called after
-`hud.update`, then shows Victory or Defeat (the local team against the team that
-reached `roundsToWin`) and the final score, local first, written once. The panel
-holds the select, built by `buildSelect` in `result-dom.ts`, which the menu
-builds again for its own select view. The champion row has one entry per roster id
-in roster order. An id with a loaded kit is a link to
-`?champion=<id>&difficulty=<current>&arena=<current>&teamsize=<asked>`
-(`data-available="true"`);
-following it reloads the page, so the kill feed, the views and the bots start
-fresh and the tick never goes back to 0 within a page. A roster champion without
-a kit file is greyed (`data-available="false"`) until its file exists. The arena
-row has one link per loaded arena in id order, labelled with `ArenaDef.name`, to
-`?champion=<current>&difficulty=<current>&arena=<id>&teamsize=<asked>`
-(`data-arena-id`), and the arena being played carries `data-current="true"`.
-The team row (`data-part="team-select"`, label "Teams") has a 2v2 and a 3v3
-entry (`data-team-size`, from `teamEntries`) linking to the same address with
-their own size, and the size being played carries `data-current="true"`. Every
-link writes `teamsize`, 2 included, so the address stays the whole setup; the
-champion and arena links keep the size the address asked for, which on an arena
-that cannot play 3v3 is not the size played. That arena's 3v3 entry is greyed
-(`data-available="false"`, no link, as for a champion without a kit) and 2v2 is
-the current one. The difficulty row follows (`data-part="difficulty-select"`,
-label "Difficulty"): an Easy, a Normal and a Hard entry (`data-difficulty`, from
-`difficultyEntries`, in `DIFFICULTIES` order), each linking to the whole setup
-with its own tier and the champion, arena and asked size kept. The launch's
-tier carries `data-current="true"`. A tier needs no file, so an entry is always
-a link and has no `data-available`. The tier reaches the bots through
-`createBotDriver` as before; the row only writes the address. The champion
-entries carry `data-current` too, the launch's champion, for the pre-match
-select (above), which builds the same rows. Only the visible panel takes
-pointer events; the HUD takes none.
+`ResultScreen.update` (`result-screen.ts`), called after `hud.update`, shows the
+result screen (`menus/result.ts`) once the phase is `matchEnd`: Victory or
+Defeat (the local team against the team that reached `roundsToWin`) and the
+final score, local first, written once. It compares what it holds with the
+state and touches the DOM only on a change.
 
 `e2e/match-end.spec.ts` plays the default match to this screen in a browser, on
-`/?timescale=100` (see Launch and match), once per arena and team size (arena02
-on `/?arena=arena02&timescale=100`, a 3v3 with `teamsize=3` in the address),
-with the human idle: a 16 ms frame runs 96 ticks, so a match of 4936 to 15 773
-ticks is some 52 to 165 frames at 5 frames a read, where without the scale it
-would be thousands of frames. The range is the end ticks the headless matches of
-`packages/client/src/match-setup.test.ts` give: 4936 for the 2v2 on arena01 (the
-test's console line, no constant; its budget is 14 000) to 15 773
-(`ARENA02_3V3_END_TICK`, the 3v3 on arena02), with 12 191 for the 2v2 on arena02
-(`ARENA02_END_TICK`) and 5774 for the 3v3 on arena01 (`ARENA01_3V3_END_TICK`);
-the dodge of the bots moved them all (5053, 4198, 5349 and 11 095 before). It
-reads the panel hidden until `data-phase` is `matchEnd`, then the title, the
-score (equal to the HUD's), the select, takes `result.png` and follows the
-Quillon link, which keeps the arena and the team size (a 3v3 has `data-bar5`
-after the reload). The headless integration tests (`match-setup.test.ts`: one
-round to win and three on arena01, three on arena02, and a 3v3 on each) give the
-tick budget of each row, and the result screen's unit tests the Victory and
-Defeat cases that the idle human cannot reach.
+`/?timescale=100` (see Launch and match), once per arena and team size, with the
+human idle: a 16 ms frame runs 96 ticks, so a match is some tens of frames
+where without the scale it would be thousands. The headless matches of
+`match-setup.test.ts` give the tick budget of each case, and the unit tests of
+the result screen give the Victory and Defeat cases that the idle human cannot
+reach.
 
 `Hud.update` runs once per stepping frame, after all of that frame's sim steps,
 and `Scoreboard.update` right after it.
@@ -1428,10 +1322,7 @@ the timer, and on the scoreboard `data-visible`, and `data-alive` and
 
 `hud.css` sizes everything from one viewport unit, `--hud-u`
 (`min(1vw, 1.78vh)`), so the HUD scales with the window, and sets
-`pointer-events: none` on everything, so a right click reaches the canvas.
-`result.css` follows the same rules with `--result-u` and `#result`, and one
-difference: the visible panel takes pointer events. So do `menu.css`, with
-`--menu-u` and `#menu`, and `select.css`, with `--select-u` and `#select`. The
+`pointer-events: none` on everything, so a right click reaches the canvas. The
 colours are hex custom properties on `#hud`: the text, the ally, the enemy and the
 energy colour, the two neutral panels, and `--hud-band`, the light green of the recoverable band. Panels are neutral black with alpha
 and every foreground element sits on one, with one exception: the ring warning's
@@ -1441,8 +1332,8 @@ edge, which cannot sit on a panel). The warning's text is on a panel. Text is
 off-white, below 250 in every channel. Allies and enemies use the health-bar
 colours. No colour is blue, purple or magenta, none falls in the pixel boxes the
 e2e specs count (white, the yellow ring, the magenta overlay) and none is within
-80 of a champion body colour. `hud-palette.test.ts` checks all of this over the
-four style sheets.
+80 of a champion body colour. `hud-palette.test.ts` checks all of this over
+`hud.css`.
 
 A debug overlay draws collision circles, obstacles, projectiles and line of
 sight. It draws as lines in the 3D scene, not in the HTML HUD, so its shapes
@@ -1450,12 +1341,13 @@ line up with world-space footprints under the perspective camera.
 
 ## Menu and keybinding
 
-A third root, `#menu`, next to `#hud` and `#result`, built once at startup by
-`menu-dom.ts` and hidden. Escape toggles it in every phase (rules.md section 6).
-A pure `Menu` (`menu.ts`) holds the state and takes element handles (the tests
-pass fakes, as for the HUD) and four actions from `main.ts`: `setPaused`,
-`restart`, `releaseInput` and `bindingsChanged`. `bindMenu` connects the window keydown (Escape, and
-the key of a capture) and a plain DOM click on each button.
+The screens themselves, the settings and the keys they use are in
+[Menus](menus.md). `Menu` (`menu.ts`) is what the menu over a match does to the
+game: it holds no element, so its tests run on a fake screen. `match-scene.ts`
+builds it over the `pause` screen, or `menu` with friends, with three actions:
+`setPaused`, `restart` and `releaseInput`. `bindMenu` opens it on Escape while no
+screen is open, and connects the two buttons. Escape on the open menu is the
+screen's own way back.
 
 - **Pause.** `setPaused(true)` is `renderer.setAnimationLoop(null)`: no frame runs,
   so the sim, the bot driver and the views all stop, and the canvas keeps its last
@@ -1464,96 +1356,34 @@ the key of a capture) and a plain DOM click on each button.
   caught up (without it the first frame would run the full 5 steps of a stall). The
   input is released on open and on close, and the scoreboard is hidden on
   open. Pausing this way keeps `frame`, `stepSim`, `draw` and the hook writers
-  as they are: nothing in the menu runs per frame, and
-  its DOM is written only on events. The heap probes never open it.
+  as they are: nothing in the menu runs per frame. The heap probes never open it.
 - **Resume** is Escape again or the button. **Restart** is `location.reload()`: the
   address is the setup (champion, difficulty, arena, team size and the dev time
-  scale), and the tick still never goes back to 0 within a page. **Back to
-  select** (the button reads "Champion, arena, teams and difficulty") shows the
-  menu's own select view, the champion, arena, team and difficulty links of the
-  result panel built by `buildSelect`, with the match still paused; a pick
-  follows a link and reloads.
-- **Views.** The panel carries `data-visible` and `data-view` (`main`, `select`, `keys`
-  or `kit`), the sections are `data-section`, and the buttons carry `data-action`
-  (`resume`, `restart`, `select`, `keys`, `kit`, `mute`, `volume`, `zoom`, `back`, `reset`). The panel
-  always opens on the main view.
-- **Kit view.** The Kit button of the main view shows the kit of the local champion: a title
-  (`data-part="kit-title"`, `<name>: kit`) over the kit panel (`buildKitPanel` for `launch.champion`,
-  over the kit files `main.ts` passes to `buildMenu`) and a Back button. It is built once at startup, hidden,
-  since the champion is the launch's and a pick in the select view reloads the page; it holds no state,
-  and `Menu.showKit()` only sets the view, so nothing runs per frame and the match stays paused. Escape in
-  the kit view goes back to the main view (the keys view's Escape closes the menu, apart from a capture
-  it cancels, so the kit view is the one view Escape leaves for the main view), and the next Escape closes
-  the menu. The panel is wide (92 `--menu-u`) with the abilities in four columns, and 629 px tall at most
-  (Ondrel) at 1280 x 720. It shows the local champion only.
-- **Sound.** The main view has a button, `data-action="mute"`, whose
-  `data-muted` and text ("Sound: on" or "Sound: off") the `Menu` constructor
-  writes from the stored mute, since the DOM is built before the settings load.
-  `toggleMute()` works only while the menu is open: it flips the mute, calls
-  `platform.sound.setMuted`, rewrites the button and saves once, with the
-  current bindings, volume and zoom. Every save carries `bindings`, `muted`,
-  `volume` and `zoom`, so a rebind after a mute keeps the mute and a rebind after
-  a slider keeps the slider's value.
-- **Volume.** Under the mute button the main view has a row (`data-part="volume"`)
-  with a label and a range input, `data-action="volume"`, from 0 to 1 in steps of
-  0.01. The `Menu` constructor writes the slider's `value` from the stored volume
-  (the DOM is built before the settings load) and `main.ts` gives the sound the
-  same volume before the first gesture. `bindMenu` connects two events: `input`
-  calls `Menu.setVolume`, which tells `platform.sound.setVolume` at once, so the
-  gain follows the slider while it moves, and saves nothing; `change`, the
-  release, calls `Menu.commitVolume`, which saves once if the volume moved since
-  the last save. Closing the menu commits a move that was not released, so
-  Escape in the middle of a drag loses nothing. The volume is a separate switch
-  from the mute: `setMuted` and `setVolume` touch different state, a muted sound
-  is silent at any volume, and the unmute returns to the slider's volume. A
-  value that is not a number from 0 to 1 is ignored, and both methods do
-  nothing while the menu is closed.
-- **Default zoom.** Under the volume row the main view has a row
-  (`data-part="zoom"`, the label "Default zoom") with a range input,
-  `data-action="zoom"`, from 0 to 1 in steps of 0.01, built as the volume's is.
-  The `Menu` constructor writes its `value` from the stored zoom, and `bindMenu`
-  connects `input` to `Menu.setZoom` and `change` to `Menu.commitZoom`. `setZoom`
-  keeps the value for the next save and tells nobody: the session's zoom (the
-  `CameraRig`) is not moved, since the stored zoom is where the next round
-  starts (`Menu.defaultZoom` reads it), and the loop is stopped while the menu is open anyway. `commitZoom`,
-  the release, saves once if a slider moved since the last save; one flag covers
-  both sliders, since a save carries both, and closing the menu commits a move
-  that was not released. A value that is not a number from 0 to 1 is ignored,
-  and both methods do nothing while the menu is closed.
-- **Keys view.** One row per action (`data-binding=<action>`, `data-part="key"`
-  and a `data-rebind` button, thirteen rows with the two zoom actions, "Zoom in" and
-  "Zoom out", and the preview key, "Preview (hold)", whose text reads `unbound` for a saved
-  set that bound V to another action) built at startup and written only when its text
-  changes. The rows run down two columns of seven and six (a grid with `grid-auto-flow:
-  column` and seven rows), since thirteen in one column are 975 px tall and push the title and the
-  Back button out of a 1280 x 720 viewport (`menu.spec.ts` checks the panel lies
-  inside it). A click on a rebind button waits for the next key (`data-capturing` on
-  the keys section and the row): a key that applies is saved once, Escape cancels
-  the capture and leaves the menu open, and a duplicate or reserved key sets
-  `data-error` and changes and saves nothing. Reset restores the defaults and
-  saves them. A key that applies and Reset also call `MenuActions.bindingsChanged(bindings)`, after
-  the input core holds the new set and before the save; `main.ts` wires it to `Hud.writeKeys`, so the
-  HUD boxes show the new keys at once. A refused key and Escape do not call it. `main.ts` also calls
-  `Hud.writeKeys` once after it applies the saved bindings.
-- **Pointer.** The menu reads no pointer position and calls no
-  `getBoundingClientRect`. The window `mousemove` listener of the input core
-  keeps setting `input.pointer`, so after a menu click `match-scene.ts:sampleAim`
-  samples it exactly as it does for any mouse, and allocates nothing (issue
-  #87).
+  scale), and the tick still never goes back to 0 within a page. **Change
+  champion or arena** opens the champion screen over the paused match, and its
+  "Start match" is a link to the next one. **Leave the match** loads the bare
+  path.
+- **Keys.** The match follows the settings (`settings.onChange` in
+  `match-scene.ts`): new bindings go to the input core and to `Hud.writeKeys`, so
+  the HUD boxes show them at once.
+- **Pointer.** The menu reads no pointer position. The window `mousemove` listener
+  of the input core keeps setting `input.pointer`, so after a menu click
+  `match-scene.ts:sampleAim` samples it exactly as it does for any mouse, and
+  allocates nothing (issue #87).
 
 The menu pauses in local matches only. Online play never pauses: Escape opens
-the menu over the running match, and the menu offers Leave in place of Restart
+the menu over the running match, which offers Leave the room in the place of
+Restart and has no way to change champion or arena
 ([batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441), designed in the
 [online design](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering);
-built in #434). The `Menu` class is the same in both: the difference is what the page gives it.
-`buildMenu(..., online)` titles the panel "Menu" (not "Paused"), builds the Restart button as a Leave
-button (`data-action="leave"`, still the `restart` handle of `MenuButtons`, so `Menu.restart` is what it
-clicks) and hides the select button, since a select link starts a local match. The online start's
-`setPaused` only hides a tooltip, and the frame leaves it hidden while the menu is open (the loop and the input sender keep running under the menu, and the
-held keys are released on open, as locally), and its `restart` action is Leave: `leave` is sent, the
-transport is closed and the start's `onLeave` runs, which loads the start of "Play with friends" again. The
-online result panel (`buildResult(..., online)`) has no select links and one link, "Back to the lobby"
-(`data-action="lobby"`), which loads the page's own address again and so leads back into the room.
+built in #434). The `Menu` class is the same in both: the difference is what the
+page gives it. The online start's `setPaused` only hides a tooltip, and the frame
+leaves it hidden while the menu is open (the loop and the input sender keep
+running under the menu, and the held keys are released on open, as locally), and
+its `restart` action is Leave: `leave` is sent, the transport is closed and the
+start's `onLeave` runs, which loads the start of "Play with friends" again. The
+online result screen has one way on, "Back to the lobby", which loads the page's
+own address again and so leads back into the room.
 
 ## Ability text
 
@@ -1574,35 +1404,27 @@ takes the first table row of each slot in each champion's section, and fails whe
 document's, when a champion lacks a slot, and when the EX slots are not exactly the kit's `ex`. A
 balance change that renames nothing needs no change here.
 
-`kit-panel.ts` is the panel built from the table and the stat rows. `kitPanelLines(id, kits)` is the pure
-model, one line per slot with an EX line right under its base ability: `key` (the HUD's label, or
-`Shift + <label>`), `name`, `text` and `rows`, which are the rows `abilityStats(kit, slot, ex)` returns for
-the kit of that id in `kits`, unchanged (the energy cost of an EX variant and of the ultimate is one of
-them), and `glyph`, the pieces `abilityGlyph(kit.slots[slot])` returns, the same walk as the HUD box (an
-EX line has its slot's, since an EX variant is drawn as its slot); an unknown id has no lines, and a
-champion with no kit file in `kits` has its lines with no rows and no glyph.
-`buildKitPanel(root, id, kits)` is the DOM builder over it, with `data-part="kit-panel"`, `data-kit`, one
-`data-part="ability"` per line (`data-kit-slot`, which is not `data-slot`, the HUD boxes' hook that the e2e specs read over the whole page, and
-`data-ex`) with the glyph (`buildGlyphSvg` of the line's pieces, a direct `<svg data-glyph>` child, the first
-one, built with the panel and so once per pick in the select and once at startup in the menu, never in a
-frame; see Ability glyphs), the `key` and a `body` of `name`, `text` and
-`stats`, one `stat` (`label` and `value`) per row, and no title, state or listener. It takes the root, the
-id and the kits, so the select and the Escape menu build the same panel: the pre-match select builds it
-once per pick and the Escape menu once at startup, never in a frame (like the select, outside the counted
-heap code). The names under the HUD boxes and the hover tooltip read the same table and `kitPanelLines`
-(see HUD), not the DOM builder. The panel adds no number of its own: the text has
-no digit (above) and every number is in a row. `kit-panel.test.ts` compares the rows of each line of the
-nine champions with `abilityStats` for the same kit and the glyph of each with `abilityGlyph`, and the e2e
-specs (`expectKitRows` in `support.ts`) do the same for the rows of the panel in the page. `select.spec.ts`
-also checks, at 1280 x 720 and 1920 x 1080 and for every champion, that the panel box is inside the viewport
-and that each of the nine lines has one glyph, equal to the walk over the kit file, inside the panel, in the
-line's text colour and taking no pointer; every solid piece (`data-fill="solid"`) is filled in that colour
-and every other piece is an outline (fill `none`), and some glyph of the roster has a solid piece.
-`menu.spec.ts` checks the Escape menu's panel on a Quillon match at 1280 x 720 the same way for the walk, the
-size, the position and the pointer, and that the panel holds exactly nine `svg` elements, one glyph a line,
-and nothing else drawn as an svg. The CSS of the
-glyph is in `select.css` and `menu.css` (`stroke: currentColor`, a size in the panel's own unit, a negative
-vertical margin so the glyph does not make the key and name line taller): the `#hud` rules do not reach it.
+`kit-panel.ts` is the model built from the table and the stat rows.
+`kitPanelLines(id, kits)` is pure, one line per slot with an EX line right under
+its base ability: `key` (the HUD's label, or `Shift + <label>`), `name`, `text`
+and `rows`, which are the rows `abilityStats(kit, slot, ex)` returns for the kit
+of that id in `kits`, unchanged (the energy cost of an EX variant and of the
+ultimate is one of them), and `glyph`, the pieces `abilityGlyph(kit.slots[slot])`
+returns, the same walk as the HUD box (an EX line has its slot's, since an EX
+variant is drawn as its slot); an unknown id has no lines, and a champion with no
+kit file in `kits` has its lines with no rows and no glyph.
+
+The menus build their elements from these lines: the list beside the champion
+(`menus/abilities.ts`) and the screen with all numbers (`menus/numbers.ts`, with
+`data-part="kit-panel"`, `data-kit`, and one `data-part="ability"` per line with
+`data-kit-slot`, which is not `data-slot`, the HUD boxes' hook that the e2e
+specs read over the whole page, and `data-ex`). The names under the HUD boxes and
+the hover tooltip read the same table and `kitPanelLines` (see HUD). None adds a
+number of its own: the text has no digit (above) and every number is in a row.
+`kit-panel.test.ts` compares the rows of each line of the nine champions with
+`abilityStats` for the same kit and the glyph of each with `abilityGlyph`, and
+the e2e specs (`expectKitRows` in `support.ts`) do the same for the rows in the
+page.
 
 ## Ability stat rows
 
@@ -1660,9 +1482,8 @@ the `<svg>` with `document.createElementNS` (never `innerHTML`): `data-glyph` th
 `<g data-primary>` and a `<g data-badge>` for each badge. It allocates every element, so it is for startup
 code, once per icon, and never for a frame. `hud.css` gives the svg its size (`--hud-u` units) and strokes it
 in `--hud-text`, filling the solid elements with it, so a glyph adds no colour; nothing takes the pointer.
-The kit panel of the select and of the Escape menu builds the same glyph on each line (package I4, see Ability
-text) and draws it in `select.css` and `menu.css` in the panel's text colour, since `--hud-text` and the `#hud`
-rules are the HUD's.
+The menus build the same glyph in their lists of abilities and draw it in their own colours (`base.css`),
+since `--hud-text` and the `#hud` rules are the HUD's.
 
 `glyphSvg` throws for a third badge (`abilityGlyph` returns at most two), as its doc comment says; it does
 not drop it quietly.
@@ -1703,8 +1524,8 @@ browser one. `Settings` is `{ version: 4, bindings, muted, volume, zoom }`, `vol
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
 written only on a rebind, a reset, a mute toggle, the release of the volume
-slider or of the default-zoom slider, or the menu closing after a slider move
-that was not released, and `main.ts` awaits `loadSettings` before it makes the
+slider or of the zoom slider, or the settings closing or the page going after a
+slider move that was not released, and `main.ts` awaits `loadSettings` before it makes the
 camera rig and applies the bindings, the mute and the volume before it binds the
 input; the rig starts on the stored zoom unless the `zoom` address parameter
 overrides it, and so does every round start.
@@ -1754,7 +1575,7 @@ What plays (tuned values, rules.md section 6; no music, and nothing on
 The warning plays once a round, 3 s before the orb can be taken; the pickup
 has no sound, its cue is the feed line. The cast is the local champion's only,
 which keeps a 3v3 from turning into noise. The master gain is 0.2 times the volume (the
-menu's slider, 0 to 1, 1 by default) and a voice peaks at 0.6. `setVolume` sets the master's
+settings' slider, 0 to 1, 1 by default) and a voice peaks at 0.6. `setVolume` sets the master's
 `gain.value` at once, creates no node, and is kept across the unlock (a volume set before the
 first gesture is the gain the master is built with). A value outside 0 to 1, NaN included, is
 ignored. The mute stays a separate switch checked inside `play`, so a muted sound is silent at any volume.
@@ -1797,10 +1618,10 @@ ignored. The mute stays a separate switch checked inside `play`, so a muted soun
   `createGain` per play stays off the JS heap and the probe does not see it;
   the unit test of `audio.test.ts` (a fake context that counts nodes) is that
   mutation's gate.
-- **The e2e fake.** `menu.spec.ts` replaces `window.AudioContext` with a
-  counting fake through `page.addInitScript`: a play is one
+- **The e2e fake.** `installFakeAudio` (`e2e/support.ts`) replaces
+  `window.AudioContext` with a counting fake through `page.addInitScript`: a play is one
   `cancelScheduledValues` on a voice, in `SOUNDS` order, and its `currentTime`
-  throws. The fake lives in the spec, so a build contains no `__fakeAudio`;
+  throws. The fake lives in the tests, so a build contains no `__fakeAudio`;
   `grep -r __fakeAudio packages/client/dist` must print nothing, next to the
   dist grep above.
 
@@ -1886,11 +1707,11 @@ the online start.
 ### The online screen
 
 `main.ts` runs it before any renderer exists. The rules are in two files without DOM: `online-flow.ts` (what
-the screen shows and what its buttons do, over `net/session.ts`) and `online-words.ts` (the sentences; name
+the screens show and what their buttons do, over `net/session.ts`) and `online-words.ts` (the sentences; name
 and code are checked with the protocol's own decoder before anything connects). `online-address.ts` reads the
 address: the server (`?server=`, else `ws://127.0.0.1:8787` under `npm run dev`, else the page's own host) and
-the room (`?room=`). `lobby-dom.ts` draws the flow's view under `#lobby` (`lobby.css`) and writes names and
-codes as text. On entering a room the address names it (`history.replaceState`), and leaving takes it out.
+the room (`?room=`). The two screens are in [Menus](menus.md). On entering a room the address names it
+(`history.replaceState`), and leaving takes it out.
 
 - **The seat.** `online-seat.ts` keeps the token in `sessionStorage`. An address that names that room returns
   to it without a click (`session.ts` sends `reconnect`), and a lost connection in the room is tried again
@@ -1898,20 +1719,16 @@ codes as text. On entering a room the address names it (`history.replaceState`),
   another tab.
 - **The room keeps no choice of its own.** A click sends `select`, `settings` or `ready`, and the screen
   shows what the next `room` message says. It writes into the elements it has, so a message from anyone moves
-  no focus and loses no click. Only which half of the middle shows (the match or the abilities) is the
-  page's own.
-- **What shows.** The code, the link (`lobby-link.ts`: copied through the clipboard, or from the selected
-  field on a plain http address; on a hosted page opened as this computer, one link for each of its
-  [network addresses](online.md#hosting-for-friends), in two columns), a button per champion of `welcome`'s roster, then either both teams
-  (`data-team`, one `data-place` a place, a free one reads "Bot") with the arena, team size and difficulty
-  (buttons for the host, text for the others) or the kit panel of the picked champion, then a sentence,
-  "Ready" and "Leave". The panel keeps one size and fits 1280 x 720 for all nine champions
-  (`e2e/online.spec.ts`).
+  no focus and loses no click.
+- **The link.** `lobby-link.ts` gives the link, copied through the clipboard, or from the selected field on a
+  plain http address. On a hosted page opened as this computer there is one link for each of its
+  [network addresses](online.md#hosting-for-friends).
 - **Refusals.** `teamFull` answers both a `select` into a full team and a lower team size that someone does
   not fit, so the flow remembers which it asked and says so. An arena with two places a team is sent with
   team size 2.
 - **The start.** On `matchStart` the flow gives the open transport and the message to `started` in the task
-  the message arrived in, and neither sends nor reads on it again. The screen empties `#lobby`.
+  the message arrived in, and neither sends nor reads on it again. The screens rest, and are removed once the
+  match shows.
 
 ### The online start (P4b)
 
@@ -1954,14 +1771,14 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   `settleDash` takes it from the pair where A and B agree. Both only run a dash in the `round` phase: the end
   of a round freezes one in the state. A new round clears the ghost markers, since a page in the background
   never drew the pause that does it.
-- **What B means for the rest.** The hooks, the HUD, the scoreboard, the result panel, the health bars and
+- **What B means for the rest.** The hooks, the HUD, the scoreboard, the result screen, the health bars and
   the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
   of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position
   and facing of the local champion, in centimetres, whatever her id. The clips read B's champions at the
   render tick's time.
 - **Menu and Leave.** The menu does not pause (see Menu and keybinding), so the loop keeps sending, but
-  while it is open every input has no buttons and no step, and the aim of the moment it opened: the window
-  still hears a click on a menu button or a key pressed to rebind, and the input core would take it. Leave,
+  while a screen is over the match every input has no buttons and no step, and the aim of the moment it
+  opened. Leave,
   from the menu, sends `leave`, closes the transport, stops the input and the frame loop (the last frame
   stays on the canvas) and calls `onLeave`. A `matchEnd` message or a closed transport also stops the input.
   Leave also forgets the seat (`main.ts`). The page keeps its connection after `matchEnd`, and with it the
@@ -1982,9 +1799,8 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   the local team first, a scripted `death` released when the render tick reaches its batch and not on
   arrival, a snapshot that arrives while the models load, the menu open with no pause, its inputs with no
   buttons and no step, the ability tooltip kept hidden over the frames while the menu is open and shown again once it
-  closes (`online-start.test.ts:349`), Leave and the loop it stops, and the two state records refilled in place.
+  closes, Leave and the loop it stops, and the two state records refilled in place.
   Its fog tests take their snapshots through the sim's own `redactFor`.
-  `online-dom.test.ts` reads `buildMenu` and `buildResult` online and local over a fake document.
 
 ## Steam readiness rules
 

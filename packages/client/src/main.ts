@@ -240,7 +240,7 @@ async function play(): Promise<void> {
 
   const camera = new PerspectiveCamera(CAMERA_VERTICAL_FOV_DEG, 1, 0.1, 500);
   // The session zoom (the address's `zoom`, else the stored default zoom) and the whole-arena distance of the
-  // viewport, which the resize fills. The wheel and the zoom keys change the zoom; only the menu's row stores one.
+  // viewport, which the resize fills. The wheel and the zoom keys change the zoom; only the settings' slider stores one.
   const cameraRig = createCameraRig(parseZoom(location.search, settings.zoom));
   // The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
   const addressZoom = parseZoom(location.search, Number.NaN);

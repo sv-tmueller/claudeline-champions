@@ -259,7 +259,7 @@ Ondrel keeps the colour decision 2 of batch #134 reserved for it. Brimwick's
 reserved colour, (0.72, 0.19, 0.00), about `#dd7900`, is superseded by decision
 1 of batch #147. It was 64.7 from the HUD's energy colour `#ffb000`, and the
 client's `hud-palette.test.ts` holds every body 80 from the colours of the HUD,
-the result panel and the menu, so one of the two had to move. The body moved,
+so one of the two had to move. The body moved,
 24.1 from the reserved value, and the HUD stayed. Its nearest colours are
 Hargrim at 84.7, the HUD energy colour at 85.2 and the enemy bar at 87.5. The
 nearest to Ondrel are the dead grey at 93.1 and Skerrow at 101.0. Wrenna's
