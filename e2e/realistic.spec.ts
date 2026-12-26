@@ -294,7 +294,8 @@ test('in 3v3 two Quillons pose apart, the dead hold their last pose and the next
   const full = (rig: Rig) => rig.bones.map((bone) => bone.name).filter((name) => !/L$|_L|handL/.test(name));
   for (;;) {
     const h = await hooks(page);
-    if (h['round'] !== '1') break;
+    // The first frame of the countdown after the round: the frames are single ones once the round is over.
+    if (h['phase'] === 'warmup') break;
     const tick = Number(h['tick']);
     for (const [id, champion] of champions) {
       if (h[`bar${id}`] !== 'x') continue;
@@ -318,13 +319,21 @@ test('in 3v3 two Quillons pose apart, the dead hold their last pose and the next
   expect(new Set(lay), 'a Quillon and a Hargrim died').toEqual(new Set(['quillon', 'hargrim']));
   console.log(`held the last death pose: ${[...last.keys()].join(' ')}`);
 
-  // The first frame of round 2: everyone stands in guard again.
-  for (const [id, champion] of champions) {
-    const rig = rigs[champion];
-    const pose = poseOf(rig, (await drawn(page, id)).joints);
-    expect(fromClip(rig, pose, 'Guard', 0, full(rig)), `${id} in guard`).toBeLessThan(0.5);
-    expect((await hooks(page))[`bar${id}`]).toBe('100');
-  }
+  // The rigs are reset there: everyone stands in guard again, and does so when round 2 starts.
+  const inGuard = async (ticks: number, label: string): Promise<void> => {
+    for (const [id, champion] of champions) {
+      const rig = rigs[champion];
+      const pose = poseOf(rig, (await drawn(page, id)).joints);
+      const since = ticks % (rig.clips.Guard!.duration * 60);
+      expect(fromClip(rig, pose, 'Guard', since, full(rig)), `${id} in guard ${label}`).toBeLessThan(0.5);
+      expect((await hooks(page))[`bar${id}`]).toBe('100');
+    }
+  };
+  const reset = await hooks(page);
+  expect(reset['round']).toBe('1');
+  await inGuard(0, 'in the countdown');
+  await framesUntil(page, 'round 2', 400, async () => (await hooks(page))['round'] === '2');
+  await inGuard(Number((await hooks(page))['tick']) - Number(reset['tick']), 'as round 2 starts');
   expect(problems).toEqual([]);
 });
 

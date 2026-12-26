@@ -74,6 +74,8 @@ export interface HudHandles {
   }[];
   score: HudElement;
   timer: HudElement;
+  /** The number of the countdown before a round, hidden outside it. */
+  countdown: HudElement;
   /** The ring warning: its root carries the flags, the three spans carry the values. */
   ring: { root: HudElement; countdown: HudElement; radius: HudElement; distance: HudElement };
   /** `KILL_FEED_LINES` lines, the oldest first. */
@@ -183,6 +185,8 @@ export class Hud {
   // 0 to 90 for the seconds shown, SUDDEN_KEY for the sudden death text, -1 for not written yet.
   private timerKey = -1;
   private suddenFlag = -1;
+  // The countdown number shown, 0 while it is hidden, as it is built.
+  private countdown = 0;
   // The ring warning is built hidden, not counting and not outside, so each flag
   // starts at 0 and the first update writes nothing for it. The values start at -1.
   private ringVisible = 0;
@@ -475,6 +479,13 @@ export class Hud {
       this.scoreOther = scoreOther;
       this.handles.score.textContent =
         this.scoreTable[scoreIndex(this.roundsToWin, scoreLocal, scoreOther)] ?? `${scoreLocal} : ${scoreOther}`;
+    }
+    if (round.countdown !== this.countdown) {
+      const shown = this.countdown !== 0;
+      this.countdown = round.countdown;
+      // Hidden, it keeps the last number.
+      if (round.countdown !== 0) this.handles.countdown.textContent = SECONDS_TEXT[round.countdown] ?? '';
+      if (shown !== (round.countdown !== 0)) this.handles.countdown.setAttribute('data-visible', flag(round.countdown !== 0));
     }
     // Outside the round phases the timer keeps what it shows.
     if (!round.live) return;

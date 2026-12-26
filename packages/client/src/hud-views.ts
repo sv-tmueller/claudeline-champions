@@ -3,6 +3,7 @@ import {
   SLOTS,
   TICK_RATE,
   ULTIMATE_ENERGY_COST,
+  WARMUP_TICKS,
   type ChampionState,
   type KitDef,
   type MatchState,
@@ -160,10 +161,12 @@ export interface RoundView {
   suddenDeath: boolean;
   /** The timer follows the state. False after a round and after the match, where it keeps its last text. */
   live: boolean;
+  /** The number of the countdown before a round, 3 to 1, a second each; 0 outside the warmup. */
+  countdown: number;
 }
 
 export function createRoundView(): RoundView {
-  return { scoreA: 0, scoreB: 0, secondsLeft: ROUND_TICKS / TICK_RATE, suddenDeath: false, live: true };
+  return { scoreA: 0, scoreB: 0, secondsLeft: ROUND_TICKS / TICK_RATE, suddenDeath: false, live: true, countdown: 0 };
 }
 
 /**
@@ -180,6 +183,7 @@ export function readRoundView(state: { match?: MatchState }, out: RoundView): vo
     out.secondsLeft = ROUND_TICKS / TICK_RATE;
     out.suddenDeath = false;
     out.live = true;
+    out.countdown = 0;
     return;
   }
   out.scoreA = match.score.A;
@@ -188,6 +192,7 @@ export function readRoundView(state: { match?: MatchState }, out: RoundView): vo
   out.suddenDeath = match.phase === 'round' && match.ring !== null;
   const left = match.phase === 'round' ? ROUND_TICKS - match.phaseTicks : ROUND_TICKS;
   out.secondsLeft = left > 0 ? Math.ceil(left / TICK_RATE) : 0;
+  out.countdown = match.phase === 'warmup' ? Math.ceil((WARMUP_TICKS - match.phaseTicks) / TICK_RATE) : 0;
 }
 
 /** The timer text once the ring exists. */

@@ -374,11 +374,12 @@ describe('playMatch', () => {
   // It moved once more with the EX Lunge away (#475, 973b51cd7f85087f before): it is the one of the three with a
   // Skerrow, and the two 2v2 digests, without one, stand. The nearer ally alone walking to the orb (#476) moved it
   // too (973b51cd7f85087f to 31b30dd852a22a64 on a100f5f, without the EX Lunge away), but on top of #475 it does
-  // not: the head with both plays cfce4144fa7d8160, the digest #475 recorded.
+  // not: the head with both plays cfce4144fa7d8160, the digest #475 recorded. The countdown before every round
+  // moved all three (a99b09de342e81f9, cfce4144fa7d8160 and 150dad83f05a8edf before): each match has several rounds.
   const DIGESTS = [
-    { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'a99b09de342e81f9' },
-    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: 'cfce4144fa7d8160' },
-    { name: 'a 2v2 on arena03, seed 2', config: { mode: '2v2', x: 'ysmeer', y: 'brimwick', fill: ['wrenna'] }, arena: 'arena03', seed: 2, full: '150dad83f05a8edf' },
+    { name: 'a 2v2 on arena01, seed 1', config: { mode: '2v2', x: 'hargrim', y: 'lumeth', fill: ['quillon'] }, arena: 'arena01', seed: 1, full: 'd444adf680155338' },
+    { name: 'a 3v3 on arena02, seed 4', config: { mode: '3v3', x: 'quillon', y: 'skerrow', fill: ['hargrim', 'lumeth'] }, arena: 'arena02', seed: 4, full: '0dfe4150f2877dfa' },
+    { name: 'a 2v2 on arena03, seed 2', config: { mode: '2v2', x: 'ysmeer', y: 'brimwick', fill: ['wrenna'] }, arena: 'arena03', seed: 2, full: 'ed9eadd92c08bfe9' },
   ] as const;
   const digestOf = (record: MatchRecord): string =>
     createHash('sha256').update(JSON.stringify(record)).digest('hex').slice(0, 16);
@@ -440,13 +441,13 @@ describe('playMatch', () => {
 
   // The runs of packages/bots/test/lumeth.test.ts, with its configs, bot seeds 101 and up by champion
   // id and match seed 7: the harness plays the same match as the bots' own tests, so the end ticks
-  // they pin (6390, 5271, 10115 and 4864 since the heal on the band, #463; 5818, 5271, 6700 and 10375 on the
-  // band alone, #354) come out of it too.
+  // they pin (5091, 6017, 14104 and 15841 with the countdown before every round; 6390, 5271, 10115 and 4864
+  // before it) come out of it too.
   it.each([
-    { name: 'a 2v2 on arena01', arena: 'arena01', size: 2, endTick: 6390 },
-    { name: 'a 2v2 on arena02', arena: 'arena02', size: 2, endTick: 5271 },
-    { name: 'a 3v3 on arena01', arena: 'arena01', size: 3, endTick: 10115 },
-    { name: 'a 3v3 on arena02', arena: 'arena02', size: 3, endTick: 4864 },
+    { name: 'a 2v2 on arena01', arena: 'arena01', size: 2, endTick: 5091 },
+    { name: 'a 2v2 on arena02', arena: 'arena02', size: 2, endTick: 6017 },
+    { name: 'a 3v3 on arena01', arena: 'arena01', size: 3, endTick: 14104 },
+    { name: 'a 3v3 on arena02', arena: 'arena02', size: 3, endTick: 15841 },
   ] as const)('reproduces the end tick of the Lumeth run of the bots tests, $name', ({ arena, size, endTick }) => {
     const team = (ids: readonly string[], t: TeamId) => ids.map((championId) => ({ championId, team: t }));
     const match: MatchConfig =

@@ -29,7 +29,7 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # match-3v3-arena02.png, menu.png, menu-kit.png,
                                  # scoreboard.png, select.png, lingering.png,
                                  # orb.png, fuse.png, camera.png, tooltip.png,
-                                 # fog.png, fog-floor-arena01.png,
+                                 # fog.png, fog-floor-arena01.png, countdown.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
                                  # preview.png, online.png, online-fog-start.png,
                                  # online-fog.png, online-fog-ring.png

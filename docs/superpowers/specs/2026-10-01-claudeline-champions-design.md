@@ -207,6 +207,8 @@ Each kit defines exactly two EX variants.
 
 State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
 
+Amended 2026-12-26 by the larger arenas design (`2026-12-24-larger-arenas.md`): after `roundEnd` comes `warmup` again, or `matchEnd`, so every round starts with the countdown.
+
 - Warmup: 3 seconds, movement and casting locked, champions at spawn.
 - Round: 90 seconds. A team wins the round when every enemy champion is dead.
 - Sudden death: when the round timer expires, a ring centred on the arena

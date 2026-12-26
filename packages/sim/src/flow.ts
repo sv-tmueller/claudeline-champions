@@ -50,11 +50,13 @@ function endEntities(state: GameState): void {
 }
 
 /**
- * Starts a round, the first after the warmup and every later one: leftover entities end, every
- * champion returns to its spawn at full health and alive, the ability state resets, the ring goes
- * the orb is up again and `roundStarted` follows last. The score, the entity ids, the aim and the facing carry over.
+ * Puts the field back as a round begins: leftover entities end, every champion returns to its spawn
+ * at full health and alive, the ability state resets, the ring goes and the orb is up again. The
+ * score, the entity ids, the aim and the facing carry over. The pause between rounds ends with it,
+ * into the countdown, and `startRound` runs it again, so that nothing a dev shot put into the
+ * countdown reaches the round.
  */
-function startRound(state: GameState, match: MatchState): void {
+function resetRound(state: GameState, match: MatchState): void {
   endEntities(state);
   const { champions, arena } = state;
   // The champions take the spawns in team slot order, as `createMatch` placed them.
@@ -76,6 +78,11 @@ function startRound(state: GameState, match: MatchState): void {
   resetAbilityState(state);
   match.ring = null;
   if (match.orb !== undefined) match.orb.taken = false;
+}
+
+/** Starts a round, the first after the warmup and every later one: `roundStarted` follows last. */
+function startRound(state: GameState, match: MatchState): void {
+  resetRound(state, match);
   match.round += 1;
   match.phase = 'round';
   match.phaseTicks = 0;
@@ -121,7 +128,10 @@ export function stepLocked(
       match.phase = 'matchEnd';
       match.phaseTicks = 0;
     } else {
-      startRound(state, match);
+      // The countdown before the next round, the same phase as before round 1.
+      resetRound(state, match);
+      match.phase = 'warmup';
+      match.phaseTicks = 0;
     }
   }
   state.tick += 1;

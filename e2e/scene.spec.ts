@@ -13,6 +13,7 @@ const HUD_ELEMENTS = [
   'cooldown-icons',
   'round-score',
   'round-timer',
+  'countdown',
   'ring-warning',
   'kill-feed',
   'scoreboard',

@@ -38,6 +38,7 @@ function rig() {
     slots: SLOTS.map(() => ({ icon: fake(), seconds: fake(), key: fake(), tipKey: null, exKey: null })),
     score: fake(),
     timer: fake(),
+    countdown: fake(),
     ring,
     lines: Array.from({ length: KILL_FEED_LINES }, () => ({ line: fake(), killer: fake(), victim: fake() })),
   };

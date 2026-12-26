@@ -62,10 +62,13 @@ export function checkMatchInvariants(state: GameState): string[] {
   }
 
   if (m.phase === 'warmup') {
-    if (m.round !== 0) bad(`round ${m.round} in warmup`);
     if (m.phaseTicks > WARMUP - 1) bad(`warmup phaseTicks ${m.phaseTicks}`);
-    if (m.score.A !== 0 || m.score.B !== 0) bad('score in warmup');
-    if (state.tick !== m.phaseTicks) bad('warmup is not the first phase');
+    if (m.round === 0 && (m.score.A !== 0 || m.score.B !== 0)) bad('score before round 1');
+    if (m.round === 0 && state.tick !== m.phaseTicks) bad('the first warmup is not the first phase');
+    if (m.score.A >= m.roundsToWin || m.score.B >= m.roundsToWin) bad('warmup after the match was won');
+    if (m.ring !== null) bad('ring in warmup');
+    if (state.projectiles.length > 0 || state.areas.length > 0) bad('entities in warmup');
+    if (state.champions.some((c) => c.cast !== null)) bad('a windup in warmup');
   }
   if (m.phase === 'warmup') {
     for (const c of state.champions) {
@@ -185,7 +188,7 @@ export class RoundWatcher {
       case 'warmup>round': {
         const e = only('roundStarted');
         this.check(prev.phaseTicks === WARMUP - 1, `warmup ended at phaseTicks ${prev.phaseTicks}`, state);
-        this.check(e?.type === 'roundStarted' && e.round === 1 && next.round === 1, 'round 1 did not start', state);
+        this.check(e?.type === 'roundStarted' && e.round === prev.round + 1 && next.round === prev.round + 1, 'next round number', state);
         reset = true;
         break;
       }
@@ -228,11 +231,11 @@ export class RoundWatcher {
         this.check(state.projectiles.length === 0 && state.areas.length === 0, 'entities left after the decision', state);
         break;
       }
-      case 'roundEnd>round': {
-        const e = only('roundStarted');
+      case 'roundEnd>warmup': {
+        none();
         this.check(prev.phaseTicks === PAUSE - 1, `pause ended at phaseTicks ${prev.phaseTicks}`, state);
-        this.check(prev.score.A < prev.roundsToWin && prev.score.B < prev.roundsToWin, 'round started after the match was won', state);
-        this.check(e?.type === 'roundStarted' && e.round === prev.round + 1 && next.round === prev.round + 1, 'next round number', state);
+        this.check(prev.score.A < prev.roundsToWin && prev.score.B < prev.roundsToWin, 'countdown after the match was won', state);
+        this.check(next.phaseTicks === 0 && next.round === prev.round, 'countdown start state', state);
         reset = true;
         break;
       }
@@ -276,7 +279,8 @@ export class RoundWatcher {
     this.check(prev.orb !== undefined, 'the orb appeared mid-match', state);
     if (prev.phase !== 'round') {
       this.check(spawns.length === 0 && takes.length === 0, `orb event in a ${prev.phase} step`, state);
-      if (next.phase === 'round') this.check(next.orb.taken === false, 'the orb is not up in a new round', state);
+      // Up again at the reset into the countdown, and still up when the round starts.
+      if (next.phase === 'round' || prev.phase === 'roundEnd' && next.phase === 'warmup') this.check(next.orb.taken === false, 'the orb is not up after the reset', state);
       else this.check(next.orb.taken === (prev.orb?.taken ?? false), `orb taken changed in a ${prev.phase} step`, state);
       return;
     }
@@ -321,10 +325,10 @@ export class RoundWatcher {
     this.check(state.events.length === 0 || state.events.every((e) => MATCH_EVENTS.includes(e.type)), 'a non-match event in a locked step', state);
   }
 
-  /** The postconditions of `roundStarted`. */
+  /** The postconditions of the reset: into the countdown, and again at `roundStarted`. */
   private afterReset(state: GameState, before: Before): void {
     const m = state.match as MatchState;
-    this.check(m.phase === 'round' && m.phaseTicks === 0 && m.ring === null, 'round start state', state);
+    this.check(m.phaseTicks === 0 && m.ring === null, 'reset state', state);
     this.check(state.casts.length === 0, 'cast records survived the reset', state);
     this.check(state.projectiles.length === 0 && state.areas.length === 0, 'entities survived the reset', state);
     this.check(state.nextEntityId === before.nextEntityId, 'nextEntityId changed at the reset', state);

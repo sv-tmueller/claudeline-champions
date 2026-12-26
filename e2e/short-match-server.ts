@@ -5,7 +5,9 @@ import { readPort, serverPort } from './port.ts';
 
 // A second game server beside the real one, for the test that plays a match to its end as friends do: it
 // hands out the built page and takes its WebSocket on one port, as `npm run online` does, on this computer
-// alone. One round wins, and the room's clock runs four times as fast. Playwright starts it
+// alone. Two rounds win, so a match has a countdown between rounds, and the room's clock runs one and a half
+// times as fast: a page draws at most twice as fast as real time (render-clock.ts), and behind a faster
+// room it would fall further back for the whole match. Playwright starts it
 // (playwright.config.ts).
 
 const port = serverPort(readPort()) + 1;
@@ -28,7 +30,7 @@ const router = await startHost({
   child: {
     entry: new URL('../packages/server/test/room-child-fast.ts', import.meta.url),
     // The hold runs on the room's fast clock: kept long, so a page that loads again still finds its seat.
-    args: [JSON.stringify({ roundsToWin: 1, scale: 4, holdMs: 240_000 })],
+    args: [JSON.stringify({ roundsToWin: 2, scale: 1.5, holdMs: 240_000 })],
   },
 });
 

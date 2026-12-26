@@ -32,6 +32,7 @@ interface Rig {
     slots: { icon: Fake; seconds: Fake; key: Fake; tipKey: Fake; exKey: Fake | null }[];
     score: Fake;
     timer: Fake;
+    countdown: Fake;
     ring: { root: Fake; countdown: Fake; radius: Fake; distance: Fake };
     lines: { line: Fake; killer: Fake; victim: Fake }[];
   };
@@ -87,6 +88,7 @@ function rig(threeVThree = false, counterCap = 0): Rig {
     })),
     score: fake(),
     timer: fake(),
+    countdown: fake(),
     ring: { root: fake(), countdown: fake(), radius: fake(), distance: fake() },
     lines: Array.from({ length: KILL_FEED_LINES }, () => ({ line: fake(), killer: fake(), victim: fake() })),
   };
@@ -112,6 +114,7 @@ function allElements(elements: Rig['elements']): Fake[] {
     ...elements.slots.flatMap((slot) => [slot.icon, slot.seconds, slot.key, slot.tipKey, ...(slot.exKey ? [slot.exKey] : [])]),
     elements.score,
     elements.timer,
+    elements.countdown,
     elements.ring.root,
     elements.ring.countdown,
     elements.ring.radius,
@@ -159,6 +162,8 @@ describe('HUD first update', () => {
     expect(elements.pips.root.log).toEqual([]);
     expect(elements.score.log).toEqual(['text=0 : 0']);
     expect(elements.timer.log).toEqual(['text=1:30', 'data-sudden=false']);
+    // The rig's state is in the warmup, so the countdown shows from the first update.
+    expect(elements.countdown.log).toEqual(['text=3', 'data-visible=true']);
     for (const { line, killer, victim } of elements.lines) {
       expect(line.log).toEqual(['data-visible=false']);
       expect(killer.log).toEqual([]);
@@ -722,6 +727,26 @@ describe('HUD round', () => {
       hud.update(state);
     }
     expect(elements.timer.log).toEqual(['text=1:30', 'data-sudden=false']);
+  });
+
+  it('writes the countdown only when the number changes, and hides it when the round starts', () => {
+    const { hud, state, elements } = rig();
+    for (const phaseTicks of [0, 1, 59, 60, 90, 119, 120, 179]) {
+      match(state).phaseTicks = phaseTicks;
+      hud.update(state);
+    }
+    expect(elements.countdown.log).toEqual(['text=3', 'data-visible=true', 'text=2', 'text=1']);
+    clearLogs(elements);
+    match(state).phase = 'round';
+    match(state).phaseTicks = 0;
+    hud.update(state);
+    hud.update(state);
+    expect(elements.countdown.log).toEqual(['data-visible=false']);
+    // The next countdown writes its first number again.
+    clearLogs(elements);
+    match(state).phase = 'warmup';
+    hud.update(state);
+    expect(elements.countdown.log).toEqual(['text=3', 'data-visible=true']);
   });
 
   it('writes the timer for round ticks 0, 59 and 60 and 5400', () => {

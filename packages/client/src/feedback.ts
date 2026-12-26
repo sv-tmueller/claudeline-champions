@@ -2,6 +2,7 @@ import type { RealisticMotion } from './realistic/motion';
 import {
   ORB_COLLECTIBLE_TICKS,
   ORB_WARNING_TICKS,
+  ROUND_END_TICKS,
   type ChampionState,
   type GameState,
   type SimEvent,
@@ -51,8 +52,8 @@ export interface FeedbackHandlers {
   interrupt(tick: number, event: CastInterruptedEvent): void;
   /** A champion's dash began (`active` 1) or ended (0). */
   dash(tick: number, championId: number, active: number): void;
-  /** A round began: the champions stand at their spawns again. */
-  roundStarted(tick: number): void;
+  /** Round `round` began, at the end of its countdown. */
+  roundStarted(tick: number, round: number): void;
   /** A round ended: the sim freezes a running dash and emits no dashEnded for it. */
   roundEnded(tick: number): void;
   /** A projectile touched a champion. */
@@ -107,7 +108,7 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: 
         handlers.dash(tick, event.championId, 0);
         break;
       case 'roundStarted':
-        handlers.roundStarted(tick);
+        handlers.roundStarted(tick, event.round);
         break;
       case 'roundEnded':
         handlers.roundEnded(tick);
@@ -178,14 +179,16 @@ export class CombatFeedback implements FeedbackHandlers {
   /** Deaths that changed a count so far, so the scoreboard can skip its cells while it stands still. */
   tallyChanges = 0;
   private readonly flashEndTick: number[];
+  /** The round the page stands ready for (`getReady`). A new page stands ready for round 1. */
+  private readyRound = 1;
 
   /**
    * `champions` is the match's champion array (read for teams, so a hit's ring can tell a
    * heal bolt from a damage shot), `localTeam` the team whose projectiles are ally-coloured
    * and `anims` the animation record of each champion, which the handlers write the pending
    * triggers of (champion-anim.ts takes them in `draw`). `orb` is the view the orb events and the
-   * round's start and end set the mode of; a feedback built without one (most tests) only writes the feed.
-   * `onRoundStart` is called once from `roundStarted`, where the camera takes its start zoom back. `launches` is the
+   * countdown and end set the mode of; a feedback built without one (most tests) only writes the feed.
+   * `onRoundStart` is called once a round, from `getReady`, where the camera takes its start zoom back. `launches` is the
    * flash of each realistic champion's shot (launch-flash.ts).
    */
   constructor(
@@ -253,7 +256,29 @@ export class CombatFeedback implements FeedbackHandlers {
     for (let i = 0; i < this.anims.length; i++) triggerDash(this.anims[i] as ChampionAnim, 0);
   }
 
-  roundStarted(tick = 0): void {
+  /** Only a page that did not see the countdown (it slept through it) gets ready here. */
+  roundStarted(tick: number, round: number): void {
+    if (round > this.readyRound) this.getReady(tick, round);
+  }
+
+  /**
+   * Gets the page ready for the next round at its first sight of the countdown, when the sim has put
+   * everyone back. `state` is the one shown and `tick` the tick shown. Online the state can be ahead of
+   * the events still to come, and a death told afterwards would lay a champion down again: so this waits
+   * until `tick` is past the deciding step of the round before, the last one with events. Called every
+   * step or frame, it reads integers and allocates nothing.
+   */
+  standReady(state: GameState, tick: number): void {
+    const match = state.match;
+    if (match === undefined || match.phase !== 'warmup' || match.round < this.readyRound) return;
+    // The countdown began ROUND_END_TICKS - 1 steps after the deciding one.
+    if (tick <= state.tick - match.phaseTicks - ROUND_END_TICKS + 1) return;
+    this.getReady(tick, match.round + 1);
+  }
+
+  /** Clears what the last round left behind, for round `round`. */
+  private getReady(tick: number, round: number): void {
+    this.readyRound = round;
     this.launches?.clear();
     for (let i = 0; i < this.realistic.length; i++) this.realistic[i]?.reset(tick);
     this.orb?.setMode(ORB_HIDDEN);

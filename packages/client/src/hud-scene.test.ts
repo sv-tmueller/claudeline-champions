@@ -66,6 +66,7 @@ function scene(): Scene {
     slots,
     score: fake(),
     timer: fake(),
+    countdown: fake(),
     ring: { root: fake(), countdown: fake(), radius: fake(), distance: fake() },
     lines: Array.from({ length: KILL_FEED_LINES }, () => ({ line: fake(), killer: fake(), victim: fake() })),
   };

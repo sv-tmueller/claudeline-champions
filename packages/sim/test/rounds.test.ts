@@ -26,6 +26,11 @@
 //   on a mirror exact arena with equal kits, so the ring takes both menders on one tick and both
 //   strikers on a later one: a draw.
 // - After round 5 the match is won, and the locked inputs run on for 100 more ticks or more.
+//
+// Re-recorded for the countdown before every round (larger arenas design): after each of the four
+// pauses that another round follows, the segment of the pause holds its locked inputs 180 ticks
+// longer, and the last segment 80 ticks longer to end on a multiple of 100. The events of the run
+// before are the events of this one, each 180 ticks later for every countdown before it.
 // The checksums were then set to 0, `npx vitest run --project sim
 // packages/sim/test/rounds.test.ts` run, and the actual values copied in. Changing gameplay or
 // `test/kits.ts` on purpose means regenerating them the same way in the same change.
@@ -176,8 +181,8 @@ function of<T extends SimEvent['type']>(
 
 describe('the rounds fixture', () => {
   it('decodes to the committed shape', () => {
-    expect(fixture.ticks).toBe(11700);
-    expect(fixture.checkpoints).toHaveLength(117);
+    expect(fixture.ticks).toBe(12500);
+    expect(fixture.checkpoints).toHaveLength(125);
     expect(fixture.config.roundsToWin).toBe(3);
   });
 
@@ -185,10 +190,10 @@ describe('the rounds fixture', () => {
     const log = events();
     expect(of(log, 'roundStarted').map((l) => [l.tick, l.event.round])).toEqual([
       [180, 1],
-      [1366, 2],
-      [2552, 3],
-      [9172, 4],
-      [10358, 5],
+      [1546, 2],
+      [2912, 3],
+      [9712, 4],
+      [11078, 5],
     ]);
     expect(
       of(log, 'roundEnded').map((l) => [
@@ -200,16 +205,16 @@ describe('the rounds fixture', () => {
       ]),
     ).toEqual([
       [1187, 1, 'A', 1, 0],
-      [2373, 2, 'B', 1, 1],
-      [8993, 3, null, 1, 1],
-      [10179, 4, 'A', 2, 1],
-      [11365, 5, 'A', 3, 1],
+      [2553, 2, 'B', 1, 1],
+      [9353, 3, null, 1, 1],
+      [10719, 4, 'A', 2, 1],
+      [12085, 5, 'A', 3, 1],
     ]);
     expect(of(log, 'suddenDeathStarted').map((l) => [l.tick, l.event.round, l.event.radius])).toEqual([
-      [7953, 3, 18],
+      [8313, 3, 18],
     ]);
     expect(of(log, 'matchEnded').map((l) => [l.tick, l.event.winner, l.event.scoreA, l.event.scoreB])).toEqual([
-      [11544, 'A', 3, 1],
+      [12264, 'A', 3, 1],
     ]);
   });
 
@@ -266,7 +271,9 @@ describe('the rounds fixture', () => {
           if (e.type === 'areaExpired' && decided) flags.add('areaExpired in a deciding step');
           if (e.type === 'damage' && e.sourceId === -1) flags.add('ring damage');
           if (e.type === 'death' && e.sourceId === -1) flags.add('ring death');
-          if (e.type === 'roundStarted') {
+          // The pause's last step, which resets into the countdown.
+        }
+        if (prev.phase === 'roundEnd' && m.phase === 'warmup') {
             const loaded =
               before.champions.some((c) => c.energy > 0) &&
               before.champions.some((c) => c.cooldowns.some((v) => v > 0)) &&
@@ -274,7 +281,6 @@ describe('the rounds fixture', () => {
               before.casts.length > 0 &&
               before.champions.some((c) => !c.alive);
             if (loaded) flags.add('reset of a loaded state');
-          }
         }
       },
     });
@@ -296,12 +302,16 @@ describe('the rounds fixture', () => {
       'warmup/0',
       'round/1',
       'roundEnd/1',
+      'warmup/1',
       'round/2',
       'roundEnd/2',
+      'warmup/2',
       'round/3',
       'roundEnd/3',
+      'warmup/3',
       'round/4',
       'roundEnd/4',
+      'warmup/4',
       'round/5',
       'roundEnd/5',
       'matchEnd/5',
@@ -323,12 +333,12 @@ describe('the rounds fixture', () => {
 
   it('draws round 3 by the ring: the menders die first, the strikers on a later tick', () => {
     const log = events();
-    const deaths = of(log, 'death').filter((l) => l.tick > 7953 && l.tick < 9000);
+    const deaths = of(log, 'death').filter((l) => l.tick > 8313 && l.tick < 9360);
     expect(deaths.map((l) => [l.tick, l.event.targetId, l.event.sourceId])).toEqual([
-      [8752, 1, -1],
-      [8752, 3, -1],
-      [8993, 0, -1],
-      [8993, 2, -1],
+      [9112, 1, -1],
+      [9112, 3, -1],
+      [9353, 0, -1],
+      [9353, 2, -1],
     ]);
   });
 
@@ -362,7 +372,7 @@ describe('the rounds fixture', () => {
       },
     });
     expect(copy?.match?.ring).not.toBeNull();
-    expect(cloneTick).toBe(8993);
+    expect(cloneTick).toBe(9353);
     if (!copy) return;
     expect(checksum(play(copy, cloneTick))).toBe(checksum(original));
   });
@@ -380,13 +390,13 @@ describe('the round oracles', () => {
     const cases: [string, number, (s: GameState) => void][] = [
       ['a phase that is not one', 500, (s) => void ((s.match as { phase: string }).phase = 'pause')],
       ['a score above the rounds played', 500, (s) => void (s.match!.score.B = 5)],
-      ['a won match with no winner', 11700, (s) => void (s.match!.score.A = 0)],
-      ['an area in the match end', 11700, (s) => void s.areas.push({
+      ['a won match with no winner', 12500, (s) => void (s.match!.score.A = 0)],
+      ['an area in the match end', 12500, (s) => void s.areas.push({
         id: 999, type: 'circle', ownerId: 0, team: 'A', x: 0, y: 0, radius: 1, targets: 'all',
         remainingTicks: 5, intervalTicks: 1, ticksToNextApply: 0, effects: [], castId: null,
       })],
       ['a ring before sudden death', 500, (s) => void (s.match!.ring = { x: 0, y: 0, radius: 18, damagePerTick: 1 / 6 })],
-      ['a ring with the wrong radius', 8000, (s) => void (s.match!.ring!.radius += 1e-6)],
+      ['a ring with the wrong radius', 8360, (s) => void (s.match!.ring!.radius += 1e-6)],
       ['a dead team in the round phase', 500, (s) => void kill(s)],
       ['a warmup champion off its spawn', 100, (s) => void (s.champions[2]!.x = 11)],
     ];
@@ -413,10 +423,10 @@ describe('the round oracles', () => {
       (s: GameState) => void (s.champions[0]!.health += 0.1),
       (s: GameState) => void (s.events = s.events.filter((e) => e.type !== 'damage')),
     ]) {
-      const state = at(8100);
+      const state = at(8460);
       const watcher = new RoundWatcher();
       watcher.beforeStep(state);
-      step(state, inputsByTick[8100] as (PlayerInput | undefined)[]);
+      step(state, inputsByTick[8460] as (PlayerInput | undefined)[]);
       expect(state.events.some((e) => e.type === 'damage' && e.sourceId === -1)).toBe(true);
       expect(watcher.problems).toEqual([]);
       mutate(state);
@@ -426,12 +436,12 @@ describe('the round oracles', () => {
   });
 
   it('flag a ring charge that is off by less than 1e-9', () => {
-    const state = at(8100);
+    const state = at(8460);
     const watcher = new RoundWatcher();
     watcher.beforeStep(state);
-    step(state, inputsByTick[8100] as (PlayerInput | undefined)[]);
+    step(state, inputsByTick[8460] as (PlayerInput | undefined)[]);
     const hit = state.events.find((e) => e.type === 'damage' && e.sourceId === -1);
-    if (hit?.type !== 'damage') throw new Error('no ring damage at tick 8100');
+    if (hit?.type !== 'damage') throw new Error('no ring damage at tick 8460');
     expect(watcher.problems).toEqual([]);
     hit.health -= 1e-12;
     hit.amount += 1e-12;
@@ -441,18 +451,18 @@ describe('the round oracles', () => {
   });
 
   it('accept a clean step and flag a wrong round number', () => {
-    const state = at(1365);
+    const state = at(1545);
     const watcher = new RoundWatcher();
     watcher.beforeStep(state);
-    step(state, inputsByTick[1365] as (PlayerInput | undefined)[]);
+    step(state, inputsByTick[1545] as (PlayerInput | undefined)[]);
     expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
     watcher.afterStep(state);
     expect(watcher.problems).toEqual([]);
 
-    const wrong = at(1365);
+    const wrong = at(1545);
     const second = new RoundWatcher();
     second.beforeStep(wrong);
-    step(wrong, inputsByTick[1365] as (PlayerInput | undefined)[]);
+    step(wrong, inputsByTick[1545] as (PlayerInput | undefined)[]);
     wrong.match!.round = 3;
     second.afterStep(wrong);
     expect(second.problems.length).toBeGreaterThan(0);
