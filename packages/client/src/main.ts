@@ -248,8 +248,10 @@ async function play(): Promise<void> {
   const addressZoom = parseZoom(location.search, Number.NaN);
 
   // The champion screen with the setup of this match. Back returns; "Start match" is a plain link to the next one.
+  // It lists the offered arenas only, so from a test arena (a dev build) it opens with the first of them.
   function changeSetup(): void {
-    const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch, back: () => champions.remove() });
+    const picks = arenaIds.includes(launch.arena) ? launch : { ...launch, arena: arenaIds[0]! };
+    const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch: picks, back: () => champions.remove() });
   }
   // The bare path: the start screen.
   const leaveMatch = () => location.assign(location.pathname);

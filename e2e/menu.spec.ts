@@ -314,6 +314,24 @@ test('Back returns to the pause', async ({ page }) => {
   }
 });
 
+// A dev build opens a small test arena by address. The champion screen lists only the offered ones, so from there
+// it opens with the first of them chosen.
+test('opens the champion screen from the pause of a test arena, with the first offered arena chosen', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  try {
+    await open(page, '/?arena=arena01', failed);
+    await openMenu(page);
+    await inPause(page, 'change').click();
+    await orFail(expect(page.locator(`${CHAMPIONS} [data-arena-id="quarry"]`)).toHaveAttribute('aria-checked', 'true'), failed);
+    await expect(page.locator(`${CHAMPIONS} [data-action="start"]`)).toHaveAttribute('href', DEFAULT_MATCH.slice(1));
+    await page.locator(`${CHAMPIONS} [data-action="back"]`).click();
+    await expectMenu(page, true);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
 test('leaves the match for the start screen on the bare path', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
