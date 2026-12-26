@@ -38,12 +38,15 @@ export function ringPaths(radius: number, from: number, to: number): { rim: stri
   };
 }
 
-function svg<K extends keyof SVGElementTagNameMap>(parent: Element, tag: K, attributes: Record<string, string>): SVGElementTagNameMap[K] {
+export function svg<K extends keyof SVGElementTagNameMap>(parent: Element, tag: K, attributes: Record<string, string>): SVGElementTagNameMap[K] {
   const element = document.createElementNS(SVG, tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   parent.appendChild(element);
   return element;
 }
+
+/** How far each figure stands from the middle of the plinth, so that it looks centred. */
+export const NUDGE: Readonly<Record<string, number>> = { hargrim: 18, lumeth: -10, durnhal: -26, wrenna: 6 };
 
 /** An svg square centred on (x, y) that reaches `reach` to every side. */
 export function addLayer(stage: HTMLElement, x: number, y: number, reach: number): SVGSVGElement {

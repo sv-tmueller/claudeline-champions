@@ -347,7 +347,7 @@ test('still reaches the friends after a match that cannot load', async ({ page }
   await expect.poll(() => problems.length, { timeout: 60_000 }).toBeGreaterThan(0);
   await on(page, '[data-action="back"]').click();
   await page.locator(`${START} [data-action="online"]`).click();
-  await expect(page.locator('[data-lobby="panel"][data-step="start"]')).toBeVisible();
+  await expect(page.locator('[data-screen="friends"][data-visible="true"]')).toBeVisible();
 });
 
 test('turns the needle at once with less motion', async ({ page }) => {

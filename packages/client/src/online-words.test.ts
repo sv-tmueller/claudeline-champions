@@ -3,6 +3,7 @@ import type { RoomMessage, SeatInfo } from '@claudeline/protocol';
 import type { Entry, SessionEnd } from './net/session';
 import {
   BAD_SERVER,
+  FROM_LINK,
   NOT_ALL_FIT,
   TEAM_FULL,
   codeProblem,
@@ -10,6 +11,7 @@ import {
   nameProblem,
   roomSentence,
   seatState,
+  seatTags,
 } from './online-words';
 
 const CREATE: Entry = { kind: 'create', name: 'Ada' };
@@ -74,25 +76,28 @@ describe('the sentences of the online screen', () => {
     settings: { teamSize: 3, arenaId: 'arena01', difficulty: 'normal' },
     seats,
   });
-  const CHOOSE = 'Pick a team and a champion. The match starts when everyone is ready.';
+  const CHOOSE = 'Choose your champion, then press Ready.';
 
   it('tells a player who is not ready to choose, whatever the others are', () => {
     expect(roomSentence(room(human(0, 'Ada', false), human(1, 'Bo', true)), 0)).toBe(CHOOSE);
     expect(roomSentence(room(human(0, 'Ada', true), human(1, 'Bo', false)), 1)).toBe(CHOOSE);
   });
 
-  it('names who a ready player waits for, in seat order, and no bot or open seat', () => {
+  it('names one or two a ready player waits for, in seat order, and no bot or open seat', () => {
     expect(roomSentence(room(human(0, 'Ada', true), human(1, 'Bo', false), open(2)), 0)).toBe('Waiting for Bo.');
     expect(roomSentence(room(human(0, 'Ada', true), human(1, 'Bo', false), human(2, 'Cem', false)), 0)).toBe(
       'Waiting for Bo and Cem.',
     );
-    expect(
-      roomSentence(room(human(0, 'Bo', false), human(1, 'Ada', true), human(2, 'Cem', false), human(3, 'Dee', false)), 1),
-    ).toBe('Waiting for Bo, Cem and Dee.');
   });
 
-  it('says nothing once everyone is ready', () => {
-    expect(roomSentence(room(human(0, 'Ada', true), open(1)), 0)).toBe('');
+  it('counts them from three on', () => {
+    const others = [human(0, 'Bo', false), human(2, 'Cem', false), human(3, 'Dee', false)];
+    expect(roomSentence(room(human(1, 'Ada', true), ...others), 1)).toBe('Waiting for 3 players.');
+    expect(roomSentence(room(human(1, 'Ada', true), ...others, human(4, 'Eli', false)), 1)).toBe('Waiting for 4 players.');
+  });
+
+  it('says so once everyone is ready', () => {
+    expect(roomSentence(room(human(0, 'Ada', true), open(1)), 0)).toBe('Everyone is ready.');
   });
 
   it('names a player who is away like any other who is not ready', () => {
@@ -100,10 +105,21 @@ describe('the sentences of the online screen', () => {
     expect(roomSentence(room(human(0, 'Ada', true), away), 0)).toBe('Waiting for Bo.');
   });
 
-  it('says for each place whether its player is ready, not ready or away', () => {
-    expect(seatState(human(0, 'Ada', true))).toBe('ready');
-    expect(seatState(human(0, 'Ada', false))).toBe('not ready');
-    expect(seatState({ ...human(0, 'Ada', false), connected: false })).toBe('away');
+  it('says for each place whether its player is ready, choosing or away', () => {
+    expect(seatState(human(0, 'Ada', true))).toBe('Ready');
+    expect(seatState(human(0, 'Ada', false))).toBe('Choosing');
+    expect(seatState({ ...human(0, 'Ada', false), connected: false })).toBe('Away');
+  });
+
+  it('marks who is this player and who the host', () => {
+    expect(seatTags(true, true)).toBe('(you, host)');
+    expect(seatTags(true, false)).toBe('(you)');
+    expect(seatTags(false, true)).toBe('(host)');
+    expect(seatTags(false, false)).toBe('');
+  });
+
+  it('has one for the page of a link', () => {
+    expect(FROM_LINK).toBe('You opened the link to this room. Enter your name and join.');
   });
 
   it.each<[string, SessionEnd, boolean, string]>([

@@ -8,9 +8,9 @@ import { playableTeamSize } from '../match-setup';
 import { ROSTER_IDS, championName } from '../roster';
 import { LIST_TOP, RING, addAbilities, reading } from './abilities';
 import { CHAMPION_TEXTS } from './champion-texts';
-import { addChoices, type ChoiceEntry } from './choices';
+import { addChoices, addSetting } from './choices';
 import { addNumbers } from './numbers';
-import { addButton, addDisc, addFigure, addLayer, addMedal, addNeedle, addPicture, addPlinth, addRing } from './parts';
+import { NUDGE, addButton, addDisc, addFigure, addLayer, addMedal, addNeedle, addPicture, addPlinth, addRing } from './parts';
 import { arenaPicture } from './pictures';
 import type { Screen, Screens } from './screens';
 
@@ -26,8 +26,6 @@ export interface ChampionScreenOptions {
   back?(launch: Launch): void;
 }
 
-/** How far each figure stands from the middle of the plinth, so that it looks centred. */
-const NUDGE: Readonly<Record<string, number>> = { hargrim: 18, lumeth: -10, durnhal: -26, wrenna: 6 };
 /** Where the column of texts at the right starts. The line from the ring ends before it. */
 const COLUMN = 918;
 
@@ -123,21 +121,18 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
     },
     pick: (arena) => pick({ arena }),
   });
-  const scale = (label: string, mark: string, entries: ChoiceEntry[], picked: (value: string) => void) => {
-    const setting = make(foot, 'div', { class: 'setting' });
-    make(setting, 'span', {}, label);
-    return addChoices(setting, { label, mark, look: 'scale', entries, pick: picked });
-  };
-  const teams = scale('Teams', 'data-team-size', [{ value: '2', label: '2v2' }, { value: '3', label: '3v3' }], (size) =>
+  const teams = addSetting(foot, 'Teams', 'data-team-size', [{ value: '2', label: '2v2' }, { value: '3', label: '3v3' }], (size) =>
     pick({ teamSize: size === '3' ? 3 : 2 }),
   );
-  const bots = scale(
+  const bots = addSetting(
+    foot,
     'Bots',
     'data-difficulty',
     DIFFICULTIES.map((tier) => ({ value: tier, label: DIFFICULTY_LABELS[tier] })),
     (tier) => pick({ difficulty: tier as Launch['difficulty'] }),
   );
-  const graphics = scale(
+  const graphics = addSetting(
+    foot,
     'Graphics',
     'data-graphics',
     [{ value: 'classic', label: 'Classic' }, { value: 'realistic', label: 'Realistic' }],

@@ -6,7 +6,7 @@ import { orFail, watchProblems } from './support';
 
 const START = '[data-screen="start"]';
 const CHAMPIONS = '[data-screen="champions"]';
-const LOBBY = '[data-lobby="panel"]';
+const LOBBY = '[data-screen="friends"]';
 
 const button = (page: Page, action: string) => page.locator(`${START} [data-action="${action}"]`);
 const picture = (page: Page, name: string) => page.locator(`${START} img[src="menus/${name}.webp"]`);
@@ -58,7 +58,7 @@ test('Enter plays against bots, and the arrow keys reach the friends', async ({ 
   await page.keyboard.press('ArrowDown');
   await expect(button(page, 'online')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  await expect(page.locator(`${LOBBY}[data-visible="true"]`)).toBeVisible();
   await expect(page.locator(START)).toHaveCount(0);
   await page.locator(`${LOBBY} [data-action="back"]`).click();
   await expect(page.locator(START)).toBeVisible();
@@ -125,7 +125,7 @@ test('a click beside the buttons keeps the keys', async ({ page }) => {
   await expect(button(page, 'bots')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  await expect(page.locator(`${LOBBY}[data-visible="true"]`)).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -134,7 +134,7 @@ test('a double click presses nothing on the next screen', async ({ page }) => {
   await page.goto('/');
   const found = await box(button(page, 'online'));
   await page.mouse.dblclick(found.x + found.width / 2, found.y + found.height - 6);
-  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  await expect(page.locator(`${LOBBY}[data-visible="true"]`)).toBeVisible();
   await expect(page.locator(`${LOBBY} [data-part="message"]`)).toHaveText('');
   expect(problems).toEqual([]);
 });

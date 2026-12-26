@@ -1,17 +1,18 @@
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
-import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
 import { orFail, readKit, waitForPhase, watchProblems, expectRing, expectUncut } from './support';
 import { SETTINGS_KEY } from '../packages/client/src/platform';
+import { openSession, type Session } from '../packages/client/src/net/session';
+import { createSocketTransport } from '../packages/client/src/socket-transport';
+import { FROM_LINK } from '../packages/client/src/online-words';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
 // the start screen, two browsers in one room, the match the two start from there, and the problems that end in a
 // sentence.
 
-const LOBBY = '[data-lobby="panel"]';
 const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
 /** The built page and its server on one address (short-match-server.ts): one round wins a match. */
 const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
@@ -22,15 +23,31 @@ const SLOW = { timeout: 90_000 };
 const UNREACHABLE =
   'The game server does not answer. Check that it is running and that you are in the same network, then try again.';
 
-const step = (page: Page, name: string) => page.locator(`${LOBBY}[data-step="${name}"]`);
-const field = (page: Page, name: string) => page.locator(`${LOBBY} [data-field="${name}"]`);
-const action = (page: Page, name: string) => page.locator(`${LOBBY} [data-action="${name}"]`);
-const message = (page: Page) => page.locator(`${LOBBY} [data-part="message"]`);
+const ROOM = '[data-screen="room"]';
+/** The one of the two screens that shows. */
+const SHOWN = ':is([data-screen="friends"], [data-screen="room"])[data-visible="true"]';
+
+/** `start`: the form of "Play with friends". `room`: the room. */
+const step = (page: Page, name: 'start' | 'room') =>
+  page.locator(`#menus [data-screen="${name === 'room' ? 'room' : 'friends'}"][data-visible="true"]`);
+const field = (page: Page, name: string) => page.locator(`${SHOWN} [data-field="${name}"]`);
+const action = (page: Page, name: string) => page.locator(`${SHOWN} [data-action="${name}"]`);
+const message = (page: Page) => page.locator(`${SHOWN} [data-part="message"]`);
 /** One part of a place in a team: `name`, `tags`, `champion` or `state`. */
 const place = (page: Page, team: 'A' | 'B', index: number, part: string) =>
-  page.locator(`${LOBBY} [data-team="${team}"] [data-place="${index}"] [data-part="${part}"]`);
-const champion = (page: Page, id: string) => page.locator(`${LOBBY} [data-champion="${id}"]`);
-const current = (page: Page, attribute: string) => page.locator(`${LOBBY} [${attribute}][data-current="true"]`);
+  page.locator(`${ROOM} [data-team="${team}"] [data-place="${index}"] [data-part="${part}"]`);
+const current = (page: Page, attribute: string) => page.locator(`${ROOM} [${attribute}][aria-checked="true"]`);
+/** A piece of the room's ring, one a place: `A0` to `B2`. */
+const piece = (page: Page, seat: string) => page.locator(`${ROOM} [data-seat="${seat}"]`);
+
+/** "Change champion", the pick and "Take". */
+async function pickChampion(page: Page, id: string): Promise<void> {
+  await action(page, 'change').click();
+  const champions = page.locator('[data-screen="champions"]');
+  await champions.locator(`[data-champion="${id}"]`).click();
+  await champions.locator('[data-action="take"]').click();
+  await expect(champions).toHaveCount(0);
+}
 
 /** A port nothing listens on: taken free from the system and closed again. */
 async function deadPort(): Promise<number> {
@@ -52,7 +69,7 @@ test('"Play with friends" opens the online screen, and Back returns to the start
     expect(new URL(page.url()).search).toBe('');
     await action(page, 'back').click();
     await orFail(page.locator('[data-screen="start"]').waitFor(), failed);
-    await expect(page.locator(LOBBY)).toHaveCount(0);
+    await expect(page.locator('[data-screen="friends"]')).toHaveCount(0);
     expect(await page.locator('canvas').count()).toBe(0);
   } finally {
     expect(problems).toEqual([]);
@@ -68,10 +85,14 @@ test('two browsers enter one room and see each other, and leaving returns to the
     await page.goto(`/?server=${SERVER}`);
     await orFail(step(page, 'start').waitFor(), host.failed);
     await field(page, 'name').fill('<b>Ada</b>');
-    await page.screenshot({ path: testInfo.outputPath('lobby-start.png') });
+    // The button that Enter presses is the filled one.
+    await expect(action(page, 'create')).toHaveClass('go');
+    await expect(action(page, 'join')).toHaveClass('line');
+    await expect(message(page)).toHaveText('');
+    await page.screenshot({ path: testInfo.outputPath('friends-start.png') });
     await action(page, 'create').click();
     await orFail(step(page, 'room').waitFor(), host.failed);
-    const code = (await page.locator(`${LOBBY} [data-part="code"]`).textContent()) ?? '';
+    const code = (await page.locator(`${ROOM} [data-part="code"]`).textContent()) ?? '';
     expect(code).toMatch(/^[A-Z2-9]{5}$/);
     expect(new URL(page.url()).searchParams.get('room')).toBe(code);
 
@@ -79,6 +100,9 @@ test('two browsers enter one room and see each other, and leaving returns to the
     await orFail(step(guest, 'start').waitFor(), joined.failed);
     await expect(field(guest, 'code')).toHaveValue(code);
     await expect(field(guest, 'name')).toBeFocused();
+    await expect(message(guest)).toHaveText(FROM_LINK);
+    await expect(action(guest, 'join')).toHaveClass('go');
+    await expect(action(guest, 'create')).toHaveClass('line');
     await field(guest, 'name').fill('Bo');
     await guest.keyboard.press('Enter');
     await orFail(step(guest, 'room').waitFor(), joined.failed);
@@ -87,21 +111,21 @@ test('two browsers enter one room and see each other, and leaving returns to the
     for (const room of [page, guest]) {
       await expect(place(room, 'A', 0, 'name')).toHaveText('<b>Ada</b>');
       await expect(place(room, 'B', 0, 'name')).toHaveText('Bo');
-      await expect(place(room, 'A', 1, 'name')).toHaveText('Bot');
+      await expect(place(room, 'A', 1, 'name')).toHaveText('Free place');
+      await expect(place(room, 'A', 1, 'champion')).toHaveText('A bot plays here');
     }
-    await expect(place(page, 'A', 0, 'tags')).toHaveText('(you) (host)');
+    await expect(place(page, 'A', 0, 'tags')).toHaveText('(you, host)');
     await expect(place(guest, 'A', 0, 'tags')).toHaveText('(host)');
     await expect(place(guest, 'B', 0, 'tags')).toHaveText('(you)');
-    await expect(place(page, 'B', 0, 'state')).toHaveText('not ready');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Choosing');
     // Someone joining leaves the focus where the room opened it.
     await expect(action(page, 'copy')).toBeFocused();
-    await expect(champion(guest, ROSTER_IDS[0]!)).not.toHaveCount(0);
-    await expect(current(guest, 'data-champion')).toBeFocused();
-    await expect(page.locator(`${LOBBY} [data-field="link"]`)).toHaveValue(page.url());
+    await expect(action(guest, 'change')).toBeFocused();
+    await expect(field(page, 'link')).toHaveValue(page.url());
     await action(page, 'copy').click();
-    await expect(action(page, 'copy')).toHaveText('Copied');
+    await expect(action(page, 'copy')).toHaveText('Link copied');
     await expect(action(page, 'copy')).toHaveText('Copy link');
-    await page.screenshot({ path: testInfo.outputPath('lobby-room.png') });
+    await page.screenshot({ path: testInfo.outputPath('room-two.png') });
     expect(await page.locator('canvas').count()).toBe(0);
 
     await action(guest, 'leave').click();
@@ -110,7 +134,7 @@ test('two browsers enter one room and see each other, and leaving returns to the
     await expect(field(guest, 'code')).toHaveValue(code);
     await expect(message(guest)).toHaveText('');
     expect(new URL(guest.url()).searchParams.has('room')).toBe(false);
-    await expect(place(page, 'B', 0, 'name')).toHaveText('Bot');
+    await expect(place(page, 'B', 0, 'name')).toHaveText('Free place');
   } finally {
     expect(host.problems).toEqual([]);
     expect(joined.problems).toEqual([]);
@@ -124,27 +148,7 @@ const abilityNames = (id: string) =>
     .filter((line) => !line.ex)
     .map((line) => line.name);
 
-/** Whether the room's panel lies inside the viewport and its middle holds all of its content. */
-async function expectRoomFits(page: Page, what: string): Promise<void> {
-  const read = await page.evaluate((selector) => {
-    const panel = document.querySelector(selector)!.getBoundingClientRect();
-    const middle = document.querySelector(`${selector} [data-part="middle"]`)!;
-    return {
-      left: panel.left,
-      top: panel.top,
-      right: panel.right,
-      bottom: panel.bottom,
-      over: [middle.scrollWidth - middle.clientWidth, middle.scrollHeight - middle.clientHeight],
-    };
-  }, LOBBY);
-  expect(read.left, what).toBeGreaterThanOrEqual(0);
-  expect(read.top, what).toBeGreaterThanOrEqual(0);
-  expect(read.right, what).toBeLessThanOrEqual(1280);
-  expect(read.bottom, what).toBeLessThanOrEqual(720);
-  expect(Math.max(...read.over), what).toBeLessThanOrEqual(0);
-}
-
-test('two players pick in one room, the room fits for every champion, and both play the match', async ({ page, browser }, testInfo) => {
+test('two players pick in one room and both play the match', async ({ page, browser }, testInfo) => {
   // Two matches drawn without a graphics card on one machine.
   test.setTimeout(240_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -157,19 +161,9 @@ test('two players pick in one room, the room fits for every champion, and both p
     await action(page, 'create').click();
     await orFail(step(page, 'room').waitFor(), host.failed);
 
-    for (const id of ROSTER_IDS) {
-      await champion(page, id).click();
-      await expect(champion(page, id)).toHaveAttribute('data-current', 'true');
-      await expect(place(page, 'A', 0, 'champion')).toHaveText(championName(id));
-      await action(page, 'show-abilities').click();
-      await expect(page.locator(`${LOBBY} [data-kit="${id}"]`)).toBeVisible();
-      await expectRoomFits(page, `${id}, abilities`);
-      await action(page, 'show-match').click();
-      await expectRoomFits(page, `${id}, match`);
-    }
-    await champion(page, 'quillon').click();
+    await pickChampion(page, 'quillon');
     await expect(place(page, 'A', 0, 'champion')).toHaveText('Quillon');
-    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
+    await page.locator(`${ROOM} [data-arena-id="arena02"]`).click();
     await expect(current(page, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
 
     await guest.goto(page.url());
@@ -177,22 +171,22 @@ test('two players pick in one room, the room fits for every champion, and both p
     await action(guest, 'join').click();
     await orFail(step(guest, 'room').waitFor(), joined.failed);
     await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
-    await expect(guest.locator(`${LOBBY} [data-part="settings"] button`)).toHaveCount(0);
-    await champion(guest, 'ysmeer').click();
+    await expect(guest.locator(`${ROOM} .foot [role="radio"]:enabled`)).toHaveCount(0);
+    await pickChampion(guest, 'ysmeer');
     await expect(place(guest, 'B', 0, 'champion')).toHaveText('Ysmeer');
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
 
     await action(page, 'ready').click();
-    await expect(action(page, 'ready')).toHaveAttribute('data-current', 'true');
-    await expect(action(page, 'ready')).toHaveText('Ready');
+    await expect(action(page, 'ready')).toHaveAttribute('aria-pressed', 'true');
+    await expect(action(page, 'ready')).toHaveText('Not ready');
     await expect(message(page)).toHaveText('Waiting for Bo.');
-    await expect(place(guest, 'A', 0, 'state')).toHaveText('ready');
+    await expect(place(guest, 'A', 0, 'state')).toHaveText('Ready');
     await action(guest, 'ready').click();
 
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
       await waitForPhase(player, 'round', problems.failed);
       await expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02');
-      await expect(player.locator(LOBBY)).toHaveCount(0);
+      await expect(player.locator('[data-screen="friends"], [data-screen="room"]')).toHaveCount(0);
       await expect(player.locator('[data-hud="scoreboard"] [data-row]:not([data-row="header"])')).toHaveCount(4);
     }
     const hud = (player: Page) => player.locator('[data-hud="cooldown-icons"] [data-part="ability-name"]');
@@ -283,8 +277,8 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
   const idle: WebSocket[] = [];
   try {
     const code = await enterRoom(page, guest, SERVER);
-    await champion(page, 'hargrim').click();
-    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
+    await pickChampion(page, 'hargrim');
+    await page.locator(`${ROOM} [data-arena-id="arena02"]`).click();
     await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
     // One for each team: a joiner takes the team with fewer people.
     const cy = await idlePlayer(code, 'Cy');
@@ -335,6 +329,214 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
     expect(joined.problems).toEqual([]);
     await context.close();
   }
+});
+
+/** A player with no page, who joins through the net core. */
+function joinSession(code: string, name: string): Promise<Session> {
+  return new Promise((resolve, reject) => {
+    const session: Session = openSession(
+      createSocketTransport(SERVER),
+      { kind: 'join', name, roomCode: code },
+      {
+        welcome() {},
+        room: () => resolve(session),
+        refused() {},
+        ended: (end) => reject(new Error(`${name} did not get into room ${code}: ${end.why}`)),
+        matchStart() {},
+      },
+      0,
+    );
+  });
+}
+
+/** Names of sixteen wide letters: the most a place of the room has to hold. */
+const WIDE = ['W', 'M', '@', 'Q', 'G', 'O'].map((letter) => letter.repeat(16));
+
+test('the room fits full of long names', async ({ page, browser }, testInfo) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  const sessions: Session[] = [];
+  try {
+    await page.goto(`/?server=${SERVER}`);
+    await field(page, 'name').fill(WIDE[0]!);
+    await page.evaluate(() => document.fonts.ready);
+    await expectUncut(page);
+    await page.screenshot({ path: testInfo.outputPath('friends.png') });
+    await action(page, 'create').click();
+    await orFail(step(page, 'room').waitFor(SLOW), host.failed);
+    await page.locator(`${ROOM} [data-team-size="3"]`).click();
+    await expect(current(page, 'data-team-size')).toHaveAttribute('data-team-size', '3');
+    const code = new URL(page.url()).searchParams.get('room') ?? '';
+    // The second to join plays in the other team, East.
+    await guest.goto(page.url());
+    await field(guest, 'name').fill(WIDE[1]!);
+    await action(guest, 'join').click();
+    await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
+    for (const name of WIDE.slice(2)) sessions.push(await joinSession(code, name));
+    for (const session of sessions.slice(0, 2)) session.send({ t: 'ready', ready: true });
+    await expect(page.locator(`${ROOM} [data-free="false"]`)).toHaveCount(6);
+    await expect(page.locator(`${ROOM} [data-part="state"]`).filter({ hasText: 'Ready' })).toHaveCount(2);
+
+    // Every place is taken, so "Switch team" says so in today's sentence, the longest the ring holds.
+    await action(page, 'switch').click();
+    await expect(message(page)).toHaveText('That team is full.');
+    for (const [player, side] of [[page, ''], [guest, '-east']] as const) {
+      await player.evaluate(() => document.fonts.ready);
+      for (const [viewport, size] of [[{ width: 1920, height: 1080 }, '-1080'], [{ width: 1280, height: 720 }, '']] as const) {
+        await player.setViewportSize(viewport);
+        await expectUncut(player);
+        await player.screenshot({ path: testInfo.outputPath(`room${side}${size}.png`) });
+      }
+    }
+  } finally {
+    for (const session of sessions) session.drop();
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+test('a guest sees the setup, the host changes it', async ({ page, browser }, testInfo) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  try {
+    await meetInRoom(page, guest, SERVER);
+    const aside = (player: Page) => player.locator(`${ROOM} .aside`);
+    await expect(aside(guest)).toHaveText('Ada chooses these.');
+    await expect(aside(page)).toBeHidden();
+    await expect(guest.locator(`${ROOM} .foot [role="radio"]`)).not.toHaveCount(0);
+    await expect(guest.locator(`${ROOM} .foot [role="radio"]:enabled`)).toHaveCount(0);
+    const opacity = (selector: string) => guest.locator(`${ROOM} ${selector}`).first().evaluate((element) => Number(getComputedStyle(element).opacity));
+    expect(await opacity('[data-arena-id][aria-checked="true"]')).toBe(1);
+    expect(await opacity('[data-arena-id][aria-checked="false"]')).toBeLessThan(0.5);
+
+    await page.locator(`${ROOM} [data-arena-id="arena02"]`).click();
+    await page.locator(`${ROOM} [data-team-size="3"]`).click();
+    await page.locator(`${ROOM} [data-difficulty="hard"]`).click();
+    for (const player of [page, guest]) {
+      await expect(current(player, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+      await expect(current(player, 'data-team-size')).toHaveAttribute('data-team-size', '3');
+      await expect(current(player, 'data-difficulty')).toHaveAttribute('data-difficulty', 'hard');
+      // One piece a place. A free one is lit: a bot plays there.
+      await expect(player.locator(`${ROOM} [data-lit]`)).toHaveCount(6);
+      await expect(player.locator(`${ROOM} [data-lit="true"]`)).toHaveCount(4);
+      await expect(piece(player, 'A0')).toHaveAttribute('data-lit', 'false');
+      await expect(piece(player, 'B0')).toHaveAttribute('data-lit', 'false');
+      await expect(message(player)).toHaveText('Choose your champion, then press Ready.');
+    }
+    await guest.screenshot({ path: testInfo.outputPath('room-guest.png') });
+
+    // A message of the room between pressing and releasing the mouse takes neither the click nor the focus.
+    await action(guest, 'ready').hover();
+    await guest.mouse.down();
+    await page.locator(`${ROOM} [data-team-size="2"]`).click();
+    await expect(guest.locator(`${ROOM} [data-lit]`)).toHaveCount(4);
+    await expect(action(guest, 'ready')).toBeFocused();
+    await guest.mouse.up();
+    for (const player of [page, guest]) await expect(piece(player, 'B0')).toHaveAttribute('data-lit', 'true');
+    await expect(action(guest, 'ready')).toBeFocused();
+    await expect(message(guest)).toHaveText('Waiting for Ada.');
+    await action(guest, 'ready').click();
+    for (const player of [page, guest]) await expect(piece(player, 'B0')).toHaveAttribute('data-lit', 'false');
+    await action(page, 'ready').click();
+    for (const player of [page, guest]) await expect(piece(player, 'A0')).toHaveAttribute('data-lit', 'true');
+    await expect(message(page)).toHaveText('Waiting for Bo.');
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+/** Tab, until the focus is there. */
+async function tabTo(page: Page, target: Locator, key = 'Tab'): Promise<void> {
+  for (let i = 0; i < 30; i++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  await expect(target).toBeFocused();
+}
+
+test('the keyboard alone leads into a room and through it', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  try {
+    await page.goto(`/?server=${SERVER}`);
+    await field(page, 'name').fill('Ada');
+    await action(page, 'create').click();
+    await orFail(step(page, 'room').waitFor(SLOW), host.failed);
+    const code = new URL(page.url()).searchParams.get('room') ?? '';
+
+    await guest.goto(`/?server=${SERVER}`);
+    await expect(field(guest, 'name')).toBeFocused();
+    await guest.keyboard.type('Bo');
+    await tabTo(guest, field(guest, 'code'));
+    // As a code is read out or pasted: small letters and spaces, and more than the field takes.
+    await guest.keyboard.insertText(` ${code.slice(0, 3).toLowerCase()} ${code.slice(3).toLowerCase()}xx`);
+    await expect(field(guest, 'code')).toHaveValue(code);
+    await expect(guest.locator('[data-screen="friends"] .windows i')).toHaveText([...code]);
+    await expect(action(guest, 'join')).toHaveClass('go');
+    await guest.keyboard.press('Enter');
+    await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
+
+    await expect(action(guest, 'change')).toBeFocused();
+    await tabTo(guest, action(guest, 'switch'));
+    await guest.keyboard.press('Enter');
+    // The buttons go to the new place with the player, and keep the focus.
+    await expect(place(guest, 'A', 1, 'name')).toHaveText('Bo');
+    await expect(guest.locator(`${ROOM} [data-team="A"] [data-place="1"] [data-action="switch"]`)).toBeFocused();
+
+    await tabTo(guest, action(guest, 'ready'));
+    // A held key presses once.
+    await guest.keyboard.down('Enter');
+    await guest.keyboard.down('Enter');
+    await guest.keyboard.up('Enter');
+    await expect(action(guest, 'ready')).toHaveText('Not ready');
+    await expect(place(page, 'A', 1, 'state')).toHaveText('Ready');
+    await guest.keyboard.press('Enter');
+    await expect(action(guest, 'ready')).toHaveText('Ready');
+    await expect(place(page, 'A', 1, 'state')).toHaveText('Choosing');
+
+    await guest.keyboard.press('Escape');
+    await expect(step(guest, 'room')).toBeVisible();
+    await tabTo(guest, action(guest, 'leave'), 'Shift+Tab');
+    await guest.keyboard.press('Enter');
+    await orFail(step(guest, 'start').waitFor(SLOW), joined.failed);
+    await expect(field(guest, 'name')).toBeFocused();
+    await expect(place(page, 'A', 1, 'name')).toHaveText('Free place');
+
+    // Escape on the form leads back to the start screen.
+    await guest.keyboard.press('Escape');
+    await orFail(guest.locator('[data-screen="start"]').waitFor(SLOW), joined.failed);
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+test('rests its two buttons while it connects, and they keep the focus', async ({ page }) => {
+  // A server that takes the connection and says nothing.
+  await page.routeWebSocket(SERVER, () => {});
+  await page.goto(`/?server=${SERVER}`);
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').focus();
+  await page.keyboard.press('Enter');
+  await expect(message(page)).toHaveText('Connecting');
+  for (const name of ['create', 'join']) await expect(action(page, name)).toHaveAttribute('aria-disabled', 'true');
+  await expect(action(page, 'create')).toBeFocused();
+  await expect(message(page)).toHaveText(UNREACHABLE, SLOW);
+  await expect(action(page, 'create')).toBeFocused();
+  await expect(action(page, 'create')).toBeEnabled();
 });
 
 /**
@@ -402,7 +604,7 @@ const scoreboard = (page: Page) =>
   );
 
 /** A host and a guest in one room, on the two servers or relays their addresses name. */
-async function enterRoom(host: Page, guest: Page, server: string, guestServer = server): Promise<string> {
+async function meetInRoom(host: Page, guest: Page, server: string, guestServer = server): Promise<string> {
   await host.goto(`/?server=${server}`);
   await field(host, 'name').fill('Ada');
   await action(host, 'create').click();
@@ -412,7 +614,14 @@ async function enterRoom(host: Page, guest: Page, server: string, guestServer = 
   await field(guest, 'name').fill('Bo');
   await action(guest, 'join').click();
   await step(guest, 'room').waitFor(SLOW);
-  await champion(guest, 'ysmeer').click();
+  await expect(place(host, 'B', 0, 'name')).toHaveText('Bo');
+  return code;
+}
+
+/** The same, and the guest plays Ysmeer. */
+async function enterRoom(host: Page, guest: Page, server: string, guestServer = server): Promise<string> {
+  const code = await meetInRoom(host, guest, server, guestServer);
+  await pickChampion(guest, 'ysmeer');
   await expect(place(host, 'B', 0, 'champion')).toHaveText('Ysmeer');
   return code;
 }
@@ -426,22 +635,22 @@ test('a reload keeps the seat in the lobby, and a second tab takes it over', asy
   try {
     await enterRoom(page, guest, SERVER);
     await action(guest, 'ready').click();
-    await expect(place(page, 'B', 0, 'state')).toHaveText('ready');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Ready');
 
     await guest.reload();
     await orFail(step(guest, 'room').waitFor(), joined.failed);
     await expect(place(guest, 'B', 0, 'tags')).toHaveText('(you)');
     await expect(place(guest, 'B', 0, 'champion')).toHaveText('Ysmeer');
-    await expect(place(page, 'B', 0, 'state')).toHaveText('not ready');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Choosing');
     await expect(place(page, 'B', 0, 'name')).toHaveText('Bo');
 
     const address = guest.url();
     await guest.goto('about:blank');
-    await expect(place(page, 'B', 0, 'state')).toHaveText('away');
-    await page.screenshot({ path: testInfo.outputPath('lobby-away.png') });
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Away');
+    await page.screenshot({ path: testInfo.outputPath('room-away.png') });
     await guest.goto(address);
     await orFail(step(guest, 'room').waitFor(), joined.failed);
-    await expect(place(page, 'B', 0, 'state')).toHaveText('not ready');
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Choosing');
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
 
     // A tab a page opens starts with a copy of the session storage, as a duplicated tab does.
@@ -533,13 +742,13 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     const code = new URL(page.url()).searchParams.get('room') ?? '';
     await expect(field(page, 'link')).toHaveValue(`http://${HOSTED}/?room=${code}`);
     await action(page, 'copy').click();
-    await expect(action(page, 'copy')).toHaveText('Copied');
+    await expect(action(page, 'copy')).toHaveText('Link copied');
 
     await guest.goto(await field(page, 'link').inputValue());
     await field(guest, 'name').fill('Bo');
     await action(guest, 'join').click();
     await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
-    await champion(guest, 'ysmeer').click();
+    await pickChampion(guest, 'ysmeer');
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
@@ -592,7 +801,7 @@ test('friends open the hosted page, play a match by the copied link, and play a 
       await expect(place(player, 'B', 0, 'name')).toHaveText('Bo');
       await expect(place(player, 'B', 0, 'champion')).toHaveText('Ysmeer');
     }
-    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
+    await page.locator(`${ROOM} [data-arena-id="arena02"]`).click();
     await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
     await action(page, 'ready').click();
     await action(guest, 'ready').click();

@@ -60,3 +60,16 @@ export function addChoices(
     },
   };
 }
+
+/** A scale under its name, as in the row below a screen. */
+export function addSetting(
+  parent: HTMLElement,
+  label: string,
+  mark: string,
+  entries: readonly ChoiceEntry[],
+  pick: (value: string) => void,
+): Choices {
+  const setting = make(parent, 'div', { class: 'setting' });
+  make(setting, 'span', {}, label);
+  return addChoices(setting, { label, mark, look: 'scale', entries, pick });
+}
