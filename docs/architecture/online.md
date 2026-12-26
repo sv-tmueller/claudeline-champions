@@ -396,7 +396,7 @@ One line a layer
   ticks, and the online start through a fake transport (P4b).
 - One Playwright e2e against a local server (`e2e/online.spec.ts`): two browsers enter one room, pick, ready
   up and play into the first round; a reload and a second tab in the lobby; a reload and a cut connection in a
-  match; a match of one round to its result, back to the lobby and into a second one, on the built page that
+  match; a match of two rounds to its result, back to the lobby and into a second one, on the built page that
   `e2e/short-match-server.ts` hands out as `npm run online` does; and the problems that end in a sentence.
 
 ## Ladder

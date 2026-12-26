@@ -27,7 +27,7 @@ export const FOG_OFF = '&fog=off';
 
 /** The game server beside the dev server: a whole match, in real time. */
 export const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
-/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
+/** The built page and its server on one address (short-match-server.ts): two rounds win a match. */
 export const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 /** For what waits on a match drawn without a graphics card. */
 export const SLOW = { timeout: 90_000 };
