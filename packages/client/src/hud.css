@@ -447,7 +447,7 @@
 /*
  * Scoreboard (rules.md section 6, Tab): the champions with state, kills and deaths, in the middle
  * of the screen while Tab is held. The rows take the ally and enemy colours of [data-team]. It
- * draws above the result panel, which comes later in the page: #hud has no stacking context.
+ * draws above the menus, which come later in the page: #hud has no stacking context.
  */
 #hud [data-hud='scoreboard'] {
   z-index: 1;
@@ -568,4 +568,9 @@
 
 #hud svg[data-glyph] [data-fill='solid'] {
   fill: var(--hud-text);
+}
+
+/* Under a screen over the match, of the match only the scoreboard can show (main.ts). */
+#hud[data-behind='true'] > :not([data-hud='scoreboard']) {
+  visibility: hidden;
 }

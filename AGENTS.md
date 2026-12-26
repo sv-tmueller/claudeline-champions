@@ -27,13 +27,26 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # scene-wrenna.png, scene-ysmeer.png,
                                  # match-arena02.png, match-3v3.png,
                                  # match-3v3-arena02.png, menu.png, menu-kit.png,
-                                 # scoreboard.png, select.png, lingering.png,
+                                 # scoreboard.png, lingering.png,
                                  # orb.png, fuse.png, camera.png, tooltip.png,
                                  # fog.png, fog-floor-arena01.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
-                                 # preview.png, online.png, online-fog-start.png,
-                                 # online-fog.png, online-fog-ring.png
-                                 # in test-results/*/
+                                 # preview.png, friends.png, friends-start.png,
+                                 # room.png, room-1080.png, room-two.png,
+                                 # room-guest.png, room-champions.png,
+                                 # room-east.png, room-east-1080.png,
+                                 # room-networks.png, room-byhand.png,
+                                 # room-away.png, lost.png,
+                                 # match-not-loaded.png, online.png,
+                                 # online-fog-start.png, online-fog.png,
+                                 # online-fog-ring.png, online-menu.png,
+                                 # online-result.png, settings.png, settings-says.png,
+                                 # settings-1080.png, pause.png, pause-1080.png,
+                                 # result-1080.png, defeat.png, defeat-1080.png,
+                                 # start.png, start-1080.png, champions.png,
+                                 # champions-1080.png, numbers.png, and of
+                                 # menus.spec one of each state of the menus at
+                                 # 1280 and 1920 wide, in test-results/*/
 npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # matches (nine kits, the energy orb on, each
                                  # bot with its team's sight) and writes the
@@ -69,6 +82,9 @@ npm run online                   # play with friends: builds the page, then page
                                  # of EVERY network of the computer (PORT and HOST override); accepts a
                                  # WebSocket only from its own page (docs/online-with-friends.md)
 npm run fixtures:search -- <kit>   # rebuild a kit's scripted roster fixture; Node 22.15+
+npm run pictures                 # draws the menus' pictures into assets/menus from the game's models, with the
+                                 # Chromium of the browser tests; only the missing ones and those whose model
+                                 # changed, `-- --all` draws all. No port. A test fails while one is missing or old
 npm run assets:validate          # validate_glb.py over assets/models (Python 3.9+, no Blender)
 npm run assets:test              # tools/blender unit tests; the Blender ones skip without Blender
 npm run trace                    # drops out of optimized code in one match, from Chromium's trace; manual,

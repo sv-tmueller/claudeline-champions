@@ -10,8 +10,12 @@ export const REFUSED = 'The game server refused that. Reload the page and try ag
 
 /** While the page tries to get back to its seat. */
 export const LOST_TRYING = 'The connection is lost. Trying again.';
+/** While a page that was loaded again goes to its seat. */
+export const backToRoom = (code: string): string => `Back to room ${code}`;
 /** The server gave the seat to a second tab. */
 export const ELSEWHERE = 'You opened this room in another tab. Go on there.';
+
+export const MATCH_NOT_LOADED = 'The match did not load. Reload the page to try again.';
 
 /** The tries to get back to a match ended without an answer. */
 export const SERVER_GONE = 'The game server does not answer. Reload the page to try again.';
@@ -20,22 +24,28 @@ export const TEAM_FULL = 'That team is full.';
 /** The server's `teamFull` for a lower team size: too many in a team, or someone in a seat that would go. */
 export const NOT_ALL_FIT = 'Not everyone fits into 2v2. Someone has to switch team, or leave and join again.';
 
-/** What the room waits for, as the player in `seat` sees it. '' once everyone is ready. */
+/** The page of a link, before anything was asked for. */
+export const FROM_LINK = 'You opened the link to this room. Enter your name and join.';
+
+/** What the room waits for, as the player in `seat` sees it. */
 export function roomSentence(room: RoomMessage, seat: number): string {
   const humans = room.seats.filter((other) => other.kind === 'human');
-  if (!humans.some((other) => other.seat === seat && other.ready)) {
-    return 'Pick a team and a champion. The match starts when everyone is ready.';
-  }
+  if (!humans.some((other) => other.seat === seat && other.ready)) return 'Choose your champion, then press Ready.';
   const names = humans.filter((other) => !other.ready).map((other) => other.name);
-  const last = names.pop();
-  if (last === undefined) return '';
-  return `Waiting for ${names.length === 0 ? last : `${names.join(', ')} and ${last}`}.`;
+  if (names.length === 0) return 'Everyone is ready.';
+  return names.length > 2 ? `Waiting for ${names.length} players.` : `Waiting for ${names.join(' and ')}.`;
 }
 
 /** What a place of the room says about its player. */
 export function seatState(seat: SeatInfo): string {
-  if (!seat.connected) return 'away';
-  return seat.ready ? 'ready' : 'not ready';
+  if (!seat.connected) return 'Away';
+  return seat.ready ? 'Ready' : 'Choosing';
+}
+
+/** The marks behind that, '' for a player who is neither this one nor the host. */
+export function seatTags(you: boolean, host: boolean): string {
+  const tags = [...(you ? ['you'] : []), ...(host ? ['host'] : [])];
+  return tags.length === 0 ? '' : `(${tags.join(', ')})`;
 }
 
 /** The room a token leads back to: it starts with the code. */

@@ -20,6 +20,9 @@ const TYPES: Readonly<Record<string, string>> = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
 };
 
 /** Every regular file under `root`, by its URL path ("/" is index.html). Links are left out. */

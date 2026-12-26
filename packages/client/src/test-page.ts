@@ -1,13 +1,12 @@
 import { SLOTS, type ChampionState } from '@claudeline/sim';
 import { Group, PerspectiveCamera, Scene } from 'three';
-import { ACTIONS, type Action } from './bindings';
 import { createCameraRig } from './camera';
 import type { HudDom } from './hud-dom';
-import type { MenuButtons } from './menu-dom';
 import { KILL_FEED_LINES } from './kill-feed';
 import { createInputCore } from './input';
 import type { Page, PageCanvas } from './page';
-import { readSettings } from './platform';
+import { PlayerSettings } from './player-settings';
+import { readSettings, type Platform } from './platform';
 import { fake, type Fake } from './test-fake';
 
 // A page for the unit tests (page.ts): the real three scene and camera and the real input core, with a
@@ -43,9 +42,10 @@ function fakeCanvas(): FakeCanvas {
 export interface FakeMatchDom {
   hud: HudDom & { score: Fake };
   rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
-  result: { panel: Fake; title: Fake; score: Fake };
-  menuPanel: Fake;
-  buttons: MenuButtons;
+  result: { title: Fake; score: Fake; show(won: boolean): void; hide(): void };
+  /** The screen of the menu, as the screens of the menus would have it. */
+  menu: { readonly isOpen: boolean; open(): void; close(): void };
+  buttons: { resume: EventTarget; restart: EventTarget };
   /** What each builder was asked: `online` of the result and the menu. */
   built: string[];
 }
@@ -88,24 +88,6 @@ function fakeHudDom(): FakeMatchDom['hud'] {
   };
 }
 
-function fakeButtons(): MenuButtons {
-  return {
-    resume: new EventTarget(),
-    restart: new EventTarget(),
-    select: new EventTarget(),
-    keys: new EventTarget(),
-    kit: new EventTarget(),
-    mute: new EventTarget(),
-    volume: Object.assign(new EventTarget(), { value: '1' }),
-    zoom: Object.assign(new EventTarget(), { value: '0.4' }),
-    backFromSelect: new EventTarget(),
-    backFromKeys: new EventTarget(),
-    backFromKit: new EventTarget(),
-    reset: new EventTarget(),
-    rebind: Object.fromEntries(ACTIONS.map((action) => [action, new EventTarget()])) as Record<Action, EventTarget>,
-  };
-}
-
 export function fakePage(): FakePage {
   const canvas = fakeCanvas();
   let loop: ((time: number) => void) | null = null;
@@ -118,13 +100,43 @@ export function fakePage(): FakePage {
     devicePixelRatio: 1,
     document: { hidden: false },
   });
+  let menuOpen = false;
+  const buttons = { resume: new EventTarget(), restart: new EventTarget() };
+  // As the screens do, and before the match binds anything: Escape on the open menu resumes, and nobody else hears it.
+  window.addEventListener('keydown', (event) => {
+    if ((event as Event & { code?: string }).code !== 'Escape' || !menuOpen) return;
+    event.stopImmediatePropagation();
+    buttons.resume.dispatchEvent(new Event('click'));
+  });
   const dom: FakeMatchDom = {
     hud: fakeHudDom(),
     rows: [],
-    result: { panel: fake(), title: fake(), score: fake() },
-    menuPanel: fake(),
-    buttons: fakeButtons(),
+    result: { title: fake(), score: fake(), show() {}, hide() {} },
+    menu: {
+      get isOpen() {
+        return menuOpen;
+      },
+      open() {
+        menuOpen = true;
+      },
+      close() {
+        menuOpen = false;
+      },
+    },
+    buttons,
     built: [],
+  };
+  const platform: Platform = {
+    loadSettings: () => Promise.resolve(readSettings(null)),
+    saveSettings: () => Promise.resolve(),
+    sound: {
+      unlock: () => true,
+      setMuted() {},
+      setVolume() {},
+      play: (...args: unknown[]) => {
+        sounds.push(args);
+      },
+    },
   };
   const result: FakePage = {
     canvas,
@@ -156,20 +168,10 @@ export function fakePage(): FakePage {
       scene: new Scene(),
       camera: new PerspectiveCamera(40, 1, 0.1, 500),
       input: createInputCore(),
-      platform: {
-        loadSettings: () => Promise.resolve(readSettings(null)),
-        saveSettings: () => Promise.resolve(),
-        sound: {
-          unlock: () => true,
-          setMuted() {},
-          setVolume() {},
-          play: (...args: unknown[]) => {
-            sounds.push(args);
-          },
-        },
-      },
-      settings: readSettings(null),
+      platform,
+      settings: new PlayerSettings(readSettings(null), platform),
       cameraRig: createCameraRig(0.4),
+      top: () => (menuOpen ? 'menu' : undefined),
       addressZoom: Number.NaN,
       now: () => result.nowMs,
       async loadViews(_arena, championIds) {
@@ -188,15 +190,7 @@ export function fakePage(): FakePage {
         },
         menu(_setup, online) {
           dom.built.push(`menu:${online}`);
-          const handles = {
-            panel: dom.menuPanel,
-            keys: fake(),
-            rows: Object.fromEntries(ACTIONS.map((action) => [action, { row: fake(), key: fake() }])) as never,
-            mute: fake(),
-            volume: Object.assign(fake(), { value: '' }),
-            zoom: Object.assign(fake(), { value: '' }),
-          };
-          return { handles, buttons: dom.buttons };
+          return { screen: dom.menu, buttons: dom.buttons };
         },
       },
     },

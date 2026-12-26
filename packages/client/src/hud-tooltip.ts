@@ -107,7 +107,7 @@ export class HudTooltips {
   }
 
   /**
-   * Hides the tooltip shown, for the time the Escape menu is open: the frame does not run then, so
+   * Hides the tooltip shown, for the time the menu over the match is open: the frame does not run then, so
    * nothing would hide it. The next `update` shows it again for a pointer still over a box.
    */
   hide(): void {

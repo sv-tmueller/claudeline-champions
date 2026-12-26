@@ -104,7 +104,8 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
     if (steps > 0) stepSim(steps);
     scene.draw();
     // Every frame, since the pointer can move while the sim does not step. A resting pointer is one compare.
-    scene.abilityTooltips.update(input.pointer);
+    // Not under a screen: the pointer rests on the screen, not on the box under it.
+    if (page.top() === undefined) scene.abilityTooltips.update(input.pointer);
   }
 
   // The timestamp of the dev-only probe hook below, in the same closure as frame.
@@ -163,7 +164,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
   scene.draw();
   scene.markReady();
 
-  // The Escape menu pauses by stopping the animation loop: no frame runs, so the sim,
+  // The menu pauses by stopping the animation loop: no frame runs, so the sim,
   // the bots and the views stop with it, and the canvas keeps its last picture. On
   // resume the clock forgets its last timestamp, so the pause is never caught up.
   // Nothing here runs per frame. Restart reloads the page: the address is the setup.
