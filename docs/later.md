@@ -36,4 +36,11 @@
 - Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
 - Champion portraits (needs Higgsfield) — generate nine for the select screen, with the realistic models as reference
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
-- Larger arenas (Thomas, 2026-12-24: the combat area feels too small, enemies are in reach within a second) — try 42 × 28 m instead of 30 × 20 m in a throwaway build first, with the pillars spread out, a few added to keep 5% cover, and a countdown before every round; bots then land the first hit after about 2.9 s instead of 2.1 s; needs the three realistic courts rebuilt and reviewed again, new fixtures and a new balance report
+- Next milestones, in this order (Thomas's decisions up to 2026-12-26; the designs are on local branches until each milestone starts):
+  1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`
+  2. `new-menus` — waits for Thomas's approval; proposed for the time while the courts are rebuilt; branch `design/menus`
+  3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the larger arenas design lists what the scripts need
+  4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
+  5. `lighting-effects` — waits for Astra's check and Thomas's approval, comes after 4; branch `design/lighting-effects`
+- `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
+- Astra's open reviews: the nine champions and the designs of `larger-arenas`, `realistic-arenas` and `lighting-effects` — `claudeline-alpha-assessment/ASTRA-OPEN-REVIEWS.md`, outside Git, is the page to start from
