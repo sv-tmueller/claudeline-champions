@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { watchProblems } from './support';
+import { orFail, watchProblems } from './support';
 
 // The start screen at a bare address: the game's own fonts and pictures, the two ways on, and the two figures that keep
 // to the edges of windows of other shapes.
@@ -62,6 +62,17 @@ test('Enter plays against bots, and the arrow keys reach the friends', async ({ 
   await expect(page.locator(START)).toHaveCount(0);
   await page.locator(`${LOBBY} [data-action="back"]`).click();
   await expect(page.locator(START)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('an address without a setup opens it, any part of a setup skips it', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  await page.goto('/?foo=1');
+  await expect(button(page, 'bots')).toBeFocused();
+  expect(await page.locator('canvas').count()).toBe(0);
+  await page.goto('/?difficulty=brutal');
+  await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
+  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 

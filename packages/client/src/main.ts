@@ -6,7 +6,7 @@ import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
-import { opensSelect, parseLaunch, relaunch, selectLaunch } from './launch';
+import { opensSelect, parseLaunch, relaunch, selectLaunch, type Launch } from './launch';
 import { runOnline, showLost } from './lobby-dom';
 import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
@@ -110,10 +110,11 @@ const platform = createBrowserPlatform(browserStorage());
 // read; the first gesture unlocks the sound.
 const settings = await platform.loadSettings();
 
-/** The menus before a match, from the start screen on. */
-function openMenus(root: HTMLElement) {
+/** The menus before a match, from the start screen on. `picks` is the setup the champion screen opens with. */
+function openMenus(picks: Launch) {
+  const root = document.getElementById('menus');
+  if (!root) throw new Error('missing #menus container');
   const screens = createScreens(root, window);
-  let picks = selectLaunch(location.search, kitIds, arenaIds);
   let champions: Screen | undefined;
   /** True once a match could not load. What is left of it goes with the next one, which loads the page anew. */
   let broken = false;
@@ -178,9 +179,7 @@ let menus: ReturnType<typeof openMenus> | undefined;
 if (opensOnline(location.search)) {
   online = await goOnline();
 } else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
-  const root = document.getElementById('menus');
-  if (!root) throw new Error('missing #menus container');
-  menus = openMenus(root);
+  menus = openMenus(selectLaunch(location.search, kitIds, arenaIds));
   if ((await menus.choice) === 'online') {
     menus = undefined;
     online = await goOnline();
@@ -280,7 +279,9 @@ async function play(): Promise<void> {
 try {
   await play();
 } catch (error) {
-  menus?.failed();
+  // An address that starts a match against bots comes here without menus. It needs a way on just as well, or a
+  // match that fails twice would end on an empty page.
+  if (!online) (menus ?? openMenus(parseLaunch(location.search, kitIds, arenaIds, false))).failed();
   throw error;
 }
 menus?.shown();

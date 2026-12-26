@@ -1,8 +1,10 @@
+import { SLOTS, type Slot } from '@claudeline/sim';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { abilityGlyph } from '../packages/client/src/ability-glyphs';
 import { abilityText } from '../packages/client/src/ability-text';
 import { DEFAULT_BINDINGS } from '../packages/client/src/bindings';
 import { SETTINGS_KEY } from '../packages/client/src/platform';
-import { DEFAULT_MATCH, expectKitRows, expectUncut, openChampions, orFail, readKitPanel, watchProblems } from './support';
+import { DEFAULT_MATCH, expectKitRows, expectUncut, openChampions, orFail, readKit, readKitPanel, watchProblems } from './support';
 
 // The champion screen: "Play against bots" on the start screen leads to it. A pick changes the screen in place,
 // "Start match" plays the setup, and the screen stays until the match shows its first picture.
@@ -42,6 +44,32 @@ async function angleTo(row: Locator): Promise<number> {
   return 90 + (Math.asin((found.y + found.height / 2 - 318) / 238) * 180) / Math.PI;
 }
 
+/** The drawing in each line: the names of its parts, and whether it shows in the colour of its line, solid parts filled. */
+const glyphs = (lines: Locator) =>
+  lines.evaluateAll((found) =>
+    found.map((line) => {
+      const [glyph, ...more] = line.querySelectorAll('svg[data-glyph]');
+      if (!glyph || more.length > 0) return `${line.querySelectorAll('svg[data-glyph]').length} drawings`;
+      const colour = getComputedStyle(glyph.parentElement!).color;
+      const parts = [...glyph.querySelectorAll('[data-primary] *, [data-badge] *')];
+      return {
+        primary: glyph.getAttribute('data-glyph'),
+        badges: [...glyph.querySelectorAll('[data-badge]')].map((badge) => badge.getAttribute('data-badge')),
+        shows:
+          glyph.getBoundingClientRect().width > 8 &&
+          getComputedStyle(glyph).stroke === colour &&
+          parts.every((part) => getComputedStyle(part).fill === (part.getAttribute('data-fill') === 'solid' ? colour : 'none')),
+      };
+    }),
+  );
+
+/** The drawings the HUD has for these slots of a champion. */
+const glyphsOf = (id: string, slots: readonly Slot[]) =>
+  slots.map((slot) => {
+    const { primary, badges } = abilityGlyph(readKit(id).slots[slot]);
+    return { primary, badges, shows: true };
+  });
+
 test('opens with the defaults, and nothing is cut or moves', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   await openChampions(page);
@@ -60,6 +88,10 @@ test('opens with the defaults, and nothing is cut or moves', async ({ page }, te
   expect(first).toHaveLength(7);
   for (const id of ROSTER) {
     await champion(page, id).click();
+    const figure = on(page, '.figure').filter({ visible: true });
+    await expect(figure).toHaveCount(1);
+    await expect(figure.locator('img')).toHaveAttribute('src', `menus/${id}-stand.webp`);
+    expect(await glyphs(rows(page)), id).toEqual(glyphsOf(id, SLOTS));
     for (let row = 0; row < 7; row++) {
       await rows(page).nth(row).hover();
       await expect(rows(page).nth(row)).toHaveAttribute('aria-pressed', 'true');
@@ -167,12 +199,13 @@ test('all numbers', async ({ page }) => {
       expect(line.text, `${id} ${slot}`).toBe(line.ex === 'true' ? text.ex[slot] : text.slots[slot].text);
       expect(line.key, `${id} ${slot}`).toMatch(line.ex === 'true' ? /^Shift \+ / : /^(?!Shift)/);
     }
+    expect(await glyphs(page.locator(`${NUMBERS} [data-part="ability"]`)), id).toEqual(glyphsOf(id, read.lines.map((line) => line.slot as Slot)));
     await expectUncut(page);
     await page.setViewportSize(LARGE);
     await expectUncut(page);
     await page.setViewportSize(SMALL);
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('Tab');
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
       expect(await page.evaluate(() => document.activeElement?.closest('[data-screen]')?.getAttribute('data-screen') ?? null)).not.toBe('champions');
     }
     await page.keyboard.press('Escape');
@@ -279,6 +312,30 @@ test('works again when the match cannot load', async ({ page }) => {
   expect(new URL(page.url()).searchParams.get('champion')).toBe('lumeth');
   await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
   expect(problems).toHaveLength(before);
+});
+
+test('works again every time the match cannot load', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { problems } = watchProblems(page);
+  await page.route(ARENA_MODEL, (route) => route.fulfill({ status: 404 }));
+  await openChampions(page);
+  await champion(page, 'quillon').click();
+  await on(page, '[data-arena-id="arena02"]').click();
+  await on(page, '[data-team-size="3"]').click();
+  await on(page, '[data-difficulty="hard"]').click();
+  // The first start leaves the page where it is. The others load the address of the setup, the last one once more.
+  for (let i = 0; i < 3; i++) {
+    const before = problems.length;
+    await start(page).click();
+    await expect.poll(() => problems.length, { timeout: 60_000 }).toBeGreaterThan(before);
+    await expect(champion(page, 'quillon')).toBeFocused({ timeout: 60_000 });
+    expect(await chosen(page)).toEqual(['quillon', 'arena02', '3', 'hard', 'classic']);
+    expect(new URL(page.url()).search).toBe(PICKED);
+  }
+  await page.unroute(ARENA_MODEL);
+  await start(page).click();
+  await page.waitForSelector('canvas[data-arena="arena02"][data-bar5]', { timeout: 60_000 });
+  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
 });
 
 test('still reaches the friends after a match that cannot load', async ({ page }) => {

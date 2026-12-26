@@ -31,8 +31,8 @@ export async function openChampions(page: Page, address = '/'): Promise<void> {
 }
 
 /**
- * On the topmost open screen of the menus no button, heading, paragraph or label is wider than its box, nothing lies
- * outside the window, and the parts of the drawing do not overlap.
+ * On the topmost open screen of the menus no button, heading, paragraph or label is wider than its box, nothing with
+ * text in it hides a part of it, nothing lies outside the window, and the parts of the drawing do not overlap.
  */
 export async function expectUncut(page: Page): Promise<void> {
   const found = await page.evaluate(() => {
@@ -48,8 +48,12 @@ export async function expectUncut(page: Page): Promise<void> {
         out.push(`cut: ${name(e)} ${e.scrollWidth} > ${e.clientWidth}`);
       }
     }
+    for (const e of screen.querySelectorAll<HTMLElement>('*')) {
+      if (!(e instanceof HTMLElement) || !e.offsetParent || !e.textContent?.trim() || getComputedStyle(e).overflow === 'visible') continue;
+      if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`hidden in part: ${name(e)}`);
+    }
     // Blocks that must not touch each other.
-    const blocks = '.who, .abil, .foot, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .keys, .mychamp, .stop, .after, .score, .choices button, .game-name';
+    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .keys, .mychamp, .stop, .after, .score, .choices button, .game-name';
     const parts = [...screen.querySelectorAll<HTMLElement>(blocks)].filter((e) => e.offsetParent && (e.textContent ?? '').trim());
     for (const [i, p] of parts.entries()) {
       for (const q of parts.slice(i + 1)) {
