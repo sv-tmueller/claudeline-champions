@@ -1,6 +1,6 @@
 # Lighting and Effects
 
-Milestone `lighting-effects`. Status: **revised on 2026-12-26 after a pre-review by Claude Fable 5.2, waits for Thomas's approval. Astra's review is still owed.** Nothing is built.
+Milestone `lighting-effects`. Status: **approved by Thomas on 2026-12-26 with the three decisions below, after a pre-review by Claude Fable 5.2 and before Astra's review.** Nothing is built.
 
 **Start:** only when the larger arenas, the three rebuilt courts and `realistic-arenas` are on `dev`. The nine realistic champions are there since 2026-12-25.
 
@@ -9,7 +9,7 @@ Milestone `lighting-effects`. Status: **revised on 2026-12-26 after a pre-review
 ## Review status
 **Astra's independent review of this design is still owed.** Astra had no usage left, so Thomas asked for a pre-review by Claude Fable 5.2 and wants Astra's review later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
 
-- **Versions for Astra:** Fable read commit 0c2b086 on `design/lighting-effects`. The next commit on the branch has everything that changed because of it.
+- **Versions for Astra:** Fable read commit 0c2b086 on `design/lighting-effects`. The next commit, 0e8c9dd, has everything that changed because of it. The commit after that only records Thomas's approval.
 - **Pre-review of 2026-12-26:** ready after ten named changes, no blocker. The report is [FABLE-PRE-REVIEW.md](../../reviews/lighting-effects/FABLE-PRE-REVIEW.md). Its section 7 says where Astra should look first. The scripts it names are outside Git, in `claudeline-alpha-assessment/Lighting-Effects-Review/fable-pre-review/`, and mine are in `lead-check/` beside it.
 - **All ten changes are in the text below,** four of them in another form:
   1. **The reflection is out,** not only limited. Fable measured it on test colours with full metal. No champion has that: the highest metal value painted in any of the nine is 0.46 of 1, because their colours were tuned for a game without reflections. On the real models the map made metal 21 to 37 steps of 255 brighter and everything else 23 to 31. That lightens the champion and does not look like metal.
@@ -27,14 +27,16 @@ Questions for Astra:
 7. **Are 30 draw calls and 1 ms the right limits?**
 8. **The rebuilt courts carry baked shading for today's sun.** This milestone adds no light and changes no court. Do you agree that they need no second look after it?
 
-## Decisions for Thomas
-1. **No effects online for now?** I recommend yes, and Fable agrees. A match with friends then looks plainer than a match against bots, until a later change to the server. The server hides an unseen attacker by sending its swing from the arena's centre, and it does not send every landing, so some effects would show in the wrong place or not at all.
-2. **Drop the reflection on realistic champions?** I recommend yes. You chose "new light only for realistic champions". The ground shadow stays, the reflection goes, for the reason under "Review status". `lead-check/reflect.png` shows all nine with and without it. Real shining metal needs new textures from the Mac and goes to `docs/later.md`.
-3. **Does "cannot be hurt" show?** I recommend yes, with the shield's rim. It is Skerrow's Vanish Step only, for half a second. The rim then always means: something takes the hits for this champion right now.
+## Decisions by Thomas
+Approved as recommended on 2026-12-26:
 
-Decided by Thomas on 2026-12-24:
+1. **No effects online for now.** A match with friends looks plainer than a match against bots, until a later change to the server. The server hides an unseen attacker by sending its swing from the arena's centre, and it does not send every landing, so some effects would show in the wrong place or not at all.
+2. **No reflection on realistic champions.** The ground shadow stays, the reflection goes, for the reason under "Review status". `lead-check/reflect.png` shows all nine with and without it. Real shining metal needs new textures from the Mac and is in `docs/later.md`.
+3. **"Cannot be hurt" shows with the shield's rim.** It is Skerrow's Vanish Step only, for half a second. The rim then always means: something takes the hits for this champion right now.
+
+Chosen on 2026-12-24:
 - Daylight. The three accepted courts keep their look.
-- Effects by type for all nine champions, in Classic and Realistic. New light only for realistic champions.
+- Effects by type for all nine champions, in Classic and Realistic. New light only for realistic champions. Since decision 2 that is the ground shadow.
 - Individual effects per ability come later.
 
 ## Why
