@@ -190,3 +190,39 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
 - [ ] Implement, delete the select, adapt the other specs' selectors without changing what they prove.
 - [ ] Look at the screenshots beside the drawing (`champions` and `numbers` at 1280 × 720).
 - [ ] `npx playwright test start champions online realistic.spec realistic-roster menu match-end` passes. Commit.
+
+## Outcome
+
+Built as planned, in four tasks. "Play against bots" opens the champion screen. `select-dom.ts`, `select.css`, `#select` and `select.spec.ts` are gone.
+
+Compared with the drawing at 1280 × 720, the page of numbers is the same in every pixel. The champion screen differs in the row of arenas, whose names and pictures the drawing took from the next milestone, and slightly in 929 other pixels.
+
+The review found one gap against this plan, and it is fixed in aa50afa: **the way back after a match that cannot load worked only once.** "Start match" then loads the address of the setup, which starts the match without menus, and the second failure ended on an empty page. Every match against bots that cannot load now leads to the champion screen with its setup, also when an address started it. `works again every time the match cannot load` failed before.
+
+The same commit adds to the tests alone:
+- What `select.spec.ts` proved and had not moved over: the glyphs of all nine champions, now in the list and in the numbers, and an address with an unrelated key.
+- One figure in the ring after every pick, the one that was picked, and Shift+Tab never reaching the screen below.
+- `expectUncut` also notices text that is hidden in part and settings that overlap.
+
+Seven places were broken on purpose, one at a time, and the tests noticed each.
+
+**Two small findings go into settings-pause-result**, which gives the keys of match and menus one owner: after a match that could not load, the Space bar presses nothing on the screens until the page loads again (Enter does), and Enter held on "All numbers" opens and closes them in turns.
+
+**Checks** on aa50afa: all pass, in 841 s. 6,141 unit tests (23 skipped), 227 asset tests (3 skipped) and 147 Playwright tests, none repeated.
+
+**Rulings**
+- The first ability is the open one at first. The plan names none.
+- "All numbers" shows EX names without " EX", as drawn. "Shift + key" marks them.
+- A picture that cannot be loaded becomes invisible and keeps its place, so nothing moves.
+- The whole building of a match lies in the `try`, the renderer included, so a browser without WebGL also leads back to the screen.
+- After a match that could not load, "Play with friends" loads `?online=1`, because the page start that waited for the choice has ended.
+- The settings load before the first menu, and so before the online screen as well.
+- Browser tests are called by their file name (`champions.spec`). The folder's own path contains "champions".
+
+**Deferred**
+- A model that never answers leaves the screen resting, without a message. Only a reload helps, as before.
+- No test shows that a team size is greyed which the arena cannot play. All arenas can play both.
+
+**Not verified:** a Mac, a browser other than Chromium, browser zoom.
+
+**Measurements:** plan started 10:19 UTC, developer 10:19 to 10:58, review 10:58 to 11:32, fixes 11:32 to 11:36, full check 11:36 to 11:50. Interruptions 0. Agent runs 2: developer Sonnet 5.6 (61 answers, 87,974 output tokens, 14,820,034 input tokens with 13,909,587 from the cache, peak input 312,518), reviewer Opus 5.6 (24 answers, 22,472 output tokens, 3,725,576 input tokens with 3,169,783 from the cache, peak input 205,031), both at medium effort. Review findings: 1 important, fixed, and 4 minor, of which 2 are fixed as tests and 2 go into the next plan. Scope changes none. Added lines: source 1,324 (550 removed), tests 533 (409 removed), documents 195 without this section.
