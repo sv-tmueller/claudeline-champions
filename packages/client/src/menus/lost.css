@@ -1,0 +1,30 @@
+/* The plate over the match. No screen: it takes no pointer, and lies over every screen, also one that opens later. */
+#menus [data-lost] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--thin);
+}
+#menus .notice {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 440px;
+  min-height: 120px;
+  padding: 18px 32px;
+  color: var(--pale);
+  font: 400 21px/1.35 'Alegreya Sans', 'Gill Sans', sans-serif;
+  text-align: center;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+}
+#menus .notice::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 18px solid transparent;
+  border-image: url('./frames/plate.svg') 18 fill;
+}

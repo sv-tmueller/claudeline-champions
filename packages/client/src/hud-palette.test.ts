@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ALLY_BAND_COLOUR, ALLY_BAR_COLOUR, ENEMY_BAND_COLOUR, ENEMY_BAR_COLOUR } from './health-bars';
 
-// The HUD and the result panel are drawn over the same screenshots that the e2e specs count pixels
+// The HUD is drawn over the same screenshots that the e2e specs count pixels
 // in: arena.spec counts magenta overlay pixels, combat.spec counts white flash
-// pixels and yellow ring pixels. Their palette must stay out of those boxes,
+// pixels and yellow ring pixels. Its palette must stay out of those boxes,
 // and away from the champion body colours.
 
 type Rgb = readonly [number, number, number];
@@ -63,10 +63,6 @@ interface Sheet {
 
 const SHEETS: readonly Sheet[] = [
   { file: 'hud.css', root: '#hud', prefix: '--hud-', unit: '--hud-u' },
-  { file: 'result.css', root: '#result', prefix: '--result-', unit: '--result-u' },
-  { file: 'menu.css', root: '#menu', prefix: '--menu-', unit: '--menu-u' },
-  { file: 'select.css', root: '#select', prefix: '--select-', unit: '--select-u' },
-  { file: 'lobby.css', root: '#lobby', prefix: '--lobby-', unit: '--lobby-u' },
 ];
 
 function load(sheet: Sheet) {
@@ -394,21 +390,12 @@ describe('scoreboard (hud.css)', () => {
     expect(value("#hud [data-hud='scoreboard'][data-visible='false']", 'display')).toBe('none');
   });
 
-  it('draws above the result panel, which comes later in the page', () => {
+  it('draws above the menus, which come later in the page', () => {
     expect(value("#hud [data-hud='scoreboard']", 'z-index')).toBe('1');
   });
 });
 
 describe('pointer events', () => {
-  it('reach the menu panel only while it is visible', () => {
-    const { rules } = load(SHEETS[2] as Sheet);
-    const root = rules.find((rule) => rule.selector === '#menu');
-    expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
-    const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
-    expect(taking.map((rule) => rule.selector)).toEqual(["#menu [data-menu='panel'][data-visible='true']"]);
-    expect(taking[0]?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('auto');
-  });
-
   it('never reach the HUD, so a right click still reaches the canvas', () => {
     const { rules } = load(SHEETS[0] as Sheet);
     const hud = rules.find((rule) => rule.selector === '#hud');
@@ -418,31 +405,5 @@ describe('pointer events', () => {
         if (property === 'pointer-events') expect(value, rule.selector).toBe('none');
       }
     }
-  });
-
-  it('reach the result panel only while it is visible', () => {
-    const { rules } = load(SHEETS[1] as Sheet);
-    const root = rules.find((rule) => rule.selector === '#result');
-    expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
-    const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
-    expect(taking.map((rule) => rule.selector)).toEqual(["#result [data-result='panel'][data-visible='true']"]);
-    expect(taking[0]?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('auto');
-  });
-
-  it('reach the lobby panel only', () => {
-    const { rules } = load(SHEETS[4] as Sheet);
-    const root = rules.find((rule) => rule.selector === '#lobby');
-    expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
-    const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
-    expect(taking.map((rule) => rule.selector)).toEqual(["#lobby [data-lobby='panel']"]);
-  });
-
-  it('reach the select panel only while it is visible', () => {
-    const { rules } = load(SHEETS[3] as Sheet);
-    const root = rules.find((rule) => rule.selector === '#select');
-    expect(root?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('none');
-    const taking = rules.filter((rule) => rule.declarations.some((d) => d.property === 'pointer-events' && d.value !== 'none'));
-    expect(taking.map((rule) => rule.selector)).toEqual(["#select [data-select='panel'][data-visible='true']"]);
-    expect(taking[0]?.declarations.find((d) => d.property === 'pointer-events')?.value).toBe('auto');
   });
 });

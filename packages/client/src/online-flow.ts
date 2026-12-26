@@ -10,13 +10,14 @@ import {
   NOT_ALL_FIT,
   REFUSED,
   TEAM_FULL,
+  backToRoom,
   codeProblem,
   endSentence,
   nameProblem,
   tokenRoom,
 } from './online-words';
 
-// What the online screen shows and what its buttons do. No DOM: lobby-dom.ts draws the view.
+// What the online screen shows and what its buttons do. No DOM: menus/online.ts draws the view.
 
 export interface OnlineView {
   step: 'start' | 'busy' | 'room';
@@ -174,9 +175,10 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
 
   /** The server to connect to, or null when the form must stay as it is. */
   function ready(problem: string | null): string | null {
-    if (server === null) return null;
-    if (problem !== null) change({ message: problem });
-    return problem === null ? server : null;
+    const message = server === null ? BAD_SERVER : problem;
+    if (message === null) return server;
+    change({ message });
+    return null;
   }
 
   options.show(view);
@@ -186,7 +188,7 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
     const now = options.now();
     retry = { token, lostMs: now, waitMs: FIRST_WAIT_MS, dueMs: now };
     change({ code: tokenRoom(token) });
-    enter(server, { kind: 'return', token }, `Back to room ${tokenRoom(token)}`);
+    enter(server, { kind: 'return', token }, backToRoom(tokenRoom(token)));
   }
   return {
     create(name) {

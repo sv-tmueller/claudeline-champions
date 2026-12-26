@@ -25,7 +25,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // of a windup, and the probes' held M1 has one, which is why `prime()` warms them at startup) and every function in match-scene.ts and local-start.ts, which hold what main.ts held before the
 // start split (stepSim, sampleAim, draw and the hook writers; main.ts is still counted, though it runs once). The
 // HUD builder, hud-dom.ts, the scoreboard's builder and its Tab listener,
-// scoreboard-dom.ts, the result panel's builder, result-dom.ts, and the setup
+// scoreboard-dom.ts, the result screen's builder, menus/result.ts, and the setup
 // modules run once at startup or on an event and are not counted.
 // The realistic champions' per-frame files (src/realistic/: animator.ts, rig.ts, hand-constraint.ts, motion.ts and
 // each champion's profile file, whose rule runs on every clock step) are counted too, and so is launch-flash.ts, whose draw

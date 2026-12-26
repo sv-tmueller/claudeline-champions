@@ -1,0 +1,141 @@
+{
+  "champions": {
+    "brimwick": {
+      "model": "1e37073c4cd4b792",
+      "stand": {
+        "w": 428,
+        "h": 887,
+        "feet": [
+          91,
+          365
+        ],
+        "base": 878
+      }
+    },
+    "durnhal": {
+      "model": "d7c4afbc38477294",
+      "stand": {
+        "w": 686,
+        "h": 962,
+        "feet": [
+          127,
+          549
+        ],
+        "base": 953
+      }
+    },
+    "hargrim": {
+      "model": "53bb1604f58b118a",
+      "stand": {
+        "w": 688,
+        "h": 980,
+        "feet": [
+          9,
+          527
+        ],
+        "base": 971
+      },
+      "action": {
+        "w": 666,
+        "h": 1337,
+        "feet": [
+          8,
+          572
+        ],
+        "base": 1328
+      }
+    },
+    "lumeth": {
+      "model": "29e2fcff8be6fcfb",
+      "stand": {
+        "w": 478,
+        "h": 936,
+        "feet": [
+          142,
+          279
+        ],
+        "base": 926
+      }
+    },
+    "ondrel": {
+      "model": "f522b73ddd6db7ec",
+      "stand": {
+        "w": 379,
+        "h": 1020,
+        "feet": [
+          136,
+          291
+        ],
+        "base": 1010
+      }
+    },
+    "quillon": {
+      "model": "c7f49245d4f8bab8",
+      "stand": {
+        "w": 763,
+        "h": 947,
+        "feet": [
+          277,
+          599
+        ],
+        "base": 938
+      },
+      "action": {
+        "w": 882,
+        "h": 844,
+        "feet": [
+          76,
+          567
+        ],
+        "base": 835
+      }
+    },
+    "skerrow": {
+      "model": "472c10afac803fec",
+      "stand": {
+        "w": 546,
+        "h": 878,
+        "feet": [
+          77,
+          414
+        ],
+        "base": 869
+      }
+    },
+    "wrenna": {
+      "model": "86715690b65753e5",
+      "stand": {
+        "w": 593,
+        "h": 1036,
+        "feet": [
+          65,
+          366
+        ],
+        "base": 1027
+      }
+    },
+    "ysmeer": {
+      "model": "980fa0b199e6bce2",
+      "stand": {
+        "w": 599,
+        "h": 938,
+        "feet": [
+          114,
+          507
+        ],
+        "base": 929
+      }
+    }
+  },
+  "arenas": {
+    "arena01": {
+      "model": "fabc1219e80634bb"
+    },
+    "arena02": {
+      "model": "388ef5f48ce9e04a"
+    },
+    "arena03": {
+      "model": "55cd5da3f888bfb6"
+    }
+  }
+}

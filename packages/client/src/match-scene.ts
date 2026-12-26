@@ -36,8 +36,7 @@ import {
 } from './interpolate';
 import { createKillFeed } from './kill-feed';
 import { createLaunchFlashes } from './launch-flash';
-import { Menu, type MenuActions } from './menu';
-import { bindMenu } from './menu-dom';
+import { Menu, bindMenu, type MenuActions } from './menu';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import type { MatchDomSetup, Page } from './page';
 import { createAimPreview } from './preview';
@@ -84,7 +83,7 @@ export interface SceneInit {
   roundsToWin: number;
   /** The fog of the local team: a dev address may turn it off locally. Online it is filled from the snapshots. */
   fog: Fog;
-  /** Online matches have no select links on the result panel, and show no aim preview. */
+  /** Online matches show no aim preview. */
   online: boolean;
   /** The first alpha clock of the frame: local the loop's clock, online a record the start updates. */
   alpha: AlphaClock;
@@ -115,7 +114,7 @@ export interface MatchScene {
   writeHooks(): void;
   /** The combat hooks: counts, flashes, the orb and the floor. */
   writeCombatHooks(): void;
-  /** The HUD, the scoreboard and the result panel, from `frame.state`. */
+  /** The HUD, the scoreboard and the result screen, from `frame.state`. */
   updateUi(): void;
   /**
    * The event pass of one tick: the feedback, the sounds and the orb. `state.events` is what it routes. `previous`:
@@ -130,7 +129,7 @@ export interface MatchScene {
   /** The attributes that say the first draw is done: the arena and the fog. */
   markReady(): void;
   /**
-   * Builds the Escape menu from the controls the match shares and binds it, with the wheel, the zoom keys and
+   * Builds the menu over the match from the controls the match shares and binds it, with the wheel, the zoom keys and
    * Tab. `actions` is what differs: the pause and the restart (local), or no pause and Leave (online).
    */
   bindControls(actions: Pick<MenuActions, 'setPaused' | 'restart'>): Menu;
@@ -205,7 +204,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   const resultDom = page.dom.result(setup, online);
   const result = new ResultScreen(resultDom, human.team, roundsToWin);
 
-  // Built hidden, like the result panel. The Menu itself is made in bindControls, once the loop exists.
+  // Built hidden, like the result screen. The Menu itself is made in bindControls, once the loop exists.
   const menuDom = page.dom.menu(setup, online);
 
   // The canvas rect and the ground point of the last pointer sample. The rect is
@@ -271,12 +270,18 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   });
 
   input.setBindings(settings.bindings);
-  // The HUD boxes show the keys that are bound; the menu calls the same writer when a key is rebound or reset.
+  // The HUD boxes show the keys that are bound, now and after a key is changed in the settings.
   hud.writeKeys(input.bindings);
+  settings.onChange(() => {
+    if (input.bindings === settings.bindings) return;
+    input.setBindings(settings.bindings);
+    hud.writeKeys(input.bindings);
+  });
   platform.sound.setMuted(settings.muted);
   platform.sound.setVolume(settings.volume);
   bindSoundUnlock(win, platform.sound);
-  bindInput(win, canvas, input);
+  // While a screen is over the match, no key or button of it reaches the match.
+  bindInput(win, input, () => page.top() !== undefined);
 
   /** Reads the pointer into the aim point. No pointer or no ground hit keeps the last aim. */
   function sampleAim(): void {
@@ -529,16 +534,14 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     looks = createChampionLooks(champions.children);
   }
 
-  // The Menu is made in bindControls; a round start reads the default zoom it holds.
-  let menu: Menu | undefined;
   /**
-   * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom the menu
-   * holds (the stored one, or the slider's last save), as this arena needs it (`startZoom`). Called when the
-   * scene is built, with the arena the match really has, and from the feedback's `getReady`, at the start of a
-   * countdown, so it runs once per round; the wheel and the zoom keys then change the zoom until the next one.
+   * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom of the
+   * settings (the stored one, or where the slider was left), as this arena needs it (`startZoom`). Called when
+   * the scene is built, with the arena the match really has, and from the feedback's `getReady`, at the start of
+   * a countdown, so it runs once per round; the wheel and the zoom keys then change the zoom until the next one.
    */
   function startRoundZoom(): void {
-    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : startZoom(menu?.defaultZoom ?? settings.zoom, arena.size.width);
+    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : startZoom(settings.zoom, arena.size.width);
     // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
     // zoom key or a round start changes it.
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
@@ -546,7 +549,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   startRoundZoom();
   /** One wheel step, from the wheel or a key: a negative delta zooms in, a positive one out. Returns whether it was taken. */
   function stepZoom(deltaY: number): boolean {
-    if (menu?.isOpen) return false;
+    if (page.top() !== undefined) return false;
     cameraRig.zoom = zoomAfterWheel(cameraRig.zoom, deltaY);
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
     return true;
@@ -593,30 +596,24 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       canvas.dataset['fog'] = fog.enabled ? 'on' : 'off';
     },
     bindControls(actions) {
-      const built = new Menu(
-        menuDom.handles,
-        input,
-        platform,
-        {
-          ...actions,
-          // Opening the menu hides the scoreboard along with the held keys.
-          releaseInput() {
-            input.releaseAll();
-            scoreboard.hide();
-          },
-          bindingsChanged: (bindings) => hud.writeKeys(bindings),
+      const built = new Menu(menuDom.screen, {
+        ...actions,
+        // Opening the menu hides the scoreboard along with the held keys.
+        releaseInput() {
+          input.releaseAll();
+          scoreboard.hide();
         },
-        settings.muted,
-        settings.volume,
-        settings.zoom,
-      );
-      menu = built;
-      bindMenu(win, built, menuDom.buttons);
-      // The wheel and the zoom keys zoom, while the menu is closed.
+      });
+      // Escape opens the menu only when nothing else is over the match.
+      bindMenu(win, built, menuDom.buttons, () => page.top() === undefined);
+      // The wheel and the zoom keys zoom, while no screen is over the match.
       bindWheel(win, stepZoom);
       bindZoomKeys(win, input, stepZoom);
-      // Tab, while the menu is closed.
-      bindScoreboard(win, scoreboard, () => built.isOpen);
+      // Tab, while nothing else uses it.
+      bindScoreboard(win, scoreboard, () => {
+        const top = page.top();
+        return top !== undefined && top !== 'result';
+      });
       return built;
     },
   };

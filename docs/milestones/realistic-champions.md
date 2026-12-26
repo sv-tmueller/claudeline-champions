@@ -15,7 +15,7 @@ Plans
 
 - **Range for Astra:** `6f6a926..3994f39` (61 commits), and the merge into `dev`, `74036a9`, for its one conflict.
 - **Pre-review:** ready for `dev`, no critical finding, nothing to fix before the merge.
-- **Outside Git,** in `claudeline-alpha-assessment/Realistic-Champions-Review/`: `ASTRA-HANDOFF.md` to start from, `FABLE-PRE-REVIEW.md` with all findings, `fable-pre-review/` with its probes.
+- **Review files,** in `docs/reviews/realistic-champions/`: `ASTRA-HANDOFF.md` to start from, `FABLE-PRE-REVIEW.md` with all findings. The pictures, measurements and probes they name are outside Git, in `claudeline-alpha-assessment/Realistic-Champions-Review/`.
 
 Where Astra should look first:
 

@@ -63,7 +63,7 @@ async function readHooks(page: Page): Promise<Hooks> {
       bars: [0, 1, 2, 3, 4, 5].filter((id) => d[`bar${id}`] !== undefined).map((id) => d[`bar${id}`] ?? ''),
       extraBar: d['bar6'] !== undefined,
       timer: document.querySelector('[data-hud="round-timer"]')?.textContent ?? '',
-      resultVisible: document.querySelector('[data-result="panel"]')?.getAttribute('data-visible') ?? null,
+      resultVisible: document.querySelector('[data-screen="result"]')?.getAttribute('data-visible') ?? null,
     };
   });
 }
@@ -173,10 +173,10 @@ for (const arena of ROWS) {
         `first hit on ${arena.id}${arena.size === 3 ? ' 3v3' : ''}: tick ${hooks.tick}${arena.size === 3 ? `, headless ${arena.hit}` : ''}, ${Date.now() - startedAt} ms`,
       );
 
-      // The result panel stays hidden until the match ends.
+      // The result screen stays hidden until the match ends.
       expectTimerFollowsTick(hooks);
       expect(hooks.resultVisible).toBe('false');
-      expect(await page.locator('[data-result="panel"]').isVisible()).toBe(false);
+      expect(await page.locator('[data-screen="result"]').isVisible()).toBe(false);
 
       await page.setViewportSize(SCREENSHOT_VIEWPORT);
       await runFrames(page, 2);

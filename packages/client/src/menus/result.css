@@ -1,0 +1,52 @@
+/* The result of a match, over its last picture. */
+#menus [data-screen='result'] {
+  background: var(--behind);
+}
+#menus [data-screen='result'] .ring.dim {
+  opacity: 0.28;
+}
+
+#menus .score {
+  left: 440px;
+  width: 400px;
+  top: 190px;
+  text-align: center;
+}
+#menus .score h1 {
+  font-size: 52px;
+}
+#menus .score p {
+  font: 400 120px / 1.05 Federo;
+  margin-top: 8px;
+}
+#menus .score.lost h1,
+#menus .score.lost p {
+  color: var(--lost);
+}
+
+#menus .after {
+  left: 340px;
+  width: 600px;
+  top: 578px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+}
+#menus .after .quiet {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+#menus .after > :only-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  min-width: 280px;
+}
+#menus .hint {
+  left: 340px;
+  width: 600px;
+  top: 688px;
+  text-align: center;
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 20px;
+}

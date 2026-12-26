@@ -23,7 +23,7 @@ import {
   toRound,
   type CastingChampion,
 } from './realistic-support';
-import { FOG_OFF, watchProblems } from './support';
+import { FOG_OFF, openChampions, watchProblems } from './support';
 
 // The champions that came to the shared player after Quillon, each played through all its casts in the sandbox.
 
@@ -322,15 +322,15 @@ for (const stalled of [['skerrow'], ['skerrow', 'quillon']]) {
   });
 }
 
-test('each of the nine, picked in the select, loads its own export and starts its round', async ({ page }) => {
+test('each of the nine, picked on the champion screen, loads its own export and starts its round', async ({ page }) => {
   test.setTimeout(NINE.length * LOAD_TIMEOUT_MS);
   const { problems } = watchProblems(page);
   const files = await observe(page);
   for (const pick of NINE) {
     files.length = 0;
-    await page.goto('/?graphics=realistic');
-    await page.locator(`[data-select] [data-champion="${pick}"]`).click();
-    await page.locator('[data-select] [data-team-size="3"]').click();
+    await openChampions(page, '/?graphics=realistic');
+    await page.locator(`[data-screen="champions"] [data-champion="${pick}"]`).click();
+    await page.locator('[data-screen="champions"] [data-team-size="3"]').click();
     await page.locator('[data-action="start"]').click();
     const canvas = page.locator('canvas[data-phase="round"]');
     await canvas.waitFor({ timeout: 120_000 });
