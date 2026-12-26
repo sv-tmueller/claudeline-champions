@@ -300,7 +300,7 @@ export class Menu {
   private save(): void {
     this.slidersUnsaved = false;
     void this.platform.saveSettings({
-      version: 4,
+      version: 5,
       bindings: this.input.bindings,
       muted: this.muted,
       volume: this.volume,

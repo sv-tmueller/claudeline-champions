@@ -3,6 +3,7 @@
 import { parseArenaDef } from '@claudeline/sim';
 import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
+import quarryJson from '../../../data/arenas/quarry.json';
 import arena01Json from '../../../data/test-arenas/arena01.json';
 import { startLocal } from './local-start';
 import { STEP_MS } from './loop';
@@ -15,14 +16,20 @@ import { TEST_KITS } from './test-kits';
 const ANIM_HOOKS = ['data-anim0', 'data-anim1', 'data-anim2', 'data-anim3'];
 
 describe('the countdown of a local match', () => {
-  it('has everyone up and the start zoom from its first step', { timeout: 60_000 }, async () => {
+  it.each([
+    ['a small arena', arena01Json, Number.NaN, 0.4],
+    ['a large arena', quarryJson, Number.NaN, 0.24],
+    ['a small arena with a zoom in the address', arena01Json, 0.3, 0.3],
+    ['a large arena with a zoom in the address', quarryJson, 0.3, 0.3],
+  ])('has everyone up and the start zoom from its first step, and from the first of round 1, on %s', { timeout: 60_000 }, async (_name, arenaJson, addressZoom, start) => {
     const fake = fakePage();
+    Object.assign(fake.page, { addressZoom });
     // Champions with no model, so the clip hooks are written.
     fake.page.loadViews = (_arena, ids) =>
       Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: 'arena01', teamSize: 2 },
-      arena: parseArenaDef(arena01Json),
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: arenaJson.id, teamSize: 2 },
+      arena: parseArenaDef(arenaJson),
       kits: TEST_KITS,
       orb: undefined,
       devLaunch: undefined,
@@ -33,6 +40,9 @@ describe('the countdown of a local match', () => {
       fake.nowMs = frames++ * STEP_MS;
       fake.loop()!(fake.nowMs);
     };
+    // The first round starts on the start zoom too, whatever the rig held when the page was built.
+    frame();
+    expect([fake.page.cameraRig.zoom, hooks['data-zoom']]).toEqual([start, String(start)]);
     const fell = new Set<string>();
     while (!(hooks['data-phase'] === 'warmup' && hooks['data-round'] === '1')) {
       frame();
@@ -43,6 +53,6 @@ describe('the countdown of a local match', () => {
     }
     expect(fell.size).toBeGreaterThan(0);
     expect(ANIM_HOOKS.map((hook) => hooks[hook])).toEqual(['Idle', 'Idle', 'Idle', 'Idle']);
-    expect([fake.page.cameraRig.zoom, hooks['data-zoom']]).toEqual([0.4, '0.4']);
+    expect([fake.page.cameraRig.zoom, hooks['data-zoom']]).toEqual([start, String(start)]);
   });
 });

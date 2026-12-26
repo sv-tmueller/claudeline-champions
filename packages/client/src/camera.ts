@@ -10,8 +10,8 @@ export const FIT_MARGIN = 1.06;
 // The follow camera's numbers (#336). They are starting values, for the owner to tune by eye.
 /** Distance from the look-at point at zoom 0, in metres. */
 export const CLOSE_DISTANCE = 12;
-/** The zoom a match starts at, about 25 m of ground across at 16:9. */
-export const START_ZOOM = 0.4;
+/** The zoom a match starts at on a large arena, about 25 m of ground across at 16:9. */
+export const START_ZOOM = 0.24;
 /** What one wheel step changes the zoom by. */
 export const ZOOM_STEP = 0.1;
 
@@ -66,6 +66,21 @@ export function fitCameraDistance(input: FitInput): number {
     );
   }
   return distance;
+}
+
+/** From this width on, an arena is a large one, which the stored zoom is meant for. */
+const LARGE_ARENA_WIDTH = 42;
+/** What a zoom of a large arena is of the zoom with the same view on a small one: 0.24 is 0.4 there. */
+export const LARGE_ZOOM_SCALE = 0.6;
+
+/**
+ * The zoom a round starts on: the stored or default `zoom`, which is meant for an arena 42 m wide or wider,
+ * and there it is `zoom` itself. A narrower one, which only tests play, needs `zoom / 0.6` for the same view,
+ * rounded to two decimals and at most 1.
+ */
+export function startZoom(zoom: number, arenaWidth: number): number {
+  if (arenaWidth >= LARGE_ARENA_WIDTH) return zoom;
+  return Math.min(1, Math.round((zoom / LARGE_ZOOM_SCALE) * 100) / 100);
 }
 
 /** The distance at which the whole arena fits a viewport of this aspect: the view at zoom 1. */

@@ -7,6 +7,7 @@ import {
   followCamera,
   groundAimFromPointer,
   refreshCanvasRect,
+  startZoom,
   zoomAfterWheel,
   type GroundAim,
 } from './camera';
@@ -528,20 +529,21 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     looks = createChampionLooks(champions.children);
   }
 
-  // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
-  // zoom key or a round start changes it.
-  canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   // The Menu is made in bindControls; a round start reads the default zoom it holds.
   let menu: Menu | undefined;
   /**
    * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom the menu
-   * holds (the stored one, or the slider's last save). Called from the feedback's `getReady`, at the start of a
+   * holds (the stored one, or the slider's last save), as this arena needs it (`startZoom`). Called when the
+   * scene is built, with the arena the match really has, and from the feedback's `getReady`, at the start of a
    * countdown, so it runs once per round; the wheel and the zoom keys then change the zoom until the next one.
    */
   function startRoundZoom(): void {
-    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : (menu?.defaultZoom ?? settings.zoom);
+    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : startZoom(menu?.defaultZoom ?? settings.zoom, arena.size.width);
+    // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
+    // zoom key or a round start changes it.
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   }
+  startRoundZoom();
   /** One wheel step, from the wheel or a key: a negative delta zooms in, a positive one out. Returns whether it was taken. */
   function stepZoom(deltaY: number): boolean {
     if (menu?.isOpen) return false;

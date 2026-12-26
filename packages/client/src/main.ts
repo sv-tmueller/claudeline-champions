@@ -147,8 +147,9 @@ const platform = createBrowserPlatform(browserStorage());
 // The settings load before the camera, since the stored default zoom is where the match starts. The saved keys,
 // the mute and the volume apply before the first key is read; the first gesture unlocks the sound.
 const settings = await platform.loadSettings();
-// The session zoom (the address's `zoom`, else the stored default zoom) and the whole-arena distance of the
-// viewport, which the resize fills. The wheel and the zoom keys change the zoom; only the menu's row stores one.
+// The session zoom and the whole-arena distance of the viewport, which the resize fills. The match's scene sets
+// the zoom for its arena (`startRoundZoom`, match-scene.ts); the wheel and the zoom keys change it, and only the
+// menu's row stores one.
 const cameraRig = createCameraRig(parseZoom(location.search, settings.zoom));
 // The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
 const addressZoom = parseZoom(location.search, Number.NaN);

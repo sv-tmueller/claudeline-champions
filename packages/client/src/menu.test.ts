@@ -237,7 +237,7 @@ describe('the keys view', () => {
     expect(attribute(rows.right.row, 'data-capturing')).toBe('true');
     menu.capture('KeyL');
     expect(input.bindings).toEqual({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: false, volume: 1, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: false, volume: 1, zoom: 0.4 }]);
     expect(rows.right.key.textContent).toBe('L');
     expect(menu.capturing).toBeUndefined();
     expect(attribute(keys, 'data-capturing')).toBe('none');
@@ -302,7 +302,7 @@ describe('the keys view', () => {
     expect(rows.right.key.textContent).toBe('L');
     menu.resetBindings();
     expect(input.bindings).toEqual(DEFAULT_BINDINGS);
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 }]);
     expect(rows.right.key.textContent).toBe('D');
   });
 
@@ -344,8 +344,8 @@ describe('the keys view', () => {
     menu.capture('KeyL');
     menu.resetBindings();
     expect(saved).toEqual([
-      { version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1, zoom: 0.4 },
-      { version: 4, bindings: DEFAULT_BINDINGS, muted: true, volume: 1, zoom: 0.4 },
+      { version: 5, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1, zoom: 0.4 },
+      { version: 5, bindings: DEFAULT_BINDINGS, muted: true, volume: 1, zoom: 0.4 },
     ]);
   });
 
@@ -383,7 +383,7 @@ describe('the mute toggle', () => {
     calls.length = 0;
     menu.toggleMute();
     expect(calls).toEqual(['setMuted:true', 'save']);
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1, zoom: 0.4 }]);
     expect(input.bindings.right).toBe('KeyL');
     expect(attribute(mute, 'data-muted')).toBe('true');
     expect(mute.textContent).toBe('Sound: off');
@@ -396,7 +396,7 @@ describe('the mute toggle', () => {
     calls.length = 0;
     menu.toggleMute();
     expect(calls).toEqual(['setMuted:false', 'save']);
-    expect(saved.at(-1)).toEqual({ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 });
+    expect(saved.at(-1)).toEqual({ version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 });
     expect(attribute(mute, 'data-muted')).toBe('false');
     expect(mute.textContent).toBe('Sound: on');
   });
@@ -493,7 +493,7 @@ describe('the volume slider', () => {
     calls.length = 0;
     menu.commitVolume();
     expect(calls).toEqual(['save']);
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.3, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.3, zoom: 0.4 }]);
   });
 
   it('saves nothing on a release that changed nothing', () => {
@@ -511,7 +511,7 @@ describe('the volume slider', () => {
     menu.toggle();
     menu.setVolume(0.2);
     menu.toggle();
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.2, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.2, zoom: 0.4 }]);
   });
 
   it('keeps the stored volume in the settings a rebind, a reset and a mute save', () => {
@@ -593,7 +593,7 @@ describe('the default zoom slider', () => {
     calls.length = 0;
     menu.commitZoom();
     expect(calls).toEqual(['save']);
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.5, zoom: 0.3 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.5, zoom: 0.3 }]);
   });
 
   it('saves nothing on a release that changed nothing', () => {
@@ -611,7 +611,7 @@ describe('the default zoom slider', () => {
     menu.toggle();
     menu.setZoom(0.2);
     menu.toggle();
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.2 }]);
+    expect(saved).toEqual([{ version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.2 }]);
   });
 
   it('reads the default zoom the next round starts on: the stored one, then where the slider was left', () => {
@@ -637,7 +637,7 @@ describe('the default zoom slider', () => {
     menu.commitZoom();
     menu.commitVolume();
     menu.toggle();
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.5, zoom: 0.9 }]);
+    expect(saved).toEqual([{ version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.5, zoom: 0.9 }]);
   });
 
   it('keeps a stored and a moved zoom in the settings a rebind, a reset, a mute and a volume release save', () => {
@@ -691,7 +691,7 @@ describe('the zoom keys in the keys view', () => {
     menu.startCapture('zoomIn');
     menu.capture('KeyZ');
     expect(input.bindings.zoomIn).toBe('KeyZ');
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, zoomIn: 'KeyZ' }, muted: false, volume: 1, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, zoomIn: 'KeyZ' }, muted: false, volume: 1, zoom: 0.4 }]);
   });
 
   it('refuses the key another action holds for a zoom key, as a duplicate', () => {
@@ -720,7 +720,7 @@ describe('the preview key in the keys view', () => {
     menu.startCapture('preview');
     menu.capture('KeyB');
     expect(input.bindings.preview).toBe('KeyB');
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
   });
 
   it('refuses the key another action holds for the preview key, and V for another action, as a duplicate', () => {
@@ -746,7 +746,7 @@ describe('the preview key in the keys view', () => {
     menu.startCapture('preview');
     menu.capture('KeyB');
     expect(rows.preview.key.textContent).toBe('B');
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
+    expect(saved).toEqual([{ version: 5, bindings: { ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
   });
 
   it('puts V back for the preview key on reset', () => {
