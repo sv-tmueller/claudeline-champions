@@ -106,3 +106,25 @@ test('works before a picture arrives', async ({ page }) => {
   await expect(page.locator(SELECT)).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('a click beside the buttons keeps the keys', async ({ page }) => {
+  const { problems } = watchProblems(page);
+  await page.goto('/');
+  await expect(button(page, 'bots')).toBeFocused();
+  await page.mouse.click(60, 660);
+  await expect(button(page, 'bots')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('a double click presses nothing on the next screen', async ({ page }) => {
+  const { problems } = watchProblems(page);
+  await page.goto('/');
+  const found = await box(button(page, 'online'));
+  await page.mouse.dblclick(found.x + found.width / 2, found.y + found.height - 6);
+  await expect(page.locator(`${LOBBY}[data-step="start"]`)).toBeVisible();
+  await expect(page.locator(`${LOBBY} [data-part="message"]`)).toHaveText('');
+  expect(problems).toEqual([]);
+});

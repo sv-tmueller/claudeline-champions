@@ -2,7 +2,7 @@
 import { make } from '../hud-dom';
 import { addButton, addDisc, addLayer, addOrb, addRing } from './parts';
 import { championPicture, figureShape, place } from './pictures';
-import { addScreen } from './stage';
+import type { Screen, Screens } from './screens';
 
 /** A champion in action, its feet at (x, y). `side` is the edge of the window it keeps to. Nothing waits for it. */
 function addFigure(stage: HTMLElement, id: string, x: number, y: number, scale: number, side: 'left' | 'right'): void {
@@ -13,9 +13,10 @@ function addFigure(stage: HTMLElement, id: string, x: number, y: number, scale: 
   make(figure, 'img', { src: championPicture(id, 'action'), alt: '', draggable: 'false' });
 }
 
-/** Shows the start screen with the focus on its first button, and takes it down again with the choice. */
-export function runStart(menus: HTMLElement): Promise<'bots' | 'online'> {
-  const { root, stage } = addScreen(menus, 'start');
+/** Opens the start screen with the focus on its first button. It stays until whoever opened it takes it down. */
+export function openStart(screens: Screens, actions: { bots(): void; online(): void }): Screen {
+  const screen = screens.add('start');
+  const { stage } = screen;
   addDisc(stage, 640, 360, 290);
   const layer = addLayer(stage, 640, 360, 330);
   addRing(layer, 290, 9, 351);
@@ -27,13 +28,8 @@ export function runStart(menus: HTMLElement): Promise<'bots' | 'online'> {
   const choices = make(stage, 'nav', { class: 'abs choices', 'data-group': '' });
   const bots = addButton(choices, 'bots', 'Play against bots', 'go');
   const online = addButton(choices, 'online', 'Play with friends', 'line');
-  bots.focus();
-  return new Promise((resolve) => {
-    const choose = (choice: 'bots' | 'online') => () => {
-      root.remove();
-      resolve(choice);
-    };
-    bots.addEventListener('click', choose('bots'));
-    online.addEventListener('click', choose('online'));
-  });
+  bots.addEventListener('click', () => actions.bots());
+  online.addEventListener('click', () => actions.online());
+  screen.open(bots);
+  return screen;
 }

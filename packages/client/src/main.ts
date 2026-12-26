@@ -12,9 +12,8 @@ import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
-import { bindGroups } from './menus/keys';
-import { bindStage } from './menus/stage';
-import { runStart } from './menus/start';
+import { createScreens } from './menus/screens';
+import { openStart } from './menus/start';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
 import type { OnlineMatch } from './online-flow';
@@ -108,9 +107,14 @@ if (opensOnline(location.search)) {
 } else if (opensSelect(location.search, import.meta.env.DEV ? DEV_LAUNCH_KEYS : [])) {
   const menus = document.getElementById('menus');
   if (!menus) throw new Error('missing #menus container');
-  bindStage(menus, window);
-  bindGroups(menus);
-  let picked: 'bots' | 'local' | 'online' = await runStart(menus);
+  const screens = createScreens(menus, window);
+  let picked: 'bots' | 'local' | 'online' = await new Promise<'bots' | 'online'>((resolve) => {
+    const choose = (choice: 'bots' | 'online') => () => {
+      start.remove();
+      resolve(choice);
+    };
+    const start = openStart(screens, { bots: choose('bots'), online: choose('online') });
+  });
   if (picked === 'bots') {
     const selectRoot = document.getElementById('select');
     if (!selectRoot) throw new Error('missing #select container');

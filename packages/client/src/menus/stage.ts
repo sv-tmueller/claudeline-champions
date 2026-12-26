@@ -24,8 +24,8 @@ export function bindStage(menus: HTMLElement, window: Window): void {
   window.addEventListener('resize', fit);
 }
 
-/** Adds a screen that covers the window (`data-screen`, `data-visible="true"`), with the board in it. */
+/** Adds a closed screen that covers the window (`data-screen`, `data-visible`), with the board in it. */
 export function addScreen(menus: HTMLElement, name: string): { root: HTMLElement; stage: HTMLElement } {
-  const root = make(menus, 'div', { 'data-screen': name, 'data-visible': 'true' });
+  const root = make(menus, 'div', { 'data-screen': name, 'data-visible': 'false' });
   return { root, stage: make(root, 'div', { 'data-stage': '' }) };
 }
