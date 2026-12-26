@@ -51,7 +51,8 @@ The commands and file list are in `tools/blender/README.md`.
 - `Floor` covers exactly `size.width` by `size.height`, 0.2 m thick, with its
   slab top at z = 0. It is a floor-coloured field inside a 1 m trim border,
   cut as a 3 by 3 grid of boxes that share whole edges. The cuts are at
-  x = -15, -14, 14, 15 and y = -10, -9, 9, 10 for every arena. The centre
+  x = -15, -14, 14, 15 and y = -10, -9, 9, 10 for the small arenas, and at
+  x = -21, -20, 20, 21 and y = -14, -13, 13, 14 for the large ones. The centre
   cell is `floor` and the other eight are `trim`.
 - One trim disc marks each spawn, teamA then teamB in JSON order. It is part
   of the `Floor` mesh, not a node: 0.6 m in radius, 32 segments, standing
@@ -122,17 +123,22 @@ The commands and file list are in `tools/blender/README.md`.
   profiles and the caps from the vertex data.
 - Five flat materials: `floor`, `trim`, `wall`, `blocking` and `open`.
 - The visuals come from the same JSON as the collision.
-- Every arena, `arena01`, `arena02` and `arena03`, has a committed glb and a
-  case in `test_export_determinism.py`, and `ArenaCoverageTests` fails if an
-  arena glb, an arena definition or a case is missing. The walls sit at
-  x = +-15 and y = +-10 in each. `arena02` and `arena03` needed no generator
+- Every arena has a case in `test_export_determinism.py`, and
+  `ArenaCoverageTests` fails if an arena glb, an arena definition or a case is
+  missing. Only `quarry`, `lockworks` and `meridian` may have no glb yet
+  (`MODEL_PENDING_IDS`), until the Mac has made them. The walls sit at
+  half of `size`: x = +-15 and y = +-10 in the small arenas, x = +-21 and
+  y = +-14 in the large ones. No arena after `arena01` needed a generator
   change: `gen_arena.py` is driven by the JSON.
-- The client loads every arena under `data/arenas` by id: `?arena=<id>` picks
-  the model (`arena02.glb` for `arena02`), `arena01` is the default and the
-  sandbox's arena, and the arena select links to each.
+- The client offers the arenas `data/arena-order.json` lists, in its order:
+  `?arena=<id>` picks one of them and so its model (`arena02.glb` for
+  `arena02`), `arena01` is the default and the sandbox's arena, and the arena
+  select links to each. A definition that is not listed cannot be reached, so
+  it may be here before its model.
 - `test_arena_principles.py` checks every arena definition against the
-  [arena principles](../design/arenas.md). `arena01` is grandfathered for two
-  deviations, and the test pins them.
+  [arena principles](../design/arenas.md). The three small arenas break the
+  spawn distance of the larger size, and `arena01` two more rules. The test pins
+  all of them; the large arenas break none.
 
 ### Champion model
 

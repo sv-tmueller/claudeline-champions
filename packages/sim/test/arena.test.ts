@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import arena01 from '../../../data/arenas/arena01.json';
-import { MAX_ARENA_METERS, parseArenaDef } from '../src/index';
+import { MAX_ARENA_METERS, offeredArenas, parseArenaDef } from '../src/index';
 
 function clone(): Record<string, unknown> {
   return JSON.parse(JSON.stringify(arena01)) as Record<string, unknown>;
@@ -206,5 +206,37 @@ describe('parseArenaDef', () => {
     expect(parsed.size).toEqual({ width: 1e6, height: 1e6 });
     expect(parsed.spawns.teamA).toEqual([[-1e6, 1e6]]);
     expect(parsed.obstacles).toHaveLength(2);
+  });
+});
+
+describe('offeredArenas', () => {
+  const base = parseArenaDef(arena01);
+  const ARENAS = ['cc', 'aa', 'bb'].map((id) => ({ ...base, id }));
+  const ids = (order: unknown) => offeredArenas(ARENAS, order).map((a) => a.id);
+
+  it('returns the listed arenas in the order of the list, and no other', () => {
+    expect(ids(['bb', 'aa'])).toEqual(['bb', 'aa']);
+    expect(ids(['cc'])).toEqual(['cc']);
+    expect(offeredArenas(ARENAS, ['aa'])[0]).toBe(ARENAS[1]);
+  });
+
+  it('returns every arena sorted by id without a list, and leaves the input as it was', () => {
+    expect(ids(undefined)).toEqual(['aa', 'bb', 'cc']);
+    expect(ARENAS.map((a) => a.id)).toEqual(['cc', 'aa', 'bb']);
+  });
+
+  it('throws on a wrong list and names what is wrong', () => {
+    const cases: [unknown, string][] = [
+      [['aa', 'zz'], 'no arena has the id "zz"'],
+      [['aa', 'bb', 'aa'], 'the id "aa" is listed twice'],
+      [['aa', 7], 'entry 1 is not a text: 7'],
+      [[null], 'entry 0 is not a text: null'],
+      [[], 'the list is empty'],
+      [{ order: ['aa'] }, 'not a list of ids'],
+      [null, 'not a list of ids'],
+    ];
+    for (const [order, problem] of cases) {
+      expect(() => offeredArenas(ARENAS, order), problem).toThrow(`Invalid arena order: ${problem}`);
+    }
   });
 });

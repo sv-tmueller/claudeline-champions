@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import orbsJson from '../../../data/orbs.json';
 import arena02Json from '../../../data/arenas/arena02.json';
 import arena03Json from '../../../data/arenas/arena03.json';
+import lockworksJson from '../../../data/arenas/lockworks.json';
+import meridianJson from '../../../data/arenas/meridian.json';
+import quarryJson from '../../../data/arenas/quarry.json';
 import { createMatch, orbPointFor, parseArenaDef, step } from '../src/index';
 import type { ArenaDef, GameState, MatchConfig, SimEvent } from '../src/index';
 import { nextRandom } from '../src/rng';
@@ -385,8 +388,10 @@ describe('the orb point', () => {
 
 describe('data/orbs.json and orbPointFor', () => {
   it('holds a row that passes for every arena file, and nothing else', () => {
-    expect(Object.keys(orbsJson).sort()).toEqual(['arena01', 'arena02', 'arena03']);
-    for (const arena of [arena01, arena02, arena03]) {
+    const [lockworks, meridian, quarry] = [lockworksJson, meridianJson, quarryJson].map((json) => parseArenaDef(json)) as [ArenaDef, ArenaDef, ArenaDef];
+    const arenas = [arena01, arena02, arena03, lockworks, meridian, quarry];
+    expect(Object.keys(orbsJson).sort()).toEqual(arenas.map((arena) => arena.id));
+    for (const arena of arenas) {
       const point = orbPointFor(orbsJson, arena);
       expect(point).toEqual((orbsJson as Record<string, unknown>)[arena.id]);
       expect(() =>
@@ -396,6 +401,9 @@ describe('data/orbs.json and orbPointFor', () => {
     expect(orbPointFor(orbsJson, arena01)).toEqual({ x: 0, y: 2.5 });
     expect(orbPointFor(orbsJson, arena02)).toEqual({ x: 0, y: 0 });
     expect(orbPointFor(orbsJson, arena03)).toEqual({ x: 0, y: 2.5 });
+    expect(orbPointFor(orbsJson, quarry)).toEqual({ x: 0, y: 2.5 });
+    expect(orbPointFor(orbsJson, lockworks)).toEqual({ x: 0, y: 0 });
+    expect(orbPointFor(orbsJson, meridian)).toEqual({ x: 0, y: 2.5 });
   });
 
   it('gives undefined for an arena with no row, and does not read the prototype', () => {

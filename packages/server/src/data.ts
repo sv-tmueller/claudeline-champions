@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { orbPointFor, parseArenaDef } from '@claudeline/sim';
+import { offeredArenas, orbPointFor, parseArenaDef } from '@claudeline/sim';
 import type { ArenaDef, KitDef, OrbPoint } from '@claudeline/sim';
 import type { ArenaListing } from '@claudeline/protocol';
 
@@ -7,7 +7,7 @@ import type { ArenaListing } from '@claudeline/protocol';
 export interface RoomData {
   /** Every kit in `data/kits`, sorted by id: what `createMatch` and `matchStart` get. */
   kits: KitDef[];
-  /** The arenas a team of two fits, sorted by id, parallel to `listings`. */
+  /** The listed arenas a team of two fits, in the order of `arena-order.json`, parallel to `listings`. */
   arenas: ArenaDef[];
   /** The champion ids in roster order, which is the kit ids sorted. */
   roster: string[];
@@ -30,19 +30,20 @@ function jsonFiles(root: URL, dir: string): URL[] {
     .map((name) => new URL(`${dir}${name}`, root));
 }
 
-/** The parsed `orbs.json` under `root`, or an empty table when the file does not exist. */
-function readOrbTable(root: URL): unknown {
+/** The parsed JSON file `name` under `root`, or undefined when the file does not exist. */
+function readOptional(root: URL, name: string): unknown {
   try {
-    return JSON.parse(readFileSync(new URL('orbs.json', root), 'utf8')) as unknown;
+    return JSON.parse(readFileSync(new URL(name, root), 'utf8')) as unknown;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
 }
 
 /**
- * Reads `kits/`, `arenas/` and `orbs.json` under `root` (a URL ending in a slash). The kits are plain data that
- * `createMatch` validates. An arena goes through `parseArenaDef`. `maxTeamSize` is the smaller of
+ * Reads `kits/`, `arenas/`, `arena-order.json` and `orbs.json` under `root` (a URL ending in a slash). The kits are
+ * plain data that `createMatch` validates. An arena goes through `parseArenaDef`, and `offeredArenas` picks and
+ * orders the ones the list names (all by id without the file, and a wrong list throws). `maxTeamSize` is the smaller of
  * the two spawn counts, at most 3, and an arena with fewer than two spawns a team is left out.
  * The orb point of each kept arena goes through `orbPointFor`, so a bad row throws at load; a
  * missing file or an arena without a row has no orb. Throws when no arena is left: that is a
@@ -55,11 +56,9 @@ export function loadRoomData(root: URL = DATA_ROOT): RoomData {
   const arenas: ArenaDef[] = [];
   const listings: ArenaListing[] = [];
   const orbs = new Map<string, OrbPoint>();
-  const orbTable = readOrbTable(root);
-  const parsed = jsonFiles(root, 'arenas/')
-    .map((file) => parseArenaDef(JSON.parse(readFileSync(file, 'utf8')) as unknown))
-    .sort(byId);
-  for (const arena of parsed) {
+  const orbTable = readOptional(root, 'orbs.json') ?? {};
+  const parsed = jsonFiles(root, 'arenas/').map((file) => parseArenaDef(JSON.parse(readFileSync(file, 'utf8')) as unknown));
+  for (const arena of offeredArenas(parsed, readOptional(root, 'arena-order.json'))) {
     const spawns = Math.min(arena.spawns.teamA.length, arena.spawns.teamB.length);
     if (spawns < 2) continue;
     arenas.push(arena);

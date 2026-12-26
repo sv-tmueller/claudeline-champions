@@ -415,12 +415,11 @@ class CommittedArenaTests(unittest.TestCase):
 
     @per_arena
     def test_a_non_blocking_circle_is_a_barrel_with_hoop_bands(self, arena, doc, bin_chunk):
-        # arena03 ships the only non-blocking circles, the barrels at (5, 0)
-        # and (-5, 0), so this loop runs for arena03 and is empty for arena01
-        # and arena02. It is written data-driven so the builder is checked for
-        # any arena that adds one, with no edit here. The checks
-        # are tighter than a plain cylinder's because that is the shape they
-        # must reject: a single-radius cylinder has one radius, two z rows and
+        # arena03 and meridian ship the only non-blocking circles, two barrels
+        # each, so this loop runs for them and is empty for every other arena.
+        # It is written data-driven so the builder is checked for any arena
+        # that adds one, with no edit here. The checks are tighter than a plain
+        # cylinder's because that is the shape they must reject: a single-radius cylinder has one radius, two z rows and
         # no band boundaries, so it fails the radius set, the band levels and
         # the joins between them.
         for i, ob in enumerate(arena["obstacles"]):

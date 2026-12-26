@@ -16,13 +16,28 @@ from unittest import mock
 import validate_glb
 
 REPO = Path(__file__).resolve().parents[2]
-ARENA_IDS = ("arena01", "arena02", "arena03")
+SMALL_ARENA_IDS = ("arena01", "arena02", "arena03")
+# The large arenas. Their models are made with Blender on the owner's Mac, so a definition of one of
+# these may be here before its model. Every other definition needs one.
+MODEL_PENDING_IDS = ("lockworks", "meridian", "quarry")
+ARENA_IDS = SMALL_ARENA_IDS + MODEL_PENDING_IDS
 ARENAS_DIR = REPO / "assets" / "models" / "arenas"
 ARENA_GLB = ARENAS_DIR / "arena01.glb"
 CHAMPIONS_DIR = REPO / "assets" / "models" / "champions"
 
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942
+
+
+def arena_set_problems(glbs, definitions):
+    """What is wrong with a set of model ids beside a set of definition ids. Empty means nothing."""
+    known = set(ARENA_IDS)
+    return (
+        ["%s: no model" % i for i in sorted(definitions - glbs - set(MODEL_PENDING_IDS))]
+        + ["%s: a model without a definition" % i for i in sorted(glbs - definitions)]
+        + ["%s: not a known arena" % i for i in sorted(definitions - known)]
+        + ["%s: no definition" % i for i in sorted(known - definitions)]
+    )
 
 
 def load_arena(arena_id="arena01"):
@@ -938,14 +953,45 @@ class NumberTests(unittest.TestCase):
                 self.assertFalse(validate_glb.is_finite_number(value))
 
 
+class ArenaSetTests(unittest.TestCase):
+    """Which arenas may lack a model. The sets are made up, so both directions show."""
+
+    ALL = set(ARENA_IDS)
+
+    def test_every_arena_with_its_model_is_fine(self):
+        self.assertEqual(arena_set_problems(self.ALL, self.ALL), [])
+
+    def test_a_large_arena_may_wait_for_its_model(self):
+        self.assertEqual(arena_set_problems(set(SMALL_ARENA_IDS), self.ALL), [])
+
+    def test_a_small_arena_without_a_model_fails(self):
+        self.assertEqual(arena_set_problems(self.ALL - {"arena02"}, self.ALL), ["arena02: no model"])
+
+    def test_a_model_without_a_definition_fails(self):
+        self.assertIn("quarry: a model without a definition", arena_set_problems(self.ALL, self.ALL - {"quarry"}))
+
+    def test_an_unknown_definition_fails(self):
+        more = self.ALL | {"newyard"}
+        self.assertEqual(arena_set_problems(more, more), ["newyard: not a known arena"])
+
+    def test_a_missing_definition_fails(self):
+        fewer = self.ALL - {"meridian"}
+        self.assertEqual(arena_set_problems(fewer, fewer), ["meridian: no definition"])
+
+
 class CommittedModelTests(unittest.TestCase):
     def test_committed_arena_glbs_are_exactly_the_known_arenas(self):
-        self.assertEqual(tuple(sorted(p.stem for p in ARENAS_DIR.glob("*.glb"))), ARENA_IDS)
+        glbs = {p.stem for p in ARENAS_DIR.glob("*.glb")}
+        definitions = {p.stem for p in (REPO / "data" / "arenas").glob("*.json")}
+        self.assertEqual(arena_set_problems(glbs, definitions), [])
 
     def test_committed_arena_glbs_pass(self):
         for arena_id in ARENA_IDS:
+            path = ARENAS_DIR / ("%s.glb" % arena_id)
+            if arena_id in MODEL_PENDING_IDS and not path.exists():
+                continue
             with self.subTest(arena=arena_id):
-                self.assertIsNone(validate_glb.validate_file(ARENAS_DIR / ("%s.glb" % arena_id)))
+                self.assertIsNone(validate_glb.validate_file(path))
 
     def test_committed_champion_glbs_pass(self):
         paths = sorted(CHAMPIONS_DIR.glob("*.glb"))

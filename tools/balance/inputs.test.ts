@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -31,6 +31,25 @@ describe('the harness roster', () => {
     const unlisted = files.map((n) => n.replace(/\.json$/, '')).filter((id) => !HARNESS_KITS.includes(id));
     expect(unlisted).toEqual([]);
     expect(loadInputs(ROOT).kits.map((kit) => kit.id)).toEqual([...HARNESS_KITS]);
+  });
+
+  it('plays the arenas of data/arena-order.json, in its order, and all by id without the file', () => {
+    expect(loadInputs(ROOT).arenas.map((arena) => arena.id)).toEqual(['arena01', 'arena02', 'arena03']);
+    const dir = mkdtempSync(join(tmpdir(), 'inputs-'));
+    try {
+      cpSync(fileURLToPath(new URL('data/kits/', ROOT)), join(dir, 'data', 'kits'), { recursive: true });
+      cpSync(fileURLToPath(new URL('data/arenas/', ROOT)), join(dir, 'data', 'arenas'), { recursive: true });
+      const root = pathToFileURL(`${dir}/`);
+      expect(loadInputs(root).arenas.map((arena) => arena.id)).toEqual(
+        ['arena01', 'arena02', 'arena03', 'lockworks', 'meridian', 'quarry'],
+      );
+      writeFileSync(join(dir, 'data', 'arena-order.json'), JSON.stringify(['arena03', 'arena01']));
+      expect(loadInputs(root).arenas.map((arena) => arena.id)).toEqual(['arena03', 'arena01']);
+      writeFileSync(join(dir, 'data', 'arena-order.json'), JSON.stringify([]));
+      expect(() => loadInputs(root)).toThrow('Invalid arena order: the list is empty');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('loads the orb point of every arena from data/orbs.json', () => {

@@ -88,7 +88,7 @@ first.
   her fused areas are aimed at the capped lead like any one-hit area (see
   [bots](bots.md), Aim).
 - `client`: a 2v2 with three bots or a 3v3 with five (`?teamsize=`), on either
-  arena (`main.ts` reads every file under `data/arenas`). `?champion=` picks any
+  arena (the arenas `data/arena-order.json` lists, in its order). `?champion=` picks any
   champion with a kit, `?difficulty=` picks the tier and `?arena=` picks the
   arena. The standard match has the energy orb on, at the arena's point of
   `data/orbs.json` (#224): a warning ring from `orbSpawn`, the orb while it is
