@@ -8,6 +8,21 @@ It comes before [realistic-arenas](2026-12-24-realistic-arenas.md), because the 
 
 ![The three layouts today and new, to scale](2026-12-24-larger-arenas.svg)
 
+## Review status
+**Astra's independent review of this design and of [realistic-arenas](2026-12-24-realistic-arenas.md) is still owed.** Astra had no usage left, so Thomas had Claude Fable 5.2 pre-review both on 2026-12-26 and wants Astra to review them again later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
+
+- **Version for Astra:** commit 64a7afa on `design/realistic-arenas`. Later commits on the branch show what changed after it.
+- **Pre-review:** its text has not been filed yet. It belongs in `claudeline-alpha-assessment/Realistic-Arenas-Review/FABLE-PRE-REVIEW.md`, next to Astra's brief and outside Git.
+- **Changed on `dev` since these designs were written:** the nine champions and online play with friends are there. The designs were written before online play and have not been checked against it.
+
+Questions for Astra:
+1. Are 150,000 triangles, 10 MiB and 40 draw calls per court right? If not, where would you save?
+2. Do the layouts of Arenas 2 and 3 have problems with cover, sightlines, empty areas or the fight around the orb? Only bots have played them.
+3. Can the courts be rebuilt from the existing scripts, or does the backdrop need new art work?
+4. Is the order right: champions, larger arenas, rebuilt courts, realistic arenas, lighting?
+5. Is anything missing or unclear that would stop the build?
+6. In `realistic-arenas`: do you agree with the points under "Where I disagree with the brief"?
+
 ## Decisions
 1. **Keep the small arenas for tests only?** I recommend yes. About 165 files name them, and recorded matches on them prove that the rules have not changed. Players no longer see them.
 2. **Name the new arenas after the accepted courts?** I recommend yes: Quarry Court (`quarry`), The Lockworks (`lockworks`) and The Meridian (`meridian`). They need new ids anyway.

@@ -2,6 +2,8 @@
 
 Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24. **Later that day Thomas chose larger arenas, which changes the parts marked "New" below. Those parts are not approved yet and are up for Astra's review.** Nothing is built, claimed or merged yet.
 
+**Review status:** Astra's independent review is still owed. A pre-review by Claude Fable 5.2 stands in for now. [Larger Arenas](2026-12-24-larger-arenas.md#review-status) has the details and the questions for Astra.
+
 ## New: the arenas grow to 42 × 28 m
 Thomas played a test and chose 42 × 28 m instead of 30 × 20 m, with a countdown before every round. [Larger Arenas](2026-12-24-larger-arenas.md) has the layouts, the reasons and the plans. For this milestone it means:
 
