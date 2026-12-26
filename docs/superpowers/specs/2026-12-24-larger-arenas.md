@@ -1,6 +1,6 @@
 # Larger Arenas
 
-Milestone `larger-arenas`. Status: **revised on 2026-12-26 after a pre-review by Claude Fable 5.2, waits for Thomas's approval, nothing built.** Decided so far: Thomas played four versions of Arena 1 and picked 42 × 28 m with a countdown before every round ("feeling way better").
+Milestone `larger-arenas`. Status: **approved by Thomas on 2026-12-26 with the four decisions below, after a pre-review by Claude Fable 5.2 and before Astra's review. Nothing is built yet.** Decided so far: Thomas played four versions of Arena 1 and picked 42 × 28 m with a countdown before every round ("feeling way better").
 
 **Result for players:** all three arenas are 42 × 28 m instead of 30 × 20 m, and every round starts with a 3, 2, 1. The champions look as big on screen as today.
 
@@ -26,6 +26,8 @@ Questions for Astra:
 6. In `realistic-arenas`: do you agree with the points under "Where I disagree with the brief"?
 
 ## Decisions
+Thomas approved all four as recommended on 2026-12-26.
+
 1. **Keep the small arenas for tests only?** I recommend yes. About 185 files name them, and recorded matches on them prove that the rules have not changed. Players no longer see them.
 2. **Name the new arenas after the accepted courts?** I recommend yes: Quarry Court (`quarry`), The Lockworks (`lockworks`) and The Meridian (`meridian`). They need new ids anyway.
 3. **Countdown in every match, without a setting?** I recommend yes, online too. A setting would mean testing two sets of rules.
