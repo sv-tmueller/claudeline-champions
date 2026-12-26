@@ -79,9 +79,9 @@ const TEST_TIMEOUT_MS = 60_000;
 // test.setTimeout. None does: the 3v3 rows ran in 0.7 s here (the runner's frame costs
 // about ten times more, so about 7 s), under the 60 s default.
 const ROWS = [
-  { id: 'arena01', size: 2, query: '', budgetTicks: MATCH_BUDGET_TICKS, budgetFrames: MATCH_BUDGET_FRAMES },
+  { id: 'arena01', size: 2, query: 'arena=arena01&', budgetTicks: MATCH_BUDGET_TICKS, budgetFrames: MATCH_BUDGET_FRAMES },
   { id: 'arena02', size: 2, query: 'arena=arena02&', budgetTicks: 15_000, budgetFrames: 182 },
-  { id: 'arena01', size: 3, query: 'teamsize=3&', budgetTicks: 24_000, budgetFrames: 275, expected: 'Defeat 0 : 3 at about tick 7 557' },
+  { id: 'arena01', size: 3, query: 'arena=arena01&teamsize=3&', budgetTicks: 24_000, budgetFrames: 275, expected: 'Defeat 0 : 3 at about tick 7 557' },
   { id: 'arena02', size: 3, query: 'arena=arena02&teamsize=3&', budgetTicks: 25_000, budgetFrames: 286, expected: 'Defeat 0 : 3 at about tick 8 780' },
 ] as const;
 
@@ -288,8 +288,8 @@ for (const arena of ROWS) {
         if (arena.id === 'arena01' && arena.size === 2) await page.screenshot({ path: testInfo.outputPath(shot) });
       }
 
-      const bars = async () => {
-        await orFail(page.waitForSelector(`canvas[data-arena="${arena.id}"][data-bar${2 * arena.size - 1}]`), failed);
+      const bars = async (id: string = arena.id) => {
+        await orFail(page.waitForSelector(`canvas[data-arena="${id}"][data-bar${2 * arena.size - 1}]`), failed);
         const fresh = await readHooks(page);
         expect(fresh.barIds, 'the bars of the new match').toEqual(Array.from({ length: 2 * arena.size }, (_, id) => id));
         expect(fresh.resultVisible).toBe('false');
@@ -318,12 +318,13 @@ for (const arena of ROWS) {
         await page.keyboard.press('Tab');
         await expect(champions.locator(`[data-champion="${focused}"]`)).not.toBeFocused();
         expect((await readTotals(page)).visible).toBe('false');
-        // Quillon on the same arena, teams and bots. He has 120 health.
+        // Quillon with the same teams and bots. He has 120 health. The screen lists the offered arenas only, so
+        // from a test arena it has the first of them chosen.
         await champions.locator('[data-champion="quillon"]').click();
         await champions.locator('[data-action="start"]').click();
         await orFail(page.waitForFunction(() => (window as unknown as { __old?: true }).__old !== true), failed);
-        await bars();
-        expect(new URL(page.url()).search).toBe(`?champion=quillon&difficulty=normal&arena=${arena.id}&teamsize=3`);
+        await bars('quarry');
+        expect(new URL(page.url()).search).toBe('?champion=quillon&difficulty=normal&arena=quarry&teamsize=3');
         expect(await page.locator('[data-hud="health-bar"] [data-part="health-text"]').textContent()).toBe('120 / 120');
       }
     } finally {

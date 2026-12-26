@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   decodeServerMessage,
   encodeClientMessage,
@@ -16,7 +20,7 @@ import type {
 } from '@claudeline/protocol';
 import { checksum, createTeamSight, filterEventsFor, redactFor, teamSight } from '@claudeline/sim';
 import type { GameState, MatchConfig, MoveAxis, PlayerInput, SimEvent, TeamId } from '@claudeline/sim';
-import { loadRoomData } from '../src/data';
+import { DATA_ROOT, loadRoomData } from '../src/data';
 import type { RoomData } from '../src/data';
 import { Room } from '../src/room';
 import type { RoomObserver, RoomOptions } from '../src/room';
@@ -32,6 +36,26 @@ let shared: RoomData | undefined;
 export function roomData(): RoomData {
   shared ??= loadRoomData();
   return shared;
+}
+
+let small: RoomData | undefined;
+/**
+ * The shipped kits and orb points with the small test arenas (data/test-arenas) in place of the offered
+ * ones, for the tests that play recorded or measured matches on them. Read through `loadRoomData`.
+ */
+export function smallArenaData(): RoomData {
+  if (small) return small;
+  const dir = mkdtempSync(join(tmpdir(), 'small-arenas-'));
+  try {
+    const from = (name: string) => fileURLToPath(new URL(name, DATA_ROOT));
+    cpSync(from('kits'), join(dir, 'kits'), { recursive: true });
+    cpSync(from('test-arenas'), join(dir, 'arenas'), { recursive: true });
+    cpSync(from('orbs.json'), join(dir, 'orbs.json'));
+    small = loadRoomData(pathToFileURL(`${dir}/`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return small;
 }
 
 /** An LCG on Math.imul, as the protocol snapshot test: the same bytes on every machine. */

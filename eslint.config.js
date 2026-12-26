@@ -28,7 +28,7 @@ const intoClient = {
   message: 'bots must not reach into the client, protocol or server packages.',
 };
 // data/ stays allowed: packages.md says sim reads data/arenas, and sim tests
-// import it.
+// import it, and data/test-arenas.
 const outOfPackage = {
   regex: '(^|/)(node_modules|packages|tests|e2e)(/|$)',
   message: 'Relative imports must stay inside the package.',

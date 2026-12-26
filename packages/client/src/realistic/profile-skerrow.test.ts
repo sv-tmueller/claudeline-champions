@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { Button, createMatch, debug, parseArenaDef, step, type PlayerInput } from '@claudeline/sim';
 import { Quaternion } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../../data/arenas/arena01.json';
+import arena01Json from '../../../../data/test-arenas/arena01.json';
 import { SKERROW_KIT } from '../test-kits';
 import { Animator, TPS } from './animator';
 import { checkChampion } from './champion-checks';

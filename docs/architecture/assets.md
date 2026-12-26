@@ -7,6 +7,7 @@
 - Blender runs locally in background mode: `tools/blender/run.sh <script.py> -- <args>`
   locates Blender at `$BLENDER` or `/Applications/Blender.app/Contents/MacOS/Blender`.
 - `gen_arena.py --arena data/arenas/<id>.json --out assets/models/arenas/<id>.glb`
+  (`data/test-arenas/<id>.json` for a small arena)
   builds floor, boundary walls and every obstacle from the arena definition.
 - `gen_champion.py --champion <id> --out assets/models/champions/<id>.glb`
   builds a low-poly rigged humanoid with the six clips the spec names (`Idle`,
@@ -51,7 +52,8 @@ The commands and file list are in `tools/blender/README.md`.
 - `Floor` covers exactly `size.width` by `size.height`, 0.2 m thick, with its
   slab top at z = 0. It is a floor-coloured field inside a 1 m trim border,
   cut as a 3 by 3 grid of boxes that share whole edges. The cuts are at
-  x = -15, -14, 14, 15 and y = -10, -9, 9, 10 for every arena. The centre
+  x = -15, -14, 14, 15 and y = -10, -9, 9, 10 for the small arenas, and at
+  x = -21, -20, 20, 21 and y = -14, -13, 13, 14 for the large ones. The centre
   cell is `floor` and the other eight are `trim`.
 - One trim disc marks each spawn, teamA then teamB in JSON order. It is part
   of the `Floor` mesh, not a node: 0.6 m in radius, 32 segments, standing
@@ -122,17 +124,21 @@ The commands and file list are in `tools/blender/README.md`.
   profiles and the caps from the vertex data.
 - Five flat materials: `floor`, `trim`, `wall`, `blocking` and `open`.
 - The visuals come from the same JSON as the collision.
-- Every arena, `arena01`, `arena02` and `arena03`, has a committed glb and a
-  case in `test_export_determinism.py`, and `ArenaCoverageTests` fails if an
-  arena glb, an arena definition or a case is missing. The walls sit at
-  x = +-15 and y = +-10 in each. `arena02` and `arena03` needed no generator
+- Every arena has a case in `test_export_determinism.py`, and
+  `ArenaCoverageTests` fails if an arena glb, an arena definition or a case is
+  missing. A definition is in `data/arenas` or `data/test-arenas`, never both. The walls sit at
+  half of `size`: x = +-15 and y = +-10 in the small arenas, x = +-21 and
+  y = +-14 in the large ones. No arena after `arena01` needed a generator
   change: `gen_arena.py` is driven by the JSON.
-- The client loads every arena under `data/arenas` by id: `?arena=<id>` picks
-  the model (`arena02.glb` for `arena02`), `arena01` is the default and the
-  sandbox's arena, and the arena select links to each.
-- `test_arena_principles.py` checks every arena definition against the
-  [arena principles](../design/arenas.md). `arena01` is grandfathered for two
-  deviations, and the test pins them.
+- The client offers the arenas `data/arena-order.json` lists, in its order:
+  `quarry` (the default), `lockworks` and `meridian`. `?arena=<id>` picks one
+  and so its model (`lockworks.glb` for `lockworks`), and the champion screen
+  links to each. The small arenas of `data/test-arenas` are listed nowhere;
+  the dev server opens one by its address, and `arena01` is the sandbox's.
+- `test_arena_principles.py` checks every arena definition of `data/arenas`
+  against the [arena principles](../design/arenas.md), and none may break one.
+  The small arenas of `data/test-arenas` are not checked: they break the spawn
+  distance of the larger size, and `arena01` two more rules.
 
 ### Champion model
 
@@ -297,7 +303,7 @@ not move to make a model fit.
 has `animations` or `skins`.
 
 - The parent folder decides the rules. `arenas/<id>.glb` is checked against
-  `data/arenas/<id>.json`. `champions/*.glb` needs the rig and the clips above:
+  `data/arenas/<id>.json` or `data/test-arenas/<id>.json`. `champions/*.glb` needs the rig and the clips above:
   - the `Champion` node has a mesh and a skin, and there is exactly one skin
   - the joint names are exactly the six, once each, and every joint's parent
     matches the rig table (`Hips` hangs from the node `Rig`)
@@ -415,7 +421,8 @@ Then add the client profile that puts the champion in the game:
 
 ## Arena definition
 
-File: `data/arenas/<id>.json`. The sim reads it for collision and the Blender
+File: `data/arenas/<id>.json`, or `data/test-arenas/<id>.json` for a small
+arena. The sim reads it for collision and the Blender
 scripts read it for visuals.
 
 ```json

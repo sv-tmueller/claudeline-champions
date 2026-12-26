@@ -13,7 +13,7 @@ import {
   type StatusInstance,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import durnhalJson from '../../../data/kits/durnhal.json';
 import hargrimJson from '../../../data/kits/hargrim.json';

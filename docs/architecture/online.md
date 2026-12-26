@@ -125,8 +125,9 @@ picked where the spec leaves them open:
   and none while no match runs, so `now += 1000 / 60` gives exactly one step.
   Nothing in `Room` calls a timer: in P3 the child process does (see below).
 - **Data.** `loadRoomData` reads `data/kits` (all of them, sorted by id, which
-  is the roster order) and `data/arenas` through `parseArenaDef`, sorted by id.
-  An arena's `maxTeamSize` is the smaller spawn count capped at 3, and an
+  is the roster order) and `data/arenas` through `parseArenaDef`, keeping the
+  arenas `data/arena-order.json` lists, in its order (`offeredArenas`; a wrong
+  list throws). An arena's `maxTeamSize` is the smaller spawn count capped at 3, and an
   arena under 2 is left out. It also reads `data/orbs.json`, a missing file
   being an empty table, and keeps the energy orb point of each arena that has
   a row (`RoomData.orbs`, by arena id), through the sim's `orbPointFor`, so a
@@ -395,7 +396,7 @@ One line a layer
   ticks, and the online start through a fake transport (P4b).
 - One Playwright e2e against a local server (`e2e/online.spec.ts`): two browsers enter one room, pick, ready
   up and play into the first round; a reload and a second tab in the lobby; a reload and a cut connection in a
-  match; a match of one round to its result, back to the lobby and into a second one, on the built page that
+  match; a match of two rounds to its result, back to the lobby and into a second one, on the built page that
   `e2e/short-match-server.ts` hands out as `npm run online` does; and the problems that end in a sentence.
 
 ## Ladder

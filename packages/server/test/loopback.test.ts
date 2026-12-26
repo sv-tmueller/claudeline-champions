@@ -3,7 +3,7 @@ import type { Difficulty } from '@claudeline/protocol';
 import { checksum, createMatch, createTeamSight, step, teamSight } from '@claudeline/sim';
 import type { PlayerInput } from '@claudeline/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Harness, roomData } from './loopback';
+import { Harness, smallArenaData } from './loopback';
 import type { TestClient } from './loopback';
 
 // The headless test of online design section 12: a full 2v2 and a full 3v3 through the codec, with
@@ -11,7 +11,7 @@ import type { TestClient } from './loopback';
 // winner and no champion list: the bots change with lane A's work and the roster with the kits, so
 // every expectation here is a rule or a comparison with a local run of the same inputs.
 
-const data = roomData();
+const data = smallArenaData();
 // Two rounds to win, not the default three: the match still crosses a round boundary, and the file
 // runs in under half the time (14 s to 5.5 s locally; the runner took 29 s at three rounds).
 const ROUNDS_TO_WIN = 2;
@@ -37,7 +37,7 @@ interface Played {
 }
 
 function setUp(spec: Spec, entropy: number): Played {
-  const harness = new Harness({ entropy, roundsToWin: ROUNDS_TO_WIN });
+  const harness = new Harness({ entropy, roundsToWin: ROUNDS_TO_WIN, data });
   const host = harness.client();
   host.create('Ada');
   harness.flush();

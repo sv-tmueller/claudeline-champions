@@ -10,7 +10,7 @@ import {
   type PlayerInput,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { SOUNDS, routeSounds } from './audio';
 import { createAnims } from './champion-anim';
 import { CombatFeedback, routeEvents } from './feedback';

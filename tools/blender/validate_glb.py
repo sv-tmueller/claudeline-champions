@@ -284,16 +284,23 @@ def validate_arena_json(arena, arena_id):
 # per-category rules
 
 
+def arena_json_path(arena_id):
+    """The arena's definition: in data/arenas, or for a test arena in data/test-arenas."""
+    offered = REPO / "data" / "arenas" / (arena_id + ".json")
+    test = REPO / "data" / "test-arenas" / (arena_id + ".json")
+    return test if test.is_file() and not offered.is_file() else offered
+
+
 def check_arena(path, doc):
     arena_id = path.stem
-    json_path = REPO / "data" / "arenas" / (arena_id + ".json")
+    json_path = arena_json_path(arena_id)
     if not json_path.is_file():
-        return "no arena definition at data/arenas/%s.json" % arena_id
+        return "no arena definition at data/arenas/%s.json or data/test-arenas/%s.json" % (arena_id, arena_id)
     try:
         with open(json_path) as f:
             arena = json.load(f)
     except ValueError:
-        return "data/arenas/%s.json is not valid JSON" % arena_id
+        return "%s is not valid JSON" % json_path.relative_to(REPO).as_posix()
     error = validate_arena_json(arena, arena_id)
     if error:
         return "arena definition: " + error

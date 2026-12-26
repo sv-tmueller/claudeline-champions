@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SLOTS, createMatch, hasLineOfSight, lineOfSight, parseArenaDef } from '@claudeline/sim';
 import type { AbilitySpec, KitDef, Slot, TeamId } from '@claudeline/sim';
-import arena01Json from '../../../data/arenas/arena01.json';
-import arena02Json from '../../../data/arenas/arena02.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import durnhalJson from '../../../data/kits/durnhal.json';
 import hargrimJson from '../../../data/kits/hargrim.json';

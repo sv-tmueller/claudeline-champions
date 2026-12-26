@@ -5,18 +5,18 @@ import { abilityStats } from '../packages/client/src/ability-stats';
 import { readPort, serverPort } from './port';
 
 /**
- * The address the champion screen's "Start match" writes for its defaults (Hargrim, normal, arena01,
- * 2v2). A bare `/` opens the menus, so a spec that wants the default match enters here: the
+ * The address the champion screen's "Start match" writes for its defaults (Hargrim, normal, Quarry
+ * Court, 2v2). A bare `/` opens the menus, so a spec that wants the default match enters here: the
  * launch is the same one, so the match, the bots, the seeds and the ticks are too.
  */
-export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
+export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2';
 
 /**
- * `DEFAULT_MATCH` with the camera at zoom 1 (`&zoom=1`), where the view is the whole arena, as it was
- * before the camera followed the champion. A spec that maps pixels to ground points, or whose picture
- * is the whole arena, enters here: the match is the same, the framing is the old fixed one.
+ * The match on the small test arena arena01, which only the dev build opens, with the camera at zoom 1
+ * (`&zoom=1`), where the view is the whole arena. A spec that maps pixels to ground points, stands on
+ * coordinates of arena01 or measures on it enters here.
  */
-export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
+export const WHOLE_ARENA_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2&zoom=1';
 
 /**
  * An address with the fog of war off (`&fog=off`, dev only): everything is drawn, as before the fog. A spec that
@@ -27,7 +27,7 @@ export const FOG_OFF = '&fog=off';
 
 /** The game server beside the dev server: a whole match, in real time. */
 export const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
-/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
+/** The built page and its server on one address (short-match-server.ts): two rounds win a match. */
 export const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 /** For what waits on a match drawn without a graphics card. */
 export const SLOW = { timeout: 90_000 };
@@ -516,4 +516,52 @@ export function expectKitRows(read: { kit: string | null; lines: KitLineRead[] }
     expect(rows.length, `${id} ${line.key} has rows`).toBeGreaterThan(0);
     expect(line.stats, `${id} ${line.key} rows`).toEqual(rows);
   }
+}
+
+/** What the page showed at one change while the countdown number was on screen. */
+export interface CountdownNote {
+  round: string | null;
+  number: string;
+  timer: string;
+  zoom: string | null;
+  anims: (string | null)[];
+  bars: (string | null)[];
+}
+
+/**
+ * Notes, in the page, the canvas hooks and the countdown number at every change while the number shows: a
+ * countdown is 3 s of the match, which a spec that waits from outside can miss on a fast clock. Call it
+ * before the page loads; `countdownNotes` reads them.
+ */
+export async function noteCountdowns(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const notes: unknown[] = [];
+    (window as unknown as { __countdownNotes: unknown[] }).__countdownNotes = notes;
+    // The callback runs after the whole frame's writes, so a note never holds half of one.
+    new MutationObserver(() => {
+      const countdown = document.querySelector('[data-hud="countdown"]');
+      const canvas = document.querySelector('canvas');
+      if (!canvas || countdown?.getAttribute('data-visible') !== 'true') return;
+      const hooks = (name: string): (string | null)[] => [0, 1, 2, 3].map((id) => canvas.getAttribute(`data-${name}${id}`));
+      notes.push({
+        round: canvas.getAttribute('data-round'),
+        number: countdown.textContent ?? '',
+        timer: document.querySelector('[data-hud="round-timer"]')?.textContent ?? '',
+        zoom: canvas.getAttribute('data-zoom'),
+        anims: hooks('anim'),
+        bars: hooks('bar'),
+      });
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+}
+
+/** The notes of the countdown after round `round`, 0 for the one before round 1, oldest first. */
+export async function countdownNotes(page: Page, round: number): Promise<CountdownNote[]> {
+  const notes = await page.evaluate(() => (window as unknown as { __countdownNotes: CountdownNote[] }).__countdownNotes);
+  return notes.filter((note) => note.round === String(round));
+}
+
+/** The numbers of the notes, each once: 3, 2, 1 for a countdown seen whole. */
+export function numbersOf(notes: readonly CountdownNote[]): string[] {
+  return notes.map((note) => note.number).filter((number, i, all) => number !== all[i - 1]);
 }

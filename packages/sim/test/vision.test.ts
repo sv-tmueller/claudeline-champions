@@ -2,8 +2,8 @@
 // team's sight. The port must give the answer of `hasLineOfSight`, which these tests compare it
 // with on random segments and on a grid of every arena.
 import { describe, expect, it } from 'vitest';
-import arena02Json from '../../../data/arenas/arena02.json';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import {
   CHAMPION_RADIUS,
   ROUND_END_TICKS,

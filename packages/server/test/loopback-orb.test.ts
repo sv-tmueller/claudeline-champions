@@ -1,9 +1,8 @@
 import { SNAPSHOT_EVERY } from '@claudeline/protocol';
 import type { SimEvent } from '@claudeline/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadRoomData } from '../src/data';
 import type { RoomData } from '../src/data';
-import { Harness, roomData } from './loopback';
+import { Harness, smallArenaData } from './loopback';
 import type { TestClient } from './loopback';
 
 // The energy orb through the Room and the codec (online design section 5, Data; rules.md 3.3): the
@@ -75,7 +74,7 @@ function playToThePickup(played: Played, walkTo: { x: number; y: number } | unde
 // The play is one hook, about 1 s locally with the non-vacuous row; the runner is 3 to 4 times slower (the
 // loopback files of this folder), so the hook takes the 20 s top of the rule (testing.md, Check suite).
 describe('loopback: the energy orb', () => {
-  const data = roomData();
+  const data = smallArenaData();
   const point = data.orbs.get(ARENA_ID);
   let played: Played;
   let harness: Harness;
@@ -145,7 +144,7 @@ describe('loopback: the energy orb', () => {
   });
 
   it('is not vacuous: data with no row for the arena gives no energyOrb key and no orb events', { timeout: 15_000 }, () => {
-    const bare: RoomData = { ...loadRoomData(), orbs: new Map() };
+    const bare: RoomData = { ...smallArenaData(), orbs: new Map() };
     const off = setUp(bare);
     playToThePickup(off, { x: 0, y: 2.5 }, CONTROL_FRAMES);
     expect(off.host.start).not.toBeNull();

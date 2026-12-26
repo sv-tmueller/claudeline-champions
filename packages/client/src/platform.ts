@@ -1,16 +1,16 @@
 import { browserAudioContext, createWebSound, type SoundOutput } from './audio';
 import { DEFAULT_BINDINGS, parseBindings, type Bindings } from './bindings';
-import { START_ZOOM } from './camera';
+import { LARGE_ZOOM_SCALE, START_ZOOM } from './camera';
 
 /** What the platform stores: the key bindings, the sound mute, the volume and the default zoom. `version` is the schema. */
 export interface Settings {
-  version: 4;
+  version: 5;
   bindings: Bindings;
   /** Whether the sound is off. */
   muted: boolean;
   /** The master volume, from 0 to 1. The mute is a separate switch. */
   volume: number;
-  /** The zoom a match and each of its rounds start on, from 0 (close) to 1 (the whole arena). The wheel and the zoom keys do not change it. */
+  /** The zoom a match and each of its rounds start on, from 0 (close) to 1 (the whole arena), on a large arena (`startZoom`, camera.ts). The wheel and the zoom keys do not change it. */
   zoom: number;
 }
 
@@ -37,22 +37,24 @@ export interface SettingsStorage {
 export const SETTINGS_KEY = 'claudeline-champions.settings';
 
 function defaults(): Settings {
-  return { version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
+  return { version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
 }
 
 /**
  * Reads the stored text. Anything unusable reads as the defaults, whole: no text,
- * bad JSON, a version other than exactly the number 1, 2, 3 or 4, bindings that
- * `parseBindings` refuses, a version 2, 3 or 4 text whose `muted` is not a boolean,
- * a version 3 or 4 text whose `volume` is not a number from 0 to 1, or a version 4
- * text whose `zoom` is not (NaN and the infinities are not). A version 1 text
+ * bad JSON, a version other than exactly the number 1, 2, 3, 4 or 5, bindings that
+ * `parseBindings` refuses, a version 2 or newer text whose `muted` is not a boolean,
+ * a version 3 or newer text whose `volume` is not a number from 0 to 1, or a version 4
+ * or 5 text whose `zoom` is not (NaN and the infinities are not). A version 1 text
  * (bindings only) migrates: its bindings stay, `muted` is false and the volume is 1.
  * A version 2 text migrates with its bindings and its mute, and the volume 1. A
  * version 3 text migrates with its bindings, its mute and its volume. Every text
  * older than 4 reads the default zoom, and the bindings it lacks the zoom keys of
- * gain them (`parseBindings`). Reading never writes, so the store becomes version 4
- * on its first change. JSON.parse makes `__proto__` an own property, so no
- * inherited key can stand in for a field.
+ * gain them (`parseBindings`). A version 4 zoom was saved for the 30 x 20 m arenas:
+ * it reads multiplied by 0.6, the same view on a large one, except 1, which stays
+ * the whole arena. Reading never writes, so the store becomes version 5 on its first
+ * change, and until then the factor applies on every read. JSON.parse makes
+ * `__proto__` an own property, so no inherited key can stand in for a field.
  */
 export function readSettings(text: string | null): Settings {
   if (text === null) return defaults();
@@ -64,19 +66,24 @@ export function readSettings(text: string | null): Settings {
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return defaults();
   const { version, muted, volume, zoom } = value as { version: unknown; muted: unknown; volume: unknown; zoom: unknown };
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4) return defaults();
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) return defaults();
   if (version !== 1 && typeof muted !== 'boolean') return defaults();
   if (version >= 3 && !isUnit(volume)) return defaults();
-  if (version === 4 && !isUnit(zoom)) return defaults();
+  if (version >= 4 && !isUnit(zoom)) return defaults();
   const bindings = parseBindings((value as { bindings: unknown }).bindings);
   if (bindings === undefined) return defaults();
   return {
-    version: 4,
+    version: 5,
     bindings,
     muted: version !== 1 && muted === true,
     volume: version >= 3 ? (volume as number) : 1,
-    zoom: version === 4 ? (zoom as number) : START_ZOOM,
+    zoom: version === 5 ? (zoom as number) : version === 4 ? largeZoom(zoom as number) : START_ZOOM,
   };
+}
+
+/** A version 4 zoom as the version 5 one with the same view, to two decimals. 1 stays the whole arena. */
+function largeZoom(zoom: number): number {
+  return zoom === 1 ? 1 : Math.round(zoom * LARGE_ZOOM_SCALE * 100) / 100;
 }
 
 /** Whether a stored value is a number from 0 to 1. NaN and the infinities are not. */

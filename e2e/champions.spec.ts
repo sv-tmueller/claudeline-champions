@@ -10,7 +10,7 @@ import { DEFAULT_MATCH, expectKitRows, expectUncut, openChampions, orFail, readK
 // "Start match" plays the setup, and the screen stays until the match shows its first picture.
 
 const ROSTER = ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'];
-const PICKED = '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3';
+const PICKED = '?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3';
 const CHAMPIONS = '[data-screen="champions"]';
 const NUMBERS = '[data-screen="numbers"]';
 const START = '[data-screen="start"]';
@@ -78,8 +78,8 @@ test('opens with the defaults, and nothing is cut or moves', async ({ page }, te
   expect(await on(page, '[data-champion]').evaluateAll((found) => found.map((entry) => entry.getAttribute('data-champion')))).toEqual(ROSTER);
   for (const id of ROSTER) await expect(champion(page, id)).toHaveAttribute('data-available', 'true');
   await expect(champion(page, 'hargrim')).toBeFocused();
-  expect(await chosen(page)).toEqual(['hargrim', 'arena01', '2', 'normal', 'classic']);
-  await expect(on(page, '[data-arena-id="arena01"]')).toHaveText('Arena 1');
+  expect(await chosen(page)).toEqual(['hargrim', 'quarry', '2', 'normal', 'classic']);
+  await expect(on(page, '[data-arena-id="quarry"]')).toHaveText('Quarry Court');
   await expect(on(page, '[data-graphics]')).toHaveText(['Classic', 'Realistic']);
   await expect(start(page)).toHaveAttribute('href', DEFAULT_MATCH.slice(1));
   await expect(start(page)).toHaveText('Start match');
@@ -130,9 +130,9 @@ test('the keyboard alone sets up a match and starts it', async ({ page }) => {
   await press('Enter', champion(page, 'quillon'));
   await press('Tab', on(page, '[data-action="numbers"]'));
   await press('Tab', rows(page).nth(0));
-  await press('Tab', on(page, '[data-arena-id="arena01"]'));
-  await press('ArrowRight', on(page, '[data-arena-id="arena02"]'));
-  await press('Enter', on(page, '[data-arena-id="arena02"]'));
+  await press('Tab', on(page, '[data-arena-id="quarry"]'));
+  await press('ArrowRight', on(page, '[data-arena-id="lockworks"]'));
+  await press('Enter', on(page, '[data-arena-id="lockworks"]'));
   await press('Tab', on(page, '[data-team-size="2"]'));
   await press('ArrowRight', on(page, '[data-team-size="3"]'));
   await press('Enter', on(page, '[data-team-size="3"]'));
@@ -141,16 +141,16 @@ test('the keyboard alone sets up a match and starts it', async ({ page }) => {
   await press('Enter', on(page, '[data-difficulty="hard"]'));
   await press('Tab', on(page, '[data-graphics="classic"]'));
   await press('Tab', start(page));
-  expect(await chosen(page)).toEqual(['quillon', 'arena02', '3', 'hard', 'classic']);
+  expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'hard', 'classic']);
   // The picks never leave the page.
   expect(new URL(page.url()).search).toBe('');
   await page.keyboard.press('Enter');
-  await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]', { timeout: 60_000 }), failed);
+  await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]', { timeout: 60_000 }), failed);
   await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(new URL(page.url()).search).toBe(PICKED);
   await expect(page.locator('[data-hud="health-bar"] [data-part="health-text"]')).toHaveText('120 / 120');
   await page.reload();
-  await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]', { timeout: 60_000 }), failed);
+  await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]', { timeout: 60_000 }), failed);
   expect(new URL(page.url()).search).toBe(PICKED);
   expect(problems).toEqual([]);
 });
@@ -219,11 +219,11 @@ test('Back and Escape keep the picks', async ({ page }) => {
   const { problems } = watchProblems(page);
   await openChampions(page);
   await champion(page, 'quillon').click();
-  await on(page, '[data-arena-id="arena02"]').click();
+  await on(page, '[data-arena-id="lockworks"]').click();
   await on(page, '[data-team-size="3"]').click();
   await on(page, '[data-difficulty="hard"]').click();
   await on(page, '[data-graphics="realistic"]').click();
-  const picked = ['quillon', 'arena02', '3', 'hard', 'realistic'];
+  const picked = ['quillon', 'lockworks', '3', 'hard', 'realistic'];
   expect(await chosen(page)).toEqual(picked);
   for (const leave of [() => on(page, '[data-action="back"]').click(), () => page.keyboard.press('Escape')]) {
     await leave();
@@ -245,7 +245,7 @@ test('Start match is a link', async ({ page, context }) => {
   await openChampions(page);
   await champion(page, 'quillon').click();
   // Playwright loses some of the tabs a click with Ctrl opens, though the match runs in them. The request always comes.
-  const setup = /\/\?champion=quillon&difficulty=normal&arena=arena01&teamsize=2$/;
+  const setup = /\/\?champion=quillon&difficulty=normal&arena=quarry&teamsize=2$/;
   await Promise.all([
     context.waitForEvent('request', (request) => request.isNavigationRequest() && setup.test(request.url())),
     start(page).click({ modifiers: ['ControlOrMeta'] }),
@@ -287,7 +287,7 @@ test('stays until the first picture', async ({ page }) => {
   expect(page.url()).toBe(address);
   expect(await page.locator('canvas').count()).toBe(1);
   release();
-  await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-bar3]', { timeout: 60_000 }), failed);
+  await orFail(page.waitForSelector('canvas[data-arena="quarry"][data-bar3]', { timeout: 60_000 }), failed);
   await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
@@ -312,7 +312,7 @@ test('works again when the match cannot load', async ({ page }) => {
   await expect(champion(page, 'lumeth')).toHaveAttribute('aria-checked', 'true');
   const before = problems.length;
   await start(page).click();
-  await page.waitForSelector('canvas[data-arena="arena01"][data-bar3]', { timeout: 60_000 });
+  await page.waitForSelector('canvas[data-arena="quarry"][data-bar3]', { timeout: 60_000 });
   expect(new URL(page.url()).searchParams.get('champion')).toBe('lumeth');
   await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(problems).toHaveLength(before);
@@ -324,7 +324,7 @@ test('works again every time the match cannot load', async ({ page }) => {
   await page.route(ARENA_MODEL, (route) => route.fulfill({ status: 404 }));
   await openChampions(page);
   await champion(page, 'quillon').click();
-  await on(page, '[data-arena-id="arena02"]').click();
+  await on(page, '[data-arena-id="lockworks"]').click();
   await on(page, '[data-team-size="3"]').click();
   await on(page, '[data-difficulty="hard"]').click();
   // The first start leaves the page where it is. The others load the address of the setup, the last one once more.
@@ -333,12 +333,12 @@ test('works again every time the match cannot load', async ({ page }) => {
     await start(page).click();
     await expect.poll(() => problems.length, { timeout: 60_000 }).toBeGreaterThan(before);
     await expect(champion(page, 'quillon')).toBeFocused({ timeout: 60_000 });
-    expect(await chosen(page)).toEqual(['quillon', 'arena02', '3', 'hard', 'classic']);
+    expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'hard', 'classic']);
     expect(new URL(page.url()).search).toBe(PICKED);
   }
   await page.unroute(ARENA_MODEL);
   await start(page).click();
-  await page.waitForSelector('canvas[data-arena="arena02"][data-bar5]', { timeout: 60_000 });
+  await page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]', { timeout: 60_000 });
   await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
 });
 
@@ -376,6 +376,6 @@ test('works without its pictures', async ({ page }) => {
   await expect.poll(() => inSight(CHAMPIONS)).toBe(0);
   await start(page).focus();
   await page.keyboard.press('Enter');
-  await page.waitForSelector('canvas[data-arena="arena01"][data-bar3]', { timeout: 60_000 });
+  await page.waitForSelector('canvas[data-arena="quarry"][data-bar3]', { timeout: 60_000 });
   expect(errors).toEqual([]);
 });

@@ -2,6 +2,10 @@
 
 ## 1. Status and sources
 
+The generated block of section 4 was played on the small arenas, now the test arenas
+(`data/test-arenas`). The game offers three larger ones, and no report has been played on
+them yet (#356; amended 2026-12-26, larger arenas).
+
 Status: the harness and the baseline of batch #105 (issue #109), its first
 tuning pass (issue #121), the Hargrim and Quillon pass (issue #124), the six-kit
 report of batch 15 (issue #189, section 5.9), the melee presses of batch 16

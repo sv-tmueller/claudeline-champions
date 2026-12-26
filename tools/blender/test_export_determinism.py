@@ -16,6 +16,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from test_validate_glb import ARENA_IDS, arena_definitions, arena_path, arena_set_problems
+
 REPO = Path(__file__).resolve().parents[2]
 RUN = REPO / "tools" / "blender" / "run.sh"
 BLENDER = os.environ.get("BLENDER", "/Applications/Blender.app/Contents/MacOS/Blender")
@@ -35,15 +37,13 @@ CHAMPION_IDS = (
 )
 CHAMPIONS_DIR = REPO / "assets" / "models" / "champions"
 
-ARENA_IDS = ("arena01", "arena02", "arena03")
 ARENAS_DIR = REPO / "assets" / "models" / "arenas"
-ARENA_DATA_DIR = REPO / "data" / "arenas"
 
 CASES = {}
 for arena_id in ARENA_IDS:
     CASES[arena_id] = (
         "gen_arena.py",
-        ["--arena", str(ARENA_DATA_DIR / ("%s.json" % arena_id))],
+        ["--arena", str(arena_path(arena_id))],
         ARENAS_DIR / ("%s.glb" % arena_id),
     )
 for champion_id in CHAMPION_IDS:
@@ -110,9 +110,9 @@ class ChampionCoverageTests(unittest.TestCase):
 class ArenaCoverageTests(unittest.TestCase):
     def test_arena_glbs_arena_definitions_and_determinism_cases_are_the_same_set(self):
         glbs = {path.stem for path in ARENAS_DIR.glob("*.glb")}
-        definitions = {path.stem for path in ARENA_DATA_DIR.glob("*.json")}
-        self.assertEqual(glbs, set(ARENA_IDS))
+        definitions = arena_definitions()
         self.assertEqual(definitions, set(ARENA_IDS))
+        self.assertEqual(arena_set_problems(glbs, definitions), [])
 
 
 if __name__ == "__main__":

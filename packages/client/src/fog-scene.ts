@@ -2,7 +2,7 @@
 // spawns of arena01 with one pillar of radius 1.5 at the origin, the scene of the sim's redaction tests.
 // A test-only module, like test-kits.ts: main.ts never imports it, so it is not in the bundle.
 import { WARMUP_TICKS, createMatch, parseArenaDef, step, type ArenaDef, type GameState } from '@claudeline/sim';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 
 export const arena: ArenaDef = {
   ...parseArenaDef(arena01Json),

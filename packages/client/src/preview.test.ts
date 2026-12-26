@@ -1,7 +1,7 @@
 import { Button, createMatch, parseArenaDef, step, type ChampionState, type GameState, type KitDef } from '@claudeline/sim';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import brimwickJson from '../../../data/kits/brimwick.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import skerrowJson from '../../../data/kits/skerrow.json';

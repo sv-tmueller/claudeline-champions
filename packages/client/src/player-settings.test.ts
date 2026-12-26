@@ -7,7 +7,7 @@ function rig(bindings: Bindings = DEFAULT_BINDINGS, muted = false, volume = 1, z
   const calls: string[] = [];
   const saved: Settings[] = [];
   const settings = new PlayerSettings(
-    { version: 4, bindings, muted, volume, zoom },
+    { version: 5, bindings, muted, volume, zoom },
     {
       saveSettings(written) {
         calls.push('save');
@@ -23,7 +23,7 @@ function rig(bindings: Bindings = DEFAULT_BINDINGS, muted = false, volume = 1, z
   return { settings, calls, saved, seen };
 }
 
-const saved4 = (bindings: Bindings, muted: boolean, volume: number, zoom: number): Settings => ({ version: 4, bindings, muted, volume, zoom });
+const saved4 = (bindings: Bindings, muted: boolean, volume: number, zoom: number): Settings => ({ version: 5, bindings, muted, volume, zoom });
 
 describe('what it holds', () => {
   it('reads what was stored, and calls nothing', () => {

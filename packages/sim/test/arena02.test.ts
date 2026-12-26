@@ -1,6 +1,6 @@
 // Arena 2: the definition, its ring and two matches on it.
 //
-// It reads `data/arenas/arena02.json`, so a change to the file shows up here. It uses the Hargrim and
+// It reads `data/test-arenas/arena02.json`, so a change to the file shows up here. It uses the Hargrim and
 // Quillon kits of `data/kits` through `validateKit`, for a 2v2 of Hargrim and Quillon on each team,
 // and it imports nothing from the other test files but `helpers.ts` and `round-watch.ts`.
 //
@@ -22,7 +22,7 @@
 // champions stay on their spawns, outside the end circle, and the ring kills all four. The pairs are
 // mirrors, so both teams are wiped on the same tick and the round is a draw.
 import { describe, expect, it } from 'vitest';
-import arena02Json from '../../../data/arenas/arena02.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import quillonJson from '../../../data/kits/quillon.json';
 import {

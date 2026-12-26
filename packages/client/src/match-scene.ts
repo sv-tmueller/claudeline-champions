@@ -7,6 +7,7 @@ import {
   followCamera,
   groundAimFromPointer,
   refreshCanvasRect,
+  startZoom,
   zoomAfterWheel,
   type GroundAim,
 } from './camera';
@@ -120,6 +121,8 @@ export interface MatchScene {
    * the poses a teleport moves to its destination, given by the offline start only.
    */
   routeEvents(state: GameState, previous?: Pose[]): void;
+  /** After the events of a step or a frame: the feedback gets ready once a countdown shows (`standReady`, feedback.ts). */
+  standReady(state: GameState, tick: number): void;
   /** Draws the poses between `frame.previous` and `frame.state`, the views and the camera. Never steps anything. */
   draw(): void;
   render(): void;
@@ -169,7 +172,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   const anims = createAnims(state.champions.length);
   // The orb's warning ring and the orb, hidden until the sim's events show them.
   const orbView = createOrbView(state);
-  // A round start gives the camera its start zoom back (startRoundZoom below); the roundStarted event calls it.
+  // Getting ready for a round gives the camera its start zoom back (startRoundZoom below).
   const feedback = new CombatFeedback(state.champions, human.team, impactRings, killFeed, anims, orbView, () => {
     startRoundZoom();
   }, launchFlashes);
@@ -531,18 +534,19 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     looks = createChampionLooks(champions.children);
   }
 
-  // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
-  // zoom key or a round start changes it.
-  canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   /**
    * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom of the
-   * settings (the stored one, or where the slider was left). Called from the roundStarted event, so it runs once
-   * per round and never in a frame; the wheel and the zoom keys then change the zoom until the next round.
+   * settings (the stored one, or where the slider was left), as this arena needs it (`startZoom`). Called when
+   * the scene is built, with the arena the match really has, and from the feedback's `getReady`, at the start of
+   * a countdown, so it runs once per round; the wheel and the zoom keys then change the zoom until the next one.
    */
   function startRoundZoom(): void {
-    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : settings.zoom;
+    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : startZoom(settings.zoom, arena.size.width);
+    // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
+    // zoom key or a round start changes it.
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   }
+  startRoundZoom();
   /** One wheel step, from the wheel or a key: a negative delta zooms in, a positive one out. Returns whether it was taken. */
   function stepZoom(deltaY: number): boolean {
     if (page.top() !== undefined) return false;
@@ -574,6 +578,9 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       hud.update(frame.state);
       scoreboard.update(frame.state);
       result.update(frame.state);
+    },
+    standReady(state, tick) {
+      feedback.standReady(state, tick);
     },
     routeEvents(state, previous) {
       routeEvents(state, feedback, told, previous);

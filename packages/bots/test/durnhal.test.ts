@@ -23,7 +23,7 @@ const CELLS = [
   cellOf('durnhal', 'ondrel', 'arena01', 5226, 1530),
   cellOf('durnhal', 'ondrel', 'arena02', 3971, 1706),
   cellOf('durnhal', 'brimwick', 'arena01', 5103, 1674),
-  cellOf('durnhal', 'brimwick', 'arena02', 3889, 1202),
+  cellOf('durnhal', 'brimwick', 'arena02', 4553, 1564),
 ];
 
 const played = (cell: (typeof CELLS)[number]) => playCellOn(cell, SEVEN_SET);

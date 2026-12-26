@@ -13,7 +13,7 @@ import {
 } from './fuse.ts';
 import type { FuseCast } from './fuse.ts';
 
-const DATA = loadInputs(new URL('../../', import.meta.url));
+const DATA = loadInputs(new URL('../../', import.meta.url), 'test');
 const ARENA01 = DATA.arenas.find((a) => a.id === 'arena01') as ArenaDef;
 const OPEN: ArenaDef = { ...ARENA01, id: 'open', obstacles: [] };
 

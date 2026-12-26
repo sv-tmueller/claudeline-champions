@@ -48,7 +48,7 @@ function openSeat(): LobbySeat {
   return { kind: 'open', team: null, name: '', championId: null, ready: false, conn: null, token: null, awaySince: null };
 }
 
-/** A new room: team size 2, the first arena by id (every listed arena has two spawns a team), `normal`. */
+/** A new room: team size 2, the first listed arena (every listed arena has two spawns a team), `normal`. */
 export function createLobby(data: LobbyData): Lobby {
   const first = data.listings[0];
   if (first === undefined) throw new Error('the room data has no arena');

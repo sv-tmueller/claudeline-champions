@@ -346,6 +346,25 @@
 }
 
 /*
+ * Countdown before every round: one large digit in the upper middle, under the timer and the ring
+ * warning, clear of the local champion in the centre and of the ability boxes. No animation.
+ */
+#hud [data-hud='countdown'] {
+  left: 50%;
+  top: calc(var(--hud-u) * 14);
+  transform: translateX(-50%);
+  width: calc(var(--hud-u) * 8);
+  font-size: calc(var(--hud-u) * 6);
+  line-height: calc(var(--hud-u) * 8);
+  font-weight: 700;
+  text-align: center;
+}
+
+#hud [data-hud='countdown'][data-visible='false'] {
+  display: none;
+}
+
+/*
  * Ring warning (rules.md section 8). The root covers the viewport and draws the
  * red edge while the local champion is outside the ring; that edge is the one
  * foreground element that sits on no panel. The text is on a panel under the

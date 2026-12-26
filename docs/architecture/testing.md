@@ -892,8 +892,9 @@ Playwright starts itself, on port 5173 or on `CLAUDELINE_PORT` when it is set.
 It starts the game server (`npm run server`) beside it, on the port
 `serverPort` of `e2e/port.ts` gives: 8787 beside 5173, and another for each
 `CLAUDELINE_PORT`. On the port above that one it starts
-`e2e/short-match-server.ts`, whose rooms play one round to win on a clock four
-times as fast. That one first builds the page, into `node_modules/.cache` so that
+`e2e/short-match-server.ts`, whose rooms play two rounds to win on a clock one
+and a half times as fast (a page's render clock catches up at most twice as fast
+as real time, so it cannot follow a faster room). That one first builds the page, into `node_modules/.cache` so that
 a `npm run build` at the same time does not disturb it, and hands it out on its
 own port as `npm run online` does. `online.spec.ts`: "Play with friends"
 and Back (`friends-start.png` is the form), two browsers that enter one room and leave it (`room-two.png`,
@@ -901,7 +902,7 @@ and Back (`friends-start.png` is the form), two browsers that enter one room and
 (`friends.png`, `room.png`, `room-1080.png`, `room-east.png`, `room-east-1080.png`), the links for several
 networks and for a browser that blocks copying (`room-networks.png`, `room-byhand.png`), two players who pick,
 ready up and play into the first round (`online.png`, the guest's screen, and `online-menu.png`, the menu over
-it), the fog of an online match on arena02
+it), the fog of an online match on The Lockworks
 (`online-fog-start.png`, `online-fog.png`, `online-fog-ring.png`: two browsers and two players with no page,
 so no bot walks into sight, and one of the two walks an exact way, however slowly the pages draw), and a code no room has, a
 port where nothing listens and a server address that is not valid, each with its
@@ -910,17 +911,25 @@ reloads and cuts a running match through a TCP relay in the test (`lost.png`),
 loads a match that fails (`match-not-loaded.png`), and, on the built page, joins by the copied link, plays a
 short match to its result (`result.png`, `defeat.png`, both also at 1920x1080, and `online-result.png`),
 back to the lobby and into a second one, with no request to any other address and every font and picture
-answered from the page's own address with its own type.
+answered from the page's own address with its own type. In that last one, an observer in both pages
+(`noteCountdowns` of `support.ts`) notes the canvas hooks and the countdown
+number at every change, and both pages must have seen the countdown of the second
+round: clips Idle, bars full and the start zoom from its first note on, and
+numbers that fall from 3 to 1 (a slow frame may miss one). Also on the built page,
+an old link to `?arena=arena01` starts Quarry Court.
 
 A bare `/` opens the start screen, not a match (see [Menus](menus.md)). A spec
 that wants the default match enters on `DEFAULT_MATCH` of `e2e/support.ts`,
-`/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2`, the address
-"Start match" writes for the defaults.
+`/?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2`, the address
+"Start match" writes for the defaults. A spec that stands on measured ticks or on the
+coordinates of the small arena enters on `WHOLE_ARENA_MATCH`, the same match on
+arena01 at zoom 1.
 
 The camera follows the local champion and a match starts zoomed in
 ([client](client.md#camera)). A spec that maps pixels to ground points, or whose
 picture is the whole arena, launches with `zoom=1`, where the view is the former
-fixed one: `WHOLE_ARENA_MATCH` is `DEFAULT_MATCH` with `&zoom=1`, and the other
+fixed one: `WHOLE_ARENA_MATCH` is the match on the small test arena `arena01` with
+`&zoom=1`, on whose coordinates the probes and the pixel tests stand, and the other
 addresses carry `&zoom=1` themselves (`arena`, `scene`, `match`, `orb`,
 `lingering`, `walk`, `fuse`, `self-cast`, `live-probe` and `combat`). The one
 spec that plays the follow camera is `camera.spec.ts`, and `combat.spec.ts`
@@ -955,13 +964,17 @@ the follow update on a zoomed camera.
   at load. Durnhal's row also writes `scene-durnhal.png` (1280x720), the one
   in-game look at his model, and Wrenna's `scene-wrenna.png` with the HUD's counter pips
   visible and three slots, the first e2e read of pips on a real kit, and Ysmeer's
-  `scene-ysmeer.png` (1280x720), the one in-game look at her model. A row on `/?arena=arena02`
-  (`scene-arena02.png`) checks `data-arena` and the human's position,
-  (-1100, 200), which proves the sim got arena02 and not only the hook; the row on `/?arena=arena03`
-  (`scene-arena03.png`) does the same for the third arena, whose spawns match arena02's. A row on
-  `/?teamsize=3` reads `data-bar0` to `data-bar5` at 100 and no `data-bar6` and the human at
-  (-1200, 200). A row on `/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3` reads that setup back
-  from the champion screen, and `/?difficulty=brutal` reads normal. The default test lists eight `data-hud` elements (the
+  `scene-ysmeer.png` (1280x720), the one in-game look at her model. A row on
+  `/?arena=<id>&zoom=1&fog=off` for each of `quarry`, `lockworks` and `meridian` reads the
+  human on the first spawn and writes `scene-<id>.png`, and one on the default match reads
+  the start zoom 0.24 (`scene-quarry-start.png`). The rows on `/?arena=arena02` and
+  `/?arena=arena03` (`scene-arena02.png`, `scene-arena03.png`) show that the dev server
+  opens a small arena from its address, and that its champion screen still lists only the
+  offered ones, with Quarry Court chosen. A row on
+  `/?teamsize=3` reads `data-bar0` to `data-bar5` at 100 and no `data-bar6` and the
+  human at (-1700, 200). A row on `/?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3`
+  reads that setup back from the champion screen, and `/?difficulty=brutal` reads normal.
+  The default test lists eight `data-hud` elements (the
   eighth is `scoreboard`, hidden and not displayed) and reads
   `data-silenced="false"` on all seven slots, while only F reads
   `data-blocked="true"`: the silence flag is not the energy gate. The box (package I3 of the icons
@@ -1085,8 +1098,14 @@ the follow update on a zoomed camera.
   load on the runner (2.0 to 2.7 s locally); the 150 s timeout is more than
   twice the slowest reading (59.2 s). The once-per-step mapping of `main.ts` is not pinned here (see
   client.md, Input).
+- `countdown.spec.ts`: the countdown before every round against the bots, on the
+  paused clock at `?timescale=10` (`countdown.png`, 1280x720): 3, 2, 1 before
+  round 1; on the first frame after round 1 the number 3, a 1:30 timer, the start
+  zoom, full bars, every clip Idle and the champion at her spawn; a movement key
+  and the left button held do nothing, a wheel step made in it survives the
+  round's start, and then she moves.
 - `camera.spec.ts`: the follow camera (`camera.png`, the zoomed-in match at
-  1280x720), on the default match without `zoom`, so it starts at 0.4. The hooks
+  1280x720), on arena01 without `zoom`, so it starts at 0.4 (0.24 on a large arena). The hooks
   are `data-zoom` (the session zoom, written by the wheel handler) and
   `data-view` (`follow`, or `arena` at zoom 1 and while the champion is dead).
   It checks the start zoom, the wheel's steps (0.4, 0.5, 0.3, down to 0, up to
@@ -1109,7 +1128,7 @@ the follow update on a zoomed camera.
   change the zoom (the keys with an address `zoom`, or the slider of the settings
   saved during the match), wait for the next round and expect its start zoom:
   the address's `zoom` when it has one, or the slider's saved value. The zoom keys test waits for the
-  first round before it presses a key, since that round start resets the zoom. The
+  first round before it presses a key. The
   units are `camera.test.ts` and `input.test.ts`.
 - `tooltip.spec.ts`: the ability names under the HUD boxes and the hover tooltip
   (`tooltip.png`, at 1280x720), on the default match with a paused clock. It
@@ -1149,15 +1168,15 @@ the follow update on a zoomed camera.
   the ring and the flash of an unseen enemy are `fog-routing.test.ts`, on the real sim. The ghost marker
   test holds the human south until Lumeth is hidden and reads `data-ghosts` 110 ticks later (still showing)
   and 130 ticks later (gone) with her still hidden: the marker lasts the 120 ticks of `GHOST_TICKS`. The
-  floor test runs once for each arena, in the default match at the round's start at 1280x720: `data-floor`
+  floor test runs once for each small arena, in a 2v2 at the round's start at 1280x720: `data-floor`
   is `on`, the bytes are lit or dark with 3 to 70 percent of them dark and the cell under the human lit,
   and a second page loads the same address with `fog=off` and the same tick (to a frame): the pictures are
   compared pixel by pixel in the page, and the floor is darker where the fog is on in 3 to 30 percent of the
   pixels (10.6 to 15.1 percent read; a floor that does not sample its texture is dark whole, about half
   of the viewport, which the upper bound catches: the first alpha-only format did exactly that). The two
   heap-probe scenes are below.
-- `live-probe.spec.ts`: the heap probe's second scene, the default match
-  (`DEFAULT_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
+- `live-probe.spec.ts`: the heap probe's second scene, Hargrim's 2v2 on arena01
+  (`WHOLE_ARENA_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
   window, no picture (see the heap probe below). It also reads the clips of the
   match: `data-anim0` starts with Run at every measured read (the human walks,
   with M1 held), a bot reads Cast and a champion reads Hit in some read, and the
@@ -1205,7 +1224,8 @@ the follow update on a zoomed camera.
   1954 before the dodge and 1557 with two Quillons a side). Each row logs its wall time, and a row
   over 40 s gets its own timeout. The result screen takes no click
   at once (`result.png`, `result-1080.png`); a 2v2 row then plays again on the same setup, and a 3v3 row goes to
-  the champion screen, back, and on to a match as Quillon on the same arena and team size. The arena01 2v2 row
+  the champion screen, back, and on to a match as Quillon with the same team size, on Quarry Court, which the screen
+  has chosen because it does not list a test arena. The arena01 2v2 row
   also holds Tab at the match end: the scoreboard shows over the result screen,
   its deaths column sums to `data-deaths` (every death counts for its victim),
   its kills column is at most that (a ring death credits no kill), and
@@ -1221,7 +1241,8 @@ the follow update on a zoomed camera.
   the tick as it was, and the 10 frames after Resume run at most 10 ticks (8 with the clock reset of the resume,
   13 without it, which catches up the paused 960 ms to the 5 step cap). Restart reloads the page on the same
   champion and arena. "Change champion or arena" opens the champion screen with the setup of the match, starts
-  another arena, 3v3 and Hard, and Restart keeps them; Back returns to the pause; "Leave the match" reaches the
+  another arena, 3v3 and Hard, and Restart keeps them; from a test arena the screen opens with Quarry Court chosen;
+  Back returns to the pause; "Leave the match" reaches the
   start screen. Keys of the match still work the menus, and what is held over the pause starts nothing in the
   match but a movement key. The pause of every champion and all numbers, whose rows are what `abilityStats` gives
   for the kit file (`expectKitRows` of `support.ts`, so the spec holds no number and follows every balance
@@ -1497,7 +1518,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   fails it. The block test of the marker is the sim's `lineOfSight`, whose bytes the probe files under `sim/`
   and does not count; `packages/sim/test/vision-allocation.test.ts` measures it. The window proves that the
   counted code of a held key on a teleport slot is clean.
-- The live scene is the default match, entered on `DEFAULT_MATCH` (a bare `/`
+- The live scene is Hargrim's 2v2 on arena01, entered on `WHOLE_ARENA_MATCH` (a bare `/`
   opens the start screen), at time scale 1, where the hooks and the HUD change in
   every window (the human's `data-p0x` and `data-f0` on every tick, projectiles,
   hits and bars as the bots fight) and a pointer moves before every window. It
@@ -2181,7 +2202,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   every attempt of every clean run.
 - The lingering-area path runs in neither scene: the sandbox is Hargrim and
   Quillon against Lumeth and Skerrow with only the Hargrim and Quillon kits,
-  and the live probe is `DEFAULT_MATCH` on `ENEMY_ROSTER`, so neither plays an
+  and the live probe is `WHOLE_ARENA_MATCH` on `ENEMY_ROSTER`, so neither plays an
   Ondrel and no area outlives its tick in a measured window. Neither scene
   changed with the roster at six (batch #177, package C): the live round 3 still
   begins by tick 4289 and the windows stay at 4349 to 4499 (until #213: the measured round

@@ -1,7 +1,7 @@
-import { orbPointFor, parseArenaDef, type KitDef } from '@claudeline/sim';
+import { orbPointFor, type KitDef } from '@claudeline/sim';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import orbTable from '../../../data/orbs.json';
-import { arenaById } from './arenas';
+import { arenaById, pageArenas, testArenas } from './arenas';
 import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
@@ -47,13 +47,15 @@ import './menus/lost.css';
 // `startOnline` (online-start.ts), the match the server plays. The menus (menus/) run before any of that is built.
 // "Play with friends" and the room (menus/online.ts) hand over the connection and the server's `matchStart`.
 
-// Every arena file under data/arenas joins the match and the champion screen the same
-// way. parseArenaDef validates each one, so a bad file is a page error. Sorted
-// by id, so the order does not depend on the file system.
-const arenas = Object.values(import.meta.glob('../../../data/arenas/*.json', { eager: true, import: 'default' }))
-  .map((json) => parseArenaDef(json))
-  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+// The arenas data/arena-order.json lists, in its order (arenas.ts).
+const arenas = pageArenas(Object.values(import.meta.glob('../../../data/arenas/*.json', { eager: true, import: 'default' })));
 const arenaIds = arenas.map((candidate) => candidate.id);
+// The small arenas for tests: a dev build opens them by address and lists them nowhere. Vite replaces the flag
+// with false in a build, and the files go with it.
+const playable = import.meta.env.DEV
+  ? [...arenas, ...testArenas(Object.values(import.meta.glob('../../../data/test-arenas/*.json', { eager: true, import: 'default' })))]
+  : arenas;
+const playableIds = playable.map((candidate) => candidate.id);
 
 // Every kit file under data/kits joins the match and the champion screen without a client
 // change. A bad kit file shows up as a page error from createMatch, which
@@ -219,8 +221,8 @@ if (opensOnline(location.search)) {
 
 /** Builds the match the address or the server names, and returns once it shows. */
 async function play(): Promise<void> {
-  const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
-  const arena = arenaById(arenas, launch.arena);
+  const launch = parseLaunch(location.search, kitIds, playableIds, import.meta.env.DEV);
+  const arena = arenaById(playable, launch.arena);
 
   const container = document.getElementById('app');
   if (!container) throw new Error('missing #app container');
@@ -246,8 +248,10 @@ async function play(): Promise<void> {
   const addressZoom = parseZoom(location.search, Number.NaN);
 
   // The champion screen with the setup of this match. Back returns; "Start match" is a plain link to the next one.
+  // It lists the offered arenas only, so from a test arena (a dev build) it opens with the first of them.
   function changeSetup(): void {
-    const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch, back: () => champions.remove() });
+    const picks = arenaIds.includes(launch.arena) ? launch : { ...launch, arena: arenaIds[0]! };
+    const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch: picks, back: () => champions.remove() });
   }
   // The bare path: the start screen.
   const leaveMatch = () => location.assign(location.pathname);

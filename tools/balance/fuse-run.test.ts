@@ -23,14 +23,14 @@ describe.skipIf(!HAS_HOOKS)('the fused-area CLI', () => {
     const dir = mkdtempSync(join(tmpdir(), 'fuse-'));
     try {
       const file = join(dir, 'casts.json');
-      const run = fuse('--mode', '2v2', '--seeds', '1', '--arena', 'arena01', '--vs', 'hargrim', '--casts', file);
+      const run = fuse('--mode', '2v2', '--seeds', '1', '--arena', 'quarry', '--vs', 'hargrim', '--casts', file);
       expect(run.status, run.stderr).toBe(0);
       // Ysmeer v Hargrim: the 7 fills of the pair in 2v2, one seed, one arena.
-      expect(run.stdout).toMatch(/Sample: 7 matches \(2v2 seeds 1 to 1; arena01; ysmeer v hargrim\)/);
+      expect(run.stdout).toMatch(/Sample: 7 matches \(2v2 seeds 1 to 1; quarry; ysmeer v hargrim\)/);
       expect(run.stdout).toContain('| Ability | Target | Casts | Hits | Hit % |');
       const casts = JSON.parse(readFileSync(file, 'utf8')) as { mode: string; arena: string; slot: string }[];
       expect(casts.length).toBeGreaterThan(0);
-      expect(casts.every((c) => c.mode === '2v2' && c.arena === 'arena01')).toBe(true);
+      expect(casts.every((c) => c.mode === '2v2' && c.arena === 'quarry')).toBe(true);
     } finally {
       rmSync(dir, { recursive: true });
     }

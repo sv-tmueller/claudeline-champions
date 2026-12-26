@@ -2,7 +2,7 @@
 import { createMatch, parseArenaDef } from '@claudeline/sim';
 import { Group, SkinnedMesh, Sprite } from 'three';
 import { expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { Fog } from './fog';
 import { BAR_WIDTH } from './health-bars';
 import { createMatchScene } from './match-scene';

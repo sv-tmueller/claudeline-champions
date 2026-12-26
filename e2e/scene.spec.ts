@@ -3,7 +3,7 @@ import { SLOTS } from '@claudeline/sim';
 import { abilityGlyph } from '../packages/client/src/ability-glyphs';
 import { ABILITY_TEXT } from '../packages/client/src/ability-text';
 import { GLYPH_BADGES, GLYPH_PRIMARIES } from '../packages/client/src/glyph-svg';
-import { orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems, readSetup } from './support';
+import { DEFAULT_MATCH, FOG_OFF, orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems, readSetup } from './support';
 
 // The slots in the order of SLOTS in the sim, which is the order on screen.
 const SLOT_NAMES = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'];
@@ -13,6 +13,7 @@ const HUD_ELEMENTS = [
   'cooldown-icons',
   'round-score',
   'round-timer',
+  'countdown',
   'ring-warning',
   'kill-feed',
   'scoreboard',
@@ -223,9 +224,9 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
 
   try {
-    await page.goto(WHOLE_ARENA_MATCH);
+    await page.goto(`${DEFAULT_MATCH}&zoom=1`);
     // data-arena is set after the first HUD write.
-    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
 
     const hud = await readHud(page);
     expect(hud.hudElements).toEqual(HUD_ELEMENTS);
@@ -259,16 +260,16 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
     await expect(page.locator('[data-screen="result"]')).toHaveAttribute('data-visible', 'false');
     await expect(page.locator('[data-screen="result"]')).toBeHidden();
     // The champion screen of this match, from the pause, holds its setup: all nine champions in roster order,
-    // every arena in id order, and "Start match" writes the whole setup into the address.
+    // the offered arenas in their order, and "Start match" writes the whole setup into the address.
     expect(await readSetup(page)).toEqual({
       champions: ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'],
       champion: 'hargrim',
-      arenas: ['arena01', 'arena02', 'arena03'],
-      arena: 'arena01',
+      arenas: ['quarry', 'lockworks', 'meridian'],
+      arena: 'quarry',
       teamSize: '2',
       difficulty: 'normal',
       graphics: 'classic',
-      start: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
+      start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2',
     });
 
     // The timer follows the phase: the full round in the warmup, then the round clock.
@@ -335,7 +336,7 @@ test('starts as Quillon from the launch address', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
     await page.goto('/?champion=quillon&zoom=1');
-    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
     expect((await readHud(page)).healthText).toBe('120 / 120');
   } finally {
     expect(problems).toEqual([]);
@@ -369,7 +370,7 @@ for (const [id, health, name, shot] of LAUNCHES) {
     });
     try {
       await page.goto(`/?champion=${id}&zoom=1`);
-      await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+      await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
       expect((await readHud(page)).healthText).toBe(health);
       expect(await page.locator('[data-hud="scoreboard"] [data-row="0"] [data-part="name"]').textContent()).toBe(name);
       expect([...models].sort()).toEqual([id, 'quillon', 'hargrim'].sort());
@@ -388,7 +389,7 @@ for (const [id, health, name, shot] of LAUNCHES) {
   });
 }
 
-test('starts on arena02 from the launch address', async ({ page }, testInfo) => {
+test('opens the small arena02 from its address and lists it nowhere', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
     await page.goto('/?arena=arena02&zoom=1');
@@ -397,15 +398,15 @@ test('starts on arena02 from the launch address', async ({ page }, testInfo) => 
     const canvas = page.locator('canvas');
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1100);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The setup carries the arena.
-    expect(await readSetup(page)).toMatchObject({ arena: 'arena02', start: '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=2' });
+    // The champion screen of this match lists the offered arenas only, so it opens with the first of them.
+    expect(await readSetup(page)).toMatchObject({ arenas: ['quarry', 'lockworks', 'meridian'], arena: 'quarry', start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2' });
     await page.screenshot({ path: testInfo.outputPath('scene-arena02.png') });
   } finally {
     expect(problems).toEqual([]);
   }
 });
 
-test('starts on arena03 from the launch address', async ({ page }, testInfo) => {
+test('opens the small arena03 from its address and lists it nowhere', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
     await page.goto('/?arena=arena03&zoom=1');
@@ -414,8 +415,8 @@ test('starts on arena03 from the launch address', async ({ page }, testInfo) => 
     const canvas = page.locator('canvas');
     expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1100);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
-    // The setup carries the arena.
-    expect(await readSetup(page)).toMatchObject({ arena: 'arena03', start: '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=2' });
+    // The champion screen of this match lists the offered arenas only, so it opens with the first of them.
+    expect(await readSetup(page)).toMatchObject({ arenas: ['quarry', 'lockworks', 'meridian'], arena: 'quarry', start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2' });
     await page.screenshot({ path: testInfo.outputPath('scene-arena03.png') });
   } finally {
     expect(problems).toEqual([]);
@@ -427,17 +428,17 @@ test('starts a 3v3 from the launch address', async ({ page }) => {
   try {
     await page.goto('/?teamsize=3&zoom=1');
     // Every bar is written once, so data-bar5 is there after the first frame.
-    await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-bar5]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"][data-bar5]'), failed);
     const canvas = page.locator('canvas');
     // Six champions, so six bars at full health and no seventh. Bars are written when
     // their percent changes, and nobody has been hurt in the warmup.
     for (let id = 0; id < 6; id++) expect(await canvas.getAttribute(`data-bar${id}`), `bar ${id}`).toBe('100');
     expect(await canvas.getAttribute('data-bar6')).toBeNull();
-    // The human stands on the first team A spawn, (-12, 2).
-    expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1200);
+    // The human stands on the first team A spawn, (-17, 2).
+    expect(Number(await canvas.getAttribute('data-p0x'))).toBe(-1700);
     expect(Number(await canvas.getAttribute('data-p0y'))).toBe(200);
     // The setup keeps the size.
-    expect(await readSetup(page)).toMatchObject({ teamSize: '3', start: '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3' });
+    expect(await readSetup(page)).toMatchObject({ teamSize: '3', start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=3' });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -446,20 +447,54 @@ test('starts a 3v3 from the launch address', async ({ page }) => {
 test('starts on the hard tier from the launch address, and reads an unknown tier as normal', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
-    await page.goto('/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3&zoom=1');
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"][data-bar5]'), failed);
+    await page.goto('/?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3&zoom=1');
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]'), failed);
     // Hard is the current tier, and the setup carries it with the rest.
     expect(await readSetup(page)).toMatchObject({
       champion: 'quillon',
-      arena: 'arena02',
+      arena: 'lockworks',
       teamSize: '3',
       difficulty: 'hard',
-      start: '?champion=quillon&difficulty=hard&arena=arena02&teamsize=3',
+      start: '?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3',
     });
 
     await page.goto('/?difficulty=brutal&zoom=1');
-    await orFail(page.waitForSelector('canvas[data-arena="arena01"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
     expect(await readSetup(page)).toMatchObject({ difficulty: 'normal' });
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
+// The three arenas the game offers, each from its address: the sim has its size, the champions stand on their
+// spawn discs, and the pictures show the whole arena (the fog off, so every champion is drawn).
+const OFFERED: readonly (readonly [id: string, spawnX: number])[] = [
+  ['quarry', -1700],
+  ['lockworks', -1600],
+  ['meridian', -1600],
+];
+for (const [id, spawnX] of OFFERED) {
+  test(`starts a match on ${id} from its address`, async ({ page }, testInfo) => {
+    const { problems, failed } = watchProblems(page);
+    try {
+      await page.goto(`/?arena=${id}&zoom=1${FOG_OFF}`);
+      await orFail(page.waitForSelector(`canvas[data-arena="${id}"][data-bar3]`), failed);
+      const canvas = page.locator('canvas');
+      expect([await canvas.getAttribute('data-p0x'), await canvas.getAttribute('data-p0y')]).toEqual([String(spawnX), '200']);
+      await page.screenshot({ path: testInfo.outputPath(`scene-${id}.png`) });
+    } finally {
+      expect(problems).toEqual([]);
+    }
+  });
+}
+
+test('starts Quarry Court on the start view: zoom 0.24, the camera on the champion', async ({ page }, testInfo) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(`${DEFAULT_MATCH}${FOG_OFF}`);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"][data-bar3]'), failed);
+    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.24');
+    await page.screenshot({ path: testInfo.outputPath('scene-quarry-start.png') });
   } finally {
     expect(problems).toEqual([]);
   }

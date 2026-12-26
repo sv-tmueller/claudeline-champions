@@ -27,10 +27,10 @@ const SEEDS_3V3 = [101, 102, 103, 104, 105, 106];
  * since #137, which lengthens the 3v3 rounds (2000 before). A run whose longest
  * round passes its term fails, so the term follows the rounds and not the old figures. Since the
  * recoverable band (#354: a heal restores only what damage filled) and the heals that the bots press on
- * the band and not on the health missing (#463) the four runs here end on ticks 6390, 5271, 10115 and
- * 4864 with longest rounds of 1810, 1685, 2138 and 1465 (terms 1900, 1700, 2200 and 1500). On the band
- * alone, the bots healing into an empty one, they ended on 5818, 5271, 6700 and 10375 with longest rounds
- * of 1494, 1685, 2348 and 2078; the figures above are those before the band.
+ * the band and not on the health missing (#463) the four runs ended on ticks 6390, 5271, 10115 and 4864.
+ * With the countdown before every round, which starts the later rounds on other ticks and so changes
+ * what the bots play, they end on ticks 5091, 6017, 14104 and 15841 with longest rounds of 1982, 1685,
+ * 3937 and 2445 (terms 2000, 1700, 4000 and 2500).
  */
 function budgetOf(endTick: number, round: number): number {
   return Math.ceil((endTick + 2 * round + 7000) / 1000) * 1000;
@@ -55,9 +55,9 @@ const ROWS: Row[] = [
     arena: arena01,
     seeds: SEEDS_2V2,
     tiers: NORMAL_2V2,
-    endTick: 6390,
-    round: 1900,
-    budget: 18_000,
+    endTick: 5091,
+    round: 2000,
+    budget: 17_000,
   },
   {
     name: 'a 2v2 on arena02',
@@ -65,9 +65,9 @@ const ROWS: Row[] = [
     arena: arena02,
     seeds: SEEDS_2V2,
     tiers: NORMAL_2V2,
-    endTick: 5271,
+    endTick: 6017,
     round: 1700,
-    budget: 16_000,
+    budget: 17_000,
   },
   {
     name: 'a 3v3 on arena01',
@@ -75,9 +75,9 @@ const ROWS: Row[] = [
     arena: arena01,
     seeds: SEEDS_3V3,
     tiers: NORMAL_3V3,
-    endTick: 10115,
-    round: 2200,
-    budget: 22_000,
+    endTick: 14104,
+    round: 4000,
+    budget: 30_000,
   },
   {
     name: 'a 3v3 on arena02',
@@ -85,9 +85,9 @@ const ROWS: Row[] = [
     arena: arena02,
     seeds: SEEDS_3V3,
     tiers: NORMAL_3V3,
-    endTick: 4864,
-    round: 1500,
-    budget: 15_000,
+    endTick: 15841,
+    round: 2500,
+    budget: 28_000,
   },
 ];
 

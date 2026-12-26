@@ -207,6 +207,8 @@ Each kit defines exactly two EX variants.
 
 State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`.
 
+Amended 2026-12-26 by the larger arenas design (`2026-12-24-larger-arenas.md`): after `roundEnd` comes `warmup` again, or `matchEnd`, so every round starts with the countdown.
+
 - Warmup: 3 seconds, movement and casting locked, champions at spawn.
 - Round: 90 seconds. A team wins the round when every enemy champion is dead.
 - Sudden death: when the round timer expires, a ring centred on the arena
@@ -443,6 +445,11 @@ Amended 2026-10-17 by [batch #134 decision 1](https://github.com/sv-tmueller/cla
   "ring": { "startRadius": 18, "endRadius": 3, "damagePerSecond": 10 }
 }
 ```
+
+Amended 2026-12-26 by the
+[larger arenas](2026-12-24-larger-arenas.md): the game offers three arenas of
+42 by 28 m from `data/arenas/`, and the 30 by 20 m ones, with the example above,
+are test data in `data/test-arenas/`.
 
 - `size` is the playable rectangle centred on the origin, in meters.
 - `spawns` lists up to three points per team; a 2v2 uses the first two.

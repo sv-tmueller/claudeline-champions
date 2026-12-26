@@ -13,12 +13,12 @@ import { NORMAL_2V2, SEEDS_2V2, cellOf, expectEnded, playCell } from './six-cell
 const CELLS = [
   cellOf('brimwick', 'hargrim', 'arena01', 4046, 1412),
   cellOf('brimwick', 'hargrim', 'arena02', 4347, 1039),
-  cellOf('brimwick', 'quillon', 'arena01', 6303, 1266),
+  cellOf('brimwick', 'quillon', 'arena01', 4542, 1463),
   cellOf('brimwick', 'quillon', 'arena02', 4499, 1200),
-  cellOf('brimwick', 'lumeth', 'arena01', 6719, 2100),
-  cellOf('brimwick', 'lumeth', 'arena02', 6568, 1628),
+  cellOf('brimwick', 'lumeth', 'arena01', 7086, 2156),
+  cellOf('brimwick', 'lumeth', 'arena02', 5474, 1723),
   cellOf('brimwick', 'skerrow', 'arena01', 4057, 1226),
-  cellOf('brimwick', 'skerrow', 'arena02', 2907, 760),
+  cellOf('brimwick', 'skerrow', 'arena02', 3511, 964),
 ];
 
 describe('a match of bots with Brimwick, played to matchEnd', () => {
