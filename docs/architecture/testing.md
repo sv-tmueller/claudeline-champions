@@ -919,8 +919,9 @@ A bare `/` opens the pre-match select, not a match (see
 [client](client.md#pre-match-select)). A spec that wants the default match
 enters on `DEFAULT_MATCH` of `e2e/support.ts`,
 `/?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2`, the address
-Start writes for the defaults. Its launch is the one of the old bare `/`, so the
-match, the bots, the seeds and the ticks are the same. Only `select.spec.ts`
+Start writes for the defaults. A spec that stands on measured ticks or on the
+coordinates of the small arena enters on `WHOLE_ARENA_MATCH`, the same match on
+arena01 at zoom 1. Only `select.spec.ts`
 enters on a bare `/`, through a constant, so a grep for `goto('/')` finds no
 other spec.
 
