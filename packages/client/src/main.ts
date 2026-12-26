@@ -14,6 +14,7 @@ import { buildMenu } from './menu-dom';
 import { loadViews } from './load-views';
 import { openChampions } from './menus/champions';
 import { createScreens, type Screen } from './menus/screens';
+import { addSettings } from './menus/settings';
 import { openStart } from './menus/start';
 import { profilesFor } from './realistic/roster';
 import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address';
@@ -24,6 +25,7 @@ import { ELSEWHERE } from './online-words';
 import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
+import { PlayerSettings } from './player-settings';
 import { buildResult } from './result-dom';
 import { buildScoreboard } from './scoreboard-dom';
 import { createSocketTransport } from './socket-transport';
@@ -35,6 +37,7 @@ import './lobby.css';
 import './menus/base.css';
 import './menus/start.css';
 import './menus/champions.css';
+import './menus/settings.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
@@ -108,13 +111,18 @@ const platform = createBrowserPlatform(browserStorage());
 // The settings load before the first menu, which shows the player's keys, and before the camera, since the stored
 // default zoom is where the match starts. The saved keys, the mute and the volume apply before the first key is
 // read; the first gesture unlocks the sound.
-const settings = await platform.loadSettings();
+const settings = new PlayerSettings(await platform.loadSettings(), platform);
+// A page that goes, by a reload or a closed tab, takes a slider that is still held with it unless it is saved now.
+window.addEventListener('pagehide', () => settings.leave());
+
+// The screens of the menus belong to the page, since the match asks which one is open.
+const menusRoot = document.getElementById('menus');
+if (!menusRoot) throw new Error('missing #menus container');
+const screens = createScreens(menusRoot, window);
+const settingsScreen = addSettings(screens, settings);
 
 /** The menus before a match, from the start screen on. `picks` is the setup the champion screen opens with. */
 function openMenus(picks: Launch) {
-  const root = document.getElementById('menus');
-  if (!root) throw new Error('missing #menus container');
-  const screens = createScreens(root, window);
   let champions: Screen | undefined;
   /** True once a match could not load. What is left of it goes with the next one, which loads the page anew. */
   let broken = false;
@@ -122,6 +130,7 @@ function openMenus(picks: Launch) {
   const choice = new Promise<'bots' | 'online'>((resolve) => (picked = resolve));
   const start = openStart(screens, {
     bots: showChampions,
+    settings: () => settingsScreen.open(),
     online() {
       if (broken) return location.assign('?online=1');
       start.remove();

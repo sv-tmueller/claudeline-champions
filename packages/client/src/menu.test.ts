@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, DEFAULT_BINDINGS, UNBOUND, type Action, type Bindings } from './bindings';
-import { createInputCore } from './input';
+import { ACTIONS, DEFAULT_BINDINGS, type Action, type Bindings } from './bindings';
 import { Menu, type MenuHandles } from './menu';
+import { PlayerSettings } from './player-settings';
 import type { Settings } from './platform';
 import { fake, type Fake } from './test-fake';
 
@@ -17,9 +17,7 @@ interface Rig {
   zoom: Fake & { value: string };
   calls: string[];
   saved: Settings[];
-  /** Each `bindingsChanged` call: what it was given, and what the input core held when it was called. */
-  changed: { given: Bindings; held: Bindings }[];
-  input: ReturnType<typeof createInputCore>;
+  settings: PlayerSettings;
 }
 
 function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false, storedVolume = 1, storedZoom = 0.4): Rig {
@@ -34,32 +32,24 @@ function rig(stored: Bindings = DEFAULT_BINDINGS, muted = false, storedVolume = 
   const zoom = Object.assign(fake(), { value: '' });
   const calls: string[] = [];
   const saved: Settings[] = [];
-  const changed: Rig['changed'] = [];
-  const input = createInputCore();
-  input.setBindings(stored);
-  const handles: MenuHandles = { panel, keys, rows, mute, volume, zoom };
-  const menu = new Menu(
-    handles,
-    input,
+  const settings = new PlayerSettings(
+    { version: 4, bindings: stored, muted, volume: storedVolume, zoom: storedZoom },
     {
-      saveSettings(settings) {
+      saveSettings(written) {
         calls.push('save');
-        saved.push(settings);
+        saved.push(written);
         return Promise.resolve();
       },
       sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), setVolume: (v) => calls.push(`setVolume:${v}`), play: () => undefined },
     },
-    {
-      setPaused: (on) => calls.push(`paused:${on}`),
-      restart: () => calls.push('restart'),
-      releaseInput: () => calls.push('release'),
-      bindingsChanged: (bindings) => changed.push({ given: bindings, held: input.bindings }),
-    },
-    muted,
-    storedVolume,
-    storedZoom,
   );
-  return { menu, panel, keys, rows, mute, volume, zoom, calls, saved, changed, input };
+  const handles: MenuHandles = { panel, keys, rows, mute, volume, zoom };
+  const menu = new Menu(handles, settings, {
+    setPaused: (on) => calls.push(`paused:${on}`),
+    restart: () => calls.push('restart'),
+    releaseInput: () => calls.push('release'),
+  });
+  return { menu, panel, keys, rows, mute, volume, zoom, calls, saved, settings };
 }
 
 /** The last value written to an attribute, or undefined. */
@@ -200,228 +190,6 @@ describe('the kit view', () => {
   });
 });
 
-describe('the keys view', () => {
-  it('shows the bindings of the input core, not the stored ones', () => {
-    const { menu, rows, input } = rig();
-    input.setBindings({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    menu.toggle();
-    menu.showKeys();
-    expect(rows.right.key.textContent).toBe('L');
-    expect(rows.up.key.textContent).toBe('W');
-    expect(rows.SPACE.key.textContent).toBe('Space');
-    expect(ACTIONS.map((action) => rows[action].key.textContent)).toEqual(['W', 'A', 'S', 'L', 'Space', 'Q', 'E', 'R', 'F', 'C', '=', '-', 'V']);
-  });
-
-  it('writes a row only when its text changes', () => {
-    const { menu, rows, input } = rig();
-    menu.toggle();
-    menu.showKeys();
-    for (const action of ACTIONS) expect(rows[action].key.log, action).toHaveLength(1);
-    menu.showMain();
-    menu.showKeys();
-    for (const action of ACTIONS) expect(rows[action].key.log, action).toHaveLength(1);
-    input.setBindings({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    menu.showMain();
-    menu.showKeys();
-    expect(rows.right.key.log).toHaveLength(2);
-    expect(rows.up.key.log).toHaveLength(1);
-  });
-
-  it('applies a captured key, saves once and writes the row', () => {
-    const { menu, rows, keys, input, saved } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('right');
-    expect(menu.capturing).toBe('right');
-    expect(attribute(keys, 'data-capturing')).toBe('right');
-    expect(attribute(rows.right.row, 'data-capturing')).toBe('true');
-    menu.capture('KeyL');
-    expect(input.bindings).toEqual({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: false, volume: 1, zoom: 0.4 }]);
-    expect(rows.right.key.textContent).toBe('L');
-    expect(menu.capturing).toBeUndefined();
-    expect(attribute(keys, 'data-capturing')).toBe('none');
-    expect(attribute(rows.right.row, 'data-capturing')).toBe('false');
-    expect(attribute(keys, 'data-error')).toBe('none');
-  });
-
-  it('refuses a duplicate key: the error shows, nothing is saved or changed', () => {
-    const { menu, rows, keys, input, saved } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('up');
-    menu.capture('KeyD');
-    expect(attribute(keys, 'data-error')).toBe('duplicate');
-    expect(input.bindings).toEqual(DEFAULT_BINDINGS);
-    expect(saved).toEqual([]);
-    expect(rows.up.key.textContent).toBe('W');
-    expect(menu.capturing).toBe('up');
-  });
-
-  it('refuses a reserved key the same way', () => {
-    const { menu, keys, input, saved } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('Q');
-    menu.capture('Tab');
-    expect(attribute(keys, 'data-error')).toBe('reserved');
-    expect(input.bindings).toEqual(DEFAULT_BINDINGS);
-    expect(saved).toEqual([]);
-  });
-
-  it('takes a valid key after an error and clears the error', () => {
-    const { menu, keys, saved } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('up');
-    menu.capture('KeyD');
-    menu.capture('KeyI');
-    expect(attribute(keys, 'data-error')).toBe('none');
-    expect(saved).toHaveLength(1);
-  });
-
-  it('cancels the capture on Escape and keeps the menu open', () => {
-    const { menu, keys, input, saved, calls } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('right');
-    calls.length = 0;
-    menu.capture('Escape');
-    expect(menu.capturing).toBeUndefined();
-    expect(attribute(keys, 'data-capturing')).toBe('none');
-    expect(menu.isOpen).toBe(true);
-    expect(calls).toEqual([]);
-    expect(saved).toEqual([]);
-    expect(input.bindings).toEqual(DEFAULT_BINDINGS);
-  });
-
-  it('reset restores the defaults and saves them', () => {
-    const { menu, rows, input, saved } = rig({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    menu.toggle();
-    menu.showKeys();
-    expect(rows.right.key.textContent).toBe('L');
-    menu.resetBindings();
-    expect(input.bindings).toEqual(DEFAULT_BINDINGS);
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 }]);
-    expect(rows.right.key.textContent).toBe('D');
-  });
-
-  it('tells the page the new bindings once, after the input core holds them', () => {
-    const { menu, changed } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('Q');
-    menu.capture('KeyZ');
-    const expected = { ...DEFAULT_BINDINGS, Q: 'KeyZ' };
-    expect(changed).toEqual([{ given: expected, held: expected }]);
-  });
-
-  it('does not tell the page of a refused key, an Escape or a capture that never started', () => {
-    const { menu, changed } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('Q');
-    menu.capture('KeyW');
-    menu.capture('Tab');
-    menu.capture('Escape');
-    menu.capture('KeyZ');
-    expect(changed).toEqual([]);
-  });
-
-  it('tells the page the defaults when the keys are reset, after the input core holds them', () => {
-    const { menu, changed } = rig({ ...DEFAULT_BINDINGS, Q: 'KeyZ' });
-    menu.toggle();
-    menu.showKeys();
-    menu.resetBindings();
-    expect(changed).toEqual([{ given: DEFAULT_BINDINGS, held: DEFAULT_BINDINGS }]);
-  });
-
-  it('keeps the stored mute in the settings a rebind and a reset save', () => {
-    const { menu, saved } = rig(DEFAULT_BINDINGS, true);
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('right');
-    menu.capture('KeyL');
-    menu.resetBindings();
-    expect(saved).toEqual([
-      { version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1, zoom: 0.4 },
-      { version: 4, bindings: DEFAULT_BINDINGS, muted: true, volume: 1, zoom: 0.4 },
-    ]);
-  });
-
-  it('ends a capture when the menu closes', () => {
-    const { menu } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('F');
-    menu.toggle();
-    expect(menu.capturing).toBeUndefined();
-  });
-
-  it('does not start a capture while the menu is closed', () => {
-    const { menu } = rig();
-    menu.startCapture('F');
-    expect(menu.capturing).toBeUndefined();
-  });
-});
-
-describe('the mute toggle', () => {
-  it('writes the button from the stored mute when the menu is built, and calls nothing', () => {
-    const on = rig();
-    expect(attribute(on.mute, 'data-muted')).toBe('false');
-    expect(on.mute.textContent).toBe('Sound: on');
-    expect(on.calls).toEqual([]);
-    const off = rig(DEFAULT_BINDINGS, true);
-    expect(attribute(off.mute, 'data-muted')).toBe('true');
-    expect(off.mute.textContent).toBe('Sound: off');
-    expect(off.calls).toEqual([]);
-  });
-
-  it('flips the mute, tells the sound, writes the button and saves once with the current bindings', () => {
-    const { menu, mute, calls, saved, input } = rig({ ...DEFAULT_BINDINGS, right: 'KeyL' });
-    menu.toggle();
-    calls.length = 0;
-    menu.toggleMute();
-    expect(calls).toEqual(['setMuted:true', 'save']);
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 1, zoom: 0.4 }]);
-    expect(input.bindings.right).toBe('KeyL');
-    expect(attribute(mute, 'data-muted')).toBe('true');
-    expect(mute.textContent).toBe('Sound: off');
-  });
-
-  it('flips back on the second toggle', () => {
-    const { menu, mute, calls, saved } = rig();
-    menu.toggle();
-    menu.toggleMute();
-    calls.length = 0;
-    menu.toggleMute();
-    expect(calls).toEqual(['setMuted:false', 'save']);
-    expect(saved.at(-1)).toEqual({ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.4 });
-    expect(attribute(mute, 'data-muted')).toBe('false');
-    expect(mute.textContent).toBe('Sound: on');
-  });
-
-  it('keeps the new mute in the settings a rebind and a reset save afterwards', () => {
-    const { menu, saved } = rig();
-    menu.toggle();
-    menu.toggleMute();
-    menu.showKeys();
-    menu.startCapture('right');
-    menu.capture('KeyL');
-    menu.resetBindings();
-    expect(saved.map((settings) => settings.muted)).toEqual([true, true, true]);
-  });
-
-  it('does nothing while the menu is closed', () => {
-    const { menu, mute, calls, saved } = rig();
-    const writes = mute.log.length;
-    menu.toggleMute();
-    expect(calls).toEqual([]);
-    expect(saved).toEqual([]);
-    expect(mute.log).toHaveLength(writes);
-  });
-});
-
 describe('the keyboard', () => {
   it('opens and closes on Escape and ignores a repeat', () => {
     const { menu } = rig();
@@ -442,12 +210,12 @@ describe('the keyboard', () => {
   });
 
   it('gives a key to the capture, and Escape cancels it without closing the menu', () => {
-    const { menu, input } = rig();
+    const { menu, settings } = rig();
     menu.toggle();
     menu.showKeys();
     menu.startCapture('right');
     expect(menu.onKeyDown('KeyL', false)).toBe(true);
-    expect(input.bindings.right).toBe('KeyL');
+    expect(settings.bindings.right).toBe('KeyL');
     menu.startCapture('up');
     expect(menu.onKeyDown('Escape', false)).toBe(true);
     expect(menu.capturing).toBeUndefined();
@@ -465,297 +233,59 @@ describe('the keyboard', () => {
   });
 });
 
-describe('the volume slider', () => {
-  it('writes the slider from the stored volume when the menu is built, and calls nothing', () => {
-    const half = rig(DEFAULT_BINDINGS, false, 0.5);
-    expect(half.volume.value).toBe('0.5');
-    expect(half.calls).toEqual([]);
-    expect(half.saved).toEqual([]);
-    expect(rig().volume.value).toBe('1');
+
+describe('the settings in the menu', () => {
+  it('writes the mute and the sliders from the stored values when it is built, and calls nothing', () => {
+    const { mute, volume, zoom, calls } = rig(DEFAULT_BINDINGS, true, 0.5, 0.75);
+    expect([attribute(mute, 'data-muted'), mute.textContent, volume.value, zoom.value]).toEqual(['true', 'Sound: off', '0.5', '0.75']);
+    expect(calls).toEqual([]);
   });
 
-  it('tells the sound at once while the slider moves, and saves nothing until it is released', () => {
-    const { menu, calls, saved } = rig();
+  it('shows the keys of the settings, and writes a row only when its text changes', () => {
+    const { menu, rows } = rig({ ...DEFAULT_BINDINGS, right: 'KeyL' });
     menu.toggle();
-    calls.length = 0;
-    menu.setVolume(0.8);
-    menu.setVolume(0.6);
-    menu.setVolume(0.4);
-    expect(calls).toEqual(['setVolume:0.8', 'setVolume:0.6', 'setVolume:0.4']);
-    expect(saved).toEqual([]);
+    menu.showKeys();
+    expect(ACTIONS.map((action) => rows[action].key.textContent)).toEqual(['W', 'A', 'S', 'L', 'Space', 'Q', 'E', 'R', 'F', 'C', '=', '-', 'V']);
+    menu.showMain();
+    menu.showKeys();
+    for (const action of ACTIONS) expect(rows[action].key.log, action).toHaveLength(1);
+    menu.startCapture('right');
+    menu.capture('KeyD');
+    expect(rows.right.key.log).toHaveLength(2);
+    expect(rows.up.key.log).toHaveLength(1);
   });
 
-  it('saves once on release, with the bindings, the mute and the volume', () => {
-    const { menu, saved, calls } = rig({ ...DEFAULT_BINDINGS, right: 'KeyL' }, true);
+  it('marks the row that waits for a key, shows why a key is refused and clears both', () => {
+    const { menu, keys, rows } = rig();
     menu.toggle();
-    menu.setVolume(0.8);
-    menu.setVolume(0.3);
-    calls.length = 0;
-    menu.commitVolume();
-    expect(calls).toEqual(['save']);
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.3, zoom: 0.4 }]);
+    menu.showKeys();
+    menu.startCapture('up');
+    expect([attribute(keys, 'data-capturing'), attribute(rows.up.row, 'data-capturing')]).toEqual(['up', 'true']);
+    menu.capture('KeyD');
+    expect(attribute(keys, 'data-error')).toBe('duplicate');
+    menu.capture('KeyI');
+    expect([attribute(keys, 'data-capturing'), attribute(rows.up.row, 'data-capturing'), attribute(keys, 'data-error')]).toEqual(['none', 'false', 'none']);
   });
 
-  it('saves nothing on a release that changed nothing', () => {
-    const { menu, saved } = rig();
-    menu.toggle();
-    menu.commitVolume();
-    menu.setVolume(0.5);
-    menu.commitVolume();
-    menu.commitVolume();
-    expect(saved).toHaveLength(1);
-  });
-
-  it('saves a volume still unsaved when the menu closes', () => {
+  it('ends a capture and saves a slider that moved when the menu closes', () => {
     const { menu, saved } = rig();
     menu.toggle();
     menu.setVolume(0.2);
-    menu.toggle();
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.2, zoom: 0.4 }]);
-  });
-
-  it('keeps the stored volume in the settings a rebind, a reset and a mute save', () => {
-    const { menu, saved } = rig(DEFAULT_BINDINGS, false, 0.35);
-    menu.toggle();
     menu.showKeys();
-    menu.startCapture('right');
-    menu.capture('KeyL');
-    menu.resetBindings();
-    menu.toggleMute();
-    expect(saved.map((settings) => settings.volume)).toEqual([0.35, 0.35, 0.35]);
-  });
-
-  it('keeps a moved volume in the settings the later saves carry', () => {
-    const { menu, saved } = rig();
+    menu.startCapture('F');
     menu.toggle();
-    menu.setVolume(0.45);
-    menu.commitVolume();
-    menu.showKeys();
-    menu.startCapture('right');
-    menu.capture('KeyL');
-    menu.toggleMute();
-    expect(saved.map((settings) => settings.volume)).toEqual([0.45, 0.45, 0.45]);
+    expect(menu.capturing).toBeUndefined();
+    expect(saved.map((written) => written.volume)).toEqual([0.2]);
   });
 
-  it('leaves the volume alone when the mute flips, and the mute alone when the volume moves', () => {
-    const { menu, calls } = rig(DEFAULT_BINDINGS, false, 0.5);
-    menu.toggle();
-    calls.length = 0;
-    menu.toggleMute();
-    menu.setVolume(0.9);
-    menu.toggleMute();
-    expect(calls).toEqual(['setMuted:true', 'save', 'setVolume:0.9', 'setMuted:false', 'save']);
-  });
-
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.1])('ignores the volume %s', (bad) => {
+  it('changes nothing while it is closed', () => {
     const { menu, calls, saved } = rig();
-    menu.toggle();
-    calls.length = 0;
-    menu.setVolume(bad);
-    menu.commitVolume();
-    expect(calls).toEqual([]);
-    expect(saved).toEqual([]);
-  });
-
-  it('does nothing while the menu is closed', () => {
-    const { menu, calls, saved } = rig();
+    menu.startCapture('F');
+    menu.toggleMute();
     menu.setVolume(0.5);
-    menu.commitVolume();
-    expect(calls).toEqual([]);
-    expect(saved).toEqual([]);
-  });
-});
-
-describe('the default zoom slider', () => {
-  it('writes the slider from the stored zoom when the menu is built, and calls nothing', () => {
-    const wide = rig(DEFAULT_BINDINGS, false, 1, 0.75);
-    expect(wide.zoom.value).toBe('0.75');
-    expect(wide.calls).toEqual([]);
-    expect(wide.saved).toEqual([]);
-    expect(rig().zoom.value).toBe('0.4');
-  });
-
-  it('saves nothing while the slider moves, and does not touch the sound', () => {
-    const { menu, calls, saved } = rig();
-    menu.toggle();
-    calls.length = 0;
-    menu.setZoom(0.8);
-    menu.setZoom(0.6);
-    expect(calls).toEqual([]);
-    expect(saved).toEqual([]);
-  });
-
-  it('saves once on release, with the bindings, the mute, the volume and the zoom', () => {
-    const { menu, saved, calls } = rig({ ...DEFAULT_BINDINGS, right: 'KeyL' }, true, 0.5);
-    menu.toggle();
-    menu.setZoom(0.8);
-    menu.setZoom(0.3);
-    calls.length = 0;
-    menu.commitZoom();
-    expect(calls).toEqual(['save']);
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, right: 'KeyL' }, muted: true, volume: 0.5, zoom: 0.3 }]);
-  });
-
-  it('saves nothing on a release that changed nothing', () => {
-    const { menu, saved } = rig();
-    menu.toggle();
-    menu.commitZoom();
     menu.setZoom(0.5);
-    menu.commitZoom();
-    menu.commitZoom();
-    expect(saved).toHaveLength(1);
-  });
-
-  it('saves a zoom still unsaved when the menu closes', () => {
-    const { menu, saved } = rig();
-    menu.toggle();
-    menu.setZoom(0.2);
-    menu.toggle();
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: 0.2 }]);
-  });
-
-  it('reads the default zoom the next round starts on: the stored one, then where the slider was left', () => {
-    const { menu } = rig(DEFAULT_BINDINGS, false, 1, 0.35);
-    expect(menu.defaultZoom).toBe(0.35);
-    menu.toggle();
-    menu.setZoom(0.8);
-    menu.commitZoom();
-    menu.toggle();
-    expect(menu.defaultZoom).toBe(0.8);
-    menu.toggle();
-    menu.setZoom(Number.NaN);
-    menu.setZoom(1.5);
-    menu.toggle();
-    expect(menu.defaultZoom, 'a value that is not a zoom does not change it').toBe(0.8);
-  });
-
-  it('saves once for a volume and a zoom that both moved, with both', () => {
-    const { menu, saved } = rig();
-    menu.toggle();
-    menu.setVolume(0.5);
-    menu.setZoom(0.9);
-    menu.commitZoom();
-    menu.commitVolume();
-    menu.toggle();
-    expect(saved).toEqual([{ version: 4, bindings: DEFAULT_BINDINGS, muted: false, volume: 0.5, zoom: 0.9 }]);
-  });
-
-  it('keeps a stored and a moved zoom in the settings a rebind, a reset, a mute and a volume release save', () => {
-    const { menu, saved } = rig(DEFAULT_BINDINGS, false, 1, 0.35);
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('right');
-    menu.capture('KeyL');
-    menu.resetBindings();
-    menu.toggleMute();
-    menu.setVolume(0.5);
-    menu.commitVolume();
-    menu.setZoom(0.45);
-    menu.commitZoom();
-    menu.toggleMute();
-    expect(saved.map((settings) => settings.zoom)).toEqual([0.35, 0.35, 0.35, 0.35, 0.45, 0.45]);
-  });
-
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.1])('ignores the zoom %s', (bad) => {
-    const { menu, calls, saved } = rig();
-    menu.toggle();
-    calls.length = 0;
-    menu.setZoom(bad);
-    menu.commitZoom();
+    expect(menu.capturing).toBeUndefined();
     expect(calls).toEqual([]);
     expect(saved).toEqual([]);
-  });
-
-  it('does nothing while the menu is closed', () => {
-    const { menu, calls, saved } = rig();
-    menu.setZoom(0.5);
-    menu.commitZoom();
-    expect(calls).toEqual([]);
-    expect(saved).toEqual([]);
-  });
-});
-
-describe('the zoom keys in the keys view', () => {
-  it('shows the two default zoom keys as = and -', () => {
-    const { menu, rows } = rig();
-    menu.toggle();
-    menu.showKeys();
-    expect(rows.zoomIn.key.textContent).toBe('=');
-    expect(rows.zoomOut.key.textContent).toBe('-');
-  });
-
-  it('rebinds a zoom key and saves it with the zoom', () => {
-    const { menu, saved, input } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('zoomIn');
-    menu.capture('KeyZ');
-    expect(input.bindings.zoomIn).toBe('KeyZ');
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, zoomIn: 'KeyZ' }, muted: false, volume: 1, zoom: 0.4 }]);
-  });
-
-  it('refuses the key another action holds for a zoom key, as a duplicate', () => {
-    const { menu, saved, keys } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('zoomOut');
-    menu.capture('KeyW');
-    expect(attribute(keys, 'data-error')).toBe('duplicate');
-    expect(saved).toEqual([]);
-  });
-});
-
-describe('the preview key in the keys view', () => {
-  it('shows the default preview key as V', () => {
-    const { menu, rows } = rig();
-    menu.toggle();
-    menu.showKeys();
-    expect(rows.preview.key.textContent).toBe('V');
-  });
-
-  it('rebinds the preview key and saves it', () => {
-    const { menu, saved, input } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('preview');
-    menu.capture('KeyB');
-    expect(input.bindings.preview).toBe('KeyB');
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
-  });
-
-  it('refuses the key another action holds for the preview key, and V for another action, as a duplicate', () => {
-    const { menu, saved, keys } = rig();
-    menu.toggle();
-    menu.showKeys();
-    menu.startCapture('preview');
-    menu.capture('KeyW');
-    expect(attribute(keys, 'data-error')).toBe('duplicate');
-    menu.capture('Escape');
-    menu.startCapture('up');
-    menu.capture('KeyV');
-    expect(attribute(keys, 'data-error')).toBe('duplicate');
-    expect(saved).toEqual([]);
-  });
-
-  it('shows an unbound preview key as unbound, and binds it to a key from there', () => {
-    const { menu, rows, input, saved } = rig();
-    input.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: UNBOUND });
-    menu.toggle();
-    menu.showKeys();
-    expect(rows.preview.key.textContent).toBe('unbound');
-    menu.startCapture('preview');
-    menu.capture('KeyB');
-    expect(rows.preview.key.textContent).toBe('B');
-    expect(saved).toEqual([{ version: 4, bindings: { ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: 'KeyB' }, muted: false, volume: 1, zoom: 0.4 }]);
-  });
-
-  it('puts V back for the preview key on reset', () => {
-    const { menu, rows, input } = rig();
-    input.setBindings({ ...DEFAULT_BINDINGS, selfCast: 'KeyV', preview: UNBOUND });
-    menu.toggle();
-    menu.showKeys();
-    menu.resetBindings();
-    expect(input.bindings.preview).toBe('KeyV');
-    expect(rows.preview.key.textContent).toBe('V');
   });
 });

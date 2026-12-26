@@ -7,7 +7,8 @@ import type { TooltipModel } from './hud-tooltip';
 import type { InputCore, InputTarget } from './input';
 import type { MenuButtons } from './menu-dom';
 import type { MenuHandles } from './menu';
-import type { Platform, Settings } from './platform';
+import type { Platform } from './platform';
+import type { PlayerSettings } from './player-settings';
 import type { RealisticRig } from './realistic/load';
 import type { ResultHandles } from './result-screen';
 import type { ScoreboardHandles } from './scoreboard';
@@ -87,8 +88,8 @@ export interface Page {
   readonly camera: PerspectiveCamera;
   readonly input: InputCore;
   readonly platform: Platform;
-  /** The settings the platform loaded, before the first frame. */
-  readonly settings: Settings;
+  /** The player's settings, loaded before the first frame. */
+  readonly settings: PlayerSettings;
   readonly cameraRig: CameraRig;
   /** The address's `zoom`, NaN when it has none: a round start reads it again, with the stored zoom. */
   readonly addressZoom: number;

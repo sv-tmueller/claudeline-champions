@@ -53,7 +53,7 @@ export async function expectUncut(page: Page): Promise<void> {
       if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`hidden in part: ${name(e)}`);
     }
     // Blocks that must not touch each other.
-    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .keys, .mychamp, .stop, .after, .score, .choices button, .game-name';
+    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .sound > *, .keys, .keys .cap > *, .bindings button, .mychamp, .stop, .stop h1, .stop p, .stop nav button, .after, .after button, .score, .hint, .choices button, .game-name';
     const parts = [...screen.querySelectorAll<HTMLElement>(blocks)].filter((e) => e.offsetParent && (e.textContent ?? '').trim());
     for (const [i, p] of parts.entries()) {
       for (const q of parts.slice(i + 1)) {
@@ -68,6 +68,76 @@ export async function expectUncut(page: Page): Promise<void> {
     return out;
   });
   expect(found).toEqual([]);
+}
+
+export interface FakeAudio {
+  /** The master gain's value now: the gain constant times the volume, or -1 before the master is made. */
+  master: number;
+  contexts: number;
+  resumes: number;
+  /** One count per voice, in SOUNDS order: hit, cast, death, round start, round end, orb warning. */
+  plays: number[];
+}
+
+/**
+ * Replaces `AudioContext` with a counting fake before any page script runs, so the platform's
+ * factory builds it. The voices are the gains made after the master, in creation order, which is
+ * the order of SOUNDS; a play is one `cancelScheduledValues` on its voice's gain (the client's
+ * unit test pins that a play makes exactly one). The fake's `currentTime` throws, so the page
+ * fails if a play ever reads it.
+ */
+export async function installFakeAudio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const fake: FakeAudio = { master: -1, contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] };
+    (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio = fake;
+    class FakeParam {
+      private current = 0;
+      constructor(private readonly voice: number) {}
+      get value(): number {
+        return this.current;
+      }
+      set value(next: number) {
+        this.current = next;
+        if (this.voice < 0) fake.master = next;
+      }
+      cancelScheduledValues(): void {
+        if (this.voice >= 0) fake.plays[this.voice] = (fake.plays[this.voice] ?? 0) + 1;
+      }
+      setValueAtTime(): void {}
+      setTargetAtTime(): void {}
+    }
+    class FakeContext {
+      state = 'suspended';
+      destination = {};
+      private gains = 0;
+      constructor() {
+        fake.contexts += 1;
+      }
+      get currentTime(): number {
+        throw new Error('a play read currentTime');
+      }
+      createGain(): { gain: FakeParam; connect(): void } {
+        // The first gain is the master, the next six the voices.
+        return { gain: new FakeParam(this.gains++ - 1), connect() {} };
+      }
+      createOscillator(): { type: string; frequency: { value: number }; connect(): void; start(): void } {
+        return { type: 'sine', frequency: { value: 0 }, connect() {}, start() {} };
+      }
+      resume(): Promise<void> {
+        fake.resumes += 1;
+        this.state = 'running';
+        return Promise.resolve();
+      }
+    }
+    (window as unknown as { AudioContext: typeof FakeContext }).AudioContext = FakeContext;
+  });
+}
+
+export async function readAudio(page: Page): Promise<FakeAudio> {
+  return page.evaluate(() => {
+    const fake = (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio;
+    return { master: fake.master, contexts: fake.contexts, resumes: fake.resumes, plays: [...fake.plays] };
+  });
 }
 
 export interface Problems {

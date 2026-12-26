@@ -1,7 +1,6 @@
-import { ACTIONS, DEFAULT_BINDINGS, keyLabel, rebind, type Action, type Bindings } from './bindings';
+import { ACTIONS, keyLabel, type Action } from './bindings';
 import type { HudElement } from './hud';
-import type { InputCore } from './input';
-import type { Platform } from './platform';
+import type { PlayerSettings } from './player-settings';
 
 /** The four views of the menu panel, shown one at a time by `data-view` on the panel. */
 export type MenuView = 'main' | 'select' | 'keys' | 'kit';
@@ -30,8 +29,6 @@ export interface MenuActions {
   restart(): void;
   /** Drops every held key and mouse button of the input core. */
   releaseInput(): void;
-  /** The keys changed, by a rebinding or a reset: called with the new set once the input core holds it. */
-  bindingsChanged(bindings: Bindings): void;
 }
 
 const TRUE = 'true';
@@ -48,9 +45,9 @@ const NONE = 'none';
 export class Menu {
   private open = false;
   private current: MenuView = 'main';
-  private activeCapture: Action | undefined;
-  // Whether a slider moved since the last save: the store is written on release, not on every step.
-  private slidersUnsaved = false;
+  /** The action whose row shows as waiting for a key. */
+  private marked: Action | undefined;
+  private error = NONE;
   // The text last written to each key element, so a row is written only when it changes.
   private readonly shown: Record<Action, string> = {
     up: '',
@@ -70,32 +67,17 @@ export class Menu {
 
   constructor(
     private readonly handles: MenuHandles,
-    private readonly input: Pick<InputCore, 'bindings' | 'setBindings'>,
-    private readonly platform: Pick<Platform, 'saveSettings' | 'sound'>,
+    private readonly settings: PlayerSettings,
     private readonly actions: MenuActions,
-    /** Whether the sound is off: the stored value at startup, then what the toggle flips. Every save carries it. */
-    private muted: boolean,
-    /** The master volume, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
-    private volume: number,
-    /** The zoom a round starts on, 0 to 1: the stored value at startup, then where the slider is. Every save carries it. */
-    private zoom: number,
   ) {
     this.writeMute();
-    this.handles.volume.value = String(volume);
-    this.handles.zoom.value = String(zoom);
+    this.handles.volume.value = String(settings.volume);
+    this.handles.zoom.value = String(settings.zoom);
+    settings.onChange(() => this.write());
   }
 
   get isOpen(): boolean {
     return this.open;
-  }
-
-  /**
-   * The default zoom, 0 to 1: the stored one at startup, then where the slider was last moved to. A round
-   * starts on it, unless the address says otherwise. The slider's save is made when the menu closes, so a
-   * round (which only runs while the menu is closed) reads what is stored.
-   */
-  get defaultZoom(): number {
-    return this.zoom;
   }
 
   /** The view the panel shows. */
@@ -105,7 +87,7 @@ export class Menu {
 
   /** The action whose key is being captured, if any. */
   get capturing(): Action | undefined {
-    return this.activeCapture;
+    return this.settings.asking;
   }
 
   toggle(): void {
@@ -124,9 +106,8 @@ export class Menu {
   /** Closes the menu and runs the game on. Does nothing while it is closed. */
   resume(): void {
     if (!this.open) return;
-    this.endCapture();
     this.open = false;
-    this.commitSliders();
+    this.settings.leave();
     this.handles.panel.setAttribute('data-visible', FALSE);
     this.actions.releaseInput();
     this.actions.setPaused(false);
@@ -159,95 +140,38 @@ export class Menu {
 
   /** Waits for the next key to bind to `action`. */
   startCapture(action: Action): void {
-    if (!this.open) return;
-    this.endCapture();
-    this.activeCapture = action;
-    this.handles.keys.setAttribute('data-error', NONE);
-    this.handles.keys.setAttribute('data-capturing', action);
-    this.handles.rows[action].row.setAttribute('data-capturing', TRUE);
+    if (this.open) this.settings.ask(action);
   }
 
-  /**
-   * Gives the capture a key. Escape cancels it. A key that is refused (a duplicate
-   * or a reserved key) shows the error and keeps waiting; nothing is changed or
-   * saved. A key that applies is saved once.
-   */
+  /** Gives the capture a key (`PlayerSettings.press`). */
   capture(code: string): void {
-    const action = this.activeCapture;
-    if (action === undefined) return;
-    if (code === 'Escape') {
-      this.endCapture();
-      return;
-    }
-    const result = rebind(this.input.bindings, action, code);
-    if (!result.ok) {
-      this.handles.keys.setAttribute('data-error', result.reason);
-      return;
-    }
-    this.input.setBindings(result.bindings);
-    this.actions.bindingsChanged(result.bindings);
-    this.endCapture();
-    this.refreshRows();
-    this.save();
+    this.settings.press(code);
   }
 
-  /**
-   * Flips the sound mute from the main view: tells the sound, writes the button and
-   * saves with the current bindings. Does nothing while the menu is closed.
-   */
   toggleMute(): void {
-    if (!this.open) return;
-    this.muted = !this.muted;
-    this.platform.sound.setMuted(this.muted);
-    this.writeMute();
-    this.save();
+    if (this.open) this.settings.setMuted(!this.settings.muted);
   }
 
-  /**
-   * The slider moving (its `input` event): tells the sound at once and keeps the volume for the
-   * next save, which `commitVolume` makes on release. The mute is untouched. Ignores a value that is
-   * not a number from 0 to 1, and does nothing while the menu is closed.
-   */
+  /** The slider moving (its `input` event). */
   setVolume(volume: number): void {
-    if (!this.open || !(volume >= 0 && volume <= 1)) return;
-    this.volume = volume;
-    this.slidersUnsaved = true;
-    this.platform.sound.setVolume(volume);
+    if (this.open) this.settings.setVolume(volume);
   }
 
-  /** The volume slider released (its `change` event), or the menu closing: saves a slider that moved and is not saved yet. */
+  /** The volume slider released (its `change` event). */
   commitVolume(): void {
-    this.commitSliders();
+    this.settings.commit();
   }
 
-  /**
-   * The default-zoom slider moving (its `input` event): keeps the zoom for the next save, which `commitZoom`
-   * makes on release. The session's zoom is not touched: the stored one is what the next round starts on.
-   * Ignores a value that is not a number from 0 to 1, and does nothing while the menu is closed.
-   */
   setZoom(zoom: number): void {
-    if (!this.open || !(zoom >= 0 && zoom <= 1)) return;
-    this.zoom = zoom;
-    this.slidersUnsaved = true;
+    if (this.open) this.settings.setZoom(zoom);
   }
 
-  /** The zoom slider released (its `change` event): saves a slider that moved and is not saved yet. */
   commitZoom(): void {
-    this.commitSliders();
+    this.settings.commit();
   }
 
-  // One save carries every field, so a release of either slider writes what both moved.
-  private commitSliders(): void {
-    if (this.slidersUnsaved) this.save();
-  }
-
-  /** Puts the default keys back and saves them. */
   resetBindings(): void {
-    this.endCapture();
-    this.input.setBindings(DEFAULT_BINDINGS);
-    this.actions.bindingsChanged(DEFAULT_BINDINGS);
-    this.refreshRows();
-    this.save();
+    this.settings.resetKeys();
   }
 
   /**
@@ -256,7 +180,7 @@ export class Menu {
    * is swallowed), otherwise Escape opens or closes the menu and a repeat is ignored.
    */
   onKeyDown(code: string, repeat: boolean): boolean {
-    if (this.activeCapture !== undefined) {
+    if (this.settings.asking !== undefined) {
       if (!repeat) this.capture(code);
       return true;
     }
@@ -268,22 +192,30 @@ export class Menu {
   }
 
   private setView(view: MenuView): void {
-    this.endCapture();
+    this.settings.leave();
     this.current = view;
     this.handles.panel.setAttribute('data-view', view);
   }
 
-  private endCapture(): void {
-    const action = this.activeCapture;
-    if (action === undefined) return;
-    this.activeCapture = undefined;
-    this.handles.keys.setAttribute('data-capturing', NONE);
-    this.handles.keys.setAttribute('data-error', NONE);
-    this.handles.rows[action].row.setAttribute('data-capturing', FALSE);
+  private write(): void {
+    this.writeMute();
+    const asking = this.settings.asking;
+    if (asking !== this.marked) {
+      if (this.marked !== undefined) this.handles.rows[this.marked].row.setAttribute('data-capturing', FALSE);
+      if (asking !== undefined) this.handles.rows[asking].row.setAttribute('data-capturing', TRUE);
+      this.marked = asking;
+      this.handles.keys.setAttribute('data-capturing', asking ?? NONE);
+    }
+    const error = this.settings.refusal?.reason ?? NONE;
+    if (error !== this.error) {
+      this.error = error;
+      this.handles.keys.setAttribute('data-error', error);
+    }
+    if (this.current === 'keys') this.refreshRows();
   }
 
   private refreshRows(): void {
-    const bindings = this.input.bindings;
+    const bindings = this.settings.bindings;
     for (const action of ACTIONS) {
       const text = keyLabel(bindings[action]);
       if (text === this.shown[action]) continue;
@@ -292,19 +224,13 @@ export class Menu {
     }
   }
 
-  private writeMute(): void {
-    this.handles.mute.setAttribute('data-muted', this.muted ? TRUE : FALSE);
-    this.handles.mute.textContent = this.muted ? 'Sound: off' : 'Sound: on';
-  }
+  private muteWritten: boolean | undefined;
 
-  private save(): void {
-    this.slidersUnsaved = false;
-    void this.platform.saveSettings({
-      version: 4,
-      bindings: this.input.bindings,
-      muted: this.muted,
-      volume: this.volume,
-      zoom: this.zoom,
-    });
+  private writeMute(): void {
+    const muted = this.settings.muted;
+    if (muted === this.muteWritten) return;
+    this.muteWritten = muted;
+    this.handles.mute.setAttribute('data-muted', muted ? TRUE : FALSE);
+    this.handles.mute.textContent = muted ? 'Sound: off' : 'Sound: on';
   }
 }

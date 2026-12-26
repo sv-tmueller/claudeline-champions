@@ -41,6 +41,8 @@
   --stand-side: #101A2E;
   --stand-top: #24365A;
   --stand-shadow: #0B1322;
+  --warn: #FFB59A;
+  --behind: #17233BDE;
   position: fixed;
   inset: 0;
   z-index: 10;

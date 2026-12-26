@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, DEFAULT_BINDINGS, type Action } from './bindings';
-import { createInputCore } from './input';
 import { Menu } from './menu';
 import { bindMenu, type MenuButtons } from './menu-dom';
+import { PlayerSettings } from './player-settings';
+import { readSettings } from './platform';
 import { fake } from './test-fake';
 
 function setup() {
   const calls: string[] = [];
-  const input = createInputCore();
   const handles = {
     panel: fake(),
     keys: fake(),
@@ -16,26 +16,18 @@ function setup() {
     volume: Object.assign(fake(), { value: '' }),
     zoom: Object.assign(fake(), { value: '' }),
   };
-  const menu = new Menu(
-    handles,
-    input,
-    {
-      saveSettings: () => {
-        calls.push('save');
-        return Promise.resolve();
-      },
-      sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), setVolume: (v) => calls.push(`setVolume:${v}`), play: () => undefined },
+  const settings = new PlayerSettings(readSettings(null), {
+    saveSettings: () => {
+      calls.push('save');
+      return Promise.resolve();
     },
-    {
-      setPaused: (on) => calls.push(`paused:${on}`),
-      restart: () => calls.push('restart'),
-      releaseInput: () => calls.push('release'),
-      bindingsChanged: () => undefined,
-    },
-    false,
-    1,
-    0.4,
-  );
+    sound: { unlock: () => true, setMuted: (on) => calls.push(`setMuted:${on}`), setVolume: (v) => calls.push(`setVolume:${v}`), play: () => undefined },
+  });
+  const menu = new Menu(handles, settings, {
+    setPaused: (on) => calls.push(`paused:${on}`),
+    restart: () => calls.push('restart'),
+    releaseInput: () => calls.push('release'),
+  });
   const win = new EventTarget();
   // An input element carries its position as `value`; a plain event target stands in for it.
   const slider = Object.assign(new EventTarget(), { value: '1' });
@@ -56,7 +48,7 @@ function setup() {
     rebind: Object.fromEntries(ACTIONS.map((action) => [action, new EventTarget()])) as Record<Action, EventTarget>,
   };
   const unbind = bindMenu(win, menu, buttons);
-  return { calls, input, menu, win, buttons, slider, zoomSlider, unbind };
+  return { calls, settings, menu, win, buttons, slider, zoomSlider, unbind };
 }
 
 function keydown(code: string, repeat = false): Event & { code: string; repeat: boolean } {
@@ -166,7 +158,7 @@ describe('bindMenu', () => {
   });
 
   it('rebinds through the button of a row and the next key, then resets', () => {
-    const { input, menu, win, buttons } = setup();
+    const { settings, menu, win, buttons } = setup();
     win.dispatchEvent(keydown('Escape'));
     buttons.keys.dispatchEvent(click());
     buttons.rebind.right.dispatchEvent(click());
@@ -174,9 +166,9 @@ describe('bindMenu', () => {
     const key = keydown('KeyL');
     win.dispatchEvent(key);
     expect(key.defaultPrevented).toBe(true);
-    expect(input.bindings.right).toBe('KeyL');
+    expect(settings.bindings.right).toBe('KeyL');
     buttons.reset.dispatchEvent(click());
-    expect(input.bindings).toEqual(DEFAULT_BINDINGS);
+    expect(settings.bindings).toEqual(DEFAULT_BINDINGS);
   });
 
   it('gives each row button its own action', () => {

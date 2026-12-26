@@ -1,10 +1,11 @@
-// The start screen, the bare address's: the ring between two champions, the name of the game and the two ways on.
+// The start screen, the bare address's: the ring between two champions, the name of the game, the two ways on and
+// the settings.
 import { make } from '../hud-dom';
 import { addButton, addDisc, addFigure, addLayer, addOrb, addRing } from './parts';
 import type { Screen, Screens } from './screens';
 
 /** Opens the start screen with the focus on its first button. It stays until whoever opened it takes it down. */
-export function openStart(screens: Screens, actions: { bots(): void; online(): void }): Screen {
+export function openStart(screens: Screens, actions: { bots(): void; online(): void; settings(): void }): Screen {
   const screen = screens.add('start');
   const { stage } = screen;
   addDisc(stage, 640, 360, 290);
@@ -18,7 +19,9 @@ export function openStart(screens: Screens, actions: { bots(): void; online(): v
   const choices = make(stage, 'nav', { class: 'abs choices', 'data-group': '' });
   const bots = addButton(choices, 'bots', 'Play against bots', 'go');
   const online = addButton(choices, 'online', 'Play with friends', 'line');
+  const settings = addButton(choices, 'settings', 'Settings', 'line');
   bots.addEventListener('click', () => actions.bots());
+  settings.addEventListener('click', () => actions.settings());
   online.addEventListener('click', () => actions.online());
   screen.open(bots);
   return screen;

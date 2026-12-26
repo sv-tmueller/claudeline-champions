@@ -30,7 +30,7 @@ test('opens at the bare address, in the game\'s own fonts and pictures', async (
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Claudeline\s*Champions/ })).toBeVisible();
-  await expect(page.locator(`${START} button`)).toHaveText(['Play against bots', 'Play with friends']);
+  await expect(page.locator(`${START} button`)).toHaveText(['Play against bots', 'Play with friends', 'Settings']);
   await expect(button(page, 'bots')).toBeFocused();
   expect(await page.locator('canvas').count()).toBe(0);
   for (const name of ['hargrim-action', 'quillon-action']) {
@@ -72,7 +72,7 @@ test('an address without a setup opens it, any part of a setup skips it', async 
   expect(await page.locator('canvas').count()).toBe(0);
   await page.goto('/?difficulty=brutal');
   await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
-  await expect(page.locator('#menus [data-screen]')).toHaveCount(0);
+  await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 

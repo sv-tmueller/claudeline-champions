@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { KitDef } from '@claudeline/sim';
 import { abilityGlyph } from '../packages/client/src/ability-glyphs';
-import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, orFail, readKit, readKitPanel, watchProblems } from './support';
+import { DEFAULT_MATCH, expectChampionRowFits, expectKitRows, installFakeAudio, orFail, readAudio, readKit, readKitPanel, watchProblems } from './support';
 
 // The Escape menu: the pause, restart, the champion, arena, team and difficulty select (the
 // team row, the 3v3 relaunch and a Restart that keeps it, the hard-tier relaunch likewise),
@@ -585,76 +585,6 @@ test('relaunches on the hard tier from the menu select, and a restart keeps the 
     expect(problems).toEqual([]);
   }
 });
-
-interface FakeAudio {
-  /** The master gain's value now: the gain constant times the volume, or -1 before the master is made. */
-  master: number;
-  contexts: number;
-  resumes: number;
-  /** One count per voice, in SOUNDS order: hit, cast, death, round start, round end, orb warning. */
-  plays: number[];
-}
-
-/**
- * Replaces `AudioContext` with a counting fake before any page script runs, so the platform's
- * factory builds it. The voices are the gains made after the master, in creation order, which is
- * the order of SOUNDS; a play is one `cancelScheduledValues` on its voice's gain (the client's
- * unit test pins that a play makes exactly one). The fake's `currentTime` throws, so the page
- * fails if a play ever reads it.
- */
-async function installFakeAudio(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const fake: FakeAudio = { master: -1, contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] };
-    (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio = fake;
-    class FakeParam {
-      private current = 0;
-      constructor(private readonly voice: number) {}
-      get value(): number {
-        return this.current;
-      }
-      set value(next: number) {
-        this.current = next;
-        if (this.voice < 0) fake.master = next;
-      }
-      cancelScheduledValues(): void {
-        if (this.voice >= 0) fake.plays[this.voice] = (fake.plays[this.voice] ?? 0) + 1;
-      }
-      setValueAtTime(): void {}
-      setTargetAtTime(): void {}
-    }
-    class FakeContext {
-      state = 'suspended';
-      destination = {};
-      private gains = 0;
-      constructor() {
-        fake.contexts += 1;
-      }
-      get currentTime(): number {
-        throw new Error('a play read currentTime');
-      }
-      createGain(): { gain: FakeParam; connect(): void } {
-        // The first gain is the master, the next six the voices.
-        return { gain: new FakeParam(this.gains++ - 1), connect() {} };
-      }
-      createOscillator(): { type: string; frequency: { value: number }; connect(): void; start(): void } {
-        return { type: 'sine', frequency: { value: 0 }, connect() {}, start() {} };
-      }
-      resume(): Promise<void> {
-        fake.resumes += 1;
-        this.state = 'running';
-        return Promise.resolve();
-      }
-    }
-    (window as unknown as { AudioContext: typeof FakeContext }).AudioContext = FakeContext;
-  });
-}
-
-async function readAudio(page: Page): Promise<FakeAudio> {
-  return page.evaluate(() => {
-    const fake = (window as unknown as { __fakeAudio: FakeAudio }).__fakeAudio;
-    return { master: fake.master, contexts: fake.contexts, resumes: fake.resumes, plays: [...fake.plays] };
-  });
-}
 
 interface MatchRead {
   phase: string;

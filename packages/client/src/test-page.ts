@@ -7,7 +7,8 @@ import type { MenuButtons } from './menu-dom';
 import { KILL_FEED_LINES } from './kill-feed';
 import { createInputCore } from './input';
 import type { Page, PageCanvas } from './page';
-import { readSettings } from './platform';
+import { PlayerSettings } from './player-settings';
+import { readSettings, type Platform } from './platform';
 import { fake, type Fake } from './test-fake';
 
 // A page for the unit tests (page.ts): the real three scene and camera and the real input core, with a
@@ -126,6 +127,18 @@ export function fakePage(): FakePage {
     buttons: fakeButtons(),
     built: [],
   };
+  const platform: Platform = {
+    loadSettings: () => Promise.resolve(readSettings(null)),
+    saveSettings: () => Promise.resolve(),
+    sound: {
+      unlock: () => true,
+      setMuted() {},
+      setVolume() {},
+      play: (...args: unknown[]) => {
+        sounds.push(args);
+      },
+    },
+  };
   const result: FakePage = {
     canvas,
     dom,
@@ -156,19 +169,8 @@ export function fakePage(): FakePage {
       scene: new Scene(),
       camera: new PerspectiveCamera(40, 1, 0.1, 500),
       input: createInputCore(),
-      platform: {
-        loadSettings: () => Promise.resolve(readSettings(null)),
-        saveSettings: () => Promise.resolve(),
-        sound: {
-          unlock: () => true,
-          setMuted() {},
-          setVolume() {},
-          play: (...args: unknown[]) => {
-            sounds.push(args);
-          },
-        },
-      },
-      settings: readSettings(null),
+      platform,
+      settings: new PlayerSettings(readSettings(null), platform),
       cameraRig: createCameraRig(0.4),
       addressZoom: Number.NaN,
       now: () => result.nowMs,

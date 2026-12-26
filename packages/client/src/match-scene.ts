@@ -268,8 +268,13 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   });
 
   input.setBindings(settings.bindings);
-  // The HUD boxes show the keys that are bound; the menu calls the same writer when a key is rebound or reset.
+  // The HUD boxes show the keys that are bound, now and after a key is changed in the settings.
   hud.writeKeys(input.bindings);
+  settings.onChange(() => {
+    if (input.bindings === settings.bindings) return;
+    input.setBindings(settings.bindings);
+    hud.writeKeys(input.bindings);
+  });
   platform.sound.setMuted(settings.muted);
   platform.sound.setVolume(settings.volume);
   bindSoundUnlock(win, platform.sound);
@@ -529,15 +534,15 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
   // zoom key or a round start changes it.
   canvas.setAttribute('data-zoom', String(cameraRig.zoom));
-  // The Menu is made in bindControls; a round start reads the default zoom it holds.
+  // The Menu is made in bindControls.
   let menu: Menu | undefined;
   /**
-   * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom the menu
-   * holds (the stored one, or the slider's last save). Called from the roundStarted event, so it runs once
+   * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom of the
+   * settings (the stored one, or where the slider was left). Called from the roundStarted event, so it runs once
    * per round and never in a frame; the wheel and the zoom keys then change the zoom until the next round.
    */
   function startRoundZoom(): void {
-    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : (menu?.defaultZoom ?? settings.zoom);
+    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : settings.zoom;
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   }
   /** One wheel step, from the wheel or a key: a negative delta zooms in, a positive one out. Returns whether it was taken. */
@@ -586,23 +591,14 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       canvas.dataset['fog'] = fog.enabled ? 'on' : 'off';
     },
     bindControls(actions) {
-      const built = new Menu(
-        menuDom.handles,
-        input,
-        platform,
-        {
-          ...actions,
-          // Opening the menu hides the scoreboard along with the held keys.
-          releaseInput() {
-            input.releaseAll();
-            scoreboard.hide();
-          },
-          bindingsChanged: (bindings) => hud.writeKeys(bindings),
+      const built = new Menu(menuDom.handles, settings, {
+        ...actions,
+        // Opening the menu hides the scoreboard along with the held keys.
+        releaseInput() {
+          input.releaseAll();
+          scoreboard.hide();
         },
-        settings.muted,
-        settings.volume,
-        settings.zoom,
-      );
+      });
       menu = built;
       bindMenu(win, built, menuDom.buttons);
       // The wheel and the zoom keys zoom, while the menu is closed.

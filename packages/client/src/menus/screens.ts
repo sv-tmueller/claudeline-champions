@@ -12,16 +12,25 @@ export interface Screen {
   open(focus?: HTMLElement): void;
   /** Closes it, and gives the focus back to what had it before. */
   close(): void;
+  readonly isOpen: boolean;
   /** Closes it and takes it out of the page. */
   remove(): void;
 }
 
 export interface Screens {
-  /** Adds a closed screen. Once open it lies above those opened before it. `back` answers Escape while it is the topmost. */
-  add(name: string, options?: { back?(): void }): Screen;
+  /**
+   * Adds a closed screen. Once open it lies above those opened before it. `back` answers Escape while it is the
+   * topmost, `closed` runs after every closing.
+   */
+  add(name: string, options?: { back?(): void; closed?(): void }): Screen;
+  /** The topmost open screen. */
+  readonly top: string | undefined;
+  /** Closes all, the topmost first. */
+  clear(): void;
 }
 
 interface Layer {
+  name: string;
   root: HTMLElement;
   back: (() => void) | undefined;
   /** What had the focus when it opened. */
@@ -30,20 +39,31 @@ interface Layer {
 
 const firstButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('button:enabled');
 
-/** Fits the menus to the window and hears their keys, as long as the page lives. Called once. */
-export function createScreens(menus: HTMLElement, window: Window): Screens {
+/**
+ * Fits the menus to the window and hears their keys, as long as the page lives. Called once. `changed` runs with the
+ * topmost screen after every opening and closing.
+ */
+export function createScreens(menus: HTMLElement, window: Window, changed?: (top: string | undefined) => void): Screens {
   bindStage(menus, window);
   /** The open screens, the topmost last. */
   const open: Layer[] = [];
+  const top = () => open[open.length - 1];
 
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-      const back = open[open.length - 1]?.back;
+      const back = top()?.back;
       if (!back) return;
       event.preventDefault();
+      // One press goes one step: whoever else opens or closes something with Escape does not hear it.
+      event.stopImmediatePropagation();
       // A held key goes back one screen, not through all of them.
       if (!event.repeat) back();
     } else if (menus.contains(event.target as Node)) {
+      // A held key presses once: its repeats would press whatever has the focus next.
+      if (event.repeat && (event.key === 'Enter' || event.key === ' ') && (event.target as Element).closest('button, a')) {
+        event.preventDefault();
+        return;
+      }
       moveInGroup(event);
     }
   });
@@ -70,36 +90,53 @@ export function createScreens(menus: HTMLElement, window: Window): Screens {
     true,
   );
 
+  const closing = new Map<Layer, () => void>();
+
   return {
     add(name, options) {
       const { root, stage } = addScreen(menus, name);
-      const layer: Layer = { root, back: options?.back, returnTo: null };
+      const layer: Layer = { name, root, back: options?.back, returnTo: null };
 
-      function close(): void {
-        const at = open.indexOf(layer);
-        if (at < 0) return;
-        open.splice(at, 1);
-        root.setAttribute('data-visible', 'false');
+      /** Gives the focus to what is below the screen that was on top, or takes it out of the closed screen. */
+      function passFocus(at: number): void {
         const above = open[at];
         if (above) {
           above.returnTo = layer.returnTo;
           return;
         }
         const below = open[at - 1];
-        if (!below) return;
+        if (!below) {
+          const focused = document.activeElement;
+          if (focused instanceof HTMLElement && root.contains(focused)) focused.blur();
+          return;
+        }
         below.root.inert = false;
         const had = layer.returnTo;
         if (had instanceof HTMLElement && below.root.contains(had) && !had.matches(':disabled')) had.focus();
         else firstButton(below.root)?.focus();
       }
 
+      function close(): void {
+        const at = open.indexOf(layer);
+        if (at < 0) return;
+        open.splice(at, 1);
+        root.setAttribute('data-visible', 'false');
+        passFocus(at);
+        options?.closed?.();
+        changed?.(top()?.name);
+      }
+      closing.set(layer, close);
+
       return {
         root,
         stage,
+        get isOpen() {
+          return open.includes(layer);
+        },
         open(focus) {
           if (open.includes(layer)) return;
           layer.returnTo = document.activeElement;
-          const below = open[open.length - 1];
+          const below = top();
           if (below) below.root.inert = true;
           open.push(layer);
           // The last child lies on top.
@@ -107,13 +144,21 @@ export function createScreens(menus: HTMLElement, window: Window): Screens {
           root.inert = false;
           root.setAttribute('data-visible', 'true');
           (focus ?? firstButton(root))?.focus();
+          changed?.(name);
         },
         close,
         remove() {
           close();
+          closing.delete(layer);
           root.remove();
         },
       };
+    },
+    get top() {
+      return top()?.name;
+    },
+    clear() {
+      for (let layer = top(); layer; layer = top()) closing.get(layer)!();
     },
   };
 }

@@ -188,7 +188,13 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
   screen.open(champions.root.querySelector<HTMLElement>('[aria-checked="true"]') ?? undefined);
 
   return {
-    ...screen,
+    root: screen.root,
+    stage: screen.stage,
+    open: screen.open,
+    close: screen.close,
+    get isOpen() {
+      return screen.isOpen;
+    },
     remove() {
       numbers.screen.remove();
       screen.remove();
