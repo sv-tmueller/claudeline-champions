@@ -46,6 +46,29 @@ async function expectFits(page: Page, state: string, testInfo: TestInfo): Promis
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
+/** The menu with friends lets the match show, so each of its words stands on its solid disc. */
+async function expectWordsOnDisc(page: Page): Promise<void> {
+  const found = await screen(page, 'menu').evaluate((menu) => {
+    const disc = menu.querySelector('.disc')!.getBoundingClientRect();
+    const middle = { x: disc.x + disc.width / 2, y: disc.y + disc.height / 2 };
+    const off: string[] = [];
+    let words = 0;
+    const texts = document.createTreeWalker(menu, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (const box of range.getClientRects()) {
+        words++;
+        const corners = [box.left, box.right].flatMap((x) => [box.top, box.bottom].map((y) => Math.hypot(x - middle.x, y - middle.y)));
+        if (Math.max(...corners) > disc.width / 2) off.push(text.textContent ?? '');
+      }
+    }
+    return { off, words };
+  });
+  expect(found.words, 'words of the menu').toBeGreaterThan(0);
+  expect(found.off, 'words beside the disc').toEqual([]);
+}
+
 async function check(page: Page, name: string, state: string, testInfo: TestInfo): Promise<void> {
   await expectOpen(page, name, state);
   await expectWalkable(page, state);
@@ -164,6 +187,7 @@ test('with friends, every control is reached by keys and every screen fits every
     await waitForPhase(guest, 'round', joined.failed);
     await guest.keyboard.press('Escape');
     await expect(screen(guest, 'menu')).toBeVisible(SLOW);
+    await expectWordsOnDisc(guest);
     await check(guest, 'menu', 'menu with friends', testInfo);
     const results: [Page, string][] = [];
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {

@@ -29,19 +29,28 @@ const colours = new Map(
     .map(({ property, value }) => [property, value.toUpperCase()]),
 );
 
-/** WCAG relative luminance. */
-function luminance(name: string): number {
+/** The three channels of a colour of `#menus`, or of `white` or `black`, 0 to 255. A see-through one shows `under`. */
+function channels(name: string, under?: 'white' | 'black'): number[] {
+  if (name === 'white' || name === 'black') return Array<number>(3).fill(name === 'white' ? 255 : 0);
   const hex = colours.get(name);
-  if (!hex || !/^#[0-9A-F]{6}$/.test(hex)) throw new Error(`no colour ${name}`);
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+  if (!hex || !(under ? /^#[0-9A-F]{8}$/ : /^#[0-9A-F]{6}$/).test(hex)) throw new Error(`no colour ${name}`);
+  const byte = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  const alpha = under ? byte(7) / 255 : 1;
+  const below = under ? channels(under) : [0, 0, 0];
+  return [1, 3, 5].map((at, i) => alpha * byte(at) + (1 - alpha) * below[i]!);
+}
+
+/** WCAG relative luminance. */
+function luminance(colour: number[]): number {
+  const [r, g, b] = colour.map((value) => {
+    const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
-function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+function contrast(a: string, b: string, under?: 'white' | 'black'): number {
+  const [light, dark] = [luminance(channels(a)), luminance(channels(b, under))].sort((x, y) => y - x);
   return (light! + 0.05) / (dark! + 0.05);
 }
 
@@ -71,6 +80,25 @@ describe('the colours of the menus', () => {
     ['--enemy', '--ink'],
   ])('keeps a line or mark in %s visible on %s', (mark, behind) => {
     expect(contrast(mark, behind)).toBeGreaterThanOrEqual(3);
+  });
+
+  // The pause, the result and the settings over a match are seen through, and the match behind them can be anything.
+  const overMatch = (names: string[]) => names.flatMap((name) => (['white', 'black'] as const).map((match) => [name, match] as const));
+
+  it('see the match through --behind on the pause, the result and the settings', () => {
+    const through = readdirSync(folder)
+      .filter((name) => name.endsWith('.css'))
+      .flatMap((sheet) => declarations(read(sheet)).filter(({ value }) => value.includes('var(--behind)')))
+      .map(({ selector }) => /data-screen='(\w+)'/.exec(selector)?.[1]);
+    expect(through.sort()).toEqual(['pause', 'result', 'settings']);
+  });
+
+  it.each(overMatch(['--pale', '--quiet', '--lit', '--warn', '--lost']))('makes text in %s readable over a %s match', (text, match) => {
+    expect(contrast(text, '--behind', match)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(overMatch(['--copper', '--lit', '--orb']))('keeps a mark in %s visible over a %s match', (mark, match) => {
+    expect(contrast(mark, '--behind', match)).toBeGreaterThanOrEqual(3);
   });
 
   it('are written nowhere else in the style sheets', () => {

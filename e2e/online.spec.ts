@@ -1041,6 +1041,31 @@ function watchRequests(page: Page): string[] {
   return elsewhere;
 }
 
+/** The types the menus' pictures and fonts must have, since the server says `nosniff`. */
+const TYPES: Readonly<Record<string, string>> = { webp: 'image/webp', woff2: 'font/woff2', ttf: 'font/ttf' };
+
+/** What the page asks for, as it is answered: the address, the status and the type. */
+function watchResponses(page: Page): { url: string; status: number; type: string | undefined }[] {
+  const answered: { url: string; status: number; type: string | undefined }[] = [];
+  page.on('response', (response) => answered.push({ url: response.url(), status: response.status(), type: response.headers()['content-type'] }));
+  page.on('requestfailed', (request) => answered.push({ url: request.url(), status: 0, type: request.failure()?.errorText }));
+  return answered;
+}
+
+/** Waits for the fonts and every picture of the page, then: each request answered 200 by the host, with its type. */
+async function expectServed(page: Page, answered: ReturnType<typeof watchResponses>): Promise<void> {
+  await expect.poll(() => page.evaluate(() => [...document.images].every((img) => img.complete && img.naturalWidth > 0))).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  const wrong = answered.filter(({ url, status, type }) => {
+    const expected = TYPES[new URL(url).pathname.split('.').pop()!];
+    return status !== 200 || new URL(url).host !== HOSTED || (expected !== undefined && type !== expected);
+  });
+  expect(wrong).toEqual([]);
+  for (const ending of Object.keys(TYPES)) {
+    expect(answered.filter(({ url }) => url.endsWith(`.${ending}`)), ending).not.toEqual([]);
+  }
+}
+
 test('friends open the hosted page, play a match by the copied link, and play a second one', async ({ page, browser }, testInfo) => {
   test.setTimeout(400_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -1048,8 +1073,13 @@ test('friends open the hosted page, play a match by the copied link, and play a 
   const host = watchProblems(page);
   const joined = watchProblems(guest);
   const elsewhere = [watchRequests(page), watchRequests(guest)];
+  const answered = [watchResponses(page), watchResponses(guest)] as const;
   try {
     await page.goto(`http://${HOSTED}/`);
+    // The champion screen before a match has every figure and arena of the menus.
+    await page.locator('[data-screen="start"] [data-action="bots"]').click();
+    await expectServed(page, answered[0]);
+    await page.locator('[data-screen="champions"] [data-action="back"]').click();
     // The page was opened as this computer, so it asks for the addresses a friend can open. This host
     // listens on 127.0.0.1 alone, and that is the one it names.
     const addresses = page.waitForResponse(`http://${HOSTED}/addresses.json`);
@@ -1069,6 +1099,9 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
     await pickChampion(guest, 'ysmeer');
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
+    // The start screen, the champion screens and the room.
+    await expectServed(page, answered[0]);
+    await expectServed(guest, answered[1]);
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
     const back = (player: Page) => player.locator('[data-screen="result"] [data-action="lobby"]');
