@@ -272,16 +272,28 @@ describe('round view', () => {
   }
 
   it('starts at 0 : 0 with 90 seconds left, no sudden death, and a running timer', () => {
-    expect(createRoundView()).toEqual({ scoreA: 0, scoreB: 0, secondsLeft: 90, suddenDeath: false, live: true });
+    expect(createRoundView()).toEqual({ scoreA: 0, scoreB: 0, secondsLeft: 90, suddenDeath: false, live: true, countdown: 0 });
   });
 
   it('reads a state without match flow as 0 : 0 and 90 seconds', () => {
-    expect(read({})).toEqual({ scoreA: 0, scoreB: 0, secondsLeft: 90, suddenDeath: false, live: true });
+    expect(read({})).toEqual({ scoreA: 0, scoreB: 0, secondsLeft: 90, suddenDeath: false, live: true, countdown: 0 });
   });
 
   it('shows the full round in the warmup, where the round clock has not started', () => {
     expect(read(matchAt('warmup', 0))).toMatchObject({ secondsLeft: 90, live: true, suddenDeath: false });
     expect(read(matchAt('warmup', 179))).toMatchObject({ secondsLeft: 90, live: true });
+  });
+
+  it('counts 3, 2, 1 through the warmup, a second each', () => {
+    expect([0, 59, 60, 119, 120, 179].map((ticks) => read(matchAt('warmup', ticks)).countdown)).toEqual([3, 3, 2, 2, 1, 1]);
+  });
+
+  it('has no countdown outside the warmup, and none in free play', () => {
+    for (const phase of ['round', 'roundEnd', 'matchEnd'] as const) expect(read(matchAt(phase, 0)).countdown, phase).toBe(0);
+    const view = createRoundView();
+    readRoundView(matchAt('warmup', 0), view);
+    readRoundView({}, view);
+    expect(view.countdown).toBe(0);
   });
 
   it('counts the timer down by the ticks of the round phase', () => {

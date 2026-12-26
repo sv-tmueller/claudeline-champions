@@ -1111,11 +1111,11 @@ count of Hargrims).
 ## HUD
 
 An HTML and CSS overlay under `#hud`, built once at startup by `hud-dom.ts`.
-It has eight elements, named by `data-hud` after
+It has nine elements, named by `data-hud` after
 [rules.md](../design/rules.md) sections 6 and 8: `health-bar`, `energy-bar`,
-`cooldown-icons`, `round-score`, `round-timer`, `ring-warning`, `kill-feed` and
-`scoreboard`. `hud-dom.ts` builds the first seven and `scoreboard-dom.ts` the
-eighth, under the same root.
+`cooldown-icons`, `round-score`, `round-timer`, `countdown`, `ring-warning`,
+`kill-feed` and `scoreboard`. `hud-dom.ts` builds the first eight and
+`scoreboard-dom.ts` the ninth, under the same root.
 
 - Health bar: the local champion's health as `ceil(health) / maxHealth` and a
   fill. The shield segment sits in the same track (`data-part="shield"`, with a
@@ -1227,6 +1227,13 @@ eighth, under the same root.
   0:00; once `match.ring` exists it shows "Sudden death" and the timer's
   `data-sudden` is true (rules.md section 8). After a round and after the match
   it keeps its last text. A state without `match` reads 0 : 0 and 1:30.
+- Countdown: `RoundView.countdown`, `ceil((WARMUP_TICKS - phaseTicks) / TICK_RATE)`
+  in the `warmup` before every round (3, 2 and 1, a second each) and 0 in every
+  other phase and in free play. One large digit on the HUD's dark panel in the
+  upper middle, under the timer and the ring warning, clear of the local
+  champion and of the ability boxes; `data-visible` and the number as its text,
+  written only when the number changes. No animation. The menu, the scoreboard
+  and the result panel draw over it.
 - Ring warning: a `RingView` read from `state.match` and the local champion by
   `readRingView` (`hud-views.ts`), visible only in the round phase. In the 600
   ticks before sudden death it counts down "Sudden death in 10" to 1 from
@@ -1255,7 +1262,7 @@ eighth, under the same root.
 
 ### Scoreboard
 
-The eighth element, `data-hud="scoreboard"` (rules.md section 6, Tab), shows
+The ninth element, `data-hud="scoreboard"` (rules.md section 6, Tab), shows
 every champion with its state, kills and deaths while Tab is held.
 `buildScoreboard` (`scoreboard-dom.ts`) builds it hidden (`data-visible`): a
 header row (`data-row="header"`, Champion, K, D) and one row per champion, the

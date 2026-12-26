@@ -409,6 +409,7 @@ The HUD is an HTML and CSS overlay `[spec]`. It has these elements:
 | Cooldown icons | One box per slot: M1, M2, SPACE, Q, E, R, F (amended 2026-12-14 by #414). Each shows a glyph drawn from the effects of its ability, the ability's name, the key bound to the slot and the remaining cooldown, and whether it is blocked by silence or low energy. M1 and M2 show their mouse button, the other five show the key the player bound (section 6), and the label changes when a key is rebound. The two slots of the kit's EX variants carry a small EX mark; an EX variant has no glyph of its own. The glyph is built at startup in the HUD text colour. |
 | Round score | Round wins of both teams, with the 3 needed to win the match. |
 | Round timer | Time left in the round. After it reaches 0 it shows sudden death. |
+| Countdown | A large 3, 2, 1 during the countdown before every round (section 1) `[spec]`. |
 | Ring warning | A countdown from 10 s before sudden death starts `[tuned]`. During sudden death a red edge warning shows when the local champion is outside the ring. |
 | Kill feed | A line per death, showing the killer (or "ring") and the victim, and a line per orb pickup, showing the taker and "Energy orb" (amended 2026-11-02 by #224). Shows up to 5 lines. Each line stays for 5 s `[tuned]`. |
 | Debug overlay | Draws collision circles, obstacles, projectiles and line of sight `[spec]`. Off by default. |
