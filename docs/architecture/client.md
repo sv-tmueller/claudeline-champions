@@ -950,7 +950,7 @@ The blend has no additive part anywhere:
 - Death goes over everything. Its five channels (Hips rotation and translation,
   Spine and both arms) blend from the pose of the moment by its weight, and the
   legs, which it does not key, blend to rest. Its time stops at the clip's end
-  and never wraps, so the corpse lies on its last frame until the round starts.
+  and never wraps, so the corpse lies on its last frame until the countdown starts.
 
 The passing-key rule is why Run is entered and left where it is. The floor
 holds for one clip alone at weight 1 (assets.md). A crossfade between Run and

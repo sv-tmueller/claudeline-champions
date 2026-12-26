@@ -1139,7 +1139,7 @@ the follow update on a zoomed camera.
   change the zoom (the keys with an address `zoom`, or the slider of the menu
   saved during the match), wait for the next round and expect its start zoom:
   the address's `zoom` when it has one, or the slider's saved value. The zoom keys test waits for the
-  first round before it presses a key, since that round start resets the zoom. The
+  first round before it presses a key. The
   units are `camera.test.ts` and `input.test.ts`.
 - `tooltip.spec.ts`: the ability names under the HUD boxes and the hover tooltip
   (`tooltip.png`, at 1280x720), on the default match with a paused clock. It

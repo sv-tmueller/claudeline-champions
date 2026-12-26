@@ -44,3 +44,5 @@
   5. `lighting-effects` — waits for Astra's check and Thomas's approval, comes after 4; branch `design/lighting-effects`
 - `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
 - Astra's open reviews: the nine champions and the designs of `larger-arenas`, `realistic-arenas` and `lighting-effects` — `claudeline-alpha-assessment/ASTRA-OPEN-REVIEWS.md`, outside Git, is the page to start from
+- Bots that wait at their spawns (review of the countdown, 2026-12-26) — in 2v2 on the small Arena 1 both teams sometimes go back and stand still for about 12 s: 3 of 600 first rounds and 10 of 1,818 later ones; check again on the larger arenas
+- Online after a stall of more than about 3.4 s over a round's end (review of the countdown, 2026-12-26) — a fallen champion can lie at the spawn for up to 2.3 s of the next round; it was so before the countdown too
