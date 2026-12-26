@@ -38,7 +38,7 @@
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
 - Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
   1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`
-  2. `new-menus` — waits for Thomas's approval; proposed for the time while the courts are rebuilt; branch `design/menus`
+  2. `new-menus` — approved on 2026-12-26: a start screen, one champion screen, settings before a match, and pause, result and room in the same look; needs nothing from 1, so it is built while 1 waits for the Mac; design on `dev`, `docs/superpowers/specs/2026-12-25-new-menus.md`
   3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the larger arenas design lists what the scripts need
   4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
   5. `lighting-effects` — waits for Astra's check and Thomas's approval, comes after 4; branch `design/lighting-effects`
