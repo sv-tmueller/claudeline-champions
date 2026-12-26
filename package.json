@@ -19,6 +19,7 @@
     "online": "npm run --silent build -w @claudeline/client -- --logLevel error && node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/host-main.ts",
     "trace": "node --experimental-strip-types tools/trace/run.ts",
     "bench:realistic": "node tools/realistic-benchmark.mjs",
+    "pictures": "node tools/menu-pictures.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
     "assets:validate": "python3 tools/blender/validate_glb.py assets/models && python3 tools/blender/validate_realistic.py assets/realistic data/kits",
