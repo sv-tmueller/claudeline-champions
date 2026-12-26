@@ -241,7 +241,7 @@ for (const arena of ROWS) {
       // One bar hook per champion, and no more.
       expect(hooks.barIds, 'the bar hooks').toEqual(Array.from({ length: 2 * arena.size }, (_, id) => id));
 
-      // The scoreboard works in every phase, so over the result panel too: held at the match end
+      // The scoreboard works in every phase, so over the result too: held at the match end
       // it shows the final tally. Every death counts for its victim, so the deaths column is the
       // canvas's own count of deaths, and a ring death credits no kill, so the kills column is at
       // most that. (The scoreboard's rows are hud.spec.ts's.) Tab up hides it again.

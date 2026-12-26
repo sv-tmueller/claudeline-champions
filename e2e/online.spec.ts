@@ -3,7 +3,22 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
-import { orFail, readKit, waitForPhase, watchProblems, expectRing, expectUncut } from './support';
+import {
+  HOSTED,
+  SERVER,
+  SHOWN,
+  SLOW,
+  action,
+  expectRing,
+  expectUncut,
+  field,
+  hostWithNetworks,
+  orFail,
+  readKit,
+  step,
+  waitForPhase,
+  watchProblems,
+} from './support';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { SETTINGS_KEY } from '../packages/client/src/platform';
 import { openSession, type Session } from '../packages/client/src/net/session';
@@ -14,13 +29,8 @@ import { FROM_LINK } from '../packages/client/src/online-words';
 // the start screen, two browsers in one room, the match the two start from there, and the problems that end in a
 // sentence.
 
-const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
-/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
-const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 const LOST = 'The connection is lost. Trying again.';
-/** For what waits on a match drawn without a graphics card. */
-const SLOW = { timeout: 90_000 };
 const UNREACHABLE =
   'The game server does not answer. Check that it is running and that you are in the same network, then try again.';
 const BAD_SERVER = 'The server address in this link is not valid. It has to start with ws:// or wss://.';
@@ -30,14 +40,6 @@ const ENEMY = 'rgb(255, 107, 107)';
 const WARN = 'rgb(255, 181, 154)';
 
 const ROOM = '[data-screen="room"]';
-/** The one of the two screens that shows. */
-const SHOWN = ':is([data-screen="friends"], [data-screen="room"])[data-visible="true"]';
-
-/** `start`: the form of "Play with friends". `room`: the room. */
-const step = (page: Page, name: 'start' | 'room') =>
-  page.locator(`#menus [data-screen="${name === 'room' ? 'room' : 'friends'}"][data-visible="true"]`);
-const field = (page: Page, name: string) => page.locator(`${SHOWN} [data-field="${name}"]`);
-const action = (page: Page, name: string) => page.locator(`${SHOWN} [data-action="${name}"]`);
 const message = (page: Page) => page.locator(`${SHOWN} [data-part="message"]`);
 /** One part of a place in a team: `name`, `tags`, `champion` or `state`. */
 const place = (page: Page, team: 'A' | 'B', index: number, part: string) =>
@@ -711,24 +713,6 @@ test('a connection that breaks closes the champion screen', async ({ page, brows
   }
 });
 
-/** Creates a room on the hosted page, which is told these addresses of the computer once the room shows and `before` is through. */
-async function hostWithNetworks(page: Page, addresses: string[], failed: Promise<never>, before = async () => {}): Promise<string> {
-  let answer = () => {};
-  const asked = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(`http://${HOSTED}/addresses.json`, async (route) => {
-    await asked;
-    await route.fulfill({ json: addresses });
-  });
-  await page.goto(`http://${HOSTED}/?online=1`);
-  await field(page, 'name').fill('Ada');
-  await action(page, 'create').click();
-  await orFail(step(page, 'room').waitFor(SLOW), failed);
-  await expect(action(page, 'copy')).toBeFocused();
-  await before();
-  answer();
-  return new URL(page.url()).searchParams.get('room') ?? '';
-}
-
 test('shows one link for each network', async ({ page, context }, testInfo) => {
   test.setTimeout(120_000);
   const { problems, failed } = watchProblems(page);
@@ -1057,6 +1041,31 @@ function watchRequests(page: Page): string[] {
   return elsewhere;
 }
 
+/** The types the menus' pictures and fonts must have, since the server says `nosniff`. */
+const TYPES: Readonly<Record<string, string>> = { webp: 'image/webp', woff2: 'font/woff2', ttf: 'font/ttf' };
+
+/** What the page asks for, as it is answered: the address, the status and the type. */
+function watchResponses(page: Page): { url: string; status: number; type: string | undefined }[] {
+  const answered: { url: string; status: number; type: string | undefined }[] = [];
+  page.on('response', (response) => answered.push({ url: response.url(), status: response.status(), type: response.headers()['content-type'] }));
+  page.on('requestfailed', (request) => answered.push({ url: request.url(), status: 0, type: request.failure()?.errorText }));
+  return answered;
+}
+
+/** Waits for the fonts and every picture of the page, then: each request answered 200 by the host, with its type. */
+async function expectServed(page: Page, answered: ReturnType<typeof watchResponses>): Promise<void> {
+  await expect.poll(() => page.evaluate(() => [...document.images].every((img) => img.complete && img.naturalWidth > 0))).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  const wrong = answered.filter(({ url, status, type }) => {
+    const expected = TYPES[new URL(url).pathname.split('.').pop()!];
+    return status !== 200 || new URL(url).host !== HOSTED || (expected !== undefined && type !== expected);
+  });
+  expect(wrong).toEqual([]);
+  for (const ending of Object.keys(TYPES)) {
+    expect(answered.filter(({ url }) => url.endsWith(`.${ending}`)), ending).not.toEqual([]);
+  }
+}
+
 test('friends open the hosted page, play a match by the copied link, and play a second one', async ({ page, browser }, testInfo) => {
   test.setTimeout(400_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -1064,8 +1073,13 @@ test('friends open the hosted page, play a match by the copied link, and play a 
   const host = watchProblems(page);
   const joined = watchProblems(guest);
   const elsewhere = [watchRequests(page), watchRequests(guest)];
+  const answered = [watchResponses(page), watchResponses(guest)] as const;
   try {
     await page.goto(`http://${HOSTED}/`);
+    // The champion screen before a match has every figure and arena of the menus.
+    await page.locator('[data-screen="start"] [data-action="bots"]').click();
+    await expectServed(page, answered[0]);
+    await page.locator('[data-screen="champions"] [data-action="back"]').click();
     // The page was opened as this computer, so it asks for the addresses a friend can open. This host
     // listens on 127.0.0.1 alone, and that is the one it names.
     const addresses = page.waitForResponse(`http://${HOSTED}/addresses.json`);
@@ -1085,6 +1099,9 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     await orFail(step(guest, 'room').waitFor(SLOW), joined.failed);
     await pickChampion(guest, 'ysmeer');
     await expect(place(page, 'B', 0, 'champion')).toHaveText('Ysmeer');
+    // The start screen, the champion screens and the room.
+    await expectServed(page, answered[0]);
+    await expectServed(guest, answered[1]);
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
     const back = (player: Page) => player.locator('[data-screen="result"] [data-action="lobby"]');

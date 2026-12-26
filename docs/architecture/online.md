@@ -276,10 +276,10 @@ it open:
 
 ## The online screen
 
-From "Play with friends" on the select, or from an address with `?server=`, `?room=` or `?online=`, the page
+From "Play with friends" on the start screen, or from an address with `?server=`, `?room=` or `?online=`, the page
 shows a name, "Create a room", a code and "Join", and then the room
-([client](client.md#the-online-screen)): the code and its link, a champion for each player, both teams or the
-abilities of the champion, the match the host sets, and "Ready". It builds no renderer. When the server starts
+([client](client.md#the-online-screen), [menus](menus.md)): the code and its link, both teams with their
+champions, the match the host sets, and "Ready". It builds no renderer. When the server starts
 the match the screen hands the open connection to the online start. Every way it can fail ends in a sentence on
 the screen. A lost connection in the room keeps the screen, says so and tries the held seat again (Coming
 back, below).
@@ -355,7 +355,7 @@ are in [client](client.md#starts) and [client, the online start](client.md#the-o
   prediction (P6) are not in the online start. Fog and the preview stay in the local one.
 - **Menu.** No pause, and Leave in the place of Restart: it sends `leave`, closes the transport, stops the
   frame loop and calls the start's `onLeave`. While the menu is open the inputs sent have no buttons and no
-  step. The result panel has no select links. Its one link, "Back to the lobby", loads the page again.
+  step. The result screen has one button, "Back to the lobby", which loads the page again.
 - **Check.** `online-start.test.ts`: a scripted server (the real sim, the protocol's encoder) through
   `createFakeTransport` and the fake page, for local champions on both teams.
 
@@ -419,4 +419,4 @@ deployment
 - [Simulation](simulation.md) for `PlayerInput`, `GameState` and the event
   table.
 - [Packages](packages.md) for where `server` and `protocol` sit.
-- [Client](client.md#menu-and-keybinding) for the menu.
+- [Client](client.md#menu-and-keybinding) and [Menus](menus.md) for the menu.

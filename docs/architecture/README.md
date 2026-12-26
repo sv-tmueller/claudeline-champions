@@ -94,10 +94,9 @@ first.
   `data/orbs.json` (#224): a warning ring from `orbSpawn`, the orb while it is
   collectible, a kill-feed line naming the taker and a warning sound; the bots
   contest it (#225). The HUD has the ring warning and the kill feed, and the result screen
-  has the champion, arena, team size and difficulty select. Escape opens a menu
-  that pauses the match (Resume, Restart, the select again, a keys view that
-  rebinds the nine movement and slot keys and the held self-cast key C, and a
-  sound toggle). The first-pass sound is generated in code (a hit, a cast, a
+  leads on to the champion screen. Escape opens a menu that pauses the match
+  (Resume, Restart, change champion or arena, settings with all keys and the
+  sound, leave). The first-pass sound is generated in code (a hit, a cast, a
   death, a round start, a round end and the orb warning) and is counted by the heap probe. The
   `Platform` interface has its two settings methods, asynchronous, and a `sound`
   sub-object; the browser platform keeps the bindings and the mute in
@@ -110,9 +109,8 @@ first.
   colour of its team. The six clips play: a state machine per champion (Idle and
   Run, an Attack, Cast or Hit over the upper body, Death held) and a sampler of
   our own on the clip data, with `data-anim0` to `data-animN` hooks, both
-  counted by the heap probe. A bare address opens the pre-match select
-  (champion, arena, team size and difficulty), and any launch key plays a match
-  as before. Not built: music, the other three `Platform` methods (`identity`,
+  counted by the heap probe. A bare address opens the start screen, and any
+  launch key plays a match as before. Not built: music, the other three `Platform` methods (`identity`,
   `unlockAchievement`, `openUrl`).
 - Content: arena01, arena02 and arena03 (JSON and committed models); the Hargrim,
   Quillon, Skerrow and Lumeth kits, and the Ondrel and Brimwick kits (bot
@@ -199,6 +197,7 @@ Topics:
 - [Simulation](simulation.md): time and space, input, state, entities,
   statuses, abilities, match flow, determinism rules.
 - [Client](client.md): loop, input, camera, scene, HUD, platform interface.
+- [Menus](menus.md): the screens before, over and after a match.
 - [Bots](bots.md): navigation, decisions, aim, difficulty tiers.
 - [Online](online.md): the milestone 6 netcode design, its packages and tests,
   and the ladder principles. The approved source is the
@@ -284,12 +283,11 @@ Batch decisions that shaped the structure (none of them is a new ADR):
   [batch #91 decision 11](https://github.com/sv-tmueller/claudeline-champions/issues/91#issuecomment-6019098915),
   [batch #105 decision 2](https://github.com/sv-tmueller/claudeline-champions/issues/105#issuecomment-6031281041).
   Recorded in [Assets](assets.md#rig) and its [clips](assets.md#clips).
-- The address is the whole setup, the team size included: every select link
+- The address is the whole setup, the team size included: "Start match"
   writes `teamsize`, 2 too, and the arena decides what plays
   (`playableTeamSize`):
   [batch #91 decision 5](https://github.com/sv-tmueller/claudeline-champions/issues/91#issuecomment-6015194380).
-  Recorded in [Client](client.md#launch-and-match) and its
-  [select](client.md#result-screen-and-champion-select).
+  Recorded in [Client](client.md#launch-and-match) and in [Menus](menus.md).
 
 - The six clips play through our own LINEAR sampler on the clip data, counted
   by the heap probe, with three's `AnimationMixer` as the test oracle and not

@@ -546,8 +546,8 @@ test('builds every glyph and badge in the page, each with a box, drawn in the HU
         expect(element.fill, `${row.label} <${element.tag}> fill`).toBe(element.solid ? read.text : 'none');
       }
     }
-    // The container is gone: only the HUD's own seven glyphs stay. The count is of `#hud`, since the kit panel
-    // of the Escape menu holds glyphs of its own in the page (kit-panel.ts).
+    // The container is gone: only the HUD's own seven glyphs stay. The count is of `#hud`, since the menus
+    // hold glyphs of their own in the page (menus/).
     expect(read.before).toBe(SLOT_NAMES.length);
     expect(read.left).toBe(read.before);
     expect(await page.locator('#hud svg').count()).toBe(read.before);

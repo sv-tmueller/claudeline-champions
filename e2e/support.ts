@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { KitDef } from '@claudeline/sim';
 import { expect, type Page } from '@playwright/test';
 import { abilityStats } from '../packages/client/src/ability-stats';
+import { readPort, serverPort } from './port';
 
 /**
  * The address the champion screen's "Start match" writes for its defaults (Hargrim, normal, arena01,
@@ -24,6 +25,39 @@ export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
  */
 export const FOG_OFF = '&fog=off';
 
+/** The game server beside the dev server: a whole match, in real time. */
+export const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
+/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
+export const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
+/** For what waits on a match drawn without a graphics card. */
+export const SLOW = { timeout: 90_000 };
+/** The one of the two screens of "Play with friends" that shows. */
+export const SHOWN = ':is([data-screen="friends"], [data-screen="room"])[data-visible="true"]';
+
+/** `start`: the form of "Play with friends". `room`: the room. */
+export const step = (page: Page, name: 'start' | 'room') =>
+  page.locator(`#menus [data-screen="${name === 'room' ? 'room' : 'friends'}"][data-visible="true"]`);
+export const field = (page: Page, name: string) => page.locator(`${SHOWN} [data-field="${name}"]`);
+export const action = (page: Page, name: string) => page.locator(`${SHOWN} [data-action="${name}"]`);
+
+/** Creates a room on the hosted page, which is told these addresses of the computer once the room shows and `before` is through. */
+export async function hostWithNetworks(page: Page, addresses: string[], failed: Promise<never>, before = async () => {}): Promise<string> {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`http://${HOSTED}/addresses.json`, async (route) => {
+    await asked;
+    await route.fulfill({ json: addresses });
+  });
+  await page.goto(`http://${HOSTED}/?online=1`);
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').click();
+  await orFail(step(page, 'room').waitFor(SLOW), failed);
+  await expect(action(page, 'copy')).toBeFocused();
+  await before();
+  answer();
+  return new URL(page.url()).searchParams.get('room') ?? '';
+}
+
 /** Opens a bare address and takes "Play against bots", which leads to the champion screen. */
 export async function openChampions(page: Page, address = '/'): Promise<void> {
   await page.goto(address);
@@ -32,9 +66,10 @@ export async function openChampions(page: Page, address = '/'): Promise<void> {
 
 /**
  * On the topmost open screen of the menus no button, heading, paragraph or label is wider than its box, nothing with
- * text in it hides a part of it, nothing lies outside the window, and the parts of the drawing do not overlap.
+ * text in it hides a part of it, nothing lies outside the window, and the parts of the drawing do not overlap. A list
+ * that scrolls may hold more than it shows. `state` names the case in a failure.
  */
-export async function expectUncut(page: Page): Promise<void> {
+export async function expectUncut(page: Page, state = ''): Promise<void> {
   // The board follows a new window size with its `resize` event, which may come after the call that set the size.
   const behind = () =>
     page.evaluate(() => Math.abs(Number(document.getElementById('menus')!.style.getPropertyValue('--s')) - Math.min(innerWidth / 1280, innerHeight / 720)));
@@ -52,18 +87,29 @@ export async function expectUncut(page: Page): Promise<void> {
         out.push(`cut: ${name(e)} ${e.scrollWidth} > ${e.clientWidth}`);
       }
     }
+    const scrolls = (e: Element) => /auto|scroll/.test(getComputedStyle(e).overflowY);
     for (const e of screen.querySelectorAll<HTMLElement>('*')) {
       if (!(e instanceof HTMLElement) || !e.offsetParent || !e.textContent?.trim() || getComputedStyle(e).overflow === 'visible') continue;
-      if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`hidden in part: ${name(e)}`);
+      if (e.scrollWidth > e.clientWidth + 1 || (!scrolls(e) && e.scrollHeight > e.clientHeight + 1)) out.push(`hidden in part: ${name(e)}`);
     }
+    /** What of a part is in sight: an entry scrolled out of its list is not. */
+    const box = (e: Element) => {
+      let { left, top, right, bottom } = e.getBoundingClientRect();
+      for (let list = e.parentElement; list && list !== screen; list = list.parentElement) {
+        if (!scrolls(list)) continue;
+        const r = list.getBoundingClientRect();
+        [left, top, right, bottom] = [Math.max(left, r.left), Math.max(top, r.top), Math.min(right, r.right), Math.min(bottom, r.bottom)];
+      }
+      return { left, top, right, bottom };
+    };
     // Blocks that must not touch each other.
     const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .sound > *, .keys, .keys .cap > *, .bindings button, .lock, .team h2, .mine button, .pick, .links button, .wait, .note, .aside, .mychamp, .stop, .stop h1, .stop p, .stop nav button, .after, .after button, .score, .score h1, .score p, .hint, .choices button, .game-name';
     const parts = [...screen.querySelectorAll<HTMLElement>(blocks)].filter((e) => e.offsetParent && (e.textContent ?? '').trim());
     for (const [i, p] of parts.entries()) {
       for (const q of parts.slice(i + 1)) {
         if (p.contains(q) || q.contains(p)) continue;
-        const a = p.getBoundingClientRect();
-        const b = q.getBoundingClientRect();
+        const a = box(p);
+        const b = box(q);
         const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
         const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
         if (width > 1 && height > 1) out.push(`overlap ${width.toFixed(0)}x${height.toFixed(0)}: ${name(p)} / ${name(q)}`);
@@ -71,7 +117,121 @@ export async function expectUncut(page: Page): Promise<void> {
     }
     return out;
   });
-  expect(found).toEqual([]);
+  expect(found, state).toEqual([]);
+}
+
+/** What is wrong with the focused control: no sign of the focus, something over it, or a part outside the window. */
+interface Focus {
+  /** Its number among the controls of the walk. */
+  at: number;
+  /** The buttons the arrow keys lead through from here, or 0. */
+  group: number;
+  noFocus: boolean;
+  covered: boolean;
+  outside: boolean;
+}
+
+async function readFocus(page: Page): Promise<Focus | null> {
+  return page.evaluate(() => {
+    const e = document.activeElement as HTMLElement | null;
+    if (e?.dataset['walk'] === undefined) return null;
+    const outlined = (part: Element | null) => {
+      if (!part) return false;
+      const style = getComputedStyle(part);
+      return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
+    };
+    // The medallion of a champion, the line under the name and the window of the code show it in their own way.
+    const next = e.closest('.lock')?.querySelector('.next');
+    const shown =
+      outlined(e) ||
+      outlined(e.querySelector('.medal')) ||
+      (e.closest('.name') !== null && parseFloat(getComputedStyle(e).borderBottomWidth) >= 3) ||
+      (!!next && getComputedStyle(next).boxShadow !== 'none');
+    const { left, top, right, bottom, width, height } = e.getBoundingClientRect();
+    // The middle, and a quarter in from each corner.
+    const points = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+    const covered = points.some(([x, y]) => {
+      const hit = document.elementFromPoint(left + width * x!, top + height * y!);
+      return hit !== null && !e.contains(hit);
+    });
+    // The browser shifts a screen to show a focused control that reaches past it, so a shift counts as outside.
+    let shifted = false;
+    for (let part = e.parentElement; part; part = part.parentElement) {
+      if (getComputedStyle(part).overflow !== 'hidden' || (!part.scrollTop && !part.scrollLeft)) continue;
+      shifted = true;
+      part.scrollTop = part.scrollLeft = 0;
+    }
+    return {
+      at: Number(e.dataset['walk']),
+      group: e.matches('button') ? (e.closest('[data-group]')?.querySelectorAll('button:enabled').length ?? 0) : 0,
+      noFocus: !shown,
+      covered,
+      outside: shifted || left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1,
+    };
+  });
+}
+
+/** Marks the controls of the topmost open screen for `readFocus`, and says what each is called: its label, else its text. */
+async function markControls(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    for (const e of document.querySelectorAll('[data-walk]')) e.removeAttribute('data-walk');
+    const screen = [...document.querySelectorAll('#menus [data-screen][data-visible="true"]')].at(-1);
+    const controls = [...(screen?.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea') ?? [])].filter(
+      // The field of the link is out of sight until copying is blocked.
+      (e) => !e.matches(':disabled, input.byhand:not(.shown)') && e.checkVisibility({ visibilityProperty: true }),
+    );
+    return controls.map((e, i) => {
+      e.dataset['walk'] = String(i);
+      const mark = e.getAttributeNames().find((name) => /^data-(?!walk)/.test(name));
+      const label = e.getAttribute('aria-label') ?? [...((e as HTMLInputElement).labels ?? [])].map((part) => part.textContent).join(' ');
+      return `${e.tagName.toLowerCase()}${mark ? `[${mark}="${e.getAttribute(mark)}"]` : ''} "${(label || (e.textContent ?? '')).trim().slice(0, 34)}"`;
+    });
+  });
+}
+
+/** The focus is on a control, can be seen there, and nothing covers it: for a screen where the keys do not move it. */
+export async function expectFocusShown(page: Page, state = ''): Promise<void> {
+  await markControls(page);
+  expect(await readFocus(page), state).toMatchObject({ noFocus: false, covered: false, outside: false });
+}
+
+/**
+ * The screen has the focus before any key is pressed, and each control has a name. Then presses Tab and the arrow keys
+ * only, and fails with the names of the controls it never reached or that showed no focus.
+ */
+export async function expectWalkable(page: Page, state = ''): Promise<void> {
+  const names = await markControls(page);
+  expect(names.length, `${state}: controls`).toBeGreaterThan(0);
+  expect(await readFocus(page), `${state}: focus before any key`).not.toBeNull();
+  const seen = new Set<number>();
+  const faults = { noFocus: new Set<number>(), covered: new Set<number>(), outside: new Set<number>() };
+  const note = async () => {
+    const focus = await readFocus(page);
+    if (!focus) return null;
+    seen.add(focus.at);
+    for (const fault of ['noFocus', 'covered', 'outside'] as const) if (focus[fault]) faults[fault].add(focus.at);
+    return focus;
+  };
+  for (let i = 0; i < 2 * names.length + 5 && seen.size < names.length; i++) {
+    await page.keyboard.press('Tab');
+    const focus = await note();
+    // Once round the group, back to where Tab led.
+    for (let j = 0; focus && focus.group > 1 && j < focus.group; j++) {
+      await page.keyboard.press('ArrowRight');
+      await note();
+    }
+  }
+  const named = (found: Set<number>) => [...found].map((i) => names[i]);
+  expect(
+    {
+      nameless: names.filter((name) => name.endsWith('""')),
+      notReached: names.filter((_, i) => !seen.has(i)),
+      noFocus: named(faults.noFocus),
+      covered: named(faults.covered),
+      outside: named(faults.outside),
+    },
+    state,
+  ).toEqual({ nameless: [], notReached: [], noFocus: [], covered: [], outside: [] });
 }
 
 /** The picks of the champion screen, and the address of its "Start match". */

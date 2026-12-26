@@ -244,9 +244,12 @@ test('Start match is a link', async ({ page, context }) => {
   const { problems } = watchProblems(page);
   await openChampions(page);
   await champion(page, 'quillon').click();
-  const [tab] = await Promise.all([context.waitForEvent('page'), start(page).click({ modifiers: ['ControlOrMeta'] })]);
-  await expect(tab).toHaveURL(/\/\?champion=quillon&difficulty=normal&arena=arena01&teamsize=2$/, { timeout: 60_000 });
-  await tab.close();
+  // Playwright loses some of the tabs a click with Ctrl opens, though the match runs in them. The request always comes.
+  const setup = /\/\?champion=quillon&difficulty=normal&arena=arena01&teamsize=2$/;
+  await Promise.all([
+    context.waitForEvent('request', (request) => request.isNavigationRequest() && setup.test(request.url())),
+    start(page).click({ modifiers: ['ControlOrMeta'] }),
+  ]);
   await expect(champion(page, 'quillon')).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
   expect(await page.locator('canvas').count()).toBe(0);

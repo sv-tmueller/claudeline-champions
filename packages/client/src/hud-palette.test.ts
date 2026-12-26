@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ALLY_BAND_COLOUR, ALLY_BAR_COLOUR, ENEMY_BAND_COLOUR, ENEMY_BAR_COLOUR } from './health-bars';
 
-// The HUD and the result panel are drawn over the same screenshots that the e2e specs count pixels
+// The HUD is drawn over the same screenshots that the e2e specs count pixels
 // in: arena.spec counts magenta overlay pixels, combat.spec counts white flash
-// pixels and yellow ring pixels. Their palette must stay out of those boxes,
+// pixels and yellow ring pixels. Its palette must stay out of those boxes,
 // and away from the champion body colours.
 
 type Rgb = readonly [number, number, number];
