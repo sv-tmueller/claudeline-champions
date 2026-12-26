@@ -230,3 +230,49 @@
 #menus [data-screen='room'] .foot.locked [role='radio']:disabled[aria-checked='true'] {
   opacity: 1;
 }
+
+/* With more than one button in the middle it starts higher, and its code is smaller. */
+#menus .room.many {
+  top: 172px;
+}
+#menus .room.many h1 {
+  margin-bottom: 8px;
+  font-size: 60px;
+}
+#menus .room .pick {
+  text-wrap: balance;
+}
+/* Three networks in sight, the others by scrolling. The padding keeps the focus outline inside. */
+#menus .room.many .links {
+  max-height: calc(3 * 32px + 2 * 5px + 12px);
+  margin-top: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+#menus .room.many .small {
+  height: 32px;
+  font-size: 17px;
+  line-height: 32px;
+}
+#menus .links .small[hidden] {
+  display: none;
+}
+#menus [data-screen='room'] .byhand.shown {
+  position: static;
+  display: block;
+  width: 306px;
+  height: 38px;
+  margin: 0 auto 8px -3px;
+  border: 1px solid var(--copper);
+  background: var(--plate);
+  color: var(--pale);
+  font: 400 15px/36px 'Alegreya Sans', sans-serif;
+  text-align: center;
+  opacity: 1;
+  pointer-events: auto;
+  user-select: text;
+}
+#menus .byhand::selection {
+  background: var(--copper);
+  color: var(--ink);
+}

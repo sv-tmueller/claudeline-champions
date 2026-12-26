@@ -105,34 +105,79 @@ function addTeam(stage: HTMLElement, team: TeamId, side: string, called: string)
   };
 }
 
-/** The link to the room with its button. */
+/**
+ * The link to the room with its button, or a button for each network the computer is in. The buttons are written
+ * over, not replaced, so the focus stays on one when the addresses arrive.
+ */
 function addLinks(parent: HTMLElement) {
-  const list = make(parent, 'div', { class: 'links' });
-  const copy = addButton(list, 'copy', COPY, 'line');
-  copy.classList.add('small');
   // In the page, since copying without a clipboard needs a field that can be selected.
   const field = make(parent, 'input', { class: 'byhand', 'data-field': 'link', readonly: '', tabindex: '-1', 'aria-label': 'Link to the room' }) as HTMLInputElement;
+  const pick = make(parent, 'p', { class: 'pick' });
+  const list = make(parent, 'div', { class: 'links', 'data-group': '' });
   const note = make(parent, 'p', { class: 'note' });
+  const buttons: HTMLButtonElement[] = [];
+  let links: readonly string[] = [];
+  /** True once copying has failed: the field is all that is left. */
+  let byHand = false;
   let timer = 0;
 
-  copy.addEventListener('click', () => {
-    void copyText(field.value, field).then((copied) => {
-      window.clearTimeout(timer);
-      write(copy, copied ? 'Link copied' : 'Select and copy');
+  /** What a button says: with one link what it does, with several whose network it is. */
+  const label = (link: string) => (links.length > 1 ? new URL(link).hostname : COPY);
+
+  function show(): void {
+    window.clearTimeout(timer);
+    const many = links.length > 1;
+    buttons.forEach((button, i) => {
+      write(button, label(links[i]!));
+      button.hidden = byHand && !many;
+    });
+    field.classList.toggle('shown', byHand);
+    field.tabIndex = byHand ? 0 : -1;
+    const sentence = byHand ? 'This browser blocks copying. Copy the link by hand.' : many ? 'Copy the link for your network' : '';
+    write(pick, sentence);
+    pick.hidden = sentence === '';
+    fit();
+  }
+
+  /** With more in the middle than one button, it starts higher. */
+  function fit(): void {
+    parent.classList.toggle('many', links.length > 1 || byHand || note.textContent !== '');
+  }
+
+  function copy(at: number): void {
+    const link = links[at]!;
+    const button = buttons[at]!;
+    field.value = link;
+    void copyText(link, field).then((copied) => {
+      byHand = !copied;
+      show();
       // A copy from the field took the focus there; a failed one stays, to be copied by hand.
       if (!copied) return;
-      copy.focus();
-      timer = window.setTimeout(() => write(copy, COPY), COPIED_MS);
+      if (document.activeElement === field) button.focus();
+      write(button, 'Link copied');
+      timer = window.setTimeout(() => write(button, label(link)), COPIED_MS);
     });
-  });
+  }
 
-  return (links: readonly string[], sentence: string): void => {
+  function addCopy(): void {
+    const at = buttons.length;
+    const button = addButton(list, 'copy', COPY, 'line');
+    button.classList.add('small');
+    button.addEventListener('click', () => copy(at));
+    buttons.push(button);
+  }
+  addCopy();
+
+  return (next: readonly string[], sentence: string): void => {
     write(note, sentence);
-    const link = links[0] ?? '';
-    if (field.value === link) return;
-    field.value = link;
-    window.clearTimeout(timer);
-    write(copy, COPY);
+    // The same links: a button goes on saying that it copied.
+    if (next.join() === links.join()) return fit();
+    links = next;
+    while (buttons.length > links.length) buttons.pop()!.remove();
+    while (buttons.length < links.length) addCopy();
+    byHand = false;
+    field.value = links[0] ?? '';
+    show();
   };
 }
 

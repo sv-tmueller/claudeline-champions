@@ -4,6 +4,7 @@ import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
 import { orFail, readKit, waitForPhase, watchProblems, expectRing, expectUncut } from './support';
+import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { SETTINGS_KEY } from '../packages/client/src/platform';
 import { openSession, type Session } from '../packages/client/src/net/session';
 import { createSocketTransport } from '../packages/client/src/socket-transport';
@@ -148,13 +149,20 @@ const abilityNames = (id: string) =>
     .filter((line) => !line.ex)
     .map((line) => line.name);
 
-test('two players pick in one room and both play the match', async ({ page, browser }, testInfo) => {
+test('a match that starts meanwhile closes the champion screen, and both play it', async ({ page, browser }, testInfo) => {
   // Two matches drawn without a graphics card on one machine.
   test.setTimeout(240_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const guest = await context.newPage();
   const host = watchProblems(page);
   const joined = watchProblems(guest);
+  // The guest's "not ready" never reaches the server, as when the match starts before it gets there.
+  await guest.routeWebSocket(SERVER, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      if (message !== encodeClientMessage({ t: 'ready', ready: false })) server.send(message);
+    });
+  });
   try {
     await page.goto(`/?server=${SERVER}`);
     await field(page, 'name').fill('Ada');
@@ -181,12 +189,20 @@ test('two players pick in one room and both play the match', async ({ page, brow
     await expect(action(page, 'ready')).toHaveText('Not ready');
     await expect(message(page)).toHaveText('Waiting for Bo.');
     await expect(place(guest, 'A', 0, 'state')).toHaveText('Ready');
+    // The guest is ready first, so the host's Ready is the one that starts the match.
+    await action(page, 'ready').click();
+    await expect(action(page, 'ready')).toHaveText('Ready');
     await action(guest, 'ready').click();
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Ready');
+    await action(guest, 'change').click();
+    const champions = guest.locator('[data-screen="champions"]');
+    await champions.locator('[data-champion="quillon"]').click();
+    await action(page, 'ready').click();
 
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
       await waitForPhase(player, 'round', problems.failed);
       await expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02');
-      await expect(player.locator('[data-screen="friends"], [data-screen="room"]')).toHaveCount(0);
+      await expect(player.locator('[data-screen="friends"], [data-screen="room"], [data-screen="champions"]')).toHaveCount(0);
       await expect(player.locator('[data-hud="scoreboard"] [data-row]:not([data-row="header"])')).toHaveCount(4);
     }
     const hud = (player: Page) => player.locator('[data-hud="cooldown-icons"] [data-part="ability-name"]');
@@ -537,6 +553,187 @@ test('rests its two buttons while it connects, and they keep the focus', async (
   await expect(message(page)).toHaveText(UNREACHABLE, SLOW);
   await expect(action(page, 'create')).toBeFocused();
   await expect(action(page, 'create')).toBeEnabled();
+});
+
+test('both change champion in the room', async ({ page, browser }, testInfo) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const host = watchProblems(page);
+  const joined = watchProblems(guest);
+  try {
+    await meetInRoom(page, guest, SERVER);
+    const champions = guest.locator('[data-screen="champions"]');
+    const had = (await place(page, 'B', 0, 'champion').textContent()) ?? '';
+    expect(had).not.toBe('Ysmeer');
+    await action(guest, 'ready').click();
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Ready');
+
+    // The screen takes the guest's Ready back, so the match waits, and it has no setup.
+    await action(guest, 'change').click();
+    await expect(place(page, 'B', 0, 'state')).toHaveText('Choosing');
+    await expect(champions.locator('.aside')).toHaveText('Your place in the room is kept. The match cannot start while you choose.');
+    await expect(champions.locator('[data-arena-id], [data-team-size], [data-difficulty], [data-graphics], [data-action="start"]')).toHaveCount(0);
+    await expect(champions.locator('[data-champion]:enabled')).toHaveCount(ROSTER_IDS.length);
+    await expect(champions.locator('[data-champion][aria-checked="true"]')).toBeFocused();
+
+    // Back and Escape change nothing. A pick alone is not sent.
+    await champions.locator('[data-champion="ysmeer"]').click();
+    await expect(champions.locator('[data-action="take"]')).toHaveText('Take Ysmeer');
+    await champions.locator('[data-action="back"]').click();
+    await expect(champions).toHaveCount(0);
+    await expect(action(guest, 'change')).toBeFocused();
+    await expect(action(guest, 'ready')).toHaveText('Ready');
+    await action(guest, 'change').click();
+    await champions.locator('[data-champion="ysmeer"]').click();
+    await guest.keyboard.press('Escape');
+    await expect(champions).toHaveCount(0);
+    await expect(place(page, 'B', 0, 'champion')).toHaveText(had);
+
+    for (const [player, team] of [[page, 'A'], [guest, 'B']] as const) {
+      const screen = player.locator('[data-screen="champions"]');
+      for (const id of player === guest ? ROSTER_IDS : ['quillon']) {
+        await action(player, 'change').click();
+        await screen.locator(`[data-champion="${id}"]`).click();
+        await player.evaluate(() => document.fonts.ready);
+        await expectUncut(player);
+        if (player === guest && id === 'ysmeer') await player.screenshot({ path: testInfo.outputPath('room-champions.png') });
+        await screen.locator('[data-action="take"]').click();
+        await expect(screen).toHaveCount(0);
+        await expect(action(player, 'change')).toBeFocused();
+        for (const other of [page, guest]) await expect(place(other, team, 0, 'champion')).toHaveText(championName(id));
+      }
+    }
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(joined.problems).toEqual([]);
+    await context.close();
+  }
+});
+
+test('a connection that breaks closes the champion screen', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const guest = await context.newPage();
+  const relay = await startRelay(serverPort(readPort()));
+  const host = watchProblems(page);
+  // The browser logs the connections the relay refuses; nothing else may be on the guest's console.
+  const refused: string[] = [];
+  guest.on('pageerror', (error) => refused.push(`pageerror: ${error.message}`));
+  guest.on('console', (line) => {
+    if (line.type() === 'error' && !/^WebSocket connection to .* failed/.test(line.text())) refused.push(line.text());
+  });
+  try {
+    await meetInRoom(page, guest, SERVER, relay.url);
+    await action(guest, 'change').click();
+    await expect(guest.locator('[data-screen="champions"]')).toBeVisible();
+    // The numbers lie over it, and go with it.
+    await guest.locator('[data-screen="champions"] [data-action="numbers"]').click();
+    relay.cut();
+    await expect(guest.locator('[data-screen="champions"], [data-screen="numbers"]')).toHaveCount(0, SLOW);
+    await expect(message(guest)).toHaveText(LOST);
+    await expect(field(guest, 'name')).toBeFocused();
+    relay.restore();
+    await expect(step(guest, 'room')).toBeVisible(SLOW);
+    await expect(action(guest, 'change')).toBeFocused();
+  } finally {
+    expect(host.problems).toEqual([]);
+    expect(refused).toEqual([]);
+    await context.close();
+    await relay.close();
+  }
+});
+
+/** Creates a room on the hosted page, which is told these addresses of the computer once the room shows. */
+async function hostWithNetworks(page: Page, addresses: string[], failed: Promise<never>): Promise<string> {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`http://${HOSTED}/addresses.json`, async (route) => {
+    await asked;
+    await route.fulfill({ json: addresses });
+  });
+  await page.goto(`http://${HOSTED}/?online=1`);
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').click();
+  await orFail(step(page, 'room').waitFor(SLOW), failed);
+  await expect(action(page, 'copy')).toBeFocused();
+  answer();
+  return new URL(page.url()).searchParams.get('room') ?? '';
+}
+
+test('shows one link for each network', async ({ page, context }, testInfo) => {
+  test.setTimeout(120_000);
+  const { problems, failed } = watchProblems(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const hosts = ['192.168.178.23', '10.8.0.2', '172.20.10.4', '192.168.56.1'];
+  const code = await hostWithNetworks(page, hosts.map((host) => `http://${host}:8787`), failed);
+  const links = page.locator(`${ROOM} [data-action="copy"]`);
+  await expect(links).toHaveText(hosts);
+  await expect(page.locator(`${ROOM} .pick`)).toHaveText('Copy the link for your network');
+  // The button that had the focus is the first network's now.
+  await expect(links.first()).toBeFocused();
+  const inSight = () =>
+    links.evaluateAll((buttons) => {
+      const list = buttons[0]!.parentElement!.getBoundingClientRect();
+      return buttons.filter((button) => {
+        const box = button.getBoundingClientRect();
+        return box.top >= list.top - 1 && box.bottom <= list.bottom + 1;
+      }).length;
+    });
+  expect(await inSight()).toBe(3);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: testInfo.outputPath('room-networks.png') });
+  await tabTo(page, links.nth(3));
+  expect(await inSight()).toBe(3);
+  await page.keyboard.press('Enter');
+  await expect(links.nth(3)).toHaveText('Link copied');
+  await expect(links.nth(3)).toBeFocused();
+  const link = `http://${hosts[3]}:8787/?room=${code}`;
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await expect(field(page, 'link')).toHaveValue(link);
+  await expect(links.nth(3)).toHaveText(hosts[3]!);
+  expect(problems).toEqual([]);
+});
+
+test('says so when the computer is in no network', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { problems, failed } = watchProblems(page);
+  const code = await hostWithNetworks(page, [], failed);
+  await expect(page.locator(`${ROOM} .note`)).toHaveText('Friends cannot open this link. Connect this computer to a network.');
+  await expect(action(page, 'copy')).toHaveText('Copy link');
+  await expect(field(page, 'link')).toHaveValue(`http://${HOSTED}/?room=${code}`);
+  await page.evaluate(() => document.fonts.ready);
+  await expectUncut(page);
+  expect(problems).toEqual([]);
+});
+
+test('shows the link when the browser blocks copying', async ({ page }, testInfo) => {
+  const { problems, failed } = watchProblems(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.goto(`/?server=${SERVER}`);
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').click();
+  await orFail(step(page, 'room').waitFor(SLOW), failed);
+  const link = field(page, 'link');
+  await expect(link).toHaveCSS('opacity', '0');
+  await action(page, 'copy').click();
+  await expect(link).toHaveCSS('opacity', '1');
+  await expect(page.locator(`${ROOM} .pick`)).toHaveText('This browser blocks copying. Copy the link by hand.');
+  await expect(link).toHaveValue(page.url());
+  await expect(link).toBeFocused();
+  const selected = () => link.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!));
+  expect(await selected()).toBe(page.url());
+  // It can be pointed at, and it is the only way to the link left.
+  const box = (await link.boundingBox())!;
+  expect(box.width).toBeGreaterThan(200);
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute('data-field'), [box.x + box.width / 2, box.y + box.height / 2])).toBe('link');
+  await page.evaluate(() => document.fonts.ready);
+  await expectUncut(page);
+  await page.screenshot({ path: testInfo.outputPath('room-byhand.png') });
+  expect(problems).toEqual([]);
 });
 
 /**

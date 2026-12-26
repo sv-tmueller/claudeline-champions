@@ -11,6 +11,7 @@ import {
   type OnlineView,
 } from '../online-flow';
 import type { PlayerSettings } from '../player-settings';
+import { openChampions } from './champions';
 import { addFriends } from './friends';
 import { addRoom } from './room';
 import type { Screen, Screens } from './screens';
@@ -35,7 +36,9 @@ const within = (screen: Screen, selector: string) => screen.root.querySelector<H
  * until `remove`.
  */
 export function runOnline(screens: Screens, options: OnlineScreensOptions): Promise<{ match: OnlineMatch; remove(): void }> {
-  const { champion, addresses, back } = options;
+  const { champion, addresses, back, kits, settings } = options;
+  /** The champion screen, while it is open over the room. */
+  let champions: Screen | undefined;
   let current: OnlineView | undefined;
   // The addresses of this computer, once they are read.
   let reached: string[] | null = null;
@@ -50,7 +53,7 @@ export function runOnline(screens: Screens, options: OnlineScreensOptions): Prom
     },
   });
   const room = addRoom(screens, {
-    change() {},
+    change,
     switchTeam() {
       const me = current && mine(current);
       if (me?.team) flow.pick(me.team === 'A' ? 'B' : 'A', me.championId ?? '');
@@ -59,6 +62,34 @@ export function runOnline(screens: Screens, options: OnlineScreensOptions): Prom
     ready: (on) => flow.ready(on),
     leave: () => flow.leave(),
   });
+
+  function closeChampions(): void {
+    champions?.remove();
+    champions = undefined;
+  }
+
+  /** The champion screen over the room. A Ready is taken back first, so the match waits. */
+  function change(): void {
+    const me = current && mine(current);
+    if (!current || !me?.championId) return;
+    const { roster } = current;
+    if (me.ready) flow.ready(false);
+    const leave = () => {
+      closeChampions();
+      within(room.screen, '[data-action="change"]')?.focus();
+    };
+    champions = openChampions(screens, {
+      kits: kits.filter((kit) => roster.includes(kit.id)),
+      bindings: settings.bindings,
+      champion: me.championId,
+      take(id) {
+        const now = current && mine(current);
+        if (now?.team) flow.pick(now.team, id);
+        leave();
+      },
+      back: leave,
+    });
+  }
 
   function showLinks(code: string): void {
     const { links, note } = friendLinks(window.location, code, reached);
@@ -75,7 +106,10 @@ export function runOnline(screens: Screens, options: OnlineScreensOptions): Prom
       // The host is here to send the link, a guest to choose.
       room.screen.open(within(room.screen, view.seat === view.room.hostSeat ? '[data-action="copy"]' : '[data-action="change"]'));
       friends.screen.close();
-    } else if (!friends.screen.isOpen) {
+    } else {
+      // The room is left behind, or the connection to it broke.
+      closeChampions();
+      if (friends.screen.isOpen) return;
       friends.screen.open(within(friends.screen, '[data-field="name"]'));
       room.screen.close();
     }
@@ -93,6 +127,7 @@ export function runOnline(screens: Screens, options: OnlineScreensOptions): Prom
     started(match) {
       resting = true;
       window.clearInterval(ticking);
+      closeChampions();
       // The screens rest, and go on catching every click.
       friends.screen.stage.inert = true;
       room.screen.stage.inert = true;
