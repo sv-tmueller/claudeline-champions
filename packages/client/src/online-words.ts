@@ -10,6 +10,8 @@ export const REFUSED = 'The game server refused that. Reload the page and try ag
 
 /** While the page tries to get back to its seat. */
 export const LOST_TRYING = 'The connection is lost. Trying again.';
+/** While a page that was loaded again goes to its seat. */
+export const backToRoom = (code: string): string => `Back to room ${code}`;
 /** The server gave the seat to a second tab. */
 export const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 

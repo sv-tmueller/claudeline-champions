@@ -10,6 +10,7 @@ import {
   type OnlineMatch,
   type OnlineView,
 } from '../online-flow';
+import { backToRoom } from '../online-words';
 import type { PlayerSettings } from '../player-settings';
 import { openChampions } from './champions';
 import { addFriends } from './friends';
@@ -68,12 +69,13 @@ export function runOnline(screens: Screens, options: OnlineScreensOptions): Prom
     champions = undefined;
   }
 
-  /** The champion screen over the room. A Ready is taken back first, so the match waits. */
+  /** The champion screen over the room. */
   function change(): void {
     const me = current && mine(current);
     if (!current || !me?.championId) return;
     const { roster } = current;
-    if (me.ready) flow.ready(false);
+    // The match waits. Sent in any case: a Ready the server has not answered yet is taken back too.
+    flow.ready(false);
     const leave = () => {
       closeChampions();
       within(room.screen, '[data-action="change"]')?.focus();
@@ -98,6 +100,11 @@ export function runOnline(screens: Screens, options: OnlineScreensOptions): Prom
 
   function show(view: OnlineView): void {
     current = view;
+    if (view.room?.phase === 'match' && !room.screen.isOpen) {
+      // Back in a running match the room has nothing to ask: the form says where the page goes until it shows.
+      friends.update({ ...view, step: 'busy', message: backToRoom(view.room.roomCode) });
+      return;
+    }
     friends.update(view);
     if (view.step === 'room' && view.room && mine(view)) {
       room.update(view);

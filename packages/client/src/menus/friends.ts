@@ -86,6 +86,15 @@ export function addFriends(
     say('', false);
   });
 
+  // The windows show no caret, so the next letter is always the last one, where the marked window is. Only the whole
+  // code can be selected.
+  for (const moved of ['click', 'keyup']) {
+    code.addEventListener(moved, () => {
+      const end = code.value.length;
+      if (code.selectionStart !== 0 || code.selectionEnd !== end) code.setSelectionRange(end, end);
+    });
+  }
+
   // What the flow last wrote into the code field: what is typed there since stays.
   let written = '';
   /** True from the page of a link until the flow has something else to say. */

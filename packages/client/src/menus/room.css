@@ -126,14 +126,6 @@
   align-items: flex-end;
 }
 /* Three places a team are lower. */
-#menus .team.n3 .txt h3 {
-  font-size: 24px;
-  line-height: 28px;
-}
-#menus .team.n3 .txt h3.long {
-  font-size: 19px;
-  line-height: 22px;
-}
 #menus .team.n3 .txt .mine {
   gap: 1px;
   margin-top: 2px;

@@ -23,6 +23,11 @@ const LOST = 'The connection is lost. Trying again.';
 const SLOW = { timeout: 90_000 };
 const UNREACHABLE =
   'The game server does not answer. Check that it is running and that you are in the same network, then try again.';
+const BAD_SERVER = 'The server address in this link is not valid. It has to start with ws:// or wss://.';
+/** Colours of menus/base.css, as a browser writes them. */
+const ALLY = 'rgb(61, 220, 132)';
+const ENEMY = 'rgb(255, 107, 107)';
+const WARN = 'rgb(255, 181, 154)';
 
 const ROOM = '[data-screen="room"]';
 /** The one of the two screens that shows. */
@@ -381,8 +386,8 @@ function joinSession(code: string, name: string): Promise<Session> {
   });
 }
 
-/** Names of sixteen wide letters: the most a place of the room has to hold. */
-const WIDE = ['W', 'M', '@', 'Q', 'G', 'O'].map((letter) => letter.repeat(16));
+/** The names that need the most space in a place of the room: sixteen wide letters, and ten, which are written larger. */
+const WIDE = ['W', 'M', '@', 'Q', 'G', 'O'].map((letter, i) => letter.repeat(i % 2 === 0 ? 16 : 10));
 
 test('the room fits full of long names', async ({ page, browser }, testInfo) => {
   test.setTimeout(120_000);
@@ -415,6 +420,7 @@ test('the room fits full of long names', async ({ page, browser }, testInfo) => 
     // Every place is taken, so "Switch team" says so in today's sentence.
     await action(page, 'switch').click();
     await expect(message(page)).toHaveText('That team is full.');
+    await expect(message(page)).toHaveCSS('color', WARN);
     // And the longest sentence the ring has to hold.
     await page.locator(`${ROOM} [data-team-size="2"]`).click();
     await expect(message(page)).toHaveText('Not everyone fits into 2v2. Someone has to switch team, or leave and join again.');
@@ -450,6 +456,14 @@ test('a guest sees the setup, the host changes it', async ({ page, browser }, te
     const opacity = (selector: string) => guest.locator(`${ROOM} ${selector}`).first().evaluate((element) => Number(getComputedStyle(element).opacity));
     expect(await opacity('[data-arena-id][aria-checked="true"]')).toBe(1);
     expect(await opacity('[data-arena-id][aria-checked="false"]')).toBeLessThan(0.5);
+    // The own team has the circle and the ally colour of the match, the other one the diamond and the enemy colour.
+    for (const [player, own, other] of [[page, 'A', 'B'], [guest, 'B', 'A']] as const) {
+      const team = (id: string) => player.locator(`${ROOM} [data-team="${id}"]`);
+      await expect(team(own).locator('h2 circle')).toHaveCSS('fill', ALLY);
+      await expect(team(other).locator('h2 path')).toHaveCSS('fill', ENEMY);
+      await expect(team(own).locator('[data-place="0"] .sign circle')).toHaveCSS('stroke', ALLY);
+      await expect(team(other).locator('[data-place="0"] .sign circle')).toHaveCSS('stroke', ENEMY);
+    }
 
     await page.locator(`${ROOM} [data-arena-id="arena02"]`).click();
     await page.locator(`${ROOM} [data-team-size="3"]`).click();
@@ -463,6 +477,19 @@ test('a guest sees the setup, the host changes it', async ({ page, browser }, te
       await expect(player.locator(`${ROOM} [data-lit="true"]`)).toHaveCount(4);
       await expect(piece(player, 'A0')).toHaveAttribute('data-lit', 'false');
       await expect(piece(player, 'B0')).toHaveAttribute('data-lit', 'false');
+      // The pieces stand as the places do: from the top, team A at the left and team B at the right.
+      const middles = (team: string) =>
+        player.locator(`${ROOM} [data-seat^="${team}"]`).evaluateAll((pieces) =>
+          pieces
+            .sort((a, b) => a.getAttribute('data-seat')!.localeCompare(b.getAttribute('data-seat')!))
+            .map((piece) => piece.getBoundingClientRect())
+            .map((box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })),
+        );
+      for (const [team, side] of [['A', -1], ['B', 1]] as const) {
+        const at = await middles(team);
+        expect(at.map(({ x }) => Math.sign(x - 640))).toEqual([side, side, side]);
+        expect(at.map(({ y }) => y)).toEqual(at.map(({ y }) => y).sort((a, b) => a - b));
+      }
       await expect(message(player)).toHaveText('Choose your champion, then press Ready.');
     }
     // A free place is a dark disc of its badge's size.
@@ -573,8 +600,13 @@ test('rests its two buttons while it connects, and they keep the focus', async (
   await expect(message(page)).toHaveText('Connecting');
   for (const name of ['create', 'join']) await expect(action(page, name)).toHaveAttribute('aria-disabled', 'true');
   await expect(action(page, 'create')).toBeFocused();
+  await field(page, 'code').fill('KQ7RM');
+  await action(page, 'create').focus();
   await expect(message(page)).toHaveText(UNREACHABLE, SLOW);
+  await expect(message(page)).toHaveCSS('color', WARN);
   await expect(action(page, 'create')).toBeFocused();
+  // What was typed meanwhile stays.
+  await expect(field(page, 'code')).toHaveValue('KQ7RM');
   await expect(action(page, 'create')).toBeEnabled();
 });
 
@@ -584,17 +616,29 @@ test('both change champion in the room', async ({ page, browser }, testInfo) => 
   const guest = await context.newPage();
   const host = watchProblems(page);
   const joined = watchProblems(guest);
+  // While `late` is a list, what the server tells the guest waits in it.
+  let late: (() => void)[] | null = null;
+  await guest.routeWebSocket(SERVER, (socket) => {
+    socket.connectToServer().onMessage((message) => {
+      if (late) late.push(() => socket.send(message));
+      else socket.send(message);
+    });
+  });
   try {
     await meetInRoom(page, guest, SERVER);
     const champions = guest.locator('[data-screen="champions"]');
     const had = (await place(page, 'B', 0, 'champion').textContent()) ?? '';
     expect(had).not.toBe('Ysmeer');
+    const waiting: (() => void)[] = (late = []);
     await action(guest, 'ready').click();
     await expect(place(page, 'B', 0, 'state')).toHaveText('Ready');
 
-    // The screen takes the guest's Ready back, so the match waits, and it has no setup.
+    // The screen takes the guest's Ready back, so the match waits, also one the guest has no answer to yet.
     await action(guest, 'change').click();
     await expect(place(page, 'B', 0, 'state')).toHaveText('Choosing');
+    late = null;
+    for (const tell of waiting) tell();
+    // It has no setup.
     await expect(champions.locator('.aside')).toHaveText('Your place in the room is kept. The match cannot start while you choose.');
     await expect(champions.locator('[data-arena-id], [data-team-size], [data-difficulty], [data-graphics], [data-action="start"]')).toHaveCount(0);
     await expect(champions.locator('[data-champion]:enabled')).toHaveCount(ROSTER_IDS.length);
@@ -667,8 +711,8 @@ test('a connection that breaks closes the champion screen', async ({ page, brows
   }
 });
 
-/** Creates a room on the hosted page, which is told these addresses of the computer once the room shows. */
-async function hostWithNetworks(page: Page, addresses: string[], failed: Promise<never>): Promise<string> {
+/** Creates a room on the hosted page, which is told these addresses of the computer once the room shows and `before` is through. */
+async function hostWithNetworks(page: Page, addresses: string[], failed: Promise<never>, before = async () => {}): Promise<string> {
   let answer = () => {};
   const asked = new Promise<void>((resolve) => (answer = resolve));
   await page.route(`http://${HOSTED}/addresses.json`, async (route) => {
@@ -680,6 +724,7 @@ async function hostWithNetworks(page: Page, addresses: string[], failed: Promise
   await action(page, 'create').click();
   await orFail(step(page, 'room').waitFor(SLOW), failed);
   await expect(action(page, 'copy')).toBeFocused();
+  await before();
   answer();
   return new URL(page.url()).searchParams.get('room') ?? '';
 }
@@ -731,31 +776,39 @@ test('says so when the computer is in no network', async ({ page }) => {
 });
 
 test('shows the link when the browser blocks copying', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   const { problems, failed } = watchProblems(page);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined });
     document.execCommand = () => false;
   });
-  await page.goto(`/?server=${SERVER}`);
-  await field(page, 'name').fill('Ada');
-  await action(page, 'create').click();
-  await orFail(step(page, 'room').waitFor(SLOW), failed);
   const link = field(page, 'link');
-  await expect(link).toHaveCSS('opacity', '0');
-  await action(page, 'copy').click();
-  await expect(link).toHaveCSS('opacity', '1');
-  await expect(page.locator(`${ROOM} .pick`)).toHaveText('This browser blocks copying. Copy the link by hand.');
-  await expect(link).toHaveValue(page.url());
-  await expect(link).toBeFocused();
   const selected = () => link.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!));
-  expect(await selected()).toBe(page.url());
-  // It can be pointed at, and it is the only way to the link left.
-  const box = (await link.boundingBox())!;
-  expect(box.width).toBeGreaterThan(200);
-  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute('data-field'), [box.x + box.width / 2, box.y + box.height / 2])).toBe('link');
-  await page.evaluate(() => document.fonts.ready);
-  await expectUncut(page);
-  await page.screenshot({ path: testInfo.outputPath('room-byhand.png') });
+  const hosts = ['192.168.178.23', '10.8.0.2'];
+  const code = await hostWithNetworks(page, hosts.map((host) => `http://${host}:8787`), failed, async () => {
+    await expect(link).toHaveCSS('opacity', '0');
+    await action(page, 'copy').click();
+    await expect(link).toHaveCSS('opacity', '1');
+    await expect(page.locator(`${ROOM} .pick`)).toHaveText('This browser blocks copying. Copy the link by hand.');
+    await expect(link).toHaveValue(page.url());
+    await expect(link).toBeFocused();
+    expect(await selected()).toBe(page.url());
+    // It can be pointed at, and it is the only way to the link left.
+    const box = (await link.boundingBox())!;
+    expect(box.width).toBeGreaterThan(200);
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute('data-field'), [box.x + box.width / 2, box.y + box.height / 2])).toBe('link');
+    await page.evaluate(() => document.fonts.ready);
+    await expectUncut(page);
+    await page.screenshot({ path: testInfo.outputPath('room-byhand.png') });
+  });
+  // The networks are known only now: the field goes with its link, and comes back with the one that is picked.
+  const links = page.locator(`${ROOM} [data-action="copy"]`);
+  await expect(links).toHaveText(hosts);
+  await expect(link).toHaveCSS('opacity', '0');
+  await links.nth(1).click();
+  await expect(link).toHaveCSS('opacity', '1');
+  await expect(link).toHaveValue(`http://${hosts[1]}:8787/?room=${code}`);
+  expect(await selected()).toBe(`http://${hosts[1]}:8787/?room=${code}`);
   expect(problems).toEqual([]);
 });
 
@@ -883,6 +936,8 @@ test('a reload keeps the seat in the lobby, and a second tab takes it over', asy
     const address = guest.url();
     await guest.goto('about:blank');
     await expect(place(page, 'B', 0, 'state')).toHaveText('Away');
+    await expect(page.locator(`${ROOM} [data-team="B"] [data-place="0"] .badge`)).toHaveCSS('opacity', '0.4');
+    await expect(piece(page, 'B0')).toHaveAttribute('data-lit', 'false');
     await page.screenshot({ path: testInfo.outputPath('room-away.png') });
     await guest.goto(address);
     await orFail(step(guest, 'room').waitFor(), joined.failed);
@@ -918,13 +973,24 @@ test('a reload and a cut connection lead back into the running match', async ({ 
   });
   const never = new Promise<never>(() => undefined);
   try {
-    await enterRoom(page, guest, SERVER, relay.url);
+    const code = await enterRoom(page, guest, SERVER, relay.url);
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
     await waitForPhase(page, 'round', host.failed);
     await waitForPhase(guest, 'round', never);
 
+    // Until the match shows again, the form says where the page is going. The room would ask for a champion.
+    let load = () => {};
+    const held = new Promise<void>((resolve) => (load = resolve));
+    await guest.route('**/models/**', async (route) => {
+      await held;
+      await route.continue();
+    });
     await guest.reload();
+    await expect(guest.locator('canvas')).toHaveCount(1, SLOW);
+    await expect(message(guest)).toHaveText(`Back to room ${code}`);
+    await expect(step(guest, 'room')).toHaveCount(0);
+    load();
     await expect(guest.locator('canvas')).toHaveAttribute('data-arena', 'arena01', SLOW);
     await expect(abilityHud(guest)).toHaveText(abilityNames('ysmeer'), SLOW);
     await expectMoves(guest, ['w', 'd'], never);
@@ -960,6 +1026,17 @@ test('a reload and a cut connection lead back into the running match', async ({ 
     await expect(lost).toHaveCount(0, SLOW);
     await expect(abilityHud(guest)).toHaveText(abilityNames('ysmeer'), SLOW);
     await expectMoves(guest, ['s', 'a'], never);
+    await expect(guest.locator(`[data-screen="friends"], ${ROOM}`)).toHaveCount(0);
+
+    // A second tab takes the seat, and the first gives it up for good: its reload does not take it back.
+    const popup = guest.waitForEvent('popup');
+    await guest.evaluate(() => void window.open(location.href));
+    const second = await popup;
+    await expect(lost).toHaveText(ELSEWHERE, SLOW);
+    await guest.reload();
+    await expect(message(guest)).toHaveText(FROM_LINK);
+    await expect(second.locator('canvas')).toHaveCount(1, SLOW);
+    await expect(second.locator('#menus [data-lost]')).toHaveCount(0);
   } finally {
     expect(host.problems).toEqual([]);
     expect(refused).toEqual([]);
@@ -1103,6 +1180,19 @@ test('a code no room has, a server that is not there and a bad address each show
   await action(page, 'join').click();
   await expect(message(page)).toHaveText('There is no room ZZZZZ. Check the code, or ask for a new link.');
   await expect(action(page, 'join')).toBeEnabled();
+  // The windows show no caret, so a correction takes the last letter, wherever the click or the arrow key went.
+  await field(page, 'code').fill('KQ7RM');
+  const second = (await page.locator('[data-screen="friends"] .windows i').nth(1).boundingBox())!;
+  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+  await page.keyboard.press('Backspace');
+  await expect(field(page, 'code')).toHaveValue('KQ7R');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('x');
+  await expect(field(page, 'code')).toHaveValue('KQ7RX');
+  // The whole code can still be chosen and typed over.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('ab');
+  await expect(field(page, 'code')).toHaveValue('AB');
   expect(problems).toEqual([]);
 
   await page.goto(`/?server=ws://127.0.0.1:${await deadPort()}&room=ZZZZZ`);
@@ -1112,9 +1202,13 @@ test('a code no room has, a server that is not there and a bad address each show
   await expect(action(page, 'create')).toBeEnabled();
 
   await page.goto('/?server=http://127.0.0.1');
-  await expect(message(page)).toHaveText(
-    'The server address in this link is not valid. It has to start with ws:// or wss://.',
-  );
+  await expect(message(page)).toHaveText(BAD_SERVER);
+  // Typing takes the sentence away. The next try brings it back.
+  await field(page, 'code').fill('AB');
+  await field(page, 'code').fill('');
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').click();
+  await expect(message(page)).toHaveText(BAD_SERVER);
   expect(await page.locator('canvas').count()).toBe(0);
   // The browser logs the refused connection itself; nothing else may be on the console.
   expect(problems.filter((line) => !/^WebSocket connection to .* failed: .*ERR_CONNECTION_REFUSED/.test(line))).toEqual([]);
