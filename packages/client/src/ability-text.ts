@@ -1,6 +1,6 @@
 import type { Slot } from '@claudeline/sim';
 
-/** One ability as the select shows it: its name and one sentence about what it does. */
+/** One ability as the menus show it: its name and one sentence about what it does. */
 export interface AbilityLine {
   name: string;
   text: string;

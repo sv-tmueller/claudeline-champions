@@ -181,7 +181,7 @@ describe('opensSelect', () => {
 });
 
 describe('relaunch', () => {
-  it('writes the whole setup, so the address reads back as the same launch and skips the select', () => {
+  it('writes the whole setup, so the address reads back as the same launch and skips the menus', () => {
     for (const champion of KITS) {
       for (const difficulty of DIFFICULTIES) {
         for (const arena of ARENAS) {
@@ -218,7 +218,7 @@ describe('the graphics setting', () => {
     }
   });
 
-  it('is not a launch key, so the select opens with it', () => {
+  it('is not a launch key, so the champion screen opens with it', () => {
     expect(opensSelect('?graphics=realistic', [])).toBe(true);
   });
 
@@ -231,7 +231,7 @@ describe('the graphics setting', () => {
     );
   });
 
-  it('is all the select takes from the address it opens on', () => {
+  it('is all the champion screen takes from the address it opens on', () => {
     expect(selectLaunch('?graphics=realistic&utm=1', KITS, ARENAS)).toEqual({
       ...parseLaunch('', KITS, ARENAS, false),
       graphics: 'realistic',

@@ -5,7 +5,7 @@ import { watchProblems } from './support';
 // to the edges of windows of other shapes.
 
 const START = '[data-screen="start"]';
-const SELECT = '[data-select="panel"]';
+const CHAMPIONS = '[data-screen="champions"]';
 const LOBBY = '[data-lobby="panel"]';
 
 const button = (page: Page, action: string) => page.locator(`${START} [data-action="${action}"]`);
@@ -51,8 +51,7 @@ test('Enter plays against bots, and the arrow keys reach the friends', async ({ 
   await page.goto('/');
   await expect(button(page, 'bots')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator(SELECT)).toBeVisible();
-  await expect(page.locator(START)).toHaveCount(0);
+  await expect(page.locator(CHAMPIONS)).toBeVisible();
 
   await page.goto('/');
   await expect(button(page, 'bots')).toBeFocused();
@@ -103,7 +102,7 @@ test('works before a picture arrives', async ({ page }) => {
   await page.route('**/menus/fonts/*', () => {});
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await button(page, 'bots').click();
-  await expect(page.locator(SELECT)).toBeVisible();
+  await expect(page.locator(CHAMPIONS)).toBeVisible();
   expect(problems).toEqual([]);
 });
 

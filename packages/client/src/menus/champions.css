@@ -39,12 +39,13 @@
 #menus .gallery button:focus-visible {
   outline: none;
 }
-#menus .gallery button:focus-visible .medal::after {
-  content: '';
-  position: absolute;
-  inset: -12px;
-  border: 2px solid var(--pale);
+#menus .gallery .medal {
   border-radius: 50%;
+}
+/* An outline adds nothing to the width of the button, so its name is never counted as cut. */
+#menus .gallery button:focus-visible .medal {
+  outline: 2px solid var(--pale);
+  outline-offset: 10px;
 }
 
 #menus .needle {

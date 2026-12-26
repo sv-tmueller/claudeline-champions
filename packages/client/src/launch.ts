@@ -58,17 +58,17 @@ export function parseLaunch(
   return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize, ...graphics };
 }
 
-/** The setup the select opens on: the defaults, keeping the graphics of the address, which is not a launch key. */
+/** The setup the champion screen opens on: the defaults, keeping the graphics of the address, which is not a launch key. */
 export function selectLaunch(search: string, kitIds: readonly string[], arenaIds: readonly string[]): Launch {
   const { graphics } = parseLaunch(search, kitIds, arenaIds, false);
   return { ...parseLaunch('', kitIds, arenaIds, false), ...(graphics ? { graphics } : {}) };
 }
 
-/** The keys of the address that start a match without the select, in every build. */
+/** The keys of the address that start a match without the menus, in every build. */
 const LAUNCH_KEYS: readonly string[] = ['champion', 'difficulty', 'arena', 'teamsize'];
 
 /**
- * Whether the page opens on the pre-match select: when the query string has
+ * Whether the page opens on the menus before a match: when the query string has
  * none of the four launch keys and none of `devKeys`. "Has" is
  * `URLSearchParams.has`, so a key with any value, an empty or unknown one
  * included, skips the screen and plays as the address says; keys are

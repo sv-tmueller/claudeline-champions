@@ -4,8 +4,8 @@ import { expect, type Page } from '@playwright/test';
 import { abilityStats } from '../packages/client/src/ability-stats';
 
 /**
- * The address the pre-match select's Start writes for its defaults (Hargrim, normal, arena01,
- * 2v2). A bare `/` opens the select, so a spec that wants the default match enters here: the
+ * The address the champion screen's "Start match" writes for its defaults (Hargrim, normal, arena01,
+ * 2v2). A bare `/` opens the menus, so a spec that wants the default match enters here: the
  * launch is the same one, so the match, the bots, the seeds and the ticks are too.
  */
 export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
@@ -24,10 +24,46 @@ export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
  */
 export const FOG_OFF = '&fog=off';
 
-/** Opens a bare address and takes "Play against bots", which leads to the select. */
-export async function openSelect(page: Page, address = '/'): Promise<void> {
+/** Opens a bare address and takes "Play against bots", which leads to the champion screen. */
+export async function openChampions(page: Page, address = '/'): Promise<void> {
   await page.goto(address);
   await page.locator('[data-screen="start"] [data-action="bots"]').click();
+}
+
+/**
+ * On the topmost open screen of the menus no button, heading, paragraph or label is wider than its box, nothing lies
+ * outside the window, and the parts of the drawing do not overlap.
+ */
+export async function expectUncut(page: Page): Promise<void> {
+  const found = await page.evaluate(() => {
+    const screen = [...document.querySelectorAll<HTMLElement>('#menus [data-screen][data-visible="true"]')].at(-1);
+    if (!screen) return ['no open screen'];
+    const out: string[] = [];
+    const name = (e: Element) => `${e.tagName.toLowerCase()}.${e.getAttribute('class') ?? ''} "${(e.textContent ?? '').trim().slice(0, 34)}"`;
+    for (const e of screen.querySelectorAll<HTMLElement>('a, button, h1, h2, h3, p, label, input, nav, section, footer')) {
+      if (!e.offsetParent) continue;
+      const r = e.getBoundingClientRect();
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${name(e)}`);
+      if (/^(a|button|h1|h2|h3|p|label)$/i.test(e.tagName) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') {
+        out.push(`cut: ${name(e)} ${e.scrollWidth} > ${e.clientWidth}`);
+      }
+    }
+    // Blocks that must not touch each other.
+    const blocks = '.who, .abil, .foot, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .keys, .mychamp, .stop, .after, .score, .choices button, .game-name';
+    const parts = [...screen.querySelectorAll<HTMLElement>(blocks)].filter((e) => e.offsetParent && (e.textContent ?? '').trim());
+    for (const [i, p] of parts.entries()) {
+      for (const q of parts.slice(i + 1)) {
+        if (p.contains(q) || q.contains(p)) continue;
+        const a = p.getBoundingClientRect();
+        const b = q.getBoundingClientRect();
+        const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (width > 1 && height > 1) out.push(`overlap ${width.toFixed(0)}x${height.toFixed(0)}: ${name(p)} / ${name(q)}`);
+      }
+    }
+    return out;
+  });
+  expect(found).toEqual([]);
 }
 
 export interface Problems {

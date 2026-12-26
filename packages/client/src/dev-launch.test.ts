@@ -41,7 +41,7 @@ describe('readDevLaunch, the fog', () => {
 });
 
 describe('DEV_LAUNCH_KEYS', () => {
-  it('lists the two dev-only keys that start a match without the select', () => {
+  it('lists the two dev-only keys that start a match without the menus', () => {
     expect(DEV_LAUNCH_KEYS).toEqual(['scene', 'timescale']);
   });
 });
