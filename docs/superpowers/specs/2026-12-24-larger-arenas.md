@@ -1,6 +1,6 @@
 # Larger Arenas
 
-Milestone `larger-arenas`. Status: **written on 2026-12-24 for review by Astra and Thomas, not approved, nothing built.** Decided so far: Thomas played four versions of Arena 1 and picked 42 × 28 m with a countdown before every round ("feeling way better").
+Milestone `larger-arenas`. Status: **revised on 2026-12-26 after a pre-review by Claude Fable 5.2, waits for Thomas's approval, nothing built.** Decided so far: Thomas played four versions of Arena 1 and picked 42 × 28 m with a countdown before every round ("feeling way better").
 
 **Result for players:** all three arenas are 42 × 28 m instead of 30 × 20 m, and every round starts with a 3, 2, 1. The champions look as big on screen as today.
 
@@ -11,33 +11,25 @@ It comes before [realistic-arenas](2026-12-24-realistic-arenas.md), because the 
 ## Review status
 **Astra's independent review of this design and of [realistic-arenas](2026-12-24-realistic-arenas.md) is still owed.** Thomas wants a pre-review by Claude Fable 5.2 while Astra has no usage left, and Astra's review later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
 
-- **Version for Astra:** commit 64a7afa on `design/realistic-arenas`. Later commits on the branch show what changed after it.
-- **Pre-review: none has been filed for the arenas.** An earlier version of this section said on 2026-12-26 that there was one. The Fable report of 2026-12-25 covers the nine champions only. A report on the arenas belongs in `claudeline-alpha-assessment/Realistic-Arenas-Review/FABLE-PRE-REVIEW.md`, next to Astra's brief and outside Git.
-- **Changed on `dev` since these designs were written:** the nine champions and online play with friends are there. Both designs were checked against `dev` at 5889319 by reading the code. The next section has the result, and `realistic-arenas` has one of its own.
+- **Versions for Astra:** Fable read commit 3a11b73 on `design/realistic-arenas`. The next commit on the branch has everything that changed because of it.
+- **Pre-review of 2026-12-26:** both designs are ready after named changes, no blocker. The report and its scripts are in `claudeline-alpha-assessment/Realistic-Arenas-Review/`, outside Git: `FABLE-PRE-REVIEW.md` and `fable-pre-review/`. Its section 6 says where Astra should look first.
+- **Where I correct the report:** lighting does have a design (`design/lighting-effects`), and it leaves the courts as they are. The block order in the court scripts is not harmless, see "Realistic courts".
+- **What the report did not name:** the new arenas could not have been loaded until their models came from the Mac in the last plan. The Mac step is now first.
+- **Changed on `dev` since these designs were written:** the nine champions and online play with friends are there. Both designs were checked against `dev` at 5889319 by reading the code, and the result is in the text below.
 
 Questions for Astra:
-1. Are 150,000 triangles, 10 MiB and 40 draw calls per court right? If not, where would you save?
+1. Are 150,000 triangles, 10 MiB and 44 draw calls per court right? If not, where would you save?
 2. Do the layouts of Arenas 2 and 3 have problems with cover, sightlines, empty areas or the fight around the orb? Only bots have played them.
 3. Can the courts be rebuilt from the existing scripts, or does the backdrop need new art work?
 4. Is the order right: champions, larger arenas, rebuilt courts, realistic arenas, lighting?
 5. Is anything missing or unclear that would stop the build?
 6. In `realistic-arenas`: do you agree with the points under "Where I disagree with the brief"?
 
-## Proposed on 2026-12-26, not approved
-Found by reading `dev` at 5889319, after online play was merged.
-
-1. **Quarry Court must come first everywhere.** The server opens a room on the first arena by id, and both lists are sorted by id. With the new ids that would be The Lockworks, while a match against bots starts on Quarry Court. Proposal: one fixed order, Quarry Court, The Lockworks, The Meridian, for both.
-2. **The countdown reset is needed online too.** The page has two match starts, against bots and online. The design does not name the online one. Proposal: both get the earlier reset and a test, and the browser test with two players also checks a second round.
-3. **No new network message for the countdown.** The match phase is already in every snapshot, so the page can see the countdown there. If the build needs a new event after all, the protocol version goes up, so that an old page is refused instead of showing a broken match.
-4. **The test figures are out of date.** They were counted before the online tests existed. Today 185 files name the small arenas, not about 165. Plan 1 counts again before it changes anything.
-5. **Decision 5 is met:** the nine champions are on `dev` since 2026-12-25.
-
 ## Decisions
-1. **Keep the small arenas for tests only?** I recommend yes. About 165 files name them, and recorded matches on them prove that the rules have not changed. Players no longer see them.
+1. **Keep the small arenas for tests only?** I recommend yes. About 185 files name them, and recorded matches on them prove that the rules have not changed. Players no longer see them.
 2. **Name the new arenas after the accepted courts?** I recommend yes: Quarry Court (`quarry`), The Lockworks (`lockworks`) and The Meridian (`meridian`). They need new ids anyway.
 3. **Countdown in every match, without a setting?** I recommend yes, online too. A setting would mean testing two sets of rules.
-4. **New limits for the realistic courts?** I recommend 150,000 triangles, 10 MiB and 40 draw calls each. Today it is 120,000, 8 MiB and 36. The texture limit stays. **Question for Astra**, see "Realistic courts".
-5. **Start when all nine champions are on `dev`?** I recommend yes. That branch changes the same match code and adds tests on the small arenas.
+4. **New limits for the realistic courts?** I recommend 150,000 triangles, 10 MiB and 44 draw calls each, as targets until the first court is rebuilt and measured on the Mac. Today it is 120,000, 8 MiB and 36. The texture limit stays. **Question for Astra**, see "Realistic courts".
 
 ## Approaches
 - **Chosen: three new arenas next to the small ones.** The recorded matches stay valid, and most tests stay as they are.
@@ -62,6 +54,12 @@ Found by reading `dev` at 5889319, after online play was merged.
 - **Rules:** all three pass the checks in `tools/blender/test_arena_principles.py` except the spawn distance. That rule changes from 20 to 26 m to 30 to 36 m (they have 32 to 35 m). The exceptions of today's Arena 1 are no longer needed.
 - **Sudden death:** the ring starts at 25.2 m instead of 18 m, so it still reaches the corners. It ends at 3 m after 30 s as today, so it closes at 0.74 m/s instead of 0.5 m/s. Champions walk 5.5 m/s.
 
+### Two places to watch in the playtest
+Measured on the layouts. Bots cannot answer this: they played 2v2 only, and the matches do not record the fight for the orb. Both alternatives below already pass every arena rule.
+
+- **The Lockworks, the orb in the centre.** The nearest cover is 6.5 m away instead of 4.5 m, and 78% of the floor within 14 m sees the orb instead of 61%. If that plays badly, the two walls move from ±7 to ±5.5: cover at 5.0 m, seen from 68%.
+- **The Meridian, the middle between spawn and divider.** From 9.9% of the floor it takes over a second to reach cover, against 4.3% today. If that plays badly, one pillar of radius 0.8 goes to each of (±10.5, 0): 2.0%.
+
 ## Bot matches
 2v2, normal bots, 1,008 matches per column, all finished. The bots play without the countdown.
 
@@ -75,22 +73,31 @@ Found by reading `dev` at 5889319, after online play was merged.
 The size neither causes nor fixes the balance problem: the differences in win rate are within the noise. **Nobody has played the new Arenas 2 and 3 yet.** Thomas chose to skip a test page, so his playtest at the end of this milestone is the first time.
 
 ## Design
-- **Countdown:** after today's 3 s pause the champions are reset and stand at their spawns for 3 s, as before round 1. They can aim, but not move or cast. A large 3, 2, 1 shows, before round 1 too. There is no fog during the countdown, so everyone sees where the enemies start.
-- **What moves to the start of the countdown:** the client resets poses and the start view when the round starts. With the countdown that is 3 s too late. In the test build, a champion who had died lay at the spawn until the round began. The round clock and the start sound stay at the end.
-- **Same view as today:** the default zoom becomes 0.24, which is the same camera distance as 0.4 on the old size. A saved zoom is multiplied by 0.6 once, except 1, which stays "the whole arena". Without that, the view would be 25% further away for everyone who ever saved a setting.
-- **Small arenas:** they move to `data/test-arenas/`. The development build still opens them by address for the browser tests, but never lists them. An old link to one opens Quarry Court.
-- **Simple models:** `gen_arena.py` already reads size and blocks from the layout file. There is no Blender on the server, so Thomas runs three commands on the Mac and the files are committed.
-- **Unchanged:** champions, bots, ranges, speed, round time, fog rules, network messages.
+- **Order of the arenas:** Quarry Court, The Lockworks, The Meridian, everywhere. A new match and a new room start on Quarry Court. Sorted by name, as today, rooms would open on The Lockworks.
+- **Countdown:** after today's 3 s pause the champions are reset and stand at their spawns for 3 s, as before round 1. They can aim, but not move or cast. A large 3, 2, 1 shows, before round 1 too. There is no fog during the countdown, so everyone sees where the enemies start. The round number goes up when the countdown ends, and the round clock shows the full time until then.
+- **What moves to the start of the countdown:** the client resets poses and the start view when the round starts. With the countdown that is 3 s too late. In the test build, a champion who had died lay at the spawn until the round began. The round clock and the start sound stay at the end. **This applies to matches against bots and online.** They start in two different places in the code, and both need it and a test.
+- **No new network message:** every snapshot already carries the phase of the match, and the page sees the countdown there. If the build needs a new event after all, the protocol version goes up, so that an old page is refused instead of showing a broken match.
+- **Same view as today:** the default zoom becomes 0.24, which is the same camera distance as 0.4 on the old size. The start zoom follows the width of the arena, so the small test arenas keep 0.4 and their tests keep their picture. A saved zoom is multiplied by 0.6 once, except 1, which stays "the whole arena". The saved settings get version 5 for that. Without that, the view would be 25% further away for everyone who ever saved a setting.
+- **Small arenas:** they move to `data/test-arenas/`. The development build still opens them by address for the browser tests, but never lists them. An old link to one opens Quarry Court. Everything that reads `data/arenas` follows: the page, the server, the asset check, the arena rules, the balance tool and the lint rules.
+- **Simple models:** `gen_arena.py` already reads size and blocks from the layout file. There is no Blender on the server, so Thomas runs three commands on the Mac and the files are committed. **This comes first:** without its model an arena cannot be loaded, and Quarry Court is where every new match starts.
+- **Unchanged:** champions, bots, ranges, speed, round time, fog rules.
 
 ## What it costs
-- **Tests:** with the countdown on, 34 of about 3,300 rule, bot and server tests change, in 9 files. Two recorded matches that run over several rounds are recorded again. All 1,888 client tests still pass, which means that none of them notices the late reset above, so it gets new ones. The browser tests were not measured. Some of them wait for fixed moments in later rounds and will need new numbers.
+- **Tests:** with the countdown on, 34 of about 3,300 rule, bot and server tests change, in 9 files. Two recorded matches that run over several rounds are recorded again. All 1,888 client tests still pass, which means that none of them notices the late reset above, so it gets new ones. These numbers are from before online play, so plan 1 counts again first. The browser tests were not measured. Some of them wait for fixed moments in later rounds and will need new numbers.
 - **Speed:** the bots and the rules take 44 to 47 µs per tick instead of 34 to 36 µs. The fog floor has 4,704 cells instead of 2,400. Both get a check at the new size.
 
 ## Realistic courts
 They are rebuilt on the Mac after this milestone, one brief per court, and reviewed again by Astra. The art direction, materials and textures stay.
 
 - **What the scripts already do:** they read block positions and size from the layout file and place the stones by it.
-- **What needs work:** the master scene and the floor shading have the old size fixed. The backdrop outside the walls is placed by hand and has to move out by 6 m on the sides and 4 m at the top and bottom. The validators and test routes know the old blocks.
+- **What needs work, for the three briefs:**
+  - **Backdrops:** Quarry Court's follows the court size by itself. The Lockworks' and The Meridian's have fixed positions and must move out by 6 m on the sides and 4 m at the top and bottom. At the widest zoom the camera stands 40% further away, so check that they still fill the picture, also at 21:9.
+  - **The Lockworks' gate** is built for a wall of 4 m. The new one is 5.5 m.
+  - **The Meridian's drum with the slit** is chosen for pillars under 0.9 m radius. The two on the middle line grow to 1.0 m and would lose it.
+  - **Crates and barrels** are found by a fixed number in the block list. Four more pillars now come before them, so those numbers go up by 4.
+  - **Floor:** it needs more rows of stones, or each stone gets 40 to 44% deeper. The floor shading covers a larger area with the same picture, 18 instead of 26 pixels per metre.
+  - **Fixed in the old size:** the master scene, a few cap and lid textures, file names, validators and test routes.
+- **What a finished court freezes:** blocks with their order and size, spawns, the orb point, the end circle and the centre line. A later change to any of them means rebuilding the court.
 - **Why the limits do not fit:** if today's detail simply repeats, I calculate the following.
 
 | | Triangles, now and new | File, now and new | Packed, now and new | Draw calls, now and new |
@@ -99,11 +106,12 @@ They are rebuilt on the Mac after this milestone, one brief per court, and revie
 | The Lockworks | 110,000 / 167,000 | 7.5 / 9.4 MB | 5.4 / 6.2 MB | 22 / 26 |
 | The Meridian | 116,000 / 169,000 | 8.2 / 10.4 MB | 5.8 / 6.9 MB | 30 / 38 |
 
-The backdrop does not have to grow with the floor, so 150,000 triangles should be reachable without a visible loss. Keeping 120,000 would mean plainer stones. The textures are reused. Quarry Court already sits at 63.6 of 64 MiB, so its floor shading must not get larger.
+Fable calculated 147,000 to 175,000 from the accepted files. 150,000 should be reachable without a visible loss: keep the backdrop's count, then save on the pillars at the edge (the ten of The Lockworks alone are about 68,000), and not on the floor. Keeping 120,000 would mean plainer stones. 44 draw calls instead of 40 leave room for one more pair of blocks after the playtest. The textures are reused. Quarry Court already sits at 63.6 of 64 MiB, so its floor shading must not get larger.
 
 ## Done means
 - [ ] Players can choose exactly the three new arenas, offline and in the online lobby data. An old link still starts a match.
-- [ ] Every round starts with 3, 2, 1. Champions stand upright at their spawns, the view is the start view, and nobody can move or cast.
+- [ ] Every round starts with 3, 2, 1, against bots and online. Champions stand upright at their spawns, the view is the start view, and nobody can move or cast. A browser test with two players covers a second round.
+- [ ] A new match and a new online room both start on Quarry Court.
 - [ ] All three layouts pass every arena rule without an exception.
 - [ ] Champions are as big on screen at the start as today, also with settings saved before.
 - [ ] Bots finish matches on all three arenas in 2v2 and 3v3.
@@ -111,12 +119,14 @@ The backdrop does not have to grow with the floor, so 150,000 triangles should b
 - [ ] `npm run check` and `npm run build` pass. Thomas has played all three arenas on the Mac.
 
 ## Plans, in order
-1. **round-countdown**, about 1 h: the rule, the number on screen, the earlier reset, the changed tests, `rules.md`.
-2. **large-layouts**, about 1 h: the three files, the orb points, the move of the small arenas, the arena rules, the commands for the Mac.
-3. **large-view**, about 1 h: the default and the saved zoom, fog and bot cost at the new size, browser tests.
-4. **large-proof**, about 2 h: the simple models from the Mac, matches on all arenas, a playtest for the Mac, and the three briefs for the realistic courts.
+**First, on the Mac (Thomas, a few minutes):** three commands make the simple models from the three layout files. I prepare the files and the commands at the start, and plan 1 runs meanwhile. Plan 3 needs the result.
 
-That is about 5 hours of agent work, judged by the champions plans. Reviews and the steps on the Mac come on top.
+1. **round-countdown**, about 2 h: count the affected tests again, the rule, the number on screen, the earlier reset in both match starts, the changed rule, server and browser tests, `rules.md`.
+2. **large-layouts**, about 1 h: the three files with their orb points, the arena rules with the new spawn distance, the commands for the Mac. The game does not offer the new arenas yet.
+3. **large-switch**, about 2 h: the models from the Mac, the new arenas and their order in the game and on the server, the move of the small ones with everything that reads them, the start zoom and the saved one, fog and bot cost, browser tests.
+4. **large-proof**, about 2 h: matches on all arenas in 2v2 and 3v3, a playtest for the Mac with the two places to watch, and the three briefs for the realistic courts.
+
+That is about 7 hours of agent work instead of the 5 I wrote first. The browser tests were missing from the first figure. Reviews, the steps on the Mac and the playtest come on top.
 
 ## Risks
 - **Arenas 2 and 3 may not feel right.** Moving a block later means one file and one simple model, but also a rebuilt realistic court. So the courts are rebuilt only after Thomas's playtest.
