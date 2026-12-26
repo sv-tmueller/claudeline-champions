@@ -434,6 +434,8 @@ test('the room fits full of long names', async ({ page, browser }, testInfo) => 
       await player.evaluate(() => document.fonts.ready);
       for (const [viewport, size] of [[{ width: 1920, height: 1080 }, '-1080'], [{ width: 1280, height: 720 }, '']] as const) {
         await player.setViewportSize(viewport);
+        // The server draws the code, so the widest one there can be takes its place.
+        await player.locator(`${ROOM} [data-part="code"]`).evaluate((code) => { code.textContent = 'WWWWW'; });
         await expectUncut(player);
         await player.screenshot({ path: testInfo.outputPath(`room${side}${size}.png`) });
       }

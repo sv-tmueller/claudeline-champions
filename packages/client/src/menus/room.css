@@ -152,8 +152,9 @@
 #menus .room p {
   color: var(--quiet);
 }
+/* Wider than the lines around it: the widest code, WWWWW, takes 335 px. */
 #menus .room h1 {
-  margin: 2px 0 14px;
+  margin: 2px -20px 14px;
   font-size: 76px;
   line-height: 1;
 }

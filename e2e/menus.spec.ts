@@ -222,7 +222,8 @@ test('over a match with friends, the menu is reached by keys and fits every wind
   await page.keyboard.press('Escape');
   await expect(screen(page, 'menu')).toBeVisible(SLOW);
   // The match does not wait for a slow computer. Its end closes the menu, so the page's clock stands from here on.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  // It runs on while the test asks for the time. A pause that comes too late fails but stops it, so the next try holds.
+  await expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 200))).toPass(SLOW);
   await expectWordsOnDisc(page);
   await check(page, 'menu', 'menu with friends', testInfo);
   expect(problems).toEqual([]);
