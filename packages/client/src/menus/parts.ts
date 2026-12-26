@@ -66,6 +66,15 @@ export function addOrb(layer: SVGSVGElement, radius: number): void {
   svg(orb, 'path', { d: `M-10 ${-radius - 6}A12 12 0 0 1 -2 ${-radius - 12}` });
 }
 
+/** The needle of a ring, which a transform turns: at 0 degrees it points to the top. */
+export function addNeedle(layer: SVGSVGElement, radius: number): SVGGElement {
+  const needle = svg(layer, 'g', { class: 'needle' });
+  svg(needle, 'path', { d: `M0 ${-(radius - 26)}L-3.4 -146L0 -134L3.4 -146Z` });
+  svg(needle, 'path', { class: 'shaft', d: 'M0 -134L0 -92' });
+  svg(needle, 'path', { d: `M0 ${-(radius + 9)}L-6 ${-(radius - 3)}L6 ${-(radius - 3)}Z` });
+  return needle;
+}
+
 export function addDisc(stage: HTMLElement, x: number, y: number, radius: number): HTMLElement {
   const disc = make(stage, 'div', { class: 'disc' });
   disc.style.left = `${x - radius}px`;
