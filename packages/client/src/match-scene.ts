@@ -278,7 +278,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   platform.sound.setVolume(settings.volume);
   bindSoundUnlock(win, platform.sound);
   // While a screen is over the match, no key or button of it reaches the match.
-  bindInput(win, canvas, input, () => page.top() !== undefined);
+  bindInput(win, input, () => page.top() !== undefined);
 
   /** Reads the pointer into the aim point. No pointer or no ground hit keeps the last aim. */
   function sampleAim(): void {

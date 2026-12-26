@@ -220,7 +220,6 @@ export type InputTarget = EventTarget & { document: { hidden: boolean } };
 /** Translates DOM events into the core. Returns a function that removes the listeners. */
 export function bindInput(
   win: InputTarget,
-  canvas: EventTarget,
   core: InputCore,
   /** True while a screen is over the match: no key and no button starts anything, and releases still count. */
   blocked: () => boolean = () => false,
@@ -242,8 +241,9 @@ export function bindInput(
     [win, 'visibilitychange', () => {
       if (win.document.hidden) core.releaseAll();
     }],
-    // Right click is M2, so the browser menu must not open (rules, section 6).
-    [canvas, 'contextmenu', (e) => e.preventDefault()],
+    // Right click is M2, so the browser menu must not open (rules, section 6): on the whole page, since a screen
+    // that has just opened over the match gets the click that was meant for it.
+    [win, 'contextmenu', (e) => e.preventDefault()],
   ];
   for (const [target, type, listener] of listeners) target.addEventListener(type, listener);
   return () => {

@@ -111,6 +111,15 @@ export async function readSetup(page: Page): Promise<Setup> {
   return setup;
 }
 
+/** The result shows the closed ring with the orb after a victory, and the broken one after a defeat. */
+export async function expectRing(page: Page): Promise<void> {
+  const result = page.locator('[data-screen="result"]');
+  const won = (await result.locator('[data-part="title"]').textContent()) === 'Victory';
+  await expect(result.locator('.orb')).toBeVisible({ visible: won });
+  await expect(result.locator('.ring:not(.dim)')).toBeVisible({ visible: won });
+  await expect(result.locator('.ring.dim')).toBeVisible({ visible: !won });
+}
+
 export interface FakeAudio {
   /** The master gain's value now: the gain constant times the volume, or -1 before the master is made. */
   master: number;

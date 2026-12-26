@@ -127,7 +127,10 @@ test('a held key presses once', async ({ page }) => {
 test('says who has a key', async ({ page }) => {
   const { problems } = watchProblems(page);
   await openSettings(page);
-  await binding(page, 'E').click();
+  await binding(page, 'E').focus();
+  // Enter asks, and is still held: its repeats are not the new key. A second `down` of a key is its repeat.
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
   await expect(says(page)).toHaveText('Press the new key for the second ability, or Escape to keep E.');
   await page.keyboard.press('r');
   await expect(says(page)).toHaveText('R belongs to the third ability. Press a different key, or Escape to keep E.');

@@ -389,26 +389,27 @@ describe('the online start', () => {
 
   it('sends inputs with no buttons and no movement while the menu is open, whatever the window hears', async () => {
     const run = await begin(2);
+    run.fake.page.input.pointerMove(300, 200);
     run.play(serverStream(2, 120), 500);
     press(run.fake, 'Escape');
     const openFrom = inputsSent(run.transport).length;
+    const { aimX, aimY } = inputsSent(run.transport).at(-1)!.input;
     // A click on Resume, a slider or Leave reaches the window as a mousedown, and a key pressed to rebind as a
     // keydown: neither may reach the server as M1 or a step.
     run.fake.page.window.dispatchEvent(Object.assign(new Event('mousedown'), { button: 0 }));
     press(run.fake, 'KeyD');
+    // The pointer is on its way to a button, and the champion does not turn after it.
+    run.fake.page.input.pointerMove(900, 500);
     run.play([], 1000);
     const whileOpen = inputsSent(run.transport).slice(openFrom);
     expect(whileOpen.length).toBeGreaterThan(10);
-    for (const message of whileOpen) {
-      expect(message.input.buttons).toBe(0);
-      expect(message.input.moveX).toBe(0);
-      expect(message.input.moveY).toBe(0);
-    }
+    for (const message of whileOpen) expect(message.input).toEqual({ moveX: 0, moveY: 0, aimX, aimY, buttons: 0 });
     // The tick counter runs on through the menu, and Escape again puts the keys back in the player's hands.
     press(run.fake, 'Escape');
     press(run.fake, 'KeyD');
     run.play([], 1200);
     expect(inputsSent(run.transport).at(-1)?.input.moveX).toBe(1);
+    expect(inputsSent(run.transport).at(-1)?.input.aimX).toBeGreaterThan(aimX);
   });
 
   it('keeps the ability tooltip hidden over the frames while the menu is open, and shows it again once it closes', async () => {

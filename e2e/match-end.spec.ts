@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { countPixels, expectUncut, orFail, watchProblems, type ColourRange } from './support';
+import { countPixels, expectRing, expectUncut, orFail, watchProblems, type ColourRange } from './support';
 
 // Two tests on a dev-only time scale (`?timescale=100`, packages/client/src/dev-launch.ts):
 // the default match played to its result screen, and the ring warning in the sandbox.
@@ -262,6 +262,7 @@ for (const arena of ROWS) {
       const result = page.locator('[data-screen="result"]');
       const button = (action: string) => result.locator(`[data-action="${action}"]`);
       await expect(result.locator('button')).toHaveText(['Play again', 'Change champion or arena', 'Back to start']);
+      await expectRing(page);
       const search = new URL(page.url()).search;
       await page.evaluate(() => {
         (window as unknown as { __old: true }).__old = true;

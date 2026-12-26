@@ -52,8 +52,13 @@ export function createScreens(menus: HTMLElement, window: Window, changed?: (top
   /** The open screens, the topmost last. */
   const open: Layer[] = [];
   const top = () => open[open.length - 1];
+  /** The key that pressed a control last, if no other key went down since. */
+  let pressed: string | undefined;
 
   window.addEventListener('keydown', (event) => {
+    const control = menus.contains(event.target as Node) ? (event.target as Element).closest('button, a') : null;
+    const presses = control !== null && (event.key === 'Enter' || event.key === ' ');
+    if (!event.repeat) pressed = presses ? event.code : undefined;
     if (event.key === 'Escape') {
       const back = top()?.back;
       if (!back) return;
@@ -62,14 +67,12 @@ export function createScreens(menus: HTMLElement, window: Window, changed?: (top
       event.stopImmediatePropagation();
       // A held key goes back one screen, not through all of them.
       if (!event.repeat) back();
-    } else if (menus.contains(event.target as Node)) {
-      // A held key presses once: its repeats would press whatever has the focus next.
-      if (event.repeat && (event.key === 'Enter' || event.key === ' ') && (event.target as Element).closest('button, a')) {
-        event.preventDefault();
-        return;
-      }
-      moveInGroup(event);
-    }
+    } else if (event.repeat && (presses || event.code === pressed)) {
+      // A held key presses once: its repeats would press whatever has the focus next, or start an ability in the
+      // match under a screen that closed.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    } else if (menus.contains(event.target as Node)) moveInGroup(event);
   });
 
   // A press beside the controls would take the focus away, and the keys with it.

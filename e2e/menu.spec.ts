@@ -130,6 +130,14 @@ async function useProbeViewport(page: Page): Promise<void> {
   await page.setViewportSize(PROBE_VIEWPORT);
 }
 
+async function runToRound(page: Page): Promise<void> {
+  for (let ran = 0; ran <= ROUND_BUDGET_TICKS; ran += 10) {
+    if ((await readHooks(page)).phase === 'round') return;
+    await runFrames(page, 10);
+  }
+  expect((await readHooks(page)).phase, 'the round phase').toBe('round');
+}
+
 const inPause = (page: Page, action: string) => page.locator(`${PAUSE} [data-action="${action}"]`);
 const inSettings = (page: Page, selector: string) => page.locator(`${SETTINGS} ${selector}`);
 const keyOf = (page: Page, action: string) => inSettings(page, `[data-binding="${action}"] [data-part="key"]`);
@@ -160,8 +168,16 @@ test('pauses the match while the menu is open, and a resume does not catch the p
     const before = await readHooks(page);
     expect(before.tick, 'the match was running').toBeGreaterThan(0);
     await expectMenu(page, false);
+    const fonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return ['1em Federo', '1em "Alegreya Sans"', '500 1em "Alegreya Sans"', '700 1em "Alegreya Sans"'].filter((font) => !document.fonts.check(font));
+    });
+    expect(fonts, 'the fonts a menu would still wait for').toEqual([]);
 
+    const health = page.locator('[data-hud="health-bar"]');
+    await expect(health).toBeVisible();
     await openMenu(page);
+    await expect(health).toBeHidden();
     await useProbeViewport(page);
     await runFrames(page, PAUSED_FRAMES);
     const paused = await readHooks(page);
@@ -172,6 +188,7 @@ test('pauses the match while the menu is open, and a resume does not catch the p
     await page.setViewportSize(SCREENSHOT_VIEWPORT);
     await page.locator('[data-action="resume"]').click();
     await expectMenu(page, false);
+    await expect(health).toBeVisible();
     await useProbeViewport(page);
     await runFrames(page, RESUMED_FRAMES);
     const resumed = await readHooks(page);
@@ -354,6 +371,47 @@ test('a key held while the pause opens presses nothing', async ({ page }) => {
   }
 });
 
+test('what is still held over the pause starts nothing in the match, but a movement key', async ({ page }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  const { problems, failed } = watchProblems(page);
+  const ready = () => page.locator('[data-slot="E"]').getAttribute('data-ready');
+  try {
+    const bindings = { ...TEN_ACTIONS, E: 'Enter', zoomIn: 'Equal', zoomOut: 'Minus', preview: 'KeyV' };
+    await seedSettings(page, { version: 4, bindings, muted: false, volume: 1, zoom: 0.4 });
+    await open(page, '/?scene=sandbox', failed);
+    await runToRound(page);
+    await openMenu(page);
+
+    // A right click casts, so one that lands a moment late must not open the browser's own menu.
+    await page.evaluate(() => {
+      window.addEventListener('contextmenu', (event) => document.body.setAttribute('data-browser-menu', String(!event.defaultPrevented)));
+    });
+    await page.mouse.click(1000, 600, { button: 'right' });
+    await expect(page.locator('body')).toHaveAttribute('data-browser-menu', 'false');
+
+    // L walks, held from before Resume. Enter presses Resume and stays down. A second `down` of a key is its repeat.
+    await page.keyboard.down('KeyL');
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await expectMenu(page, false);
+    await useProbeViewport(page);
+    await runFrames(page, WALK_FRAMES);
+    expect(await ready(), 'the ability on Enter').toBe('true');
+    await page.keyboard.up('Enter');
+    const before = await readHooks(page);
+    await page.keyboard.down('KeyL');
+    await runFrames(page, WALK_FRAMES);
+    expect((await readHooks(page)).x - before.x, 'the repeats of L walk').toBeGreaterThanOrEqual(WALK_FLOOR_CM);
+    await page.keyboard.up('KeyL');
+
+    await page.keyboard.down('Enter');
+    await runFrames(page, WALK_FRAMES);
+    await page.keyboard.up('Enter');
+    expect(await ready(), 'a new press casts').toBe('false');
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
 test('shows the pause of every champion with nothing cut', async ({ page }, testInfo) => {
   test.setTimeout(3 * TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
@@ -476,13 +534,6 @@ test('rebinds a key from the menu, refuses a duplicate, and keeps the binding ac
     await runFrames(page, 2);
     return (await readHooks(page)).x - before.x;
   };
-  const runToRound = async (): Promise<void> => {
-    for (let ran = 0; ran <= ROUND_BUDGET_TICKS; ran += 10) {
-      if ((await readHooks(page)).phase === 'round') return;
-      await runFrames(page, 10);
-    }
-    expect((await readHooks(page)).phase, 'the round phase').toBe('round');
-  };
   try {
     // The sandbox: its one bot never comes near, so the positions below depend on no bot.
     await open(page, '/?scene=sandbox', failed);
@@ -516,7 +567,7 @@ test('rebinds a key from the menu, refuses a duplicate, and keeps the binding ac
 
     // In the round, KeyL moves the champion east and the old KeyD does not.
     await page.setViewportSize(PROBE_VIEWPORT);
-    await runToRound();
+    await runToRound(page);
     expect(await walk('KeyL'), 'holding KeyL moved champion 0 east').toBeGreaterThanOrEqual(WALK_FLOOR_CM);
     expect(await walk('KeyD'), 'holding KeyD no longer moves it').toBe(0);
 

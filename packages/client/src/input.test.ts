@@ -532,7 +532,7 @@ describe('bindInput', () => {
   it('prevents a rebound key through the window listener, and not the old one', () => {
     const win = fakeWindow();
     const core = createInputCore();
-    bindInput(win, new EventTarget(), core);
+    bindInput(win, core);
     core.setBindings({ ...DEFAULT_BINDINGS, right: 'KeyL' });
     const rebound = fakeEvent('keydown', { code: 'KeyL', ...NO_MODS });
     const old = fakeEvent('keydown', { code: 'KeyD', ...NO_MODS });
@@ -546,7 +546,7 @@ describe('bindInput', () => {
     const win = fakeWindow();
     const core = createInputCore();
     let blocked = false;
-    bindInput(win, new EventTarget(), core, () => blocked);
+    bindInput(win, core, () => blocked);
     win.dispatchEvent(fakeEvent('keydown', { code: 'KeyW', ...NO_MODS }));
     win.dispatchEvent(fakeEvent('mousedown', { button: 0 }));
     blocked = true;
@@ -565,10 +565,9 @@ describe('bindInput', () => {
 
   function setup() {
     const win = fakeWindow();
-    const canvas = new EventTarget();
     const core = createInputCore();
-    const unbind = bindInput(win, canvas, core);
-    return { win, canvas, core, unbind };
+    const unbind = bindInput(win, core);
+    return { win, core, unbind };
   }
 
   it('translates keyboard and mouse events into the core and prevents mapped keys', () => {
@@ -598,10 +597,10 @@ describe('bindInput', () => {
     expect(mouse.defaultPrevented).toBe(false);
   });
 
-  it('prevents the context menu on the canvas', () => {
-    const { canvas } = setup();
+  it('prevents the context menu all over the page, since a screen over the match covers the canvas', () => {
+    const { win } = setup();
     const menu = fakeEvent('contextmenu');
-    canvas.dispatchEvent(menu);
+    win.dispatchEvent(menu);
     expect(menu.defaultPrevented).toBe(true);
   });
 

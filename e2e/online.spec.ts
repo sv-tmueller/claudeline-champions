@@ -4,7 +4,7 @@ import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
-import { orFail, readKit, waitForPhase, watchProblems, expectUncut } from './support';
+import { orFail, readKit, waitForPhase, watchProblems, expectRing, expectUncut } from './support';
 import { SETTINGS_KEY } from '../packages/client/src/platform';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
@@ -546,8 +546,13 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     const back = (player: Page) => player.locator('[data-screen="result"] [data-action="lobby"]');
     // The guest has the settings open and a slider held when the match ends: the result takes their place.
     await orFail(waitForPhase(guest, 'round', joined.failed), joined.failed);
+    // The match goes on under the menu with friends, so its display stays. Under the settings it is hidden.
+    const health = guest.locator('[data-hud="health-bar"]');
     await guest.keyboard.press('Escape');
+    await expect(guest.locator('[data-screen="menu"]')).toBeVisible();
+    await expect(health).toBeVisible();
     await guest.locator('[data-screen="menu"] [data-action="settings"]').click();
+    await expect(health).toBeHidden();
     const volume = guest.locator('[data-screen="settings"] [data-action="volume"]');
     const box = (await volume.boundingBox())!;
     await guest.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
@@ -566,6 +571,7 @@ test('friends open the hosted page, play a match by the copied link, and play a 
       const title = await player.locator('[data-screen="result"] [data-part="title"]').textContent();
       titles.push(title ?? '');
       await expect(player.locator('[data-screen="result"] [data-action="lobby"]')).toBeFocused();
+      await expectRing(player);
       await player.evaluate(() => document.fonts.ready);
       for (const [viewport, size] of [[{ width: 1920, height: 1080 }, '-1080'], [{ width: 1280, height: 720 }, '']] as const) {
         await player.setViewportSize(viewport);
