@@ -25,6 +25,8 @@ export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
  */
 export const FOG_OFF = '&fog=off';
 
+/** The game server beside the dev server: a whole match, in real time. */
+export const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
 /** The built page and its server on one address (short-match-server.ts): one round wins a match. */
 export const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 /** For what waits on a match drawn without a graphics card. */
@@ -169,7 +171,7 @@ async function readFocus(page: Page): Promise<Focus | null> {
   });
 }
 
-/** Marks the controls of the topmost open screen for `readFocus`, and names them. */
+/** Marks the controls of the topmost open screen for `readFocus`, and says what each is called: its label, else its text. */
 async function markControls(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     for (const e of document.querySelectorAll('[data-walk]')) e.removeAttribute('data-walk');
@@ -181,7 +183,8 @@ async function markControls(page: Page): Promise<string[]> {
     return controls.map((e, i) => {
       e.dataset['walk'] = String(i);
       const mark = e.getAttributeNames().find((name) => /^data-(?!walk)/.test(name));
-      return `${e.tagName.toLowerCase()}${mark ? `[${mark}="${e.getAttribute(mark)}"]` : ''} "${(e.textContent ?? '').trim().slice(0, 34)}"`;
+      const label = e.getAttribute('aria-label') ?? [...((e as HTMLInputElement).labels ?? [])].map((part) => part.textContent).join(' ');
+      return `${e.tagName.toLowerCase()}${mark ? `[${mark}="${e.getAttribute(mark)}"]` : ''} "${(label || (e.textContent ?? '')).trim().slice(0, 34)}"`;
     });
   });
 }
@@ -192,10 +195,14 @@ export async function expectFocusShown(page: Page, state = ''): Promise<void> {
   expect(await readFocus(page), state).toMatchObject({ noFocus: false, covered: false, outside: false });
 }
 
-/** Presses Tab and the arrow keys only, and fails with the names of the controls it never reached or that showed no focus. */
+/**
+ * The screen has the focus before any key is pressed, and each control has a name. Then presses Tab and the arrow keys
+ * only, and fails with the names of the controls it never reached or that showed no focus.
+ */
 export async function expectWalkable(page: Page, state = ''): Promise<void> {
   const names = await markControls(page);
   expect(names.length, `${state}: controls`).toBeGreaterThan(0);
+  expect(await readFocus(page), `${state}: focus before any key`).not.toBeNull();
   const seen = new Set<number>();
   const faults = { noFocus: new Set<number>(), covered: new Set<number>(), outside: new Set<number>() };
   const note = async () => {
@@ -217,13 +224,14 @@ export async function expectWalkable(page: Page, state = ''): Promise<void> {
   const named = (found: Set<number>) => [...found].map((i) => names[i]);
   expect(
     {
+      nameless: names.filter((name) => name.endsWith('""')),
       notReached: names.filter((_, i) => !seen.has(i)),
       noFocus: named(faults.noFocus),
       covered: named(faults.covered),
       outside: named(faults.outside),
     },
     state,
-  ).toEqual({ notReached: [], noFocus: [], covered: [], outside: [] });
+  ).toEqual({ nameless: [], notReached: [], noFocus: [], covered: [], outside: [] });
 }
 
 /** The picks of the champion screen, and the address of its "Start match". */

@@ -86,7 +86,10 @@ every key answers and nothing else hears it. The stored format is in
 - With the page: the stack of screens, and `settings`.
 - A bare address: `start`, before any renderer. "Play against bots" opens
   `champions`; "Start match" writes the setup into the address and builds the
-  match under the screens, which go when it shows.
+  match under the screens, which go when it shows. If the match cannot load,
+  the champion screen comes back, and its "Start match" is a plain link. The last
+  setup is not stored. A stored one may only fill in the champion screen, never
+  skip it or win over the address.
 - "Play with friends", or an address that names a server or a room: `friends`
   and `room` (`online.ts`), which run the flow of `online-flow.ts` and only
   write into what they built. When the match starts they rest, and are removed
@@ -99,7 +102,7 @@ every key answers and nothing else hears it. The stored format is in
 
 - While any screen is open, no key and no mouse button starts anything in the
   match (`bindInput` in `input.ts`); releases still count. The wheel and the
-  zoom keys do nothing.
+  zoom keys do nothing (`stepZoom` in `match-scene.ts`).
 - Escape opens `pause` or `menu` only when no screen is open (`bindMenu` in
   `menu.ts`).
 - Tab shows the scoreboard over the match and over `result`, and under every

@@ -931,12 +931,15 @@ the follow update on a zoomed camera.
   pictures, and by keyboard. `champions.spec.ts` (`champions.png`, `champions-1080.png`, `numbers.png`): the
   champion screen's picks, keys, list, all numbers and "Start match", and a match that cannot load.
   `settings.spec.ts` (`settings.png`, `settings-1080.png`, `settings-says.png`): the settings before a match.
-- `menus.spec.ts`: every state of every screen in the real game, once against bots and once with friends on the
-  built page. In each state Tab and the arrow keys alone must reach every control, with a focus that can be seen,
-  uncovered and inside the window (`expectWalkable` of `support.ts`), and the screen must be whole, with nothing
-  cut and no parts on each other, at 1280x720, 1920x1080, 1024x768, 1366x768, 2560x1080 and 900x1200
-  (`expectUncut`). A state that does not open fails the test. It keeps a picture of each state at 1280 and 1920
-  wide. A new screen or state goes into this walk.
+- `menus.spec.ts`: every state of every screen in the real game, against bots, with friends on the built page, and
+  the menu over a match with friends. In each state the focus is on the screen before any key, every control has a
+  name, and Tab and the arrow keys alone must reach every control, with a focus that can be seen, uncovered and inside
+  the window (`expectWalkable` of `support.ts`). The screen must be whole, with nothing cut and no parts on each other,
+  at 1280x720, 1920x1080, 1024x768, 1366x768, 2560x1080 and 900x1200 (`expectUncut`). A state that does not open fails
+  the test. It keeps a picture of each state at 1280 and 1920 wide. A new screen or state goes into this walk. The
+  match with friends does not wait for a slow computer and its end closes the menu, so the page's clock stands while
+  that menu is walked. The walk does not notice a control that is missing or disabled by mistake, a cover that takes no
+  clicks, or an outline that is painted over.
 - `arena.spec.ts`: the arena and the F3 overlay render (`arena.png`,
   `arena-overlay.png`), and `data-arena` is set only after the first draw.
 - `scene.spec.ts`: the default match's HUD (`scene.png`): health, the round

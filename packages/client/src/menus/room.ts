@@ -178,6 +178,8 @@ function addLinks(parent: HTMLElement) {
     byHand = false;
     field.value = links[0] ?? '';
     show();
+    // The field goes out of sight, so its focus goes to the first button.
+    if (document.activeElement === field) buttons[0]?.focus();
   };
 }
 

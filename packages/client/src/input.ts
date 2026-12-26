@@ -256,8 +256,8 @@ export function bindInput(
  * `deltaY` and returns whether it took the event: the page is then kept from scrolling.
  * A wheel with Ctrl or Cmd held is the browser's own zoom or the trackpad pinch, and goes
  * past. The listener is not passive, since a passive one on the window cannot prevent the
- * default. Bound apart from `bindInput` because `main.ts` binds it after the menu exists,
- * whose `isOpen` the handler reads. Returns a function that removes the listener.
+ * default. Bound apart from `bindInput`, since the match's scene takes the step (`stepZoom` in
+ * `match-scene.ts`), none while a screen is open. Returns a function that removes the listener.
  */
 export function bindWheel(win: EventTarget, onWheel: (deltaY: number) => boolean): () => void {
   const listener = (event: Event): void => {
@@ -274,8 +274,7 @@ export function bindWheel(win: EventTarget, onWheel: (deltaY: number) => boolean
  * the `deltaY` a wheel would give (`InputCore.zoomDelta`) and returns whether it took the key:
  * the browser default is then prevented. A repeat of a held key steps again, as each wheel event
  * does. The bindings are read at the key, so a rebinding applies at once. Bound apart from
- * `bindInput` because `main.ts` binds it after the menu exists, whose `isOpen` the handler reads.
- * Returns a function that removes the listener.
+ * `bindInput`, as the wheel is. Returns a function that removes the listener.
  */
 export function bindZoomKeys(win: EventTarget, core: InputCore, onZoom: (deltaY: number) => boolean): () => void {
   const listener = (event: Event): void => {

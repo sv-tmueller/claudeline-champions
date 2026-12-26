@@ -17,7 +17,7 @@
 - Menus: a model that never answers leaves the champion screen resting without a message — say so after some seconds, with a way back
 - Firefox opens its own menu on Shift + right click whatever a page says, and that is the EX of the right-click ability. Players on Firefox need a second key for the EX, or a hint to use another browser. Read in Mozilla's documentation, not tried here.
 - Room: a click on "Change champion" or "Switch team" is lost when the own place moves up between press and release, because the two buttons move with it
-- Room: with several networks, blocked copying and two names of sixteen wide letters at once, the sentence in the ring runs over its edge
+- Room: with three or more networks and blocked copying, the sentence in the ring lies over its lower edge, and a long one runs below it
 - Online: a player whose match did not load stands still for the others until the page is loaded again, since the connection stays open — let a bot take over
 - Realistic champions: Astra's independent review of `6f6a926..3994f39` and the merge `74036a9` — merged on a pre-review by Fable; `docs/milestones/realistic-champions.md` says where to look first
 - Realistic champions: Wrenna's Longbow shows no arrow in chained shots — Thomas decides by eye on the Mac; try a 2-tick fade into Longbow, or let the arrow follow the new clip from the start of the fade
@@ -40,7 +40,7 @@
 - [#214](https://github.com/sv-tmueller/claudeline-champions/issues/214) Add a short global cooldown after casts
 - [#452](https://github.com/sv-tmueller/claudeline-champions/issues/452) Decide how to show online aim previews when the lobby is ready
 - Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
-- Champion portraits (needs Higgsfield) — generate nine for the select screen, with the realistic models as reference
+- Champion portraits (needs Higgsfield) — generate nine for the champion screen, with the realistic models as reference
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
 - Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
   1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`

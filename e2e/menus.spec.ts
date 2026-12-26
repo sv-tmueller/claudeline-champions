@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
   DEFAULT_MATCH,
   HOSTED,
+  SERVER,
   SLOW,
   action,
   expectFocusShown,
@@ -118,16 +119,16 @@ test('against bots, every control is reached by keys and every screen fits every
   await click('pause', 'change');
   await check(page, 'champions', 'champions over the pause', testInfo);
 
-  // A small window while the match runs, a hundred times as fast. Nobody plays the champion, so it is lost.
+  // A small window while the match runs, a hundred times as fast. The bots decide who wins.
   await page.setViewportSize({ width: 320, height: 180 });
   await page.goto(`${DEFAULT_MATCH}&timescale=100`);
   await orFail(expect(screen(page, 'result')).toBeVisible(SLOW), failed);
   await page.setViewportSize({ width: 1280, height: 720 });
   // Its buttons rest a moment.
   await expect(screen(page, 'result').locator('[data-action="again"]')).toBeFocused();
-  await expect(screen(page, 'result').locator('[data-part="title"]')).toHaveText('Defeat');
+  await expect(screen(page, 'result').locator('[data-part="title"]')).toHaveText(/^(Victory|Defeat)$/);
   await expectRing(page);
-  await check(page, 'result', 'defeat', testInfo);
+  await check(page, 'result', 'result against bots', testInfo);
   expect(problems).toEqual([]);
 });
 
@@ -152,6 +153,8 @@ test('with friends, every control is reached by keys and every screen fits every
       await check(page, 'room', 'room with the link to copy by hand', testInfo);
     });
     await expect(room(page, '[data-action="copy"]')).toHaveText(networks);
+    // The field had the focus, and is gone.
+    await expect(room(page, '[data-action="copy"]').first()).toBeFocused();
     await check(page, 'room', 'room with several networks', testInfo);
     await room(page, '[data-action="copy"]').nth(1).click();
     await expect(field(page, 'link')).toHaveCSS('opacity', '1');
@@ -180,15 +183,13 @@ test('with friends, every control is reached by keys and every screen fits every
     await screen(guest, 'champions').locator('[data-action="back"]').click();
     await expect(screen(guest, 'room')).toBeVisible();
 
-    // A small picture draws fast, and the host's is not needed until the result.
-    await page.setViewportSize({ width: 320, height: 180 });
-    await action(page, 'ready').click();
-    await action(guest, 'ready').click();
-    await waitForPhase(guest, 'round', joined.failed);
-    await guest.keyboard.press('Escape');
-    await expect(screen(guest, 'menu')).toBeVisible(SLOW);
-    await expectWordsOnDisc(guest);
-    await check(guest, 'menu', 'menu with friends', testInfo);
+    // A round of 2v2 is the shortest, and a small picture draws fast.
+    await room(page, '[data-team-size="2"]').click();
+    await expect(room(guest, '[data-team-size="2"]')).toHaveAttribute('aria-checked', 'true');
+    for (const player of [page, guest]) {
+      await player.setViewportSize({ width: 320, height: 180 });
+      await action(player, 'ready').click();
+    }
     const results: [Page, string][] = [];
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
       await orFail(expect(screen(player, 'result')).toBeVisible({ timeout: 240_000 }), problems.failed);
@@ -205,4 +206,24 @@ test('with friends, every control is reached by keys and every screen fits every
     expect(joined.problems).toEqual([]);
     await context.close();
   }
+});
+
+test('over a match with friends, the menu is reached by keys and fits every window', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const { problems, failed } = watchProblems(page);
+  await page.clock.install();
+  await page.goto(`/?server=${SERVER}`);
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').click();
+  await orFail(step(page, 'room').waitFor(SLOW), failed);
+  // Alone with bots: the menu is the same, and one page is drawn.
+  await action(page, 'ready').click();
+  await waitForPhase(page, 'round', failed);
+  await page.keyboard.press('Escape');
+  await expect(screen(page, 'menu')).toBeVisible(SLOW);
+  // The match does not wait for a slow computer. Its end closes the menu, so the page's clock stands from here on.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  await expectWordsOnDisc(page);
+  await check(page, 'menu', 'menu with friends', testInfo);
+  expect(problems).toEqual([]);
 });

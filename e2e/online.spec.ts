@@ -5,6 +5,7 @@ import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
 import {
   HOSTED,
+  SERVER,
   SHOWN,
   SLOW,
   action,
@@ -28,7 +29,6 @@ import { FROM_LINK } from '../packages/client/src/online-words';
 // the start screen, two browsers in one room, the match the two start from there, and the problems that end in a
 // sentence.
 
-const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
 const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 const LOST = 'The connection is lost. Trying again.';
 const UNREACHABLE =

@@ -99,7 +99,7 @@ string) instead of failing the set, so nobody loses a binding to a new key. A st
 check; no other action may hold it. `rebind` still refuses the empty code as reserved, so it
 cannot be chosen, only read; `translationOf` in `input.ts` skips an unbound action, so a key the
 browser cannot identify (its code is also empty) never holds it; `keyLabel` shows `unbound`, and
-the keys view shows it so. Rebinding the preview key from there works as for any action, and Reset
+the settings show it so. Rebinding the preview key from there works as for any action, and Reset
 puts `KeyV` back. `platform.test.ts` and `bindings.test.ts` pin one case for each branch (the action
 missing with `KeyV` free, the action missing with `KeyV` taken, the action present).
 
@@ -136,8 +136,8 @@ Glide's 30 percent haste, past the 0.5 m circle at any dev `?timescale`). Per
 step the aim is exact to the centimetre rounding, at most 0.0071 m. At scale 1
 it is one call per frame, as before, and it allocates nothing. No spec pins the
 once-per-step mapping (a paused-clock frame in e2e runs one tick); it is a
-review item at that call site. The keys view has a tenth row, "Self-cast
-(hold)", and a thirteenth, "Preview (hold)", built from `ACTIONS` like the others.
+review item at that call site. The settings have a row "Cast on yourself (hold)"
+for it.
 
 Every shipped ability that has `allyEffects` is an ally projectile, and C
 changes the outcome for exactly these: Lumeth's Mend Bolt (M1), Soothing Surge
@@ -1277,8 +1277,8 @@ values, so the first update writes nothing. `show` and `hide` write
 
 The scoreboard works in every phase, `matchEnd` included, because the final
 tally is the useful one there. It draws above the result screen: its rule has
-`z-index: 1`, and neither `#hud` nor `#menus` makes a stacking context of its
-own. It takes no pointer events, so the buttons under it still click; Tab's
+`z-index: 1`, `#hud` makes no stacking context, and `#menus` has no `z-index`.
+It takes no pointer events, so the buttons under it still click; Tab's
 focus movement over them is given up while it is held. Opening the menu hides
 it: the menu's `releaseInput` action also calls `scoreboard.hide()`.
 

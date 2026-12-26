@@ -336,8 +336,8 @@ Default controls `[spec]`:
 |-------|--------|
 | W, A, S, D | Move. W is screen-up, which is `+y` in the sim. |
 | Mouse | Aim. The aim point is where the mouse ray hits the ground plane. |
-| Mouse wheel | Zoom. Wheel up zooms in, wheel down zooms out, one step of 0.1 per event, from 0 (close) to 1 (the whole arena). Not while the menu is open. Section 7. |
-| = and - | Zoom in and zoom out, one step of 0.1 per press, as the wheel steps. Rebindable. Not while the menu is open. Section 7. |
+| Mouse wheel | Zoom. Wheel up zooms in, wheel down zooms out, one step of 0.1 per event, from 0 (close) to 1 (the whole arena). Not while a screen is open. Section 7. |
+| = and - | Zoom in and zoom out, one step of 0.1 per press, as the wheel steps. Rebindable. Not while a screen is open. Section 7. |
 | Left mouse button | M1 |
 | Right mouse button | M2 |
 | Space | Mobility |
@@ -391,8 +391,8 @@ Default controls `[spec]`:
 - It is tilted about 55 degrees from horizontal, with a vertical field of view of 40 degrees, at every zoom `[spec]`.
 - Zoom is a number from 0 to 1. At 1 the camera is the former fixed one, placed so the whole arena fits the viewport with margin. At 0 it is 12 m from its look-at point, which is the champion's drawn position. In between, the look-at point is her position times (1 - zoom) and the distance runs linearly between the two `[spec]`.
 - A match and every round of it start at zoom 0.4 `[spec]`, about 25 m of ground across at 16:9 `[tuned]`, or at the default zoom of the settings, which is 0.4 until the player sets another `[tuned]` (amended 2026-12-12 by #344). The settings have a slider for the zoom at the start of a round, next to the volume slider, from 0 to 1, saved with the bindings, the mute and the volume when it is released and read back on the next launch `[tuned]`. It sets where the next round starts and does not move the zoom of the round that is running `[tuned]`. The address parameter `zoom` (0 to 1) overrides the start zoom of every round of that match, whatever the settings hold `[spec]`. The wheel and the zoom keys change the zoom until the next round starts, where it is the start zoom again, and nothing stores it `[tuned]`.
-- The mouse wheel steps the zoom by 0.1 per event, clamped to 0 and 1, whatever the size of the wheel's delta, and does nothing while the menu is open `[tuned]`. A wheel with Ctrl or Cmd held is the browser's own zoom `[tuned]`.
-- The zoom keys step the zoom as one wheel event does: the zoom-in key as wheel up, the zoom-out key as wheel down, clamped to 0 and 1, and nothing while the menu is open `[tuned]`. They are = and - until rebound (section 6). With Ctrl or Cmd held the key is the browser's own zoom, and with Alt held it is ignored `[tuned]`. A key held down repeats its step as the system repeats the key `[tuned]`.
+- The mouse wheel steps the zoom by 0.1 per event, clamped to 0 and 1, whatever the size of the wheel's delta, and does nothing while a screen is open `[tuned]`. A wheel with Ctrl or Cmd held is the browser's own zoom `[tuned]`.
+- The zoom keys step the zoom as one wheel event does: the zoom-in key as wheel up, the zoom-out key as wheel down, clamped to 0 and 1, and nothing while a screen is open `[tuned]`. They are = and - until rebound (section 6). With Ctrl or Cmd held the key is the browser's own zoom, and with Alt held it is ignored `[tuned]`. A key held down repeats its step as the system repeats the key `[tuned]`.
 - While the local champion is dead the view is the whole arena `[spec]`, and the zoom is back from the round that revives her `[tuned]`. The fog of war is drawn from her living allies then, so the dead player sees what the team sees, and a dead champion adds no sight (amended 2026-12-14 by #410) `[spec]`.
 - The fog does not follow the camera: what the team sees is decided by the sim's positions and the line of sight (section 1.4), whatever the zoom or the framing, so a zoomed-out view or the whole-arena view of a dead player shows no more than a zoomed-in one `[spec]`. The address parameter `fog=off` (a dev build only) draws everything, as `zoom=1` frames the whole arena for the specs that map pixels `[tuned]`.
 - The pointer aim is the ground under the pointer for the camera of that frame `[spec]`.
