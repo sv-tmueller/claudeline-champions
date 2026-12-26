@@ -164,3 +164,38 @@ export function addResult(screens: Screens, actions: { again(): void; change?():
 - [ ] Implement, delete the old result, adapt the other tests without changing what they prove.
 - [ ] Look at the screenshots beside the drawing (`settings`, `pause`, `result` at 1280 × 720).
 - [ ] Unit tests, lint and typecheck pass, and `npx playwright test start.spec champions.spec settings.spec menu.spec match-end.spec match.spec scene.spec camera.spec tooltip.spec online.spec realistic.spec combat.spec`. Commit.
+
+## Outcome
+
+Built as planned, in three tasks. The settings open from the start screen, the pause and the menu with friends. `menu-dom.ts`, `result-dom.ts`, `menu.css`, `result.css`, `#menu`, `#result` and their tests are gone.
+
+Compared with the drawing at 1280 × 720, with the same content and nothing behind them: the defeat and the two sentences about a key show no visible difference, the pause differs in 224 faint pixels at the edges of the ring, the menu with friends in 157 and the victory in 63, of 921,600.
+
+The review found nothing under **Done means** that does not hold, no crash and no lost setting. It broke 37 places on purpose, and nine went unnoticed, three of them harmless. 69b1414 fixes what a player can meet:
+- **Enter held on "Resume" cast the ability on that key** (only when the player has put one there). The repeats of a key that pressed a button now press nothing anywhere. `what is still held over the pause starts nothing in the match, but a movement key` failed before. The review proposed to ignore every repeat in a match. Then a movement key held while "Resume" is clicked would no longer walk, so the fix is narrower.
+- **A right click over a screen opened the browser's own menu.** Right click is an ability, so this happens to whoever still casts when the match ends. A match now blocks that menu on the whole page. The same test and `prevents the context menu all over the page` failed before.
+
+The same commit adds to the tests alone:
+- Two proofs that went with the deleted tests: the champion does not turn online while the menu is open, and Enter held on a key row does not become the new key.
+- The right ring for victory and defeat, the match display hidden under the pause and shown under the menu with friends, and the fonts ready before the first menu opens.
+
+Eight places were broken on purpose afterwards, one at a time, and the tests noticed each.
+
+**Checks** on 69b1414: lint, typecheck, 6,068 unit tests (23 skipped), 227 asset tests (3 skipped), the build and all 156 browser tests passed. Nothing was flaky.
+
+**Rulings**
+- The settings are see-through only over a match. The pause below them is hidden, so two layers never stack.
+- Choosing the sound setting that is already chosen saves nothing.
+- A Tab held while a screen opens still hides the scoreboard when it is released, or it would stay over the next screen.
+- Hidden screens stay in the page from its start, so tests count the visible ones.
+- `scene.spec` and `realistic.spec` read the setup of a match from the champion screen of the pause, because the lists and links of the old result are gone.
+- `expectUncut` waits until the board has followed the window.
+- The menu with friends lies where it is drawn, and its ring covers the first two ability boxes. No ability can be cast while it is open.
+
+**Deferred**
+- The notice of a lost connection lies over an open menu, but no test proves it. `friends-and-room` replaces the notice and proves it there.
+- After a match that could not load, its pause stays in the page, hidden and out of reach, until the page loads again.
+
+**Not verified:** a Mac, a browser other than Chromium, browser zoom, a player.
+
+**Measurements:** plan started 12:05 UTC, developer 12:05 to 12:59, review 13:00 to 13:18, fixes 13:18 to 13:23, full check 13:24 to 13:38 (865 s). Interruptions 0. Agent runs 2: developer Sonnet 5.6 (86 answers, 138,683 output tokens, 21,884,494 input tokens with 20,904,737 from the cache, peak input 364,772), reviewer Opus 5.6 (25 answers, 36,518 output tokens, 5,628,892 input tokens with 5,341,655 from the cache, peak input 287,189), both at medium effort. Review findings: 7 minor, of which 2 are fixed in the game, 4 as tests and 1 goes into the next plan. Scope changes none. Added lines: source 964 (1,259 removed), tests 1,464 (2,046 removed), documents 169 without this section.
