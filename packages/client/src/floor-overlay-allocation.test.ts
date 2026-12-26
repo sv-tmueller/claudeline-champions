@@ -10,8 +10,8 @@ import {
   type Point,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import { FLOOR_DARK, FLOOR_LIT, createFloorOverlay } from './floor-overlay';
 import { PLAYERS, place } from './fog-scene';
 

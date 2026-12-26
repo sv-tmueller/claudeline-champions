@@ -1,7 +1,7 @@
 import { Button, createMatch, parseArenaDef, step, type GameState, type PlayerInput, type SimEvent, type Slot } from '@claudeline/sim';
 import { describe, expect, it, vi } from 'vitest';
 import { Object3D } from 'three';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { routeEvents, type FeedbackHandlers } from './feedback';
 import { Fog, showChampions } from './fog';
 import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, type Pose } from './interpolate';

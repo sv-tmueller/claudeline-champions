@@ -177,8 +177,10 @@ export function buildSelect(
       entry.name,
     );
   }
-  const played = arenas.find((candidate) => candidate.id === launch.arena);
-  if (!played) throw new Error(`the arena "${launch.arena}" is not loaded`);
+  // A dev build can play a test arena that the list does not offer. The team row then reads the first
+  // listed one: the test arenas and the offered ones all have three spawns a team.
+  const played = arenas.find((candidate) => candidate.id === launch.arena) ?? arenas[0];
+  if (!played) throw new Error('no arena is loaded');
   make(parent, 'div', { 'data-part': 'select-label' }, 'Teams');
   const teamSelect = make(parent, 'div', { 'data-part': 'team-select' });
   for (const entry of teamEntries(launch.champion, launch.difficulty, launch.arena, launch.teamSize, played, launch.graphics)) {

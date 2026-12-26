@@ -39,7 +39,8 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(TOOLS_DIR)
 CHAMPIONS_DIR = os.path.join(REPO, "assets", "models", "champions")
 ARENAS_DIR = os.path.join(REPO, "assets", "models", "arenas")
-ARENA_DATA_DIR = os.path.join(REPO, "data", "arenas")
+# The offered arenas and the small ones for tests.
+ARENA_DATA_DIRS = (os.path.join(REPO, "data", "arenas"), os.path.join(REPO, "data", "test-arenas"))
 ASSETS_DIR = os.path.join(REPO, "assets")
 
 # The client's camera, copied from packages/client/src/camera.ts. The fit is
@@ -237,7 +238,9 @@ def solo_camera(scene, resolution, location, target):
 
 
 def render_arena(scene, arena_id, out_dir):
-    definition = os.path.join(ARENA_DATA_DIR, "%s.json" % arena_id)
+    name = "%s.json" % arena_id
+    found = [path for path in (os.path.join(folder, name) for folder in ARENA_DATA_DIRS) if os.path.isfile(path)]
+    definition = found[0] if found else os.path.join(ARENA_DATA_DIRS[0], name)
     with open(definition, encoding="utf-8") as handle:
         size = json.load(handle)["size"]
     half_width = size["width"] / 2.0

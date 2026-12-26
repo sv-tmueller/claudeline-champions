@@ -12,7 +12,7 @@ import {
   type TeamSight,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createBotDriver, createBotSights, updateBotSights, type BotSights } from './bot-driver';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
 import { TEST_KITS } from './test-kits';

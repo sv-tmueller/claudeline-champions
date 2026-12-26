@@ -1,7 +1,7 @@
 """Build an arena glb from an arena definition.
 
 Usage: tools/blender/run.sh tools/blender/gen_arena.py -- \
-    --arena data/arenas/<id>.json --out assets/models/arenas/<id>.glb
+    --arena data/arenas/<id>.json (a test arena: data/test-arenas/<id>.json) --out assets/models/arenas/<id>.glb
 
 Blender XY is sim XY and Z is up. The glTF exporter turns that into the
 client mapping (x, 0, -y), so no axis conversion happens here.
@@ -424,7 +424,7 @@ def read_orbs(path):
 
 def main():
     parser = argparse.ArgumentParser(prog="gen_arena.py")
-    parser.add_argument("--arena", required=True, help="path to data/arenas/<id>.json")
+    parser.add_argument("--arena", required=True, help="path to the arena definition, in data/arenas or data/test-arenas")
     parser.add_argument("--out", required=True, help="path of the glb to write")
     parser.add_argument("--orbs", default=str(DEFAULT_ORBS), help="the orb table (default data/orbs.json)")
     args = parser.parse_args(common.script_args())

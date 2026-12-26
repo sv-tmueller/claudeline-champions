@@ -1,7 +1,7 @@
 import { CHAMPION_RADIUS, parseArenaDef } from '@claudeline/sim';
 import { LineLoop } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { simToThree } from './camera';
 import { OVERLAY_Y, buildDebugOverlay, updateChampionCircles, type DebugOverlay } from './debug-overlay';
 

@@ -1,6 +1,6 @@
 import { parseArenaDef, step, type MatchPhase, type MatchState, type PlayerInput } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createBotDriver } from './bot-driver';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
 import { ResultScreen, type ResultHandles } from './result-screen';

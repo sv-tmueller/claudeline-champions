@@ -12,9 +12,9 @@ skips when Blender is missing.
 Run these from the repo root. Each must exit 0.
 
 ```
-tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/arenas/arena01.json --out assets/models/arenas/arena01.glb
-tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/arenas/arena02.json --out assets/models/arenas/arena02.glb
-tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/arenas/arena03.json --out assets/models/arenas/arena03.glb
+tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/test-arenas/arena01.json --out assets/models/arenas/arena01.glb
+tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/test-arenas/arena02.json --out assets/models/arenas/arena02.glb
+tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/test-arenas/arena03.json --out assets/models/arenas/arena03.glb
 tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/arenas/quarry.json --out assets/models/arenas/quarry.glb
 tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/arenas/lockworks.json --out assets/models/arenas/lockworks.glb
 tools/blender/run.sh tools/blender/gen_arena.py -- --arena data/arenas/meridian.json --out assets/models/arenas/meridian.glb

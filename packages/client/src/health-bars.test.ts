@@ -1,7 +1,7 @@
 import { createMatch, parseArenaDef, type ChampionState } from '@claudeline/sim';
 import type { Sprite, SpriteMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import {
   ALLY_BAR_COLOUR,
   BAR_BACK_COLOUR,

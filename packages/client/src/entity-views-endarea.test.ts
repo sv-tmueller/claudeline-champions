@@ -1,7 +1,7 @@
 import { createMatch, debug, parseArenaDef, step, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import type { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createAreaViews, createProjectileViews, type EntityViews } from './entity-views';
 import { HARGRIM_KIT, QUILLON_KIT } from './test-kits';
 

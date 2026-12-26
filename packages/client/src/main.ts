@@ -1,7 +1,7 @@
 import { orbPointFor, type KitDef } from '@claudeline/sim';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import orbTable from '../../../data/orbs.json';
-import { arenaById, pageArenas } from './arenas';
+import { arenaById, pageArenas, testArenas } from './arenas';
 import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, parseZoom } from './camera';
 import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
@@ -40,6 +40,12 @@ import './lobby.css';
 // The arenas data/arena-order.json lists, in its order (arenas.ts).
 const arenas = pageArenas(Object.values(import.meta.glob('../../../data/arenas/*.json', { eager: true, import: 'default' })));
 const arenaIds = arenas.map((candidate) => candidate.id);
+// The small arenas for tests: a dev build opens them by address and lists them nowhere. Vite replaces the flag
+// with false in a build, and the files go with it.
+const playable = import.meta.env.DEV
+  ? [...arenas, ...testArenas(Object.values(import.meta.glob('../../../data/test-arenas/*.json', { eager: true, import: 'default' })))]
+  : arenas;
+const playableIds = playable.map((candidate) => candidate.id);
 
 // Every kit file under data/kits joins the match and the select without a client
 // change. A bad kit file shows up as a page error from createMatch, which
@@ -102,8 +108,8 @@ if (opensOnline(location.search)) {
   const picked = await runSelect(selectRoot, kitIds, arenas, selectLaunch(location.search, kitIds, arenaIds), kits);
   if (picked === 'online') online = await goOnline();
 }
-const launch = parseLaunch(location.search, kitIds, arenaIds, import.meta.env.DEV);
-const arena = arenaById(arenas, launch.arena);
+const launch = parseLaunch(location.search, kitIds, playableIds, import.meta.env.DEV);
+const arena = arenaById(playable, launch.arena);
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app container');

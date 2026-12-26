@@ -87,19 +87,34 @@ describe('parseLaunch: the arena', () => {
     expect(parseLaunch('?arena=arena01', KITS, ARENAS, false).arena).toBe('arena01');
   });
 
-  it('reads an unknown, empty or inherited id as arena01', () => {
+  it('reads an unknown, empty or inherited id as the first id', () => {
     for (const bad of ['arena03', '', 'constructor', '__proto__', 'ARENA02']) {
       expect(parseLaunch(`?arena=${bad}`, KITS, ARENAS, false).arena, bad).toBe('arena01');
     }
   });
 
-  it('reads the first id when the list has no arena01', () => {
+  it('reads the first id of a list that does not start with arena01', () => {
     expect(parseLaunch('', KITS, ['arena02', 'arena03'], false).arena).toBe('arena02');
     expect(parseLaunch('?arena=arena09', KITS, ['arena02', 'arena03'], false).arena).toBe('arena02');
   });
 
+  it('starts the first offered arena for an address with no arena, an unknown one or a small one', () => {
+    const offered = ['quarry', 'lockworks', 'meridian'];
+    for (const search of ['', '?arena=yard', '?arena=arena01']) {
+      expect(parseLaunch(search, KITS, offered, false).arena, search).toBe('quarry');
+    }
+  });
+
+  it('opens a small arena by address when the dev build adds it, and still defaults to the first offered one', () => {
+    const dev = ['quarry', 'lockworks', 'meridian', 'arena01'];
+    expect(parseLaunch('?arena=arena01', KITS, dev, true).arena).toBe('arena01');
+    expect(parseLaunch('', KITS, dev, true).arena).toBe('quarry');
+    expect(parseLaunch('?arena=yard', KITS, dev, true).arena).toBe('quarry');
+  });
+
   it('keeps arena01 in the sandbox whatever the address asks, because the walk spec and the probe stand on its coordinates', () => {
     expect(parseLaunch('?scene=sandbox&arena=arena02', KITS, ARENAS, true).arena).toBe('arena01');
+    expect(parseLaunch('?scene=sandbox&arena=quarry', KITS, ['quarry', 'arena01'], true).arena).toBe('arena01');
   });
 
   it('keeps the arena next to the other parameters', () => {

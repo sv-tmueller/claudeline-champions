@@ -13,7 +13,7 @@ import {
 } from '@claudeline/sim';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { CAST_ATTACK, CAST_OTHER, createAnims } from './champion-anim';
 import { PROJECTILE_ALLY_COLOUR, PROJECTILE_ENEMY_COLOUR } from './entity-views';
 import {

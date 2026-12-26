@@ -23,7 +23,7 @@ export const HARNESS_KITS: readonly string[] = [
   'ysmeer',
 ];
 
-/** What a run plays on and with: the HARNESS_KITS of data/kits, the arenas of data/arena-order.json, and the orb point of each arena. */
+/** What a run plays on and with: the HARNESS_KITS of data/kits, the arenas, and the orb point of each arena. */
 export interface Inputs {
   kits: KitDef[];
   arenas: ArenaDef[];
@@ -49,22 +49,24 @@ function readOptional(root: URL, path: string): unknown {
 }
 
 /**
- * Reads data/kits/*.json, data/arenas/*.json, data/arena-order.json and data/orbs.json under `root` (the
+ * Reads data/kits/*.json, the arenas and data/orbs.json under `root` (the
  * repo root as a directory URL), keeps the kits of HARNESS_KITS and throws on a listed id with no file,
- * and keeps the arenas the list names, in its order (`offeredArenas`: all by id without the file, and a
- * wrong list throws).
+ * and keeps the arenas that `from` names: `offered` (the default) is data/arenas as data/arena-order.json lists
+ * them, in its order (`offeredArenas`: all by id without the file, and a wrong list throws); `test` is every
+ * small arena of data/test-arenas, sorted by id, which the pinned harness matches play.
  * The kits stay the raw JSON, as the client hands them to `createMatch`, which validates them; the
  * arenas go through `parseArenaDef`; each arena's orb point goes through `orbPointFor` (a bad row
  * throws here, and an arena without a row simply has no orb), the point the harness plays with.
  */
-export function loadInputs(root: URL): Inputs {
+export function loadInputs(root: URL, from: 'offered' | 'test' = 'offered'): Inputs {
   const files = jsonFiles(new URL('data/kits/', root)) as KitDef[];
   for (const id of HARNESS_KITS) {
     if (!files.some((kit) => kit.id === id)) throw new Error(`the harness kit ${id} has no file in data/kits`);
   }
   const kits = files.filter((kit) => HARNESS_KITS.includes(kit.id));
-  const parsed = jsonFiles(new URL('data/arenas/', root)).map((json) => parseArenaDef(json));
-  const arenas = offeredArenas(parsed, readOptional(root, 'data/arena-order.json'));
+  const folder = from === 'test' ? 'data/test-arenas/' : 'data/arenas/';
+  const parsed = jsonFiles(new URL(folder, root)).map((json) => parseArenaDef(json));
+  const arenas = offeredArenas(parsed, from === 'test' ? undefined : readOptional(root, 'data/arena-order.json'));
   const orbTable = readOptional(root, 'data/orbs.json') ?? {};
   const orbs = new Map<string, OrbPoint>();
   for (const arena of arenas) {

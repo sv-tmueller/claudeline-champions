@@ -1,7 +1,7 @@
 import { Euler, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { parseArenaDef } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import {
   CAMERA_TILT_DEG,
   CAMERA_VERTICAL_FOV_DEG,

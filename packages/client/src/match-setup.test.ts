@@ -10,9 +10,9 @@ import {
   type PlayerInput,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
-import arena02Json from '../../../data/arenas/arena02.json';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import orbsJson from '../../../data/orbs.json';
 import { createBotDriver } from './bot-driver';
 import type { Launch } from './launch';

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createMatch, parseArenaDef, CHAMPION_RADIUS } from '@claudeline/sim';
 import { Box3, PerspectiveCamera, Vector3, type SkinnedMesh, type Sprite } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import arena01Json from '../../../../data/arenas/arena01.json';
+import arena01Json from '../../../../data/test-arenas/arena01.json';
 import { CAMERA_VERTICAL_FOV_DEG, createCameraRig, fitCameraRig, followCamera, START_ZOOM } from '../camera';
 import { createHealthBars, REALISTIC_BAR_NORTH, REALISTIC_BAR_UP } from '../health-bars';
 import { placeChampion, type Pose } from '../interpolate';

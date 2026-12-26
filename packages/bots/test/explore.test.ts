@@ -11,7 +11,7 @@ import {
   teamSight,
 } from '@claudeline/sim';
 import type { ArenaDef, ChampionState, GameState, PlayerInput, TeamId, TeamSight } from '@claudeline/sim';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import { RETREAT_HOLD_TICKS, createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
 import { buildNavGrid, cellIndexAt } from '../src/grid';

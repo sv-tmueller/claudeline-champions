@@ -3,7 +3,7 @@
 import { parseArenaDef } from '@claudeline/sim';
 import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { startLocal } from './local-start';
 import { STEP_MS } from './loop';
 import { fakePage } from './test-page';

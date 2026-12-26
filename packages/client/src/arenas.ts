@@ -12,6 +12,14 @@ export function pageArenas(files: readonly unknown[]): ArenaDef[] {
 }
 
 /**
+ * The small arenas of data/test-arenas, sorted by id. Only a dev build loads them: its address opens
+ * one for the browser tests, and no list offers them.
+ */
+export function testArenas(files: readonly unknown[]): ArenaDef[] {
+  return offeredArenas(files.map((json) => parseArenaDef(json)), undefined);
+}
+
+/**
  * The arena with the id. The launch only ever names an id from the loaded list,
  * so a missing one is a defect and throws, as the kit lookup of match-setup does.
  */
