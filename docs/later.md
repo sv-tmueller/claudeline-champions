@@ -43,14 +43,14 @@
 - Champion portraits (needs Higgsfield) — generate nine for the champion screen, with the realistic models as reference
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
 - Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
-  1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`
+  1. `larger-arenas` — built on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; waits for Thomas's playtest (`docs/larger-arenas-playtest.md`)
   2. `new-menus` — built on 2026-12-26, on `dev`: a start screen, one champion screen, settings before a match, and pause, result and room in the same look; waits for Thomas's playtest, the list to try is at the end of `docs/superpowers/plans/2026-12-26-menu-proof.md`
-  3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the larger arenas design lists what the scripts need
+  3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the briefs are in `docs/realistic-courts/`
   4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
   5. `lighting-effects` — waits for Astra's check and Thomas's approval, comes after 4; branch `design/lighting-effects`
 - `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
 - Astra's open reviews: the nine champions and the designs of `larger-arenas`, `realistic-arenas` and `lighting-effects` — `claudeline-alpha-assessment/ASTRA-OPEN-REVIEWS.md`, outside Git, is the page to start from
-- Bots that wait at their spawns (review of the countdown, 2026-12-26) — in 2v2 on the small Arena 1 both teams sometimes go back and stand still for about 12 s: 3 of 600 first rounds and 10 of 1,818 later ones; check again on the larger arenas
+- Bots that wait at their spawns (review of the countdown, 2026-12-26) — in 2v2 on the small Arena 1 both teams sometimes go back and stand still for about 12 s: 3 of 600 first rounds and 10 of 1,818 later ones; question 7 of the larger arenas' playtest
 - Online after a stall of more than about 3.4 s over a round's end (review of the countdown, 2026-12-26) — a fallen champion can lie at the spawn for up to 2.3 s of the next round; it was so before the countdown too
 - The memory probe of the fog match can count 11 of its own markers instead of 10 and stop (`e2e/heap-probe.ts`, `splitWindows`; seen once on 2026-12-26 in a full run, then 3 of 3 passed alone) — cause unknown; look into it if it comes back
 - A wrong `data/arena-order.json` or `data/orbs.json` does not stop the online server from starting (review of large-layouts, 2026-12-26) — each new room ends at once and only the server's log says why; loading the data once when the router starts would show it. Without `arena-order.json` the server offers every arena it finds
