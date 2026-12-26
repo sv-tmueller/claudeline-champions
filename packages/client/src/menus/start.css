@@ -1,0 +1,16 @@
+/* The start screen. */
+#menus .game-name {
+  left: 340px;
+  top: 158px;
+  width: 600px;
+  text-align: center;
+  font-size: 80px;
+  line-height: 0.98;
+}
+#menus .choices {
+  left: 520px;
+  top: 362px;
+  width: 240px;
+  display: grid;
+  gap: 10px;
+}

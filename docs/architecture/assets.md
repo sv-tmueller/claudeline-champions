@@ -132,7 +132,7 @@ The commands and file list are in `tools/blender/README.md`.
   change: `gen_arena.py` is driven by the JSON.
 - The client offers the arenas `data/arena-order.json` lists, in its order:
   `quarry` (the default), `lockworks` and `meridian`. `?arena=<id>` picks one
-  and so its model (`lockworks.glb` for `lockworks`), and the arena select
+  and so its model (`lockworks.glb` for `lockworks`), and the champion screen
   links to each. The small arenas of `data/test-arenas` are listed nowhere;
   the dev server opens one by its address, and `arena01` is the sandbox's.
 - `test_arena_principles.py` checks every arena definition of `data/arenas`

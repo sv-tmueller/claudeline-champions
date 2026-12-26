@@ -30,7 +30,7 @@ export function readDevLaunch(search: string): DevLaunch {
 }
 
 /**
- * The keys of the address that start a match without the pre-match select, in
+ * The keys of the address that start a match without the menus, in
  * a dev build only: `?scene=sandbox` and `?timescale=<n>`. The names live here,
  * not in launch.ts, so the string never reaches a production file.
  * `main.ts` passes this list to `opensSelect` as

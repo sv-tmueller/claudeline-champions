@@ -1,0 +1,137 @@
+/* "Play with friends": the champion at the left, the name, and a plate for each way into a room. */
+#menus .head.right {
+  left: 520px;
+  top: 62px;
+}
+#menus .head.right h1 {
+  font-size: 48px;
+}
+
+#menus [data-screen='friends'] input {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  user-select: text;
+}
+
+#menus .name {
+  left: 520px;
+  top: 190px;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  font-size: 20px;
+}
+#menus .name span {
+  color: var(--quiet);
+}
+#menus .name input {
+  width: 330px;
+  border-bottom: 1px solid var(--copper);
+  font: 400 32px/44px Federo, 'Alegreya Sans', sans-serif;
+}
+#menus .name input:focus {
+  outline: none;
+  border-bottom: 3px solid var(--lit);
+  margin-bottom: -2px;
+}
+
+#menus .plate {
+  position: absolute;
+  top: 276px;
+  width: 348px;
+  height: 310px;
+  isolation: isolate;
+  padding: 30px 32px;
+}
+#menus .plate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 18px solid transparent;
+  border-image: url('./frames/plate.svg') 18 fill;
+  pointer-events: none;
+}
+#menus .plate.one {
+  left: 520px;
+}
+#menus .plate.two {
+  left: 888px;
+}
+#menus .plate h2 {
+  margin-bottom: 14px;
+  font-size: 32px;
+}
+#menus .plate > p {
+  color: var(--quiet);
+}
+#menus .plate > .go,
+#menus .plate > .line {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 32px;
+}
+/* While the flow is busy. */
+#menus .plate > [aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* The code: five windows, and over them the field that takes it, its own letters out of sight. */
+#menus .lock {
+  position: relative;
+  display: block;
+}
+#menus .lock > span:first-child {
+  color: var(--quiet);
+}
+#menus .windows {
+  display: flex;
+  gap: 7px;
+  margin-top: 6px;
+}
+#menus .windows i {
+  flex: 1;
+  height: 74px;
+  border: 1px solid var(--copper);
+  background: linear-gradient(var(--window-edge), var(--window) 28%, var(--window) 72%, var(--window-edge));
+  font: 400 40px/72px Federo, 'Alegreya Sans', sans-serif;
+  text-align: center;
+}
+#menus [data-screen='friends'] .lock input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 74px;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 30px;
+}
+#menus .lock input::selection {
+  background: none;
+}
+#menus [data-screen='friends'] .lock input:focus {
+  outline: none;
+}
+#menus .lock:focus-within .windows i {
+  border-color: var(--lit);
+}
+#menus .lock:focus-within .next {
+  box-shadow: 0 0 0 2px var(--pale);
+}
+
+#menus [data-screen='friends'] .says {
+  left: 520px;
+  top: 606px;
+  width: 716px;
+  font-size: 20px;
+  line-height: 26px;
+}
+#menus .error {
+  color: var(--warn);
+}

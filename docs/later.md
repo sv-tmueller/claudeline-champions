@@ -13,6 +13,12 @@
 - Online tests: nothing needs the `hiddenA` half of `resumeClips`, and no heap probe covers the online start
 - Online tests: two checkouts with neighbouring `CLAUDELINE_PORT` values collide, because the game servers take two ports in a row
 - Online: `redactFor` also filters the events of the state, which the snapshot leaves out — a little wasted work
+- Menus: `npm run pictures -- --all`, stopped with Ctrl+C after a change in `FIGURES`, leaves new pictures beside the old sizes in `pictures.json`, and nothing notices — write the list after every champion, or run it once more
+- Menus: a model that never answers leaves the champion screen resting without a message — say so after some seconds, with a way back
+- Firefox opens its own menu on Shift + right click whatever a page says, and that is the EX of the right-click ability. Players on Firefox need a second key for the EX, or a hint to use another browser. Read in Mozilla's documentation, not tried here.
+- Room: a click on "Change champion" or "Switch team" is lost when the own place moves up between press and release, because the two buttons move with it
+- Room: with three or more networks and blocked copying, the sentence in the ring lies over its lower edge, and a long one runs below it
+- Online: a player whose match did not load stands still for the others until the page is loaded again, since the connection stays open — let a bot take over
 - Realistic champions: Astra's independent review of `6f6a926..3994f39` and the merge `74036a9` — merged on a pre-review by Fable; `docs/milestones/realistic-champions.md` says where to look first
 - Realistic champions: Wrenna's Longbow shows no arrow in chained shots — Thomas decides by eye on the Mac; try a 2-tick fade into Longbow, or let the arrow follow the new clip from the start of the fade
 - Realistic champions: the feet of all nine dip below the floor — decide the correction again on the new figures; if at all, once in the shared player after blending, which changes Hargrim's and Quillon's recorded poses
@@ -34,17 +40,17 @@
 - [#214](https://github.com/sv-tmueller/claudeline-champions/issues/214) Add a short global cooldown after casts
 - [#452](https://github.com/sv-tmueller/claudeline-champions/issues/452) Decide how to show online aim previews when the lobby is ready
 - Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
-- Champion portraits (needs Higgsfield) — generate nine for the select screen, with the realistic models as reference
+- Champion portraits (needs Higgsfield) — generate nine for the champion screen, with the realistic models as reference
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
 - Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
-  1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`
-  2. `new-menus` — approved on 2026-12-26: a start screen, one champion screen, settings before a match, and pause, result and room in the same look; needs nothing from 1, so it is built while 1 waits for the Mac; design on `dev`, `docs/superpowers/specs/2026-12-25-new-menus.md`
-  3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the larger arenas design lists what the scripts need
+  1. `larger-arenas` — built on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; waits for Thomas's playtest (`docs/larger-arenas-playtest.md`)
+  2. `new-menus` — built on 2026-12-26, on `dev`: a start screen, one champion screen, settings before a match, and pause, result and room in the same look; waits for Thomas's playtest, the list to try is at the end of `docs/superpowers/plans/2026-12-26-menu-proof.md`
+  3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the briefs are in `docs/realistic-courts/`
   4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
   5. `lighting-effects` — waits for Astra's check and Thomas's approval, comes after 4; branch `design/lighting-effects`
 - `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
 - Astra's open reviews: the nine champions and the designs of `larger-arenas`, `realistic-arenas` and `lighting-effects` — `claudeline-alpha-assessment/ASTRA-OPEN-REVIEWS.md`, outside Git, is the page to start from
-- Bots that wait at their spawns (review of the countdown, 2026-12-26) — in 2v2 on the small Arena 1 both teams sometimes go back and stand still for about 12 s: 3 of 600 first rounds and 10 of 1,818 later ones; check again on the larger arenas
+- Bots that wait at their spawns (review of the countdown, 2026-12-26) — in 2v2 on the small Arena 1 both teams sometimes go back and stand still for about 12 s: 3 of 600 first rounds and 10 of 1,818 later ones; question 7 of the larger arenas' playtest
 - Online after a stall of more than about 3.4 s over a round's end (review of the countdown, 2026-12-26) — a fallen champion can lie at the spawn for up to 2.3 s of the next round; it was so before the countdown too
 - The memory probe of the fog match can count 11 of its own markers instead of 10 and stop (`e2e/heap-probe.ts`, `splitWindows`; seen once on 2026-12-26 in a full run, then 3 of 3 passed alone) — cause unknown; look into it if it comes back
 - A wrong `data/arena-order.json` or `data/orbs.json` does not stop the online server from starting (review of large-layouts, 2026-12-26) — each new room ends at once and only the server's log says why; loading the data once when the router starts would show it. Without `arena-order.json` the server offers every arena it finds

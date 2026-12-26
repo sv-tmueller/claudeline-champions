@@ -6,8 +6,8 @@ import type { GlyphBadge, GlyphPieces, GlyphPrimary } from './ability-glyphs';
 // the node environment. The DOM part, `buildGlyphSvg`, makes the elements from that text.
 //
 // The drawings hold geometry only. Colour and stroke come from the CSS of the surface the svg sits in:
-// the `#hud svg[data-glyph]` rules of hud.css (the HUD text colour), and the glyph rules of select.css
-// and menu.css (the colour of the kit panel line). No element here carries a colour, a style or a size
+// the `#hud svg[data-glyph]` rules of hud.css (the HUD text colour), and the glyph rules of menus/base.css
+// (the colour of the line the glyph stands in). No element here carries a colour, a style or a size
 // in pixels.
 // An element with `data-fill="solid"` is filled in that colour, every other element is an outline.
 
@@ -159,10 +159,10 @@ function makeSvg<K extends keyof SVGElementTagNameMap>(
 
 /**
  * Builds the `<svg>` of an icon under `parent` and returns it. The svg carries `data-glyph` (the primary
- * glyph's name) and no size: the CSS of the surface it sits in (hud.css, select.css or menu.css) gives it a
+ * glyph's name) and no size: the CSS of the surface it sits in (hud.css or menus/base.css) gives it a
  * size and the text colour for stroke and fill. Each piece is a `<g>` with `data-primary` or `data-badge`.
  *
- * For startup code (`buildHud` and `buildKitPanel`), once per icon and never in a frame: it allocates
+ * For startup code (`buildHud` and the menus), once per icon and never in a frame: it allocates
  * every element. It makes the elements with `document.createElementNS` and sets attributes, never
  * `innerHTML`.
  */
