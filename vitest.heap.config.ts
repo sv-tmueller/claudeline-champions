@@ -52,6 +52,9 @@ import { defineConfig } from 'vitest/config';
 // allocation.test.ts would move its pins. It has the guard and the Maglev control of that file and
 // reads the two limits of it, 128 B a think in the default tiers and 8 B in Maglev alone.
 //
+// The default-tier project also runs packages/bots/test/meridian-allocation.test.ts, the same check
+// of a think on the largest block count (The Meridian, 17 blocks), with the limit of 128 B.
+//
 // The Maglev project needs Node 26: on Node 22 its guard and its checks fail on V8 12.4, so the
 // whole config is red there by design, and the Node 22 command is `--project bots-heap`.
 //
@@ -66,6 +69,7 @@ export default defineConfig({
           include: [
             'packages/bots/test/allocation.test.ts',
             'packages/bots/test/fog-allocation.test.ts',
+            'packages/bots/test/meridian-allocation.test.ts',
           ],
         },
       },

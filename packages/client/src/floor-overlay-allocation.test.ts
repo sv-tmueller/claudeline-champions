@@ -10,19 +10,21 @@ import {
   type Point,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
+import meridianJson from '../../../data/arenas/meridian.json';
 import arena01Json from '../../../data/test-arenas/arena01.json';
 import arena03Json from '../../../data/test-arenas/arena03.json';
 import { FLOOR_DARK, FLOOR_LIT, createFloorOverlay } from './floor-overlay';
 import { PLAYERS, place } from './fog-scene';
 
 /*
- * The refresh of the unseen floor allocates nothing (fog of war F4, design section 8): it writes 2400 bytes in
- * place, calling the sim's allocation-free `lineOfSight` up to 7200 times, and the frame path of a fog-on match is
+ * The refresh of the unseen floor allocates nothing (fog of war F4, design section 8): it writes its bytes, 2400 on
+ * the small arenas and 4704 on the large ones, in place, calling the sim's allocation-free `lineOfSight` up to three
+ * times each, and the frame path of a fog-on match is
  * held to a few hundred bytes a window by the heap probe. The measure is the block of vision-allocation.test.ts in
  * the sim: the heap a block of refreshes grows by, above the heap an empty block grows by, the median of many
  * blocks, settled until one round reads under the limit. One boxed double a cell is 16 B times 2400 cells, so a
  * refresh that boxed one would read 38 400 B a refresh. It runs on arena01 and arena03, the arenas of the sim's
- * test, which have the rectangles and the circles whose sweeps box a double in `hasLineOfSight`; the control, the
+ * test, and on The Meridian, which has the most blocks. The first two have the rectangles and the circles whose sweeps box a double in `hasLineOfSight`; the control, the
  * same fill with `hasLineOfSight` (about 128 B a call on arena01), reads far above the limit, so the measure is
  * not vacuous.
  *
@@ -90,8 +92,9 @@ describe('floor overlay allocation', () => {
   for (const [name, json] of [
     ['arena01', arena01Json],
     ['arena03', arena03Json],
+    ['meridian', meridianJson],
   ] as const) {
-    it(`reads under the limit for a refresh of the 2400 cells on ${name}`, () => {
+    it(`reads under the limit for a refresh of every cell on ${name}`, () => {
       const state = roundState(parseArenaDef(json));
       const overlay = createFloorOverlay(state.arena);
       const fog = { team: 'A' as const, sight: createTeamSight() };
@@ -104,6 +107,8 @@ describe('floor overlay allocation', () => {
       const bytes = measure(body, true, REFRESHES);
       let lit = 0;
       let dark = 0;
+      // Half-metre cells over the whole floor, so the large arena is measured at its own size.
+      expect(overlay.bytes.length, `${name}: cells`).toBe(4 * state.arena.size.width * state.arena.size.height);
       for (const byte of overlay.bytes) {
         if (byte === FLOOR_LIT) lit++;
         else if (byte === FLOOR_DARK) dark++;
