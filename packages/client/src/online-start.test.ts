@@ -373,14 +373,14 @@ describe('the online start', () => {
     run.play(serverStream(2, 120), 1000);
     const loopBefore = run.fake.loop();
     press(run.fake, 'Escape');
-    expect(run.fake.dom.menuPanel.log).toContain('data-visible=true');
+    expect(run.fake.dom.menu.isOpen).toBe(true);
     // The loop is the same function and still installed: no pause.
     expect(run.fake.loop()).toBe(loopBefore);
     expect(run.fake.dom.built).toEqual(['result:true', 'menu:true']);
     const sentBefore = run.transport.sent.length;
     run.play([], 1200);
     expect(run.transport.sent.length).toBeGreaterThan(sentBefore);
-    // The Leave button is the menu's restart handle online.
+    // "Leave the room" is the menu's restart handle online.
     run.fake.dom.buttons.restart.dispatchEvent(new Event('click'));
     expect(run.transport.sent.at(-1)).toBe('{"t":"leave"}');
     expect(run.transport.closes).toBe(1);

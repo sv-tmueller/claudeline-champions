@@ -1,12 +1,10 @@
 import type { ArenaDef } from '@claudeline/sim';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildMenu } from './menu-dom';
 import { buildResult } from './result-dom';
 import { parseLaunch } from './launch';
-import { HARGRIM_KIT, QUILLON_KIT } from './test-kits';
 
-// The menu and the result panel of an online match (online design section 9, Menu): a Leave button where a
-// local match has Restart, no pause title, and no select links, since a link starts a local match. Built over
+// The result panel of an online match (online design section 9, Menu): one button back to the lobby and no
+// select links, since a link starts a local match. Built over
 // a fake document, as scoreboard-dom.test.ts does, so node reads what was built.
 
 interface Built {
@@ -49,38 +47,13 @@ const ARENAS = [{ id: 'arena01', name: 'Arena 1', spawns: SPAWNS }];
 const KIT_IDS = ['hargrim', 'quillon'];
 const LAUNCH = parseLaunch('', KIT_IDS, ['arena01'], false);
 
-describe('the online menu and result panel', () => {
+describe('the online result panel', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function root(): Built {
     vi.stubGlobal('document', { createElement: built, createElementNS: (_ns: string, tag: string) => built(tag) });
     return built('div');
   }
-  const menu = (host: Built, online: boolean) =>
-    buildMenu(host as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, [HARGRIM_KIT, QUILLON_KIT], online);
-
-  it('keeps the local menu as it was: Paused, Restart, and the select button', () => {
-    const host = root();
-    menu(host, false);
-    expect(find(host, 'data-part', 'title')[0]?.textContent).toBe('Paused');
-    expect(find(host, 'data-action', 'restart')[0]?.textContent).toBe('Restart');
-    expect(find(host, 'data-action', 'leave')).toEqual([]);
-    expect(find(host, 'data-action', 'select')[0]?.attributes['hidden']).toBeUndefined();
-  });
-
-  it('builds the online menu with Leave in the place of Restart, no pause title and no select button', () => {
-    const host = root();
-    const { buttons } = menu(host, true);
-    expect(find(host, 'data-part', 'title')[0]?.textContent).toBe('Menu');
-    const leave = find(host, 'data-action', 'leave');
-    expect(leave).toHaveLength(1);
-    expect(leave[0]?.textContent).toBe('Leave');
-    expect(find(host, 'data-action', 'restart')).toEqual([]);
-    // The handle the menu clicks is the Leave button: `Menu.restart` is the action online.
-    expect(buttons.restart).toBe(leave[0]);
-    expect(find(host, 'data-action', 'select')[0]?.attributes['hidden']).toBe('');
-  });
-
   it('builds the local result panel with its select links', () => {
     const host = root();
     buildResult(host as unknown as HTMLElement, KIT_IDS, ARENAS, LAUNCH, false);

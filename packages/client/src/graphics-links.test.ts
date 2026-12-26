@@ -1,12 +1,10 @@
-// The graphics setting lives in the address, so every link of the menu and the result panel must carry it.
-import type { ArenaDef, KitDef } from '@claudeline/sim';
-import { readFileSync } from 'node:fs';
+// The graphics setting lives in the address, so every link of the result panel must carry it.
+import type { ArenaDef } from '@claudeline/sim';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseLaunch, type Launch } from './launch';
-import { buildMenu } from './menu-dom';
 import { buildResult } from './result-dom';
 
-/** Only what the two builders ask of an element. */
+/** Only what the builder asks of an element. */
 class FakeElement {
   readonly attributes: Record<string, string> = {};
   readonly children: FakeElement[] = [];
@@ -28,20 +26,12 @@ const hrefs = (element: FakeElement): string[] => [
   ...element.children.flatMap(hrefs),
 ];
 
-const kits = ['hargrim', 'quillon'].map(
-  (id) => JSON.parse(readFileSync(new URL(`../../../data/kits/${id}.json`, import.meta.url), 'utf8')) as KitDef,
-);
-const KIT_IDS = kits.map((kit) => kit.id);
+const KIT_IDS = ['hargrim', 'quillon'];
 const spawns = { teamA: [[0, 0], [0, 1], [0, 2]], teamB: [[1, 0], [1, 1], [1, 2]] } as ArenaDef['spawns'];
 const ARENAS = ['arena01', 'arena02'].map((id) => ({ id, name: id, spawns }));
 const launchOf = (search: string): Launch => parseLaunch(search, KIT_IDS, ['arena01', 'arena02'], false);
 
 const panels = {
-  menu(launch: Launch) {
-    const root = new FakeElement();
-    buildMenu(root as unknown as HTMLElement, KIT_IDS, ARENAS, launch, kits);
-    return root;
-  },
   result(launch: Launch) {
     const root = new FakeElement();
     buildResult(root as unknown as HTMLElement, KIT_IDS, ARENAS, launch);

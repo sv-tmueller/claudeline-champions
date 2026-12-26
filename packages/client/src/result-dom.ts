@@ -2,7 +2,7 @@ import type { Difficulty } from '@claudeline/bots';
 import type { ArenaDef } from '@claudeline/sim';
 import type { HudElement } from './hud';
 import { make } from './hud-dom';
-import { DIFFICULTIES, relaunch, type Launch } from './launch';
+import { DIFFICULTIES, relaunch, type Launch, DIFFICULTY_LABELS } from './launch';
 import { playableTeamSize } from './match-setup';
 import type { ResultHandles } from './result-screen';
 import { ROSTER_IDS, championName } from './roster';
@@ -113,8 +113,6 @@ export interface DifficultyEntry {
   current: boolean;
   href: string;
 }
-
-export const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 /**
  * Easy, normal and hard, in that order. Each links to a relaunch with the

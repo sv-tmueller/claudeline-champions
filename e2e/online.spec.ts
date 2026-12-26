@@ -4,7 +4,7 @@ import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
-import { orFail, readKit, waitForPhase, watchProblems } from './support';
+import { orFail, readKit, waitForPhase, watchProblems, expectUncut } from './support';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
 // the start screen, two browsers in one room, the match the two start from there, and the problems that end in a
@@ -211,8 +211,27 @@ test('two players pick in one room, the room fits for every champion, and both p
     await guest.screenshot({ path: testInfo.outputPath('online.png') });
     await page.keyboard.up('w');
 
+    // The menu with friends: four buttons and no Restart, over the left side of a match that goes on.
+    const menu = guest.locator('[data-screen="menu"]');
+    const tick = async () => Number(await guest.locator('canvas').getAttribute('data-tick'));
     await guest.keyboard.press('Escape');
-    await guest.locator('[data-menu="panel"] [data-action="leave"]').click();
+    await expect(menu.locator('button')).toHaveText(['Resume', 'Abilities', 'Settings', 'Leave the room']);
+    await expect(menu.locator('.stop p')).toHaveText('The match goes on while this is open.');
+    await expect(guest.locator('[data-hud="cooldown-icons"]')).toBeVisible();
+    const opened = await tick();
+    await orFail(expect.poll(tick, { timeout: 30_000 }).toBeGreaterThan(opened), joined.failed);
+    await guest.evaluate(() => document.fonts.ready);
+    await expectUncut(guest);
+    await guest.screenshot({ path: testInfo.outputPath('online-menu.png') });
+    // Abilities shows the numbers with the player's own keys.
+    await menu.locator('[data-action="settings"]').click();
+    await guest.locator('[data-screen="settings"] [data-binding="Q"]').click();
+    await guest.keyboard.press('t');
+    await guest.keyboard.press('Escape');
+    await menu.locator('[data-action="numbers"]').click();
+    await expect(guest.locator('[data-screen="numbers"] [data-kit-slot="Q"] [data-part="key"]').first()).toHaveText('T');
+    await guest.keyboard.press('Escape');
+    await menu.locator('[data-action="leave"]').click();
     await orFail(step(guest, 'start').waitFor(), joined.failed);
     expect(new URL(guest.url()).search).toBe(`?server=${encodeURIComponent(SERVER)}`);
     expect(await guest.locator('canvas').count()).toBe(0);

@@ -45,6 +45,10 @@ const firstButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>
  */
 export function createScreens(menus: HTMLElement, window: Window, changed?: (top: string | undefined) => void): Screens {
   bindStage(menus, window);
+  // A menu over a match opens at once, so its fonts load with the page and not when it first shows.
+  for (const font of ['1em Federo', '1em "Alegreya Sans"', '500 1em "Alegreya Sans"', '700 1em "Alegreya Sans"']) {
+    window.document.fonts.load(font).catch(() => undefined);
+  }
   /** The open screens, the topmost last. */
   const open: Layer[] = [];
   const top = () => open[open.length - 1];

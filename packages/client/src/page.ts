@@ -5,8 +5,7 @@ import type { ClipRig } from './clip-sampler';
 import type { HudDom } from './hud-dom';
 import type { TooltipModel } from './hud-tooltip';
 import type { InputCore, InputTarget } from './input';
-import type { MenuButtons } from './menu-dom';
-import type { MenuHandles } from './menu';
+import type { Screen } from './menus/screens';
 import type { Platform } from './platform';
 import type { PlayerSettings } from './player-settings';
 import type { RealisticRig } from './realistic/load';
@@ -57,7 +56,7 @@ export interface LoadedViews {
 
 /** What the match DOM is built from: the local champion and the arena of the match. */
 export interface MatchDomSetup {
-  /** The champion the local player plays (the kit view of the menu and the select links read it). */
+  /** The champion the local player plays (the menu over the match and the select links read it). */
   champion: string;
   arena: string;
 }
@@ -75,8 +74,8 @@ export interface MatchDom {
    * start a local match.
    */
   result(setup: MatchDomSetup, online: boolean): ResultHandles;
-  /** The Escape menu. Online its Restart button is a Leave button and its select view is not offered. */
-  menu(setup: MatchDomSetup, online: boolean): { handles: MenuHandles; buttons: MenuButtons };
+  /** The menu over the match, built hidden. Online it is the menu with friends, and `restart` leaves the room. */
+  menu(setup: MatchDomSetup, online: boolean): { screen: Pick<Screen, 'isOpen' | 'open' | 'close'>; buttons: { resume: EventTarget; restart: EventTarget } };
 }
 
 /** Everything a start needs from the browser, built once by `main.ts`. */
@@ -95,6 +94,8 @@ export interface Page {
   readonly addressZoom: number;
   /** The clock of the animation loop and of the net core's arrival times: `performance.now()`, in ms. */
   now(): number;
+  /** The topmost screen over the match, or undefined: the match's keys, clicks and tooltips rest while there is one. */
+  top(): string | undefined;
   /** Loads the arena model and one model per champion (a rejected load is a page error, as before). */
   loadViews(arena: ArenaDef, championIds: readonly string[], online: boolean): Promise<LoadedViews>;
   readonly dom: MatchDom;

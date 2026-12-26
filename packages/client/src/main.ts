@@ -10,7 +10,7 @@ import { opensSelect, parseLaunch, relaunch, selectLaunch, type Launch } from '.
 import { runOnline, showLost } from './lobby-dom';
 import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
-import { buildMenu } from './menu-dom';
+import { addPause } from './menus/pause';
 import { loadViews } from './load-views';
 import { openChampions } from './menus/champions';
 import { createScreens, type Screen } from './menus/screens';
@@ -32,12 +32,12 @@ import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
 import './result.css';
-import './menu.css';
 import './lobby.css';
 import './menus/base.css';
 import './menus/start.css';
 import './menus/champions.css';
 import './menus/settings.css';
+import './menus/pause.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
@@ -118,7 +118,10 @@ window.addEventListener('pagehide', () => settings.leave());
 // The screens of the menus belong to the page, since the match asks which one is open.
 const menusRoot = document.getElementById('menus');
 if (!menusRoot) throw new Error('missing #menus container');
-const screens = createScreens(menusRoot, window);
+// Under any screen but the menu with friends, of the match only the scoreboard can show (hud.css).
+const screens = createScreens(menusRoot, window, (top) =>
+  document.getElementById('hud')?.setAttribute('data-behind', String(top !== undefined && top !== 'menu')),
+);
 const settingsScreen = addSettings(screens, settings);
 
 /** The menus before a match, from the start screen on. `picks` is the setup the champion screen opens with. */
@@ -130,7 +133,10 @@ function openMenus(picks: Launch) {
   const choice = new Promise<'bots' | 'online'>((resolve) => (picked = resolve));
   const start = openStart(screens, {
     bots: showChampions,
-    settings: () => settingsScreen.open(),
+    settings() {
+      settingsScreen.root.removeAttribute('data-over');
+      settingsScreen.open();
+    },
     online() {
       if (broken) return location.assign('?online=1');
       start.remove();
@@ -207,9 +213,6 @@ async function play(): Promise<void> {
   const resultRoot = document.getElementById('result');
   if (!resultRoot) throw new Error('missing #result container');
 
-  const menuRoot = document.getElementById('menu');
-  if (!menuRoot) throw new Error('missing #menu container');
-
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setClearColor(new Color('#1b2230'));
   container.appendChild(renderer.domElement);
@@ -240,13 +243,31 @@ async function play(): Promise<void> {
     cameraRig,
     addressZoom,
     now: () => performance.now(),
+    top: () => screens.top,
     loadViews: (arena, ids, online) => loadViews(arena.id, ids, profilesFor(location.search, online, ids)),
     dom: {
       hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
       scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),
       // The result panel builds no select online, so it needs only the address's launch, local or online.
       result: (_setup, online) => buildResult(resultRoot, kitIds, arenas, launch, online),
-      menu: (setup, online) => buildMenu(menuRoot, kitIds, arenas, online ? { ...launch, ...setup } : launch, kits, online),
+      menu: (setup, online) =>
+        addPause(screens, {
+          champion: setup.champion,
+          kits,
+          settings,
+          openSettings() {
+            settingsScreen.root.setAttribute('data-over', 'match');
+            settingsScreen.open();
+          },
+          // The setup of this match. Back returns to the pause; "Start match" is a plain link to the next one.
+          change: online
+            ? undefined
+            : () => {
+                const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch, back: () => champions.remove() });
+              },
+          // The bare path: the start screen.
+          leave: () => location.assign(location.pathname),
+        }),
     },
   };
 

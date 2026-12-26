@@ -542,6 +542,27 @@ describe('bindInput', () => {
     expect(old.defaultPrevented).toBe(false);
   });
 
+  it('takes no key and no mouse button while it is blocked, and leaves their default to whoever listens', () => {
+    const win = fakeWindow();
+    const core = createInputCore();
+    let blocked = false;
+    bindInput(win, new EventTarget(), core, () => blocked);
+    win.dispatchEvent(fakeEvent('keydown', { code: 'KeyW', ...NO_MODS }));
+    win.dispatchEvent(fakeEvent('mousedown', { button: 0 }));
+    blocked = true;
+    const down = fakeEvent('keydown', { code: 'KeyD', ...NO_MODS });
+    win.dispatchEvent(down);
+    win.dispatchEvent(fakeEvent('mousedown', { button: 2 }));
+    expect(down.defaultPrevented).toBe(false);
+    expect(core.toPlayerInput(0, 0)).toMatchObject({ moveX: 0, moveY: 1, buttons: Button.M1 });
+    // A release still counts, so nothing sticks. Its default stays: a prevented keyup of the Space bar presses no button.
+    const up = fakeEvent('keyup', { code: 'KeyW', ...NO_MODS });
+    win.dispatchEvent(up);
+    win.dispatchEvent(fakeEvent('mouseup', { button: 0 }));
+    expect(up.defaultPrevented).toBe(false);
+    expect(core.toPlayerInput(0, 0)).toMatchObject({ moveY: 0, buttons: 0 });
+  });
+
   function setup() {
     const win = fakeWindow();
     const canvas = new EventTarget();

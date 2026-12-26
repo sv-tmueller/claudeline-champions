@@ -1,5 +1,5 @@
 /*
- * The online screen. The rules of hud.css and menu.css hold here too, and
+ * The online screen. The rules of hud.css and result.css hold here too, and
  * packages/client/src/hud-palette.test.ts checks them over this file:
  * - colours are hex literals, and only in the custom properties of #lobby;
  * - every size derives from --lobby-u, so the panel scales with the window;
@@ -12,6 +12,8 @@
   --lobby-text: #e6e9ee;
   position: absolute;
   inset: 0;
+  /* Its notice of a lost connection shows over the menus, which come later in the page. */
+  z-index: 1;
   overflow: hidden;
   pointer-events: none;
   display: flex;
@@ -347,7 +349,7 @@
   box-shadow: inset 0 0 0 calc(var(--lobby-u) * 0.3) var(--lobby-text);
 }
 
-/* The kit panel (kit-panel.ts), drawn as the menu draws it. */
+/* The kit panel (kit-panel.ts). */
 #lobby [data-part='kit-panel'] {
   column-count: 4;
   column-gap: calc(var(--lobby-u) * 1.6);

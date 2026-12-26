@@ -1,0 +1,57 @@
+/* The pause against bots and the menu with friends, over the match. */
+#menus [data-screen='pause'] {
+  background: var(--behind);
+}
+/* The match goes on behind the menu with friends, so most of it stays in sight. */
+#menus [data-screen='menu'] {
+  background: linear-gradient(90deg, var(--live-near), var(--live-far) 60%);
+}
+
+#menus .stop {
+  left: 130px;
+  width: 400px;
+  top: 114px;
+  height: 476px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+#menus .stop h1 {
+  font-size: 56px;
+}
+#menus .stop p {
+  color: var(--quiet);
+  margin-top: 8px;
+}
+#menus .stop nav {
+  width: 280px;
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+#menus .stop nav .quiet {
+  justify-self: center;
+  margin-top: 8px;
+}
+
+#menus .mychamp {
+  left: 760px;
+  top: 62px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+#menus .mychamp h2 {
+  font-size: 44px;
+}
+#menus .mychamp .title {
+  color: var(--lit);
+  font-size: 20px;
+  line-height: 24px;
+}
+#menus .abil.wide {
+  left: 760px;
+  width: 400px;
+}

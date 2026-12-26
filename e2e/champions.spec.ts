@@ -300,8 +300,9 @@ test('works again when the match cannot load', async ({ page }) => {
   // The error reaches the console.
   await expect.poll(() => problems.length, { timeout: 60_000 }).toBeGreaterThan(0);
   await expect(champion(page, 'quillon')).toBeFocused();
-  // The screen works: a pick, back to the start, and in again.
-  await champion(page, 'lumeth').click();
+  // The screen works: a pick with the Space bar, back to the start, and in again.
+  await champion(page, 'lumeth').focus();
+  await page.keyboard.press('Space');
   await expect(champion(page, 'lumeth')).toHaveAttribute('aria-checked', 'true');
   await on(page, '[data-action="back"]').click();
   await page.locator(`${START} [data-action="bots"]`).click();
