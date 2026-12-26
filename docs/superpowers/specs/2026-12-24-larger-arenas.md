@@ -9,11 +9,11 @@ It comes before [realistic-arenas](2026-12-24-realistic-arenas.md), because the 
 ![The three layouts today and new, to scale](2026-12-24-larger-arenas.svg)
 
 ## Review status
-**Astra's independent review of this design and of [realistic-arenas](2026-12-24-realistic-arenas.md) is still owed.** Astra had no usage left, so Thomas had Claude Fable 5.2 pre-review both on 2026-12-26 and wants Astra to review them again later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
+**Astra's independent review of this design and of [realistic-arenas](2026-12-24-realistic-arenas.md) is still owed.** Thomas wants a pre-review by Claude Fable 5.2 while Astra has no usage left, and Astra's review later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
 
 - **Version for Astra:** commit 64a7afa on `design/realistic-arenas`. Later commits on the branch show what changed after it.
-- **Pre-review:** its text has not been filed yet. It belongs in `claudeline-alpha-assessment/Realistic-Arenas-Review/FABLE-PRE-REVIEW.md`, next to Astra's brief and outside Git.
-- **Changed on `dev` since these designs were written:** the nine champions and online play with friends are there. The designs were written before online play and have not been checked against it.
+- **Pre-review: none has been filed for the arenas.** An earlier version of this section said on 2026-12-26 that there was one. The Fable report of 2026-12-25 covers the nine champions only. A report on the arenas belongs in `claudeline-alpha-assessment/Realistic-Arenas-Review/FABLE-PRE-REVIEW.md`, next to Astra's brief and outside Git.
+- **Changed on `dev` since these designs were written:** the nine champions and online play with friends are there. Both designs were checked against `dev` at 5889319 by reading the code. The next section has the result, and `realistic-arenas` has one of its own.
 
 Questions for Astra:
 1. Are 150,000 triangles, 10 MiB and 40 draw calls per court right? If not, where would you save?
@@ -22,6 +22,15 @@ Questions for Astra:
 4. Is the order right: champions, larger arenas, rebuilt courts, realistic arenas, lighting?
 5. Is anything missing or unclear that would stop the build?
 6. In `realistic-arenas`: do you agree with the points under "Where I disagree with the brief"?
+
+## Proposed on 2026-12-26, not approved
+Found by reading `dev` at 5889319, after online play was merged.
+
+1. **Quarry Court must come first everywhere.** The server opens a room on the first arena by id, and both lists are sorted by id. With the new ids that would be The Lockworks, while a match against bots starts on Quarry Court. Proposal: one fixed order, Quarry Court, The Lockworks, The Meridian, for both.
+2. **The countdown reset is needed online too.** The page has two match starts, against bots and online. The design does not name the online one. Proposal: both get the earlier reset and a test, and the browser test with two players also checks a second round.
+3. **No new network message for the countdown.** The match phase is already in every snapshot, so the page can see the countdown there. If the build needs a new event after all, the protocol version goes up, so that an old page is refused instead of showing a broken match.
+4. **The test figures are out of date.** They were counted before the online tests existed. Today 185 files name the small arenas, not about 165. Plan 1 counts again before it changes anything.
+5. **Decision 5 is met:** the nine champions are on `dev` since 2026-12-25.
 
 ## Decisions
 1. **Keep the small arenas for tests only?** I recommend yes. About 165 files name them, and recorded matches on them prove that the rules have not changed. Players no longer see them.

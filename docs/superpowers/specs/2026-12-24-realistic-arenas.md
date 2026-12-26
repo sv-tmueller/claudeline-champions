@@ -2,7 +2,18 @@
 
 Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24. **Later that day Thomas chose larger arenas, which changes the parts marked "New" below. Those parts are not approved yet and are up for Astra's review.** Nothing is built, claimed or merged yet.
 
-**Review status:** Astra's independent review is still owed. A pre-review by Claude Fable 5.2 stands in for now. [Larger Arenas](2026-12-24-larger-arenas.md#review-status) has the details and the questions for Astra.
+**Review status:** Astra's independent review is still owed, and there is no pre-review of this design yet. [Larger Arenas](2026-12-24-larger-arenas.md#review-status) has the details and the questions for Astra.
+
+## Proposed on 2026-12-26, not approved
+From reading `dev` at 5889319 and from Fable's pre-review of the nine champions (its finding numbers are in brackets).
+
+1. **The graphics choice needs a new place.** The Start button now shares its line with "Play with friends". The [new menus](https://claude.ai/artifact/97ND93vBUHmJQErfxJJvny) (branch `design/menus`, not approved either) would replace the selection, the Escape menu and the result. Proposal: build the new menus first. Their champion screen already has a graphics choice, and "Change champion or arena" replaces "Back to selection". Plan 4 then only adds "Balanced" and the text.
+2. **The loading panel needs an online form.** Online there are no optional files, and the match already runs on the server while the page loads. Proposal: no "Start now" there, and "Back to the lobby" instead of "Back to selection".
+3. **Measure at the sharpness players see (M2).** The benchmark draws at pixel ratio 1, the game at up to 2, which is four times the pixels. Proposal: the Mac script measures both.
+4. **Check that champions stand out on each court (3.5).** Fable found muted cloth hard to read on the grey floor, Wrenna most of all. Proposal: `arena-proof` takes one picture of all nine on each court at the game's zoom.
+5. **Fix a test that fails on a busy machine first (I3a).** `cast` in `e2e/realistic.spec.ts` waits only 5 s, and a textured court makes the scene heavier. Proposal: 60 s, in plan 2.
+6. **Decision 2 stands (M4).** Fable also names the 20 s limit as a problem on slow lines. Its 23.6 MB for six different champions cannot happen today: a match against bots has at most four different ones, and online stays Classic.
+7. **Decision 5 is partly met:** the nine champions are on `dev` since 2026-12-25. The larger arenas and the rebuilt courts are still missing.
 
 ## New: the arenas grow to 42 × 28 m
 Thomas played a test and chose 42 × 28 m instead of 30 × 20 m, with a countdown before every round. [Larger Arenas](2026-12-24-larger-arenas.md) has the layouts, the reasons and the plans. For this milestone it means:
