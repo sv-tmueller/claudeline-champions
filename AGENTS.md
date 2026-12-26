@@ -32,7 +32,8 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # fog.png, fog-floor-arena01.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
                                  # preview.png, online.png, online-fog-start.png,
-                                 # online-fog.png, online-fog-ring.png
+                                 # online-fog.png, online-fog-ring.png,
+                                 # start.png, start-1080.png
                                  # in test-results/*/
 npm run balance                  # bot-versus-bot win-rate report: plays 39312
                                  # matches (nine kits, the energy orb on, each
@@ -69,6 +70,9 @@ npm run online                   # play with friends: builds the page, then page
                                  # of EVERY network of the computer (PORT and HOST override); accepts a
                                  # WebSocket only from its own page (docs/online-with-friends.md)
 npm run fixtures:search -- <kit>   # rebuild a kit's scripted roster fixture; Node 22.15+
+npm run pictures                 # draws the menus' pictures into assets/menus from the game's models, with the
+                                 # Chromium of the browser tests; only the missing ones and those whose model
+                                 # changed, `-- --all` draws all. No port. A test fails while one is missing or old
 npm run assets:validate          # validate_glb.py over assets/models (Python 3.9+, no Blender)
 npm run assets:test              # tools/blender unit tests; the Blender ones skip without Blender
 npm run trace                    # drops out of optimized code in one match, from Chromium's trace; manual,

@@ -23,7 +23,7 @@ import {
   toRound,
   type CastingChampion,
 } from './realistic-support';
-import { FOG_OFF, watchProblems } from './support';
+import { FOG_OFF, openSelect, watchProblems } from './support';
 
 // The champions that came to the shared player after Quillon, each played through all its casts in the sandbox.
 
@@ -328,7 +328,7 @@ test('each of the nine, picked in the select, loads its own export and starts it
   const files = await observe(page);
   for (const pick of NINE) {
     files.length = 0;
-    await page.goto('/?graphics=realistic');
+    await openSelect(page, '/?graphics=realistic');
     await page.locator(`[data-select] [data-champion="${pick}"]`).click();
     await page.locator('[data-select] [data-team-size="3"]').click();
     await page.locator('[data-action="start"]').click();

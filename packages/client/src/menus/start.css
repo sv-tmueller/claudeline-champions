@@ -1,0 +1,32 @@
+/* The start screen. The figures move out to the edges of a wide window and down to the bottom of a tall one. */
+#menus .figure {
+  pointer-events: none;
+}
+#menus .figure img {
+  width: 100%;
+  height: 100%;
+}
+#menus .figure.left {
+  translate: calc(-1 * var(--side, 0px)) var(--below, 0px);
+}
+#menus .figure.right {
+  translate: var(--side, 0px) var(--below, 0px);
+}
+#menus .flip {
+  transform: scaleX(-1);
+}
+#menus .game-name {
+  left: 340px;
+  top: 158px;
+  width: 600px;
+  text-align: center;
+  font-size: 80px;
+  line-height: 0.98;
+}
+#menus .choices {
+  left: 520px;
+  top: 362px;
+  width: 240px;
+  display: grid;
+  gap: 10px;
+}

@@ -38,6 +38,16 @@ describe('the files of the page', () => {
     expect(index.etag).toMatch(/^"[^"]+"$/);
     expect(index.etag).not.toBe(model.etag);
   });
+
+  it("knows the menus' pictures and fonts", () => {
+    const folder = join(dir, 'menus');
+    mkdirSync(folder);
+    for (const name of ['a.webp', 'a.woff2', 'a.ttf']) writeFileSync(join(folder, name), name);
+    const page = loadPage(folder);
+    expect(page.get('/a.webp')!.type).toBe('image/webp');
+    expect(page.get('/a.woff2')!.type).toBe('font/woff2');
+    expect(page.get('/a.ttf')!.type).toBe('font/ttf');
+  });
 });
 
 type Interfaces = ReturnType<typeof networkInterfaces>;

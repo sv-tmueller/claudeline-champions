@@ -24,6 +24,12 @@ export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
  */
 export const FOG_OFF = '&fog=off';
 
+/** Opens a bare address and takes "Play against bots", which leads to the select. */
+export async function openSelect(page: Page, address = '/'): Promise<void> {
+  await page.goto(address);
+  await page.locator('[data-screen="start"] [data-action="bots"]').click();
+}
+
 export interface Problems {
   /** Every page error and console error seen so far, for the final assertion. */
   problems: string[];
