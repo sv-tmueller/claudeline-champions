@@ -3,7 +3,21 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
-import { orFail, readKit, waitForPhase, watchProblems, expectRing, expectUncut } from './support';
+import {
+  HOSTED,
+  SHOWN,
+  SLOW,
+  action,
+  expectRing,
+  expectUncut,
+  field,
+  hostWithNetworks,
+  orFail,
+  readKit,
+  step,
+  waitForPhase,
+  watchProblems,
+} from './support';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { SETTINGS_KEY } from '../packages/client/src/platform';
 import { openSession, type Session } from '../packages/client/src/net/session';
@@ -15,12 +29,8 @@ import { FROM_LINK } from '../packages/client/src/online-words';
 // sentence.
 
 const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
-/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
-const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 const LOST = 'The connection is lost. Trying again.';
-/** For what waits on a match drawn without a graphics card. */
-const SLOW = { timeout: 90_000 };
 const UNREACHABLE =
   'The game server does not answer. Check that it is running and that you are in the same network, then try again.';
 const BAD_SERVER = 'The server address in this link is not valid. It has to start with ws:// or wss://.';
@@ -30,14 +40,6 @@ const ENEMY = 'rgb(255, 107, 107)';
 const WARN = 'rgb(255, 181, 154)';
 
 const ROOM = '[data-screen="room"]';
-/** The one of the two screens that shows. */
-const SHOWN = ':is([data-screen="friends"], [data-screen="room"])[data-visible="true"]';
-
-/** `start`: the form of "Play with friends". `room`: the room. */
-const step = (page: Page, name: 'start' | 'room') =>
-  page.locator(`#menus [data-screen="${name === 'room' ? 'room' : 'friends'}"][data-visible="true"]`);
-const field = (page: Page, name: string) => page.locator(`${SHOWN} [data-field="${name}"]`);
-const action = (page: Page, name: string) => page.locator(`${SHOWN} [data-action="${name}"]`);
 const message = (page: Page) => page.locator(`${SHOWN} [data-part="message"]`);
 /** One part of a place in a team: `name`, `tags`, `champion` or `state`. */
 const place = (page: Page, team: 'A' | 'B', index: number, part: string) =>
@@ -710,24 +712,6 @@ test('a connection that breaks closes the champion screen', async ({ page, brows
     await relay.close();
   }
 });
-
-/** Creates a room on the hosted page, which is told these addresses of the computer once the room shows and `before` is through. */
-async function hostWithNetworks(page: Page, addresses: string[], failed: Promise<never>, before = async () => {}): Promise<string> {
-  let answer = () => {};
-  const asked = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(`http://${HOSTED}/addresses.json`, async (route) => {
-    await asked;
-    await route.fulfill({ json: addresses });
-  });
-  await page.goto(`http://${HOSTED}/?online=1`);
-  await field(page, 'name').fill('Ada');
-  await action(page, 'create').click();
-  await orFail(step(page, 'room').waitFor(SLOW), failed);
-  await expect(action(page, 'copy')).toBeFocused();
-  await before();
-  answer();
-  return new URL(page.url()).searchParams.get('room') ?? '';
-}
 
 test('shows one link for each network', async ({ page, context }, testInfo) => {
   test.setTimeout(120_000);
