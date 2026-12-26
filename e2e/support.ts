@@ -57,7 +57,7 @@ export async function expectUncut(page: Page): Promise<void> {
       if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`hidden in part: ${name(e)}`);
     }
     // Blocks that must not touch each other.
-    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .sound > *, .keys, .keys .cap > *, .bindings button, .mychamp, .stop, .stop h1, .stop p, .stop nav button, .after, .after button, .score, .score h1, .score p, .hint, .choices button, .game-name';
+    const blocks = '.who, .abil, .foot, .foot > *, .gallery button, .head, .room, .txt, .plate, .says, .name, .table section, .sound, .sound > *, .keys, .keys .cap > *, .bindings button, .lock, .team h2, .mine button, .pick, .links button, .wait, .note, .aside, .mychamp, .stop, .stop h1, .stop p, .stop nav button, .after, .after button, .score, .score h1, .score p, .hint, .choices button, .game-name';
     const parts = [...screen.querySelectorAll<HTMLElement>(blocks)].filter((e) => e.offsetParent && (e.textContent ?? '').trim());
     for (const [i, p] of parts.entries()) {
       for (const q of parts.slice(i + 1)) {

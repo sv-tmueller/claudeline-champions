@@ -276,3 +276,6 @@
   background: var(--copper);
   color: var(--ink);
 }
+#menus .badge > div {
+  height: 100%;
+}

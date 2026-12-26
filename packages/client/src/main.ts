@@ -7,12 +7,12 @@ import { DEV_LAUNCH_KEYS, readDevLaunch } from './dev-launch';
 import { buildHud } from './hud-dom';
 import { createInputCore } from './input';
 import { opensSelect, parseLaunch, relaunch, selectLaunch, type Launch } from './launch';
-import { showLost } from './lobby-dom';
 import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { addPause } from './menus/pause';
 import { addResult } from './menus/result';
 import { loadViews } from './load-views';
+import { showLost } from './menus/lost';
 import { openChampions } from './menus/champions';
 import { runOnline } from './menus/online';
 import { createScreens, type Screen } from './menus/screens';
@@ -23,7 +23,7 @@ import { opensOnline, roomOf, roomSearch, serverAddress } from './online-address
 import type { OnlineMatch } from './online-flow';
 import { waitForServer } from './online-lost';
 import { createSeatStore } from './online-seat';
-import { ELSEWHERE } from './online-words';
+import { ELSEWHERE, MATCH_NOT_LOADED } from './online-words';
 import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
@@ -32,7 +32,6 @@ import { buildScoreboard } from './scoreboard-dom';
 import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
-import './lobby.css';
 import './menus/base.css';
 import './menus/start.css';
 import './menus/champions.css';
@@ -41,6 +40,7 @@ import './menus/pause.css';
 import './menus/result.css';
 import './menus/friends.css';
 import './menus/room.css';
+import './menus/lost.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
@@ -74,12 +74,6 @@ function tabStorage(): Storage | undefined {
 
 const server = serverAddress(location, import.meta.env.DEV);
 const seats = createSeatStore(tabStorage());
-
-function lobbyContainer(): HTMLElement {
-  const lobbyRoot = document.getElementById('lobby');
-  if (!lobbyRoot) throw new Error('missing #lobby container');
-  return lobbyRoot;
-}
 
 // A page opened as this computer asks for the addresses a friend can open. The dev server has no such list.
 const addresses =
@@ -127,9 +121,14 @@ const settings = new PlayerSettings(await platform.loadSettings(), platform);
 // A page that goes, by a reload or a closed tab, takes a slider that is still held with it unless it is saved now.
 window.addEventListener('pagehide', () => settings.leave());
 
+function menusContainer(): HTMLElement {
+  const root = document.getElementById('menus');
+  if (!root) throw new Error('missing #menus container');
+  return root;
+}
+
 // The screens of the menus belong to the page, since the match asks which one is open.
-const menusRoot = document.getElementById('menus');
-if (!menusRoot) throw new Error('missing #menus container');
+const menusRoot = menusContainer();
 // Under any screen but the menu with friends, of the match only the scoreboard can show (hud.css).
 const screens = createScreens(menusRoot, window, (top) =>
   document.getElementById('hud')?.setAttribute('data-behind', String(top !== undefined && top !== 'menu')),
@@ -299,7 +298,7 @@ async function play(): Promise<void> {
         location.assign(roomSearch(location.search, '') || '?online=1');
       },
       onLost(why) {
-        const say = showLost(lobbyContainer());
+        const say = showLost(menusRoot);
         if (why === 'elsewhere') {
           seats.forget();
           say(ELSEWHERE);
@@ -332,6 +331,8 @@ try {
   // An address that starts a match against bots comes here without menus. It needs a way on just as well, or a
   // match that fails twice would end on an empty page.
   if (!online) (menus ?? openMenus(parseLaunch(location.search, kitIds, arenaIds, false))).failed();
+  // The room stays, resting, so the plate says the way on.
+  else showLost(menusRoot)(MATCH_NOT_LOADED);
   throw error;
 }
 menus?.shown();

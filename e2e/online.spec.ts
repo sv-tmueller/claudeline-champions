@@ -197,7 +197,23 @@ test('a match that starts meanwhile closes the champion screen, and both play it
     await action(guest, 'change').click();
     const champions = guest.locator('[data-screen="champions"]');
     await champions.locator('[data-champion="quillon"]').click();
+    // The host's match is held while it loads: the room stays, and takes no click, until the first picture.
+    let load = () => {};
+    const held = new Promise<void>((resolve) => (load = resolve));
+    await page.route('**/models/**', async (route) => {
+      await held;
+      await route.continue();
+    });
     await action(page, 'ready').click();
+    await expect(page.locator('canvas')).toHaveCount(1);
+    await expect(step(page, 'room')).toBeVisible();
+    await expect(page.locator(`${ROOM} [data-stage]`)).toHaveAttribute('inert');
+    const ready = (await action(page, 'ready').boundingBox())!;
+    const under = () =>
+      page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-screen]')?.getAttribute('data-screen'), [ready.x + ready.width / 2, ready.y + ready.height / 2]);
+    expect(await under()).toBe('room');
+    await expect(page.locator('[data-hud="health-bar"]')).toBeHidden();
+    load();
 
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
       await waitForPhase(player, 'round', problems.failed);
@@ -446,6 +462,10 @@ test('a guest sees the setup, the host changes it', async ({ page, browser }, te
       await expect(piece(player, 'B0')).toHaveAttribute('data-lit', 'false');
       await expect(message(player)).toHaveText('Choose your champion, then press Ready.');
     }
+    // A free place is a dark disc of its badge's size.
+    const badge = (await guest.locator(`${ROOM} [data-team="A"] [data-place="1"] .badge`).boundingBox())!;
+    const disc = (await guest.locator(`${ROOM} [data-team="A"] [data-place="1"] .empty`).boundingBox())!;
+    expect([disc.width, disc.height]).toEqual([badge.width, badge.height]);
     await guest.screenshot({ path: testInfo.outputPath('room-guest.png') });
 
     // A message of the room between pressing and releasing the mouse takes neither the click nor the focus.
@@ -778,6 +798,22 @@ async function startRelay(port: number) {
   };
 }
 
+/** The plate of a lost connection lies over whatever is open, and takes no click. */
+async function expectPlateOnTop(page: Page): Promise<void> {
+  const found = await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('#menus [data-lost]')!;
+    const plate = root.querySelector<HTMLElement>('.notice')!;
+    const box = plate.getBoundingClientRect();
+    const inMiddle = () => plate.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    const taken = inMiddle();
+    plate.style.pointerEvents = 'auto';
+    const onTop = inMiddle();
+    plate.style.pointerEvents = '';
+    return { taken, onTop };
+  });
+  expect(found).toEqual({ taken: false, onTop: true });
+}
+
 const abilityHud = (page: Page) => page.locator('[data-hud="cooldown-icons"] [data-part="ability-name"]');
 
 /** Holds two movement keys until the local champion has moved (a fallen one does from its next round). */
@@ -891,10 +927,32 @@ test('a reload and a cut connection lead back into the running match', async ({ 
     await expectMoves(guest, ['w', 'd'], never);
     await expect(async () => expect(await scoreboard(guest)).toEqual(await scoreboard(page))).toPass(SLOW);
 
+    const screen = (name: string) => guest.locator(`[data-screen="${name}"]`);
+    const lost = guest.locator('#menus [data-lost]');
+    // The menu and its settings are open when the connection breaks.
+    await guest.keyboard.press('Escape');
+    await screen('menu').locator('[data-action="settings"]').click();
     relay.cut();
-    const lost = guest.locator('#lobby [data-lobby="lost"]');
     await expect(lost).toHaveText(LOST, SLOW);
+    await expectPlateOnTop(guest);
+    await screen('settings').locator('[data-action="back"]').click();
+    await expect(screen('menu')).toBeVisible();
+    await expectPlateOnTop(guest);
+    // What opens now lies under it too, and works.
+    await screen('menu').locator('[data-action="numbers"]').click();
+    await expect(screen('numbers')).toBeVisible();
+    await expectPlateOnTop(guest);
+    await screen('numbers').locator('[data-action="back"]').click();
+    await screen('menu').locator('[data-action="resume"]').click();
+    await expect(screen('menu')).toBeHidden();
+    await expectPlateOnTop(guest);
     await guest.screenshot({ path: testInfo.outputPath('lost.png') });
+    await guest.keyboard.press('Escape');
+    await expect(screen('menu')).toBeVisible();
+    await expectPlateOnTop(guest);
+    await screen('menu').locator('[data-action="settings"]').click();
+    await expect(screen('settings')).toBeVisible();
+    await expectPlateOnTop(guest);
     relay.restore();
     await expect(lost).toHaveCount(0, SLOW);
     await expect(abilityHud(guest)).toHaveText(abilityNames('ysmeer'), SLOW);
@@ -1012,6 +1070,22 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     expect(joined.problems).toEqual([]);
     await context.close();
   }
+});
+
+test('says so when the match does not load', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/models/arenas/**', (route) => route.fulfill({ status: 404 }));
+  await page.goto(`/?server=${SERVER}`);
+  await field(page, 'name').fill('Ada');
+  await action(page, 'create').click();
+  await step(page, 'room').waitFor(SLOW);
+  await action(page, 'ready').click();
+  await expect(page.locator('#menus [data-lost]')).toHaveText('The match did not load. Reload the page to try again.', SLOW);
+  await expectPlateOnTop(page);
+  await page.screenshot({ path: testInfo.outputPath('match-not-loaded.png') });
+  // The error reaches the console.
+  expect(errors.length).toBeGreaterThan(0);
 });
 
 test('a code no room has, a server that is not there and a bad address each show their sentence', async ({ page }) => {

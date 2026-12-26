@@ -16,7 +16,7 @@ import {
   tokenRoom,
 } from './online-words';
 
-// What the online screen shows and what its buttons do. No DOM: lobby-dom.ts draws the view.
+// What the online screen shows and what its buttons do. No DOM: menus/online.ts draws the view.
 
 export interface OnlineView {
   step: 'start' | 'busy' | 'room';

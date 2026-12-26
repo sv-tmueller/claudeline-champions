@@ -13,6 +13,8 @@ export const LOST_TRYING = 'The connection is lost. Trying again.';
 /** The server gave the seat to a second tab. */
 export const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 
+export const MATCH_NOT_LOADED = 'The match did not load. Reload the page to try again.';
+
 /** The tries to get back to a match ended without an answer. */
 export const SERVER_GONE = 'The game server does not answer. Reload the page to try again.';
 
