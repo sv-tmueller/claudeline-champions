@@ -124,3 +124,40 @@ export function showLost(menus: HTMLElement): (sentence: string) => void;
 - [ ] Implement, delete the old lobby and everything only it used.
 - [ ] Look at the screenshots beside the drawing (`friends` and `lobby` at 1280 × 720).
 - [ ] Unit tests, lint and typecheck pass, and `npx playwright test start.spec champions.spec settings.spec online.spec`. Commit.
+
+## Outcome
+
+Built as planned, in three tasks. "Play with friends", the room, the champion screen over it and the notice of a lost connection have the new look. `lobby-dom.ts`, `lobby.css`, `#lobby` and `buildKitPanel` are gone.
+
+**Beside the drawing**, with the same content on a plain background at 1280 × 720, 14 states: the form looks the same, except that only one of its two buttons is filled (see the rulings). The room looks the same. With several networks, a blocked copy or no network, the sentence in the ring stands 6 to 12 px lower, and without a network "Copy link" is 6 px flatter. The names in 3v3 were smaller than drawn. They now have the drawn size, and a full room of long names still fits.
+
+The review found one thing under **Done means** that did not hold, and six minor ones. 3de9533 fixes what a player can meet:
+- **A match could start while the champion screen was open.** "Change champion" took a Ready back only when the server had already answered it. `both change champion in the room` failed before.
+- **A page that came back into a running match showed the room** and asked for a champion, although nothing in it could be pressed. Now the form says "Back to room …" until the match shows. `a reload and a cut connection lead back into the running match` failed before.
+- **A bad server address in the link** was explained only until a code was typed. Now every try brings the sentence back.
+- **A correction of the room code changed another letter** than the marked window showed. Now it takes the last letter, where the mark is. `a code no room has, a server that is not there and a bad address each show their sentence` failed before for both.
+
+The same commit adds proofs to the tests alone: the ring in the order of the places, colour and sign of both teams, a player who is away dimmed, refusals in the warning colour, a code typed while the page connects, the field of a blocked copy that goes with its link, and a second tab that takes the seat in a match for good.
+
+Twelve places were broken on purpose afterwards, one at a time, and the tests noticed each.
+
+**Checks** on 3de9533: `npm run check` and `npm run build` pass, that is lint, typecheck, 6,065 unit tests (23 skipped), 227 asset tests (3 skipped) and 166 browser tests, in 882 s.
+
+**Rulings**
+- The page of a link keeps the drawing's sentence "You opened the link to this room. Enter your name and join." The sentence "The match did not load. Reload the page to try again." is new, since none was approved.
+- The room opens with the focus on "Copy link" for the host and on "Change champion" for a guest, as before, not on Ready.
+- One button of the form is filled at a time: the one that Enter presses.
+- A long name takes a second line. The drawing cuts it.
+- The code field takes what is pasted and keeps the first five characters without spaces.
+- After a blocked copy with one network the button goes and the selected link stays, as drawn.
+- The notice of a lost connection dims the match, as drawn, and lies over everything but the scoreboard while Tab is held.
+- Reading the abilities in the room takes the own Ready back, because the champion screen does it.
+
+**Deferred**, in `docs/later.md` as well
+- When the own place moves up between press and release, that click on "Change champion" or "Switch team" is lost. The next one works.
+- With several networks, a blocked copy and two very long names at once, the sentence in the ring runs over its edge.
+- A player whose match did not load stands still for the others until the page is loaded again.
+
+**Not verified:** a Mac, a browser other than Chromium, browser zoom, a second computer, a browser that really blocks copying, a player.
+
+**Measurements:** plan started 13:42 UTC, developer 13:42 to 14:19, review 14:19 to 14:37, fixes 14:37 to 14:48, full check 14:48 to 15:03. Interruptions 0. Agent runs 2: developer Sonnet 5.6 (60 answers, 107,623 output tokens, 15,752,614 input tokens with 15,409,002 from the cache, peak input 343,488), reviewer Opus 5.6 (17 answers, 33,266 output tokens, 3,058,124 input tokens with 2,816,326 from the cache, peak input 241,764), both at medium effort. Review findings: 1 important and 6 minor, of which 4 are fixed in the game, 1 as tests and 2 deferred. Scope changes none. Added lines: source 1,253 (938 removed), tests 692 (104 removed), documents 128, most of them this plan, without this section.
