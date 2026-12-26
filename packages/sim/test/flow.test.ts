@@ -2,7 +2,16 @@
 // pause and the reset. Every number is a literal. `state.tick` is the tick a step runs: "the step
 // that makes `state.tick` N" is the step that runs at tick N - 1.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROUNDS_TO_WIN, checksum, cloneState, createMatch, debug, step } from '../src/index';
+import {
+  DEFAULT_ROUNDS_TO_WIN,
+  checksum,
+  cloneState,
+  createMatch,
+  createTeamSight,
+  debug,
+  step,
+  teamSight,
+} from '../src/index';
 import type { GameState, KitDef, MatchConfig, PlayerInput, SimEvent } from '../src/index';
 import { applyDamage } from '../src/health';
 import { startDash } from '../src/motion';
@@ -54,6 +63,16 @@ function centred(state: GameState): void {
 
 function stepTo(state: GameState, tick: number, inputs: (PlayerInput | undefined)[] = []): void {
   while (state.tick < tick) step(state, inputs);
+}
+
+/** From the first step of a countdown to the step that starts the round, which must be silent before. */
+function playCountdown(state: GameState, inputs: (PlayerInput | undefined)[] = []): void {
+  expect(state.match).toMatchObject({ phase: 'warmup', phaseTicks: 0 });
+  for (let i = 0; i < 179; i++) {
+    step(state, inputs);
+    expect(state.events).toEqual([]);
+  }
+  step(state, inputs);
 }
 
 /** Kills champions between steps; the damage and death events are dropped by the next step. */
@@ -574,6 +593,9 @@ describe('the round end pause', () => {
     expect(state.tick).toBe(359);
     step(state, HOLD_ALL);
     expect(state.tick).toBe(360);
+    expect(state.events).toEqual([]);
+    playCountdown(state, HOLD_ALL);
+    expect(state.tick).toBe(540);
     expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
   });
 
@@ -586,7 +608,7 @@ describe('the round end pause', () => {
     expect(state.casts).toEqual([]);
   });
 
-  it('freezes a debug projectile spawned in the pause and ends it just before roundStarted', () => {
+  it('freezes a debug projectile spawned in the pause and ends it when the countdown begins', () => {
     const state = paused();
     for (let i = 0; i < 10; i++) step(state, []);
     const id = debug.spawnProjectile(state, {
@@ -611,12 +633,13 @@ describe('the round end pause', () => {
     step(state, []);
     expect(state.events).toEqual([
       { type: 'projectileExpired', projectileId: id, reason: 'roundEnd', x: -6, y: 4 },
-      { type: 'roundStarted', round: 2 },
     ]);
     expect(state.projectiles).toEqual([]);
+    playCountdown(state);
+    expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
   });
 
-  it('ends a debug area spawned in the pause with areaExpired before roundStarted', () => {
+  it('ends a debug area spawned in the pause with areaExpired when the countdown begins', () => {
     const state = paused();
     const id = debug.spawnArea(state, {
       ownerId: 0,
@@ -631,17 +654,39 @@ describe('the round end pause', () => {
     stepTo(state, 359);
     expect(state.areas.map((a) => [a.id, a.remainingTicks])).toEqual([[id, 600]]);
     step(state, []);
+    expect(state.events).toEqual([{ type: 'areaExpired', areaId: id }]);
+    playCountdown(state);
+    expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
+  });
+
+  it('ends a debug shot fired in the countdown just before roundStarted', () => {
+    const state = paused();
+    stepTo(state, 360);
+    const id = debug.spawnProjectile(state, {
+      ownerId: 0,
+      x: -6,
+      y: 4,
+      dirX: 1,
+      dirY: 0,
+      speed: 25,
+      radius: 0.2,
+      lifetimeTicks: 600,
+      pierce: false,
+      effects: [{ type: 'damage', amount: 1 }],
+    });
+    playCountdown(state);
     expect(state.events).toEqual([
-      { type: 'areaExpired', areaId: id },
+      { type: 'projectileExpired', projectileId: id, reason: 'roundEnd', x: -6, y: 4 },
       { type: 'roundStarted', round: 2 },
     ]);
+    expect(state.projectiles).toEqual([]);
   });
 
   // The round start empties the two lists in place. A fresh `[]` is an array of another elements
   // kind than the one `filter` hands back each step, so a load site in the bots or the client that
   // had met the filtered one deoptimised with "wrong map" at every round start after live entities
   // (#429); the arrays keep their identity here, so the map does not change.
-  it('empties the projectile array in place at the round start instead of replacing it', () => {
+  it('empties the projectile array in place at the reset instead of replacing it', () => {
     const state = paused();
     debug.spawnProjectile(state, {
       ownerId: 0,
@@ -659,12 +704,15 @@ describe('the round end pause', () => {
     const projectiles = state.projectiles;
     expect(projectiles).toHaveLength(1);
     step(state, []);
-    expect(ofType(state, 'roundStarted')).toHaveLength(1);
+    expect(state.match?.phase).toBe('warmup');
     expect(state.projectiles).toBe(projectiles);
     expect(projectiles).toHaveLength(0);
+    playCountdown(state);
+    expect(ofType(state, 'roundStarted')).toHaveLength(1);
+    expect(state.projectiles).toBe(projectiles);
   });
 
-  it('empties the area array in place at the round start instead of replacing it', () => {
+  it('empties the area array in place at the reset instead of replacing it', () => {
     const state = paused();
     debug.spawnArea(state, {
       ownerId: 0,
@@ -680,9 +728,12 @@ describe('the round end pause', () => {
     const areas = state.areas;
     expect(areas).toHaveLength(1);
     step(state, []);
-    expect(ofType(state, 'roundStarted')).toHaveLength(1);
+    expect(state.match?.phase).toBe('warmup');
     expect(state.areas).toBe(areas);
     expect(areas).toHaveLength(0);
+    playCountdown(state);
+    expect(ofType(state, 'roundStarted')).toHaveLength(1);
+    expect(state.areas).toBe(areas);
   });
 });
 
@@ -712,7 +763,7 @@ describe('the round reset', () => {
   it('puts every champion back at its spawn, healed and alive, and empties the ability state', () => {
     const { state } = loaded();
     step(state, [input(0, 0, 0, 0, 0), input(1, 0, 700, 700, 0)]);
-    expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
+    expect(state.events).toEqual([]);
     expect(state.champions.map((c) => [c.x, c.y])).toEqual([
       [-12, 2],
       [-12, -2],
@@ -734,6 +785,9 @@ describe('the round reset', () => {
       expect([Object.is(c.vx, 0), Object.is(c.vy, 0)]).toEqual([true, true]);
     }
     expect(state.casts).toEqual([]);
+    expect(state.match).toMatchObject({ phase: 'warmup', phaseTicks: 0, round: 1, ring: null });
+    playCountdown(state);
+    expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
     expect(state.match).toEqual({
       phase: 'round',
       phaseTicks: 0,
@@ -755,6 +809,7 @@ describe('the round reset', () => {
   it('lets the new round start with a full round clock and no ring', () => {
     const { state } = loaded();
     step(state, []);
+    playCountdown(state);
     stepTo(state, state.tick + 5400);
     expect(state.match?.ring).toBeNull();
     step(state, []);
@@ -789,6 +844,113 @@ describe('the round reset', () => {
       [-12, 0],
       [12, 0],
     ]);
+  });
+});
+
+describe('the countdown between rounds', () => {
+  /** Round 1 decided for team A with something loaded, `state.tick` at T + 178: the last pause step. */
+  function lastPauseStep(roundsToWin = 3): GameState {
+    const state = begun(roundsToWin);
+    state.match!.orb = { x: 0, y: 2.5, taken: true };
+    champion(state, 0).energy = 40;
+    champion(state, 0).cooldowns[3] = 99;
+    champion(state, 0).health = 17;
+    champion(state, 0).recoverable = 40;
+    applyStatus(state, 1, { type: 'slow', percent: 30, ticks: 500 }, { sourceId: 2, slot: 'Q' });
+    startDash(state, 0, { dirX: 1, dirY: 0, distance: 3, ticks: 6 });
+    place(state, 1, 3, 3);
+    state.match!.phaseTicks = 5400;
+    kill(state, 2, 3);
+    step(state, []);
+    expect(state.match?.ring).not.toBeNull();
+    const decided = state.tick;
+    stepTo(state, decided + 178);
+    return state;
+  }
+
+  /** The first step of the countdown: `state.tick` is T + 179. */
+  function counting(): GameState {
+    const state = lastPauseStep();
+    step(state, []);
+    return state;
+  }
+
+  it('the pause goes into a countdown', () => {
+    const state = lastPauseStep();
+    expect(state.match).toMatchObject({ phase: 'roundEnd', phaseTicks: 179 });
+    expect([champion(state, 2).alive, champion(state, 3).alive]).toEqual([false, false]);
+    step(state, []);
+    expect(state.events).toEqual([]);
+    expect(state.match).toEqual({
+      phase: 'warmup',
+      phaseTicks: 0,
+      round: 1,
+      roundsToWin: 3,
+      score: { A: 1, B: 0 },
+      ring: null,
+      orb: { x: 0, y: 2.5, taken: false },
+    });
+    expect(state.champions.map((c) => [c.x, c.y])).toEqual([
+      [-12, 2],
+      [-12, -2],
+      [12, 2],
+      [12, -2],
+    ]);
+    for (const c of state.champions) {
+      expect([c.alive, c.health, c.recoverable, c.energy]).toEqual([true, c.maxHealth, 0, 0]);
+      expect(c.cooldowns).toEqual([0, 0, 0, 0, 0, 0, 0]);
+      expect(c.statuses).toEqual([]);
+      expect([c.dash, c.cast]).toEqual([null, null]);
+    }
+    expect([state.projectiles, state.areas, state.casts]).toEqual([[], [], []]);
+  });
+
+  it('the next round starts when the countdown ends', () => {
+    const state = counting();
+    const start = state.tick + 180;
+    expect(start).toBe(540);
+    while (state.tick < start - 1) {
+      step(state, []);
+      expect(state.events).toEqual([]);
+      expect(state.match).toMatchObject({ phase: 'warmup', round: 1 });
+    }
+    step(state, []);
+    expect(state.tick).toBe(540);
+    expect(state.events).toEqual([{ type: 'roundStarted', round: 2 }]);
+    expect(state.match).toMatchObject({ phase: 'round', phaseTicks: 0, round: 2 });
+  });
+
+  it('nobody moves or casts in the countdown', () => {
+    const state = counting();
+    const before = frozen(state);
+    for (let i = 0; i < 179; i++) {
+      step(state, HOLD_ALL);
+      expect(state.events).toEqual([]);
+      expect(frozen(state)).toEqual(before);
+      expect([state.projectiles, state.areas, state.casts]).toEqual([[], [], []]);
+    }
+    expect([champion(state, 0).aimX, champion(state, 0).aimY]).toEqual([-1200, 1200]);
+    expect(champion(state, 0).facing).toBe(1.5707963267948966);
+  });
+
+  it('the last round has no countdown', () => {
+    const state = lastPauseStep(1);
+    step(state, []);
+    expect(state.events).toEqual([{ type: 'matchEnded', winner: 'A', scoreA: 1, scoreB: 0 }]);
+    expect(state.match?.phase).toBe('matchEnd');
+  });
+
+  it('nothing is hidden in the countdown', () => {
+    const state = counting();
+    const sight = createTeamSight();
+    for (let i = 0; i < 180; i++) {
+      teamSight(state, 'A', sight);
+      expect(sight.fog).toBe(false);
+      step(state, []);
+    }
+    teamSight(state, 'A', sight);
+    expect(state.match?.phase).toBe('round');
+    expect(sight.fog).toBe(true);
   });
 });
 
@@ -863,7 +1025,8 @@ describe('the match end', () => {
       kill(state, 2, 3);
       step(state, []);
       expect(state.match?.score).toEqual({ A: round, B: 0 });
-      for (let i = 0; i < 179; i++) {
+      // The pause, then the countdown; after the third win the pause ends the match.
+      for (let i = 0; i < 359; i++) {
         step(state, []);
         for (const e of state.events) {
           if (e.type === 'roundStarted') started.push(e.round);
@@ -884,7 +1047,7 @@ describe('the match end', () => {
       expect(ofType(state, 'roundEnded')).toEqual([
         { type: 'roundEnded', round, winner: null, scoreA: 0, scoreB: 0 },
       ]);
-      for (let i = 0; i < 179; i++) step(state, []);
+      for (let i = 0; i < 359; i++) step(state, []);
       expect(state.events).toEqual([{ type: 'roundStarted', round: round + 1 }]);
     }
     expect(state.match).toMatchObject({ phase: 'round', round: 3, score: { A: 0, B: 0 } });

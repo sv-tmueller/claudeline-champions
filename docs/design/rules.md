@@ -20,19 +20,19 @@ This document defines how a match plays and how it is controlled. The sim, the c
 
 ## 1. Match and round flow
 
-A match is a state machine: `warmup -> round -> roundEnd -> (round | matchEnd)` `[spec]`.
+A match is a state machine: `warmup -> round -> roundEnd -> (warmup | matchEnd)` `[spec]` (amended 2026-12-26 by the larger arenas design).
 
 | Phase | Length | What happens |
 |-------|--------|--------------|
-| Warmup | 3 s (180 ticks) `[spec]` | Champions stand at their spawn points. Movement and casting are locked. |
+| Warmup | 3 s (180 ticks) `[spec]` | The countdown before every round: champions stand at their spawn points. They can aim; movement and casting are locked. |
 | Round | 90 s (5400 ticks) `[spec]` | Normal play. The round timer counts down from 90 s. |
 | Sudden death | 30 s of shrinking, then a hold | Starts when the round timer reaches 0. See section 1.1. |
-| Round end pause | 3 s (180 ticks) `[spec]` | Starts on the tick a round is decided. Then the reset happens. |
+| Round end pause | 3 s (180 ticks) `[spec]` | Starts on the tick a round is decided. Then the reset happens and the countdown starts, or the match ends. |
 | Match end | n/a | The match is over once a team has 3 round wins and the round end pause has finished. |
 
 Notes on the flow:
 
-- Warmup happens once, before round 1. Between rounds the state goes from `roundEnd` straight to `round`, as in the spec's state machine. The 3 s round end pause is the only break between rounds.
+- Every round starts with the warmup, the 3 s countdown, round 1 and every later one `[spec]`. Between rounds there are 3 s of round end pause and then 3 s of countdown. The round number goes up when the countdown ends, and the round clock shows the full time until then.
 - During the round end pause, movement and casting are locked. Projectiles and areas are removed on the tick the round is decided, an armed fused area (section 2.7) included. No damage, healing or status effect is applied during the pause `[tuned]`.
 - The match has no cap on the number of rounds. Draws score nothing, so a match can run longer than five rounds.
 
@@ -48,7 +48,7 @@ Notes on the flow:
 
 ### 1.2 What resets between rounds
 
-At the end of the round end pause, before the next round starts, the sim does this `[spec]`:
+At the end of the round end pause, before the countdown of the next round, the sim does this `[spec]`:
 
 - Every champion is fully healed to its max health, and its recoverable band (section 5) is emptied.
 - Every cooldown is reset to 0.
@@ -80,7 +80,7 @@ Fog of war is decided in the fog of war design (`docs/superpowers/specs/2026-12-
 - **The rule.** A point is seen by a team when any living champion of the team has a clear segment from its centre to the point. Clear means the segment touches no obstacle with `blocksProjectiles`; a tangent counts as blocked and the arena boundary does not matter. It is the sim's line of sight: the centre segment against the obstacles a projectile stops on, so the answer is the same as `hasLineOfSight`. A projectile's own path is stricter, since it sweeps its radius. There is no range limit, and a dead champion gives no sight `[tuned]`.
 - **What is tested.** A champion, a projectile or an area of the other team is seen by its centre. An area of the other team is also seen when a living champion of the team is within reach of it, the area's radius plus the champion radius (the reach at which the area applies its effects), whatever hides its centre. A team always sees its own champions, projectiles and areas, and a dead champion of the other team is tested by its position like a living one `[tuned]`.
 - **Symmetry.** The segment from A to B is the segment from B to A, so a lone champion sees an enemy exactly when that enemy sees it back `[tuned]`.
-- **When the fog applies.** Only in the `round` phase of a match with match flow. In free play (no `state.match`), in the warmup, in the round end pause and after the match everything is seen. The sudden death ring is public and reveals nothing `[tuned]`.
+- **When the fog applies.** Only in the `round` phase of a match with match flow. In free play (no `state.match`), in the warmup (the countdown before every round), in the round end pause and after the match everything is seen. The sudden death ring is public and reveals nothing `[tuned]`.
 - **The map is public.** Obstacles, spawn points, the ring and the orb point are not hidden, and neither are the scores, the deaths and the orb pickups.
 
 ## 2. Abilities
