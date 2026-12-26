@@ -4,7 +4,7 @@ import { readPort, serverPort } from './port';
 import { kitPanelLines } from '../packages/client/src/kit-panel';
 import { championName, ROSTER_IDS } from '../packages/client/src/roster';
 import { encodeClientMessage, PROTOCOL_VERSION } from '../packages/protocol/src/index';
-import { orFail, readKit, waitForPhase, watchProblems } from './support';
+import { countdownNotes, noteCountdowns, numbersOf, orFail, readKit, waitForPhase, watchProblems } from './support';
 
 // The online screen, in front of the game server Playwright starts beside the dev server: the way in from
 // the select, two browsers in one room, the match the two start from there, and the problems that end in a
@@ -12,7 +12,7 @@ import { orFail, readKit, waitForPhase, watchProblems } from './support';
 
 const LOBBY = '[data-lobby="panel"]';
 const SERVER = `ws://127.0.0.1:${serverPort(readPort())}`;
-/** The built page and its server on one address (short-match-server.ts): one round wins a match. */
+/** The built page and its server on one address (short-match-server.ts): two rounds win a match. */
 const HOSTED = `127.0.0.1:${serverPort(readPort()) + 1}`;
 const ELSEWHERE = 'You opened this room in another tab. Go on there.';
 const LOST = 'The connection is lost. Trying again.';
@@ -501,6 +501,8 @@ test('friends open the hosted page, play a match by the copied link, and play a 
   const joined = watchProblems(guest);
   const elsewhere = [watchRequests(page), watchRequests(guest)];
   try {
+    await noteCountdowns(page);
+    await noteCountdowns(guest);
     await page.goto(`http://${HOSTED}/`);
     // The page was opened as this computer, so it asks for the addresses a friend can open. This host
     // listens on 127.0.0.1 alone, and that is the one it names.
@@ -528,6 +530,22 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     await orFail(expect(back(guest)).toBeVisible(SLOW), joined.failed);
     await expect(back(page)).toHaveText('Back to the lobby');
     await page.screenshot({ path: testInfo.outputPath('online-result.png') });
+    // Both saw the countdown of the second round, with everyone standing and the start zoom from its first
+    // frame. A slow frame may miss a number.
+    for (const player of [page, guest]) {
+      const notes = await countdownNotes(player, 1);
+      expect(notes.length, 'the countdown after round 1 was seen').toBeGreaterThan(0);
+      for (const note of notes) {
+        expect([note.anims, note.bars, note.zoom, note.timer]).toEqual([
+          ['Idle', 'Idle', 'Idle', 'Idle'],
+          ['100', '100', '100', '100'],
+          '0.4',
+          '1:30',
+        ]);
+      }
+      const numbers = numbersOf(notes);
+      expect(numbers, 'the numbers fall, from 3 to 1').toEqual(['3', '2', '1'].filter((number) => numbers.includes(number)));
+    }
 
     await back(page).click();
     await orFail(step(page, 'room').waitFor(SLOW), host.failed);

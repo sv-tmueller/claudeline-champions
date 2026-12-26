@@ -42,17 +42,17 @@ The new arenas, zoom 0.24 and the settings version (later plans), a sound for ea
 
 **Interfaces:** Produces the phase `warmup` with `match.round >= 1` between rounds. `match.round` is still the last decided round there.
 
-- [ ] Commit the approved design, its picture `2026-12-24-larger-arenas.svg`, `docs/milestones/larger-arenas.md` and this plan first.
-- [ ] Failing tests in `flow.test.ts` or `rounds.test.ts`:
+- [x] Commit the approved design, its picture `2026-12-24-larger-arenas.svg`, `docs/milestones/larger-arenas.md` and this plan first.
+- [x] Failing tests in `flow.test.ts` or `rounds.test.ts`:
   - `the pause goes into a countdown`: decided at T; at T + 178 the phase is `roundEnd` and the dead are dead; at T + 179 it is `warmup` with `phaseTicks` 0 and the round number unchanged; every champion is alive at its spawn, with full health, empty band, no energy, cooldown, status, dash or cast; ring gone, orb untaken, no projectile, area or cast record; no event in that step.
   - `the next round starts when the countdown ends`: `roundStarted` with the next number at T + 359, and in no step before.
   - `nobody moves or casts in the countdown`: every button and a direction held for 180 ticks: positions, energy and lists unchanged, aim and facing follow.
   - `the last round has no countdown`: with the deciding win the step at T + 179 gives `matchEnded` and `matchEnd`.
   - `nothing is hidden in the countdown`: `teamSight(...).fog` is false in it and true from the round on.
-- [ ] Split the reset out of `startRound` as `resetRound(state, match)`. The end of the pause calls it and sets phase and clock. `startRound` still resets too, so round 1 and a dev shot fired during the countdown behave as today.
-- [ ] Run the projects sim, bots, protocol, server and tools. Write the list of changed tests with the cause of each into the ledger. The spec counted 34 tests in 9 files and two recorded matches. If a recorded match of one round changes, stop.
-- [ ] Record those matches again with the tool that made them, and update the measured ticks.
-- [ ] Documents: the state machine and its table, "Warmup happens once", and 1.2 (the reset comes before the countdown) in `rules.md`; `simulation.md`, Match flow; one amendment line under the state machine of the first design, dated 2026-12-26, naming the larger arenas design. Commit.
+- [x] Split the reset out of `startRound` as `resetRound(state, match)`. The end of the pause calls it and sets phase and clock. `startRound` still resets too, so round 1 and a dev shot fired during the countdown behave as today.
+- [x] Run the projects sim, bots, protocol, server and tools. Write the list of changed tests with the cause of each into the ledger. The spec counted 34 tests in 9 files and two recorded matches. If a recorded match of one round changes, stop.
+- [x] Record those matches again with the tool that made them, and update the measured ticks.
+- [x] Documents: the state machine and its table, "Warmup happens once", and 1.2 (the reset comes before the countdown) in `rules.md`; `simulation.md`, Match flow; one amendment line under the state machine of the first design, dated 2026-12-26, naming the larger arenas design. Commit.
 
 ### Task 2: The page gets ready at the start of the countdown
 
@@ -68,7 +68,7 @@ What `CombatFeedback.roundStarted` does today (flashes cleared, realistic champi
 - `roundStarted` runs it only when the page is not ready for that round yet, for a page that slept through the countdown.
 - `local-start.ts` calls it after `scene.routeEvents` in every step. `online-start.ts` calls it once per frame after the released batches and before the hooks are written, with `frameRecord.state` and `frameRecord.tick`.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `gets ready once, at the start of the countdown`: a second `standReady` and the `roundStarted` after it change nothing. A wheel step made during the countdown is therefore still there when the round starts.
   - `a page that slept through the countdown gets ready at roundStarted`.
   - `round 1 needs no reset`: the zoom chosen in the first countdown stays.
@@ -76,7 +76,7 @@ What `CombatFeedback.roundStarted` does today (flashes cleared, realistic champi
   - Local, a real match stepped to its second round: in the first step of the countdown every clip is `Idle`, the champion who died included, and the zoom is the start zoom.
   - Online, the scripted server over a round's end: the same on the first frame that shows the countdown. Then again with the frame loop asleep from before the last death until the middle of the countdown.
   - A page loaded online in the middle of a later countdown shows everyone standing.
-- [ ] Implement, run the client project, commit. Update `docs/architecture/client.md` (feedback, Camera) and the sentence on the start zoom in `rules.md`: the zoom of the settings now applies from the next countdown.
+- [x] Implement, run the client project, commit. Update `docs/architecture/client.md` (feedback, Camera) and the sentence on the start zoom in `rules.md`: the zoom of the settings now applies from the next countdown.
 
 ### Task 3: The number on screen
 
@@ -84,17 +84,17 @@ What `CombatFeedback.roundStarted` does today (flashes cleared, realistic champi
 
 **Interfaces:** `RoundView.countdown: number`: in `warmup` `ceil((WARMUP_TICKS - phaseTicks) / TICK_RATE)`, so 3 at 0 to 59 ticks, 2 at 60 to 119, 1 at 120 to 179; 0 in every other phase and in free play. The element is `[data-hud="countdown"]` with `data-visible` and the number as its text.
 
-- [ ] Failing tests for the values at 0, 59, 60, 119, 120 and 179, for the other phases, and that the element is written only when the number changes.
-- [ ] Implement. One large digit on the HUD's dark panel, in the HUD's text colour, in the upper middle: under the timer and the ring warning, clear of the local champion in the centre and of the ability boxes at 1280x720, 1920x1080 and 2560x1080. Under the menu, the scoreboard and the result. No animation.
-- [ ] Commit. `client.md`: the HUD entry.
+- [x] Failing tests for the values at 0, 59, 60, 119, 120 and 179, for the other phases, and that the element is written only when the number changes.
+- [x] Implement. One large digit on the HUD's dark panel, in the HUD's text colour, in the upper middle: under the timer and the ring warning, clear of the local champion in the centre and of the ability boxes at 1280x720, 1920x1080 and 2560x1080. Under the menu, the scoreboard and the result. No animation.
+- [x] Commit. `client.md`: the HUD entry.
 
 ### Task 4: Browser tests
 
 **Files:** Create `e2e/countdown.spec.ts`. Modify `e2e/online.spec.ts`, `e2e/short-match-server.ts`, and the specs that name a moment in a later round. `docs/architecture/testing.md`, the list of pictures in `AGENTS.md`.
 
-- [ ] `every round starts with 3, 2, 1` (against bots, paused clock): 3, 2, 1 before round 1. Change the zoom, run to the end of round 1. On the first frame of the countdown: `data-round` 1, the number 3, timer 1:30, zoom at the start zoom, every bar 100, every clip `Idle`, the local champion at her spawn. Hold a movement key and the mouse button through the countdown: position and `data-projectiles` stay. One wheel step in the countdown survives the round's start. Then `data-round` 2, no number, and she moves. Picture `countdown.png` at 1280x720.
-- [ ] Online, in the test of the hosted page that plays a match to its end: that server plays to two wins instead of one, and on both pages an observer in the page notes the canvas hooks and the number at every change. Both saw the countdown with `data-round` 1, and from its first note on the clips are `Idle`, the bars 100 and the zoom the start zoom. The digits seen fall and lie in 3 to 1; at this server's fast clock a slow frame may miss one. Raise the time limit only by what the second round costs, measured.
-- [ ] Show that both tests can fail: without the calls of `standReady` from task 2 they are red. Note the output in the ledger, do not commit it.
-- [ ] Run the whole browser suite once. Correct the specs whose moments moved, by the rule above. Commit.
+- [x] `every round starts with 3, 2, 1` (against bots, paused clock): 3, 2, 1 before round 1. Change the zoom, run to the end of round 1. On the first frame of the countdown: `data-round` 1, the number 3, timer 1:30, zoom at the start zoom, every bar 100, every clip `Idle`, the local champion at her spawn. Hold a movement key and the mouse button through the countdown: position and `data-projectiles` stay. One wheel step in the countdown survives the round's start. Then `data-round` 2, no number, and she moves. Picture `countdown.png` at 1280x720.
+- [x] Online, in the test of the hosted page that plays a match to its end: that server plays to two wins instead of one, and on both pages an observer in the page notes the canvas hooks and the number at every change. Both saw the countdown with `data-round` 1, and from its first note on the clips are `Idle`, the bars 100 and the zoom the start zoom. The digits seen fall and lie in 3 to 1; at this server's fast clock a slow frame may miss one. Raise the time limit only by what the second round costs, measured.
+- [x] Show that both tests can fail: without the calls of `standReady` from task 2 they are red. Note the output in the ledger, do not commit it.
+- [x] Run the whole browser suite once. Correct the specs whose moments moved, by the rule above. Commit.
 
 After task 4 run lint, typecheck, the unit tests and the asset checks once in the checkout, and stop. The review and the final `npm run check` follow.

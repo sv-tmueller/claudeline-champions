@@ -892,8 +892,9 @@ Playwright starts itself, on port 5173 or on `CLAUDELINE_PORT` when it is set.
 It starts the game server (`npm run server`) beside it, on the port
 `serverPort` of `e2e/port.ts` gives: 8787 beside 5173, and another for each
 `CLAUDELINE_PORT`. On the port above that one it starts
-`e2e/short-match-server.ts`, whose rooms play one round to win on a clock four
-times as fast. That one first builds the page, into `node_modules/.cache` so that
+`e2e/short-match-server.ts`, whose rooms play two rounds to win on a clock one
+and a half times as fast (a page's render clock catches up at most twice as fast
+as real time, so it cannot follow a faster room). That one first builds the page, into `node_modules/.cache` so that
 a `npm run build` at the same time does not disturb it, and hands it out on its
 own port as `npm run online` does. `online.spec.ts`: "Play with friends"
 and Back, two browsers that enter one room and leave it (`lobby-start.png`,
@@ -907,7 +908,11 @@ sentence. It also reloads the lobby and opens a second tab (`lobby-away.png`),
 reloads and cuts a running match through a TCP relay in the test (`lost.png`),
 and, on the built page, joins by the copied link, plays a short match to its result,
 back to the lobby and into a second one, with no request to any other address
-(`online-result.png`).
+(`online-result.png`). In that last one, an observer in both pages
+(`noteCountdowns` of `support.ts`) notes the canvas hooks and the countdown
+number at every change, and both pages must have seen the countdown of the second
+round: clips Idle, bars full and the start zoom from its first note on, and
+numbers that fall from 3 to 1 (a slow frame may miss one).
 
 A bare `/` opens the pre-match select, not a match (see
 [client](client.md#pre-match-select)). A spec that wants the default match
@@ -1104,6 +1109,12 @@ the follow update on a zoomed camera.
   load on the runner (2.0 to 2.7 s locally); the 150 s timeout is more than
   twice the slowest reading (59.2 s). The once-per-step mapping of `main.ts` is not pinned here (see
   client.md, Input).
+- `countdown.spec.ts`: the countdown before every round against the bots, on the
+  paused clock at `?timescale=10` (`countdown.png`, 1280x720): 3, 2, 1 before
+  round 1; on the first frame after round 1 the number 3, a 1:30 timer, the start
+  zoom, full bars, every clip Idle and the champion at her spawn; a movement key
+  and the left button held do nothing, a wheel step made in it survives the
+  round's start, and then she moves.
 - `camera.spec.ts`: the follow camera (`camera.png`, the zoomed-in match at
   1280x720), on the default match without `zoom`, so it starts at 0.4. The hooks
   are `data-zoom` (the session zoom, written by the wheel handler) and

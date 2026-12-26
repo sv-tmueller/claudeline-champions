@@ -284,3 +284,51 @@ export function expectKitRows(read: { kit: string | null; lines: KitLineRead[] }
     expect(line.stats, `${id} ${line.key} rows`).toEqual(rows);
   }
 }
+
+/** What the page showed at one change while the countdown number was on screen. */
+export interface CountdownNote {
+  round: string | null;
+  number: string;
+  timer: string;
+  zoom: string | null;
+  anims: (string | null)[];
+  bars: (string | null)[];
+}
+
+/**
+ * Notes, in the page, the canvas hooks and the countdown number at every change while the number shows: a
+ * countdown is 3 s of the match, which a spec that waits from outside can miss on a fast clock. Call it
+ * before the page loads; `countdownNotes` reads them.
+ */
+export async function noteCountdowns(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const notes: unknown[] = [];
+    (window as unknown as { __countdownNotes: unknown[] }).__countdownNotes = notes;
+    // The callback runs after the whole frame's writes, so a note never holds half of one.
+    new MutationObserver(() => {
+      const countdown = document.querySelector('[data-hud="countdown"]');
+      const canvas = document.querySelector('canvas');
+      if (!canvas || countdown?.getAttribute('data-visible') !== 'true') return;
+      const hooks = (name: string): (string | null)[] => [0, 1, 2, 3].map((id) => canvas.getAttribute(`data-${name}${id}`));
+      notes.push({
+        round: canvas.getAttribute('data-round'),
+        number: countdown.textContent ?? '',
+        timer: document.querySelector('[data-hud="round-timer"]')?.textContent ?? '',
+        zoom: canvas.getAttribute('data-zoom'),
+        anims: hooks('anim'),
+        bars: hooks('bar'),
+      });
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+}
+
+/** The notes of the countdown after round `round`, 0 for the one before round 1, oldest first. */
+export async function countdownNotes(page: Page, round: number): Promise<CountdownNote[]> {
+  const notes = await page.evaluate(() => (window as unknown as { __countdownNotes: CountdownNote[] }).__countdownNotes);
+  return notes.filter((note) => note.round === String(round));
+}
+
+/** The numbers of the notes, each once: 3, 2, 1 for a countdown seen whole. */
+export function numbersOf(notes: readonly CountdownNote[]): string[] {
+  return notes.map((note) => note.number).filter((number, i, all) => number !== all[i - 1]);
+}
