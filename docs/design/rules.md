@@ -39,12 +39,12 @@ Notes on the flow:
 ### 1.1 Sudden death
 
 - When the round timer expires, a ring centred on the arena starts to shrink.
-- The ring radius goes linearly from 18 m to 3 m over 30 s (1800 ticks) `[spec]`. That is 1/120 m per tick.
+- The ring radius goes linearly from 25.2 m to 3 m over 30 s (1800 ticks) `[spec]` (amended 2026-12-26, larger arenas). That is 37/3000 m per tick, 0.74 m/s. The small test arenas start at 18 m.
 - A champion outside the ring takes 10 damage per second `[spec]`. The sim applies this every tick as 10 / 60 damage.
 - "Outside" means the centre of the champion circle is farther from the ring centre than the current radius `[tuned]`. The champion radius is 0.5 m `[spec]`.
 - After 30 s the ring holds at 3 m until the round is decided `[spec]`. There is no further time limit.
 - Ring damage ignores shields and gives no energy to anyone `[tuned]`. The invulnerable status blocks it. It never fills the recoverable band, so what it takes cannot be healed back (section 5).
-- The ring values (`startRadius`, `endRadius`, `damagePerSecond`) are stored per arena in the arena definition. The v1 values are 18, 3 and 10.
+- The ring values (`startRadius`, `endRadius`, `damagePerSecond`) are stored per arena in the arena definition. The values are 25.2, 3 and 10 (amended 2026-12-26, larger arenas), and 18, 3 and 10 on the small test arenas.
 
 ### 1.2 What resets between rounds
 

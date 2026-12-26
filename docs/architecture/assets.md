@@ -7,6 +7,7 @@
 - Blender runs locally in background mode: `tools/blender/run.sh <script.py> -- <args>`
   locates Blender at `$BLENDER` or `/Applications/Blender.app/Contents/MacOS/Blender`.
 - `gen_arena.py --arena data/arenas/<id>.json --out assets/models/arenas/<id>.glb`
+  (`data/test-arenas/<id>.json` for a small arena)
   builds floor, boundary walls and every obstacle from the arena definition.
 - `gen_champion.py --champion <id> --out assets/models/champions/<id>.glb`
   builds a low-poly rigged humanoid with the six clips the spec names (`Idle`,
@@ -125,20 +126,19 @@ The commands and file list are in `tools/blender/README.md`.
 - The visuals come from the same JSON as the collision.
 - Every arena has a case in `test_export_determinism.py`, and
   `ArenaCoverageTests` fails if an arena glb, an arena definition or a case is
-  missing. Only `quarry`, `lockworks` and `meridian` may have no glb yet
-  (`MODEL_PENDING_IDS`), until the Mac has made them. The walls sit at
+  missing. A definition is in `data/arenas` or `data/test-arenas`, never both. The walls sit at
   half of `size`: x = +-15 and y = +-10 in the small arenas, x = +-21 and
   y = +-14 in the large ones. No arena after `arena01` needed a generator
   change: `gen_arena.py` is driven by the JSON.
 - The client offers the arenas `data/arena-order.json` lists, in its order:
-  `?arena=<id>` picks one of them and so its model (`arena02.glb` for
-  `arena02`), `arena01` is the default and the sandbox's arena, and the arena
-  select links to each. A definition that is not listed cannot be reached, so
-  it may be here before its model.
-- `test_arena_principles.py` checks every arena definition against the
-  [arena principles](../design/arenas.md). The three small arenas break the
-  spawn distance of the larger size, and `arena01` two more rules. The test pins
-  all of them; the large arenas break none.
+  `quarry` (the default), `lockworks` and `meridian`. `?arena=<id>` picks one
+  and so its model (`lockworks.glb` for `lockworks`), and the arena select
+  links to each. The small arenas of `data/test-arenas` are listed nowhere;
+  the dev server opens one by its address, and `arena01` is the sandbox's.
+- `test_arena_principles.py` checks every arena definition of both folders
+  against the [arena principles](../design/arenas.md). The three small arenas
+  break the spawn distance of the larger size, and `arena01` two more rules.
+  The large arenas break none.
 
 ### Champion model
 
@@ -303,7 +303,7 @@ not move to make a model fit.
 has `animations` or `skins`.
 
 - The parent folder decides the rules. `arenas/<id>.glb` is checked against
-  `data/arenas/<id>.json`. `champions/*.glb` needs the rig and the clips above:
+  `data/arenas/<id>.json` or `data/test-arenas/<id>.json`. `champions/*.glb` needs the rig and the clips above:
   - the `Champion` node has a mesh and a skin, and there is exactly one skin
   - the joint names are exactly the six, once each, and every joint's parent
     matches the rig table (`Hips` hangs from the node `Rig`)
@@ -421,7 +421,8 @@ Then add the client profile that puts the champion in the game:
 
 ## Arena definition
 
-File: `data/arenas/<id>.json`. The sim reads it for collision and the Blender
+File: `data/arenas/<id>.json`, or `data/test-arenas/<id>.json` for a small
+arena. The sim reads it for collision and the Blender
 scripts read it for visuals.
 
 ```json

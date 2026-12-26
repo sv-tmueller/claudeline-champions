@@ -178,7 +178,7 @@ test('restarts the match from the menu: a new page on the same arena and champio
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   try {
-    await open(page, '/?champion=quillon&arena=arena02', failed);
+    await open(page, '/?champion=quillon&arena=lockworks', failed);
     await runFrames(page, 110);
     await mark(page);
     const before = await readHooks(page);
@@ -193,8 +193,8 @@ test('restarts the match from the menu: a new page on the same arena and champio
     expect(after.tick, 'the tick went back').toBeLessThan(before.tick);
     expect(after.phase).toBe('warmup');
     expect(after.healthText, 'still Quillon').toBe('120 / 120');
-    expect(after.arena, 'still arena02').toBe('arena02');
-    expect(after.x, 'on the arena02 spawn').toBe(-1100);
+    expect(after.arena, 'still lockworks').toBe('lockworks');
+    expect(after.x, 'on the lockworks spawn').toBe(-1600);
     expect(after.menuVisible, 'the menu is closed again').toBe('false');
   } finally {
     expect(problems).toEqual([]);
@@ -232,16 +232,16 @@ test('goes back to the select from the menu and relaunches on another arena', as
       ]),
     }));
     expect(links.champions.map(([id]) => id)).toEqual(ROSTER);
-    expect(links.champions.find(([id]) => id === 'quillon')?.[1]).toBe('?champion=quillon&difficulty=normal&arena=arena01&teamsize=2');
+    expect(links.champions.find(([id]) => id === 'quillon')?.[1]).toBe('?champion=quillon&difficulty=normal&arena=quarry&teamsize=2');
     expect(links.arenas).toEqual([
-      ['arena01', 'true', '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2'],
-      ['arena02', 'false', '?champion=hargrim&difficulty=normal&arena=arena02&teamsize=2'],
-      ['arena03', 'false', '?champion=hargrim&difficulty=normal&arena=arena03&teamsize=2'],
+      ['quarry', 'true', '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2'],
+      ['lockworks', 'false', '?champion=hargrim&difficulty=normal&arena=lockworks&teamsize=2'],
+      ['meridian', 'false', '?champion=hargrim&difficulty=normal&arena=meridian&teamsize=2'],
     ]);
     // The team row: 2v2 is being played, and each link writes the whole setup with its own size.
     expect(links.teams).toEqual([
-      ['2', 'true', '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2', '2v2'],
-      ['3', 'false', '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3', '3v3'],
+      ['2', 'true', '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2', '2v2'],
+      ['3', 'false', '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=3', '3v3'],
     ]);
     // The match is still paused behind it.
     const paused = await readHooks(page);
@@ -250,10 +250,10 @@ test('goes back to the select from the menu and relaunches on another arena', as
     expect((await readHooks(page)).tick).toBe(paused.tick);
     await page.setViewportSize(SCREENSHOT_VIEWPORT);
 
-    await page.locator('[data-menu="panel"] [data-arena-id="arena02"]').click();
+    await page.locator('[data-menu="panel"] [data-arena-id="lockworks"]').click();
     await waitForReload(page, failed);
     expect(await isMarked(page)).toBe(false);
-    await orFail(page.waitForSelector('canvas[data-arena="arena02"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-arena="lockworks"]'), failed);
     expect((await readHooks(page)).menuVisible).toBe('false');
   } finally {
     expect(problems).toEqual([]);
@@ -266,7 +266,7 @@ test('shows the kit of the local champion in the menu, and Escape goes back to t
   const menuPanel = '[data-menu="panel"]';
   try {
     // Quillon, not the default Hargrim: the view shows the local champion's kit.
-    await open(page, '/?champion=quillon&difficulty=normal&arena=arena01&teamsize=2', failed);
+    await open(page, '/?champion=quillon&difficulty=normal&arena=quarry&teamsize=2', failed);
     await openMenu(page);
     await page.locator(`${menuPanel} [data-action="kit"]`).click();
     await expectMenu(page, true, 'kit');
@@ -367,7 +367,7 @@ test('relaunches as a 3v3 from the menu select, and a restart keeps the team siz
     let after = await readHooks(page);
     expect(after.bars, 'a 3v3 has six bars').toBe(6);
     expect(after.menuVisible, 'the menu is closed again').toBe('false');
-    expect(new URL(page.url()).search).toBe('?champion=hargrim&difficulty=normal&arena=arena01&teamsize=3');
+    expect(new URL(page.url()).search).toBe('?champion=hargrim&difficulty=normal&arena=quarry&teamsize=3');
 
     // The menu of the 3v3 offers it as the current size, and Restart keeps it.
     await mark(page);
@@ -558,14 +558,14 @@ test('relaunches on the hard tier from the menu select, and a restart keeps the 
       ]),
     );
     expect(row).toEqual([
-      ['easy', 'false', '?champion=hargrim&difficulty=easy&arena=arena01&teamsize=2', 'Easy'],
-      ['normal', 'true', '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2', 'Normal'],
-      ['hard', 'false', '?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2', 'Hard'],
+      ['easy', 'false', '?champion=hargrim&difficulty=easy&arena=quarry&teamsize=2', 'Easy'],
+      ['normal', 'true', '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2', 'Normal'],
+      ['hard', 'false', '?champion=hargrim&difficulty=hard&arena=quarry&teamsize=2', 'Hard'],
     ]);
     await hard().click();
     await waitForReload(page, failed);
     expect(await isMarked(page), 'a new page').toBe(false);
-    expect(new URL(page.url()).search).toBe('?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2');
+    expect(new URL(page.url()).search).toBe('?champion=hargrim&difficulty=hard&arena=quarry&teamsize=2');
     expect((await readHooks(page)).menuVisible, 'the menu is closed again').toBe('false');
 
     // The menu of the hard match offers hard as the current tier, and Restart keeps it.
@@ -579,7 +579,7 @@ test('relaunches on the hard tier from the menu select, and a restart keeps the 
     await page.locator('[data-action="restart"]').click();
     await waitForReload(page, failed);
     expect(await isMarked(page), 'a new page').toBe(false);
-    expect(new URL(page.url()).search, 'still hard after Restart').toBe('?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2');
+    expect(new URL(page.url()).search, 'still hard after Restart').toBe('?champion=hargrim&difficulty=hard&arena=quarry&teamsize=2');
     expect((await readHooks(page)).phase).toBe('warmup');
   } finally {
     expect(problems).toEqual([]);
@@ -687,7 +687,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
   const mute = page.locator('[data-menu="panel"] [data-action="mute"]');
   try {
     await installFakeAudio(page);
-    await open(page, `/?timescale=${SOUND_SCALE}`, failed);
+    await open(page, `/?arena=arena01&timescale=${SOUND_SCALE}`, failed);
     // Nothing is built before a gesture. A key press in the warmup is one, and the warmup runs
     // on to round 1.
     expect(await readAudio(page), 'no context before a gesture').toEqual({ master: -1, contexts: 0, resumes: 0, plays: [0, 0, 0, 0, 0, 0] });
@@ -735,7 +735,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     await page.reload();
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     const saved = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
-    expect(saved, 'the settings were saved at version 4 with the mute').toMatchObject({ version: 4, muted: true, volume: 1, zoom: 0.4 });
+    expect(saved, 'the settings were saved at version 5 with the mute').toMatchObject({ version: 5, muted: true, volume: 1, zoom: 0.24 });
     await page.keyboard.press('KeyW');
     expect((await readAudio(page)).contexts, 'the gesture made the context of the new page').toBe(1);
     await runFramesUntil(page, 'round 1 to begin after the reload', (read) => read.phase === 'round');
@@ -755,7 +755,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     expect(after[3], 'the next round start plays once').toBe(1);
     expect(after[4], 'and so did the round end before it').toBe(1);
     const saved2 = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
-    expect(saved2, 'the unmute is saved').toMatchObject({ version: 4, muted: false, volume: 1, zoom: 0.4 });
+    expect(saved2, 'the unmute is saved').toMatchObject({ version: 5, muted: false, volume: 1, zoom: 0.24 });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -804,22 +804,22 @@ test('sets the volume from the menu slider at once, saves it on release, and kee
     expect((await readAudio(page)).master, 'and follows it again').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
     expect(await readSaved(page), 'nothing saved while the slider moves').toBeNull();
     await releaseSlider(page);
-    expect(await readSaved(page), 'saved on the release').toMatchObject({ version: 4, muted: false, volume: 0.25, zoom: 0.4 });
+    expect(await readSaved(page), 'saved on the release').toMatchObject({ version: 5, muted: false, volume: 0.25, zoom: 0.24 });
 
     // The mute is a separate switch: it keeps the volume in the store and in the slider, and the
     // unmute returns to it.
     await mute.click();
-    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 4, muted: true, volume: 0.25 });
+    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 5, muted: true, volume: 0.25 });
     await expect(slider).toHaveValue('0.25');
     await mute.click();
-    expect(await readSaved(page)).toMatchObject({ version: 4, muted: false, volume: 0.25 });
+    expect(await readSaved(page)).toMatchObject({ version: 5, muted: false, volume: 0.25 });
     expect((await readAudio(page)).master, 'the unmute returns to the slider volume').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
 
     // A rebind does not reset the volume.
     await page.locator('[data-menu="panel"] [data-action="keys"]').click();
     await page.locator('[data-menu="panel"] [data-rebind="right"]').click();
     await page.keyboard.press('KeyL');
-    expect(await readSaved(page), 'the rebind save carries the volume').toMatchObject({ version: 4, volume: 0.25 });
+    expect(await readSaved(page), 'the rebind save carries the volume').toMatchObject({ version: 5, volume: 0.25 });
 
     // A new page reads the volume back: the slider shows it, and the first gesture builds the sound at it.
     await page.reload();
@@ -865,10 +865,10 @@ test('migrates a stored version 2 text: the rebind and the mute survive, the vol
     await expect(page.locator('[data-menu="panel"] [data-binding="right"] [data-part="key"]')).toHaveText('L');
     await page.locator('[data-menu="panel"] [data-action="back"]').last().click();
 
-    // The first save writes version 4 with what was stored, the new volume and the default zoom.
+    // The first save writes version 5 with what was stored, the new volume and the default zoom.
     await dragSlider(page, '0.6');
     await releaseSlider(page);
-    expect(await readSaved(page)).toMatchObject({ version: 4, muted: true, volume: 0.6, zoom: 0.4, bindings: { right: 'KeyL' } });
+    expect(await readSaved(page)).toMatchObject({ version: 5, muted: true, volume: 0.6, zoom: 0.24, bindings: { right: 'KeyL' } });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -885,9 +885,9 @@ test('sets the default zoom from the menu, saves it on release, and a new match 
   const slider = page.locator('[data-menu="panel"] [data-action="zoom"]');
   try {
     await open(page, DEFAULT_MATCH, failed);
-    expect(await sessionZoom(page), 'the match starts on the default zoom of the settings').toBe('0.4');
+    expect(await sessionZoom(page), 'the match starts on the default zoom of the settings').toBe('0.24');
     await openMenu(page);
-    await expect(slider).toHaveValue('0.4');
+    await expect(slider).toHaveValue('0.24');
     await expect(page.locator('[data-menu="panel"] [data-part="zoom"] label')).toHaveText('Default zoom');
     await expectPanelInsideViewport(page, 'the main view');
 
@@ -897,18 +897,18 @@ test('sets the default zoom from the menu, saves it on release, and a new match 
     expect(await readSaved(page), 'nothing saved while the slider moves').toBeNull();
     await releaseSlider(page, 'zoom');
     expect(await readSaved(page), 'saved on the release, with the volume and the mute').toMatchObject({
-      version: 4,
+      version: 5,
       muted: false,
       volume: 1,
       zoom: 0.7,
     });
-    expect(await sessionZoom(page), 'the session keeps its zoom').toBe('0.4');
+    expect(await sessionZoom(page), 'the session keeps its zoom').toBe('0.24');
 
     // The wheel changes the session only: closing the menu and wheeling does not touch the store.
     await page.keyboard.press('Escape');
     await expectMenu(page, false);
     await page.mouse.wheel(0, 100);
-    await orFail(page.waitForSelector('canvas[data-zoom="0.5"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-zoom="0.34"]'), failed);
     expect(await readSaved(page)).toMatchObject({ zoom: 0.7 });
 
     // A new match starts on the stored zoom, and the slider shows it.
@@ -940,7 +940,7 @@ test('saves the default zoom when the menu closes before the slider is released'
     expect(await readSaved(page)).toBeNull();
     await page.keyboard.press('Escape');
     await expectMenu(page, false);
-    expect(await readSaved(page), 'the close commits the move').toMatchObject({ version: 4, zoom: 0.2 });
+    expect(await readSaved(page), 'the close commits the move').toMatchObject({ version: 5, zoom: 0.2 });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -969,11 +969,11 @@ test('migrates a stored version 3 text: the rebind, the mute and the volume surv
     // The settings of a player of version 3: ten actions, no zoom keys and no zoom.
     await seedSettings(page, { version: 3, bindings: TEN_ACTIONS, muted: true, volume: 0.3 });
     await open(page, DEFAULT_MATCH, failed);
-    expect(await sessionZoom(page), 'the match starts on the default zoom').toBe('0.4');
+    expect(await sessionZoom(page), 'the match starts on the default zoom').toBe('0.24');
     await openMenu(page);
     await expect(page.locator('[data-menu="panel"] [data-action="mute"]')).toHaveText('Sound: off');
     await expect(page.locator('[data-menu="panel"] [data-action="volume"]')).toHaveValue('0.3');
-    await expect(page.locator('[data-menu="panel"] [data-action="zoom"]')).toHaveValue('0.4');
+    await expect(page.locator('[data-menu="panel"] [data-action="zoom"]')).toHaveValue('0.24');
     await page.locator('[data-menu="panel"] [data-action="keys"]').click();
     await expect(page.locator('[data-menu="panel"] [data-binding="right"] [data-part="key"]')).toHaveText('L');
     await expect(page.locator('[data-menu="panel"] [data-binding="zoomIn"] [data-part="key"]')).toHaveText('=');
@@ -982,11 +982,11 @@ test('migrates a stored version 3 text: the rebind, the mute and the volume surv
     await expect(page.locator('[data-menu="panel"] [data-binding="preview"] [data-part="key"]')).toHaveText('V');
     await page.locator('[data-menu="panel"] [data-action="back"]').last().click();
 
-    // The first save writes version 4 with all of it.
+    // The first save writes version 5 with all of it.
     await dragSlider(page, '0.55', 'zoom');
     await releaseSlider(page, 'zoom');
     expect(await readSaved(page)).toMatchObject({
-      version: 4,
+      version: 5,
       muted: true,
       volume: 0.3,
       zoom: 0.55,
@@ -1040,7 +1040,7 @@ test('starts the preview key unbound when a saved set binds V to another action,
     expect(await keysSection.getAttribute('data-error')).toBe('duplicate');
     await page.keyboard.press('KeyB');
     await expect(keyOf('preview')).toHaveText('B');
-    expect(await readSaved(page)).toMatchObject({ version: 4, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
+    expect(await readSaved(page)).toMatchObject({ version: 5, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
 
     // The saved key is read back.
     await page.reload();

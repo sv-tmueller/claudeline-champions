@@ -4,18 +4,18 @@ import { expect, type Page } from '@playwright/test';
 import { abilityStats } from '../packages/client/src/ability-stats';
 
 /**
- * The address the pre-match select's Start writes for its defaults (Hargrim, normal, arena01,
- * 2v2). A bare `/` opens the select, so a spec that wants the default match enters here: the
- * launch is the same one, so the match, the bots, the seeds and the ticks are too.
+ * The address the pre-match select's Start writes for its defaults (Hargrim, normal, Quarry
+ * Court, 2v2). A bare `/` opens the select, so a spec that wants the default match enters here:
+ * the launch is the same one, so the match, the bots, the seeds and the ticks are too.
  */
-export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2';
+export const DEFAULT_MATCH = '/?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2';
 
 /**
- * `DEFAULT_MATCH` with the camera at zoom 1 (`&zoom=1`), where the view is the whole arena, as it was
- * before the camera followed the champion. A spec that maps pixels to ground points, or whose picture
- * is the whole arena, enters here: the match is the same, the framing is the old fixed one.
+ * The match on the small test arena arena01, which only the dev build opens, with the camera at zoom 1
+ * (`&zoom=1`), where the view is the whole arena. A spec that maps pixels to ground points, stands on
+ * coordinates of arena01 or measures on it enters here.
  */
-export const WHOLE_ARENA_MATCH = `${DEFAULT_MATCH}&zoom=1`;
+export const WHOLE_ARENA_MATCH = '/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2&zoom=1';
 
 /**
  * An address with the fog of war off (`&fog=off`, dev only): everything is drawn, as before the fog. A spec that

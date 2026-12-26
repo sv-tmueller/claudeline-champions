@@ -18,7 +18,8 @@ tools/blender/              Python scripts run via Blender in background mode
 tools/balance/              bot-versus-bot win-rate harness, `npm run balance`
 tools/fixtures/             scripted roster fixture search, `npm run fixtures:search`
 tools/trace/                hook-free Chromium trace of a match, `npm run trace`
-data/arenas/                arena definitions (JSON), read by sim and by Blender scripts
+data/arenas/                definitions (JSON) of the arenas the game offers, read by sim and by Blender scripts
+data/test-arenas/           the small arenas, for tests and the dev server only
 data/arena-order.json       the ids of the arenas the game offers, in the order it shows them
 data/kits/                  roster kit definitions (JSON, one `KitDef` per champion), read like arenas
 assets/models/              generated .glb files, committed

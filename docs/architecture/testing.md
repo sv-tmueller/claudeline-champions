@@ -900,7 +900,7 @@ own port as `npm run online` does. `online.spec.ts`: "Play with friends"
 and Back, two browsers that enter one room and leave it (`lobby-start.png`,
 `lobby-room.png`), two players who pick, ready up and play into the first round
 (`online.png`, the guest's screen; the room's panel is measured at 1280 x 720 for
-every champion, with the abilities open and closed), the fog of an online match on arena02
+every champion, with the abilities open and closed), the fog of an online match on The Lockworks
 (`online-fog-start.png`, `online-fog.png`, `online-fog-ring.png`: two browsers and two players with no page,
 so no bot walks into sight, and one of the two walks an exact way, however slowly the pages draw), and a code no room has, a
 port where nothing listens and a server address that is not valid, each with its
@@ -912,12 +912,13 @@ back to the lobby and into a second one, with no request to any other address
 (`noteCountdowns` of `support.ts`) notes the canvas hooks and the countdown
 number at every change, and both pages must have seen the countdown of the second
 round: clips Idle, bars full and the start zoom from its first note on, and
-numbers that fall from 3 to 1 (a slow frame may miss one).
+numbers that fall from 3 to 1 (a slow frame may miss one). Also on the built page,
+an old link to `?arena=arena01` starts Quarry Court.
 
 A bare `/` opens the pre-match select, not a match (see
 [client](client.md#pre-match-select)). A spec that wants the default match
 enters on `DEFAULT_MATCH` of `e2e/support.ts`,
-`/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2`, the address
+`/?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2`, the address
 Start writes for the defaults. Its launch is the one of the old bare `/`, so the
 match, the bots, the seeds and the ticks are the same. Only `select.spec.ts`
 enters on a bare `/`, through a constant, so a grep for `goto('/')` finds no
@@ -926,7 +927,8 @@ other spec.
 The camera follows the local champion and a match starts zoomed in
 ([client](client.md#camera)). A spec that maps pixels to ground points, or whose
 picture is the whole arena, launches with `zoom=1`, where the view is the former
-fixed one: `WHOLE_ARENA_MATCH` is `DEFAULT_MATCH` with `&zoom=1`, and the other
+fixed one: `WHOLE_ARENA_MATCH` is the match on the small test arena `arena01` with
+`&zoom=1`, on whose coordinates the probes and the pixel tests stand, and the other
 addresses carry `&zoom=1` themselves (`arena`, `scene`, `match`, `orb`,
 `lingering`, `walk`, `fuse`, `self-cast`, `live-probe` and `combat`). The one
 spec that plays the follow camera is `camera.spec.ts`, and `combat.spec.ts`
@@ -941,13 +943,13 @@ the follow update on a zoomed camera.
   result panel, 1208 x 679 px with a row of 1106 px, and the menu's select, 1208 x 666 px with the same row;
   the helper also reads the computed gap and entry padding of the champion row against the arena row's, 1.0u
   of 1.5u and 0.8u of 1.2u, which fails when a later shared rule of the same specificity overrides them: it
-  did in `menu.css` until fix round 2 of #307, where the row measured 1157 px and the panel 1260 px), with Hargrim, arena01, 2v2 and normal current and the
-  Start href the default setup. Picking Quillon, arena02, 3v3 and Hard updates
+  did in `menu.css` until fix round 2 of #307, where the row measured 1157 px and the panel 1260 px), with Hargrim, Quarry Court, 2v2 and normal current, the three large arenas listed and the
+  Start href the default setup. Picking Quillon, The Lockworks, 3v3 and Hard updates
   each `data-current`, leaves the address search empty and makes the Start href
-  `?champion=quillon&difficulty=hard&arena=arena02&teamsize=3`. Start plays it:
-  `canvas[data-arena="arena02"][data-tick]` appears, the search equals the href,
+  `?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3`. Start plays it:
+  `canvas[data-arena="lockworks"][data-tick]` appears, the search equals the href,
   health reads 120 / 120, `data-bar5` exists, `#select` is empty, and the
-  result panel's and the menu's rows read hard, arena02 and 3v3 as current with
+  result panel's and the menu's rows read hard, The Lockworks and 3v3 as current with
   links that carry them. `page.reload()` goes straight into the same match, and
   `/?champion=quillon` and `/?difficulty=brutal` show no panel and a canvas
   while `/?foo=1` shows the panel. A keyboard pick (focus an entry, press
@@ -973,16 +975,17 @@ the follow update on a zoomed camera.
   at load. Durnhal's row also writes `scene-durnhal.png` (1280x720), the one
   in-game look at his model, and Wrenna's `scene-wrenna.png` with the HUD's counter pips
   visible and three slots, the first e2e read of pips on a real kit, and Ysmeer's
-  `scene-ysmeer.png` (1280x720), the one in-game look at her model. A row on `/?arena=arena02`
-  (`scene-arena02.png`) checks `data-arena` and the human's position,
-  (-1100, 200), which proves the sim got arena02 and not only the hook, and
-  the arena links; the row on `/?arena=arena03` (`scene-arena03.png`) does the
-  same for the third arena, whose spawns match arena02's. A row on
+  `scene-ysmeer.png` (1280x720), the one in-game look at her model. A row on
+  `/?arena=<id>&zoom=1&fog=off` for each of `quarry`, `lockworks` and `meridian` reads the
+  human on the first spawn and writes `scene-<id>.png`, and one on the default match reads
+  the start zoom 0.24 (`scene-quarry-start.png`). The rows on `/?arena=arena02` and
+  `/?arena=arena03` (`scene-arena02.png`, `scene-arena03.png`) show that the dev server
+  opens a small arena from its address and lists it nowhere. A row on
   `/?teamsize=3` reads `data-bar0` to `data-bar5` at 100 and no `data-bar6`, the
-  human at (-1200, 200), 3v3 current and the links carrying `teamsize=3`. The
+  human at (-1700, 200), 3v3 current and the links carrying `teamsize=3`. The
   default test also reads the difficulty row (easy, normal and hard, normal
   current, the three hrefs written out). A row on
-  `/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3` has hard current
+  `/?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3` has hard current
   and every link of the other three rows carrying `difficulty=hard` (fourteen links:
   nine champions, three arenas, two team sizes), and `/?difficulty=brutal` reads
   normal as current. The default test lists eight `data-hud` elements (the
@@ -1250,7 +1253,7 @@ the follow update on a zoomed camera.
   was, and the 10 frames after Resume run at most 10 ticks (8 with the clock
   reset of the resume, 13 without it, which catches up the paused 960 ms to the
   5 step cap). Restart reloads the page on the same champion and arena, back to
-  select relaunches on arena02 (its team row is read there), the select's 3v3
+  select relaunches on The Lockworks (its team row is read there), the select's 3v3
   link reloads to six bars with the menu hidden and Restart keeps it, and a
   rebinding of right to KeyL is refused on a second action as a duplicate,
   survives `page.reload()`, moves the champion east on KeyL and not on KeyD, and
@@ -1260,7 +1263,7 @@ the follow update on a zoomed camera.
   (the boxes and the tooltips show the saved keys) and resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
   menu's select reads the difficulty row (normal current, the three hrefs), its
   hard link reloads to
-  `?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2` with hard current
+  `?champion=hargrim&difficulty=hard&arena=quarry&teamsize=2` with hard current
   in the menu, and Restart keeps it. The kit view (`menu-kit.png`): on a Quillon match the Kit
   button shows the view with the match still paused, every line of the kit panel holds the rows
   `abilityStats` gives for her kit file (`expectKitRows` of `support.ts`, which reads the file and the
@@ -1276,7 +1279,7 @@ the follow update on a zoomed camera.
   the hit plays are at least `data-hits` and more than 0, and the cast plays at
   least 1. Mute from the menu: the button reads "Sound: off" and no count moves
   through the next round start. After `page.reload()` the settings hold
-  version 4 and a true `muted`, the button reads muted and the round start is
+  version 5 and a true `muted`, the button reads muted and the round start is
   silent; unmuting plays the next round start once and the round end before it.
   A volume test uses the same fake, whose master gain records its `value`: the
   gain is 0.2 at the default volume and follows `input` events of the slider at
@@ -1284,13 +1287,13 @@ the follow update on a zoomed camera.
   mute and a rebind save the volume with them. A new page builds the master at the
   stored volume and the slider shows it. A migration test seeds a version 2 text
   (a rebind and a true mute) before the page loads: the button reads muted, the
-  slider reads 1, the rebind shows, and the first save is version 4 with all three and
+  slider reads 1, the rebind shows, and the first save is version 5 with all three and
   the default zoom. A second migration test seeds a version 3 text (ten actions, a
   rebind, a true mute and a volume of 0.3): the volume slider reads 0.3, the zoom
-  slider 0.4, the keys view shows `=` and `-` on the two zoom rows, and the first save
+  slider 0.24, the keys view shows `=` and `-` on the two zoom rows, and the first save
   carries all of it. A third seeds a text that binds `=` to another action and reads
   the defaults whole. The default-zoom test drags the zoom slider (nothing is stored
-  and the session zoom stays), releases it (version 4 with `zoom` and the volume), and
+  and the session zoom stays), releases it (version 5 with `zoom` and the volume), and
   closes the menu with a move that was not released (saved by the close); a new page
   starts on the stored zoom (`data-zoom`), the slider shows it, and `zoom=1` in the
   address overrides it with the store unchanged. The main view and the keys view,

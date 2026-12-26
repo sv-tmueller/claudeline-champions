@@ -168,14 +168,14 @@ test('two players pick in one room, the room fits for every champion, and both p
     }
     await champion(page, 'quillon').click();
     await expect(place(page, 'A', 0, 'champion')).toHaveText('Quillon');
-    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
-    await expect(current(page, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    await page.locator(`${LOBBY} [data-arena-id="lockworks"]`).click();
+    await expect(current(page, 'data-arena-id')).toHaveAttribute('data-arena-id', 'lockworks');
 
     await guest.goto(page.url());
     await field(guest, 'name').fill('Bo');
     await action(guest, 'join').click();
     await orFail(step(guest, 'room').waitFor(), joined.failed);
-    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'lockworks');
     await expect(guest.locator(`${LOBBY} [data-part="settings"] button`)).toHaveCount(0);
     await champion(guest, 'ysmeer').click();
     await expect(place(guest, 'B', 0, 'champion')).toHaveText('Ysmeer');
@@ -190,7 +190,7 @@ test('two players pick in one room, the room fits for every champion, and both p
 
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
       await waitForPhase(player, 'round', problems.failed);
-      await expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02');
+      await expect(player.locator('canvas')).toHaveAttribute('data-arena', 'lockworks');
       await expect(player.locator(LOBBY)).toHaveCount(0);
       await expect(player.locator('[data-hud="scoreboard"] [data-row]:not([data-row="header"])')).toHaveCount(4);
     }
@@ -201,7 +201,7 @@ test('two players pick in one room, the room fits for every champion, and both p
     // The host's champion is id 0, the first of team A: on her own page the position hooks are hers, on the
     // guest's page the clip hook of her id. She starts behind a wall, unseen by the guest's team, whose page
     // then draws nothing of her and reads `x`, until the guest's bot walks round it: she walks north, past its
-    // end at y = 2, into their sight.
+    // end at y = 2.75, into their sight.
     const hostCanvas = page.locator('canvas');
     await expect(guest.locator('canvas')).toHaveAttribute('data-anim0', /^(x|Idle)$/);
     await page.keyboard.down('w');
@@ -264,8 +264,8 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
   try {
     const code = await enterRoom(page, guest, SERVER);
     await champion(page, 'hargrim').click();
-    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
-    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    await page.locator(`${LOBBY} [data-arena-id="lockworks"]`).click();
+    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'lockworks');
     // One for each team: a joiner takes the team with fewer people.
     const cy = await idlePlayer(code, 'Cy');
     idle.push(cy);
@@ -277,13 +277,13 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
     await waitForPhase(page, 'round', host.failed);
     await waitForPhase(guest, 'round', joined.failed);
 
-    // Zoom 1, so the pictures show the whole arena: six notches of the wheel out from the default.
+    // Zoom 1, so the pictures show the whole arena: eight notches of the wheel out from the default.
     for (const player of [page, guest]) {
-      for (let i = 0; i < 6; i++) await player.mouse.wheel(0, 100);
+      for (let i = 0; i < 8; i++) await player.mouse.wheel(0, 100);
       await expect(player.locator('canvas')).toHaveAttribute('data-zoom', '1', SLOW);
     }
 
-    // Ids 0 and 1 are the host's team, 2 and 3 the guest's. All four start behind the two walls of arena02.
+    // Ids 0 and 1 are the host's team, 2 and 3 the guest's. All four start behind the two walls of The Lockworks.
     const hostCanvas = page.locator('canvas');
     const guestCanvas = guest.locator('canvas');
     for (const [canvas, seen, enemies] of [[hostCanvas, '0,1', [2, 3]], [guestCanvas, '2,3', [0, 1]]] as const) {
@@ -297,15 +297,15 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
     }
     await page.screenshot({ path: testInfo.outputPath('online-fog-start.png') });
 
-    // Cy walks from y = -2, the end of the wall, to y = -4.84, and the guest's team sees Cy's champion, id 1. Not
-    // further: past y = -5.28 the round pillar at (-9, -6) hides it from them again.
-    walk(cy, -1, 1, 0);
+    // Cy walks from y = -2, behind the wall, which ends at y = -2.75, to y = -5.3, and the guest's team sees Cy's
+    // champion, id 1. It does so from about y = -4.85 to y = -6.45, where a pillar hides it again.
+    walk(cy, -1, 6, 0);
     await orFail(expect(guestCanvas).toHaveAttribute('data-seen', '1,2,3', SLOW), joined.failed);
     await expect(guestCanvas).toHaveAttribute('data-anim1', 'Idle', SLOW);
     await guest.screenshot({ path: testInfo.outputPath('online-fog.png') });
 
-    // Back behind the wall, to y = -1.54: it is gone, and the ring lies where it was last seen, for 2 s.
-    walk(cy, 1, 6, 1);
+    // Back behind the wall, to y = -1.63: it is gone, and the ring lies where it was last seen, for 2 s.
+    walk(cy, 1, 10, 6);
     await orFail(expect(guestCanvas).toHaveAttribute('data-ghosts', '1', SLOW), joined.failed);
     await guest.screenshot({ path: testInfo.outputPath('online-fog-ring.png') });
     await expect(guestCanvas).toHaveAttribute('data-seen', '2,3', SLOW);
@@ -460,7 +460,7 @@ test('a reload and a cut connection lead back into the running match', async ({ 
     await waitForPhase(guest, 'round', never);
 
     await guest.reload();
-    await expect(guest.locator('canvas')).toHaveAttribute('data-arena', 'arena01', SLOW);
+    await expect(guest.locator('canvas')).toHaveAttribute('data-arena', 'quarry', SLOW);
     await expect(abilityHud(guest)).toHaveText(abilityNames('ysmeer'), SLOW);
     await expectMoves(guest, ['w', 'd'], never);
     await expect(async () => expect(await scoreboard(guest)).toEqual(await scoreboard(page))).toPass(SLOW);
@@ -539,7 +539,7 @@ test('friends open the hosted page, play a match by the copied link, and play a 
         expect([note.anims, note.bars, note.zoom, note.timer]).toEqual([
           ['Idle', 'Idle', 'Idle', 'Idle'],
           ['100', '100', '100', '100'],
-          '0.4',
+          '0.24',
           '1:30',
         ]);
       }
@@ -557,12 +557,12 @@ test('friends open the hosted page, play a match by the copied link, and play a 
       await expect(place(player, 'B', 0, 'name')).toHaveText('Bo');
       await expect(place(player, 'B', 0, 'champion')).toHaveText('Ysmeer');
     }
-    await page.locator(`${LOBBY} [data-arena-id="arena02"]`).click();
-    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'arena02');
+    await page.locator(`${LOBBY} [data-arena-id="lockworks"]`).click();
+    await expect(current(guest, 'data-arena-id')).toHaveAttribute('data-arena-id', 'lockworks');
     await action(page, 'ready').click();
     await action(guest, 'ready').click();
     for (const [player, problems] of [[page, host], [guest, joined]] as const) {
-      await orFail(expect(player.locator('canvas')).toHaveAttribute('data-arena', 'arena02', SLOW), problems.failed);
+      await orFail(expect(player.locator('canvas')).toHaveAttribute('data-arena', 'lockworks', SLOW), problems.failed);
       await waitForPhase(player, 'round', problems.failed);
     }
   } finally {
@@ -570,6 +570,19 @@ test('friends open the hosted page, play a match by the copied link, and play a 
     expect(host.problems).toEqual([]);
     expect(joined.problems).toEqual([]);
     await context.close();
+  }
+});
+
+test('an old link to a small arena starts Quarry Court on the built page', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(`http://${HOSTED}/?arena=arena01`);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"][data-tick]'), failed);
+    // Its own build: no small arena is in it, so the select behind the menu offers the three large ones.
+    const ids = await page.locator('[data-menu="panel"] [data-arena-id]').evaluateAll((links) => links.map((link) => link.getAttribute('data-arena-id')));
+    expect(ids).toEqual(['quarry', 'lockworks', 'meridian']);
+  } finally {
+    expect(problems).toEqual([]);
   }
 });
 

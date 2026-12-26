@@ -70,7 +70,7 @@ followed rather than shadowed by a hardcoded list: 27 key renders plus the rest
 render per champion. The camera is a three-quarter view framing the ~1.9 m
 model, so a cue or a head piece is checked at the pose that moves it.
 
-A full run is 76 PNGs: three arenas at two views each and ten champions at
+A full run is 82 PNGs: six arenas at two views each and ten champions at
 seven files each.
 
 ## Files
@@ -78,14 +78,14 @@ seven files each.
 | File | Purpose |
 |------|---------|
 | `run.sh` | Runs a script in Blender background mode |
-| `gen_arena.py` | Builds an arena glb from `data/arenas/<id>.json`, for every arena. It also reads the orb table (`--orbs`, default `data/orbs.json`; a missing file is an empty table) and marks each arena's orb point |
+| `gen_arena.py` | Builds an arena glb from `data/arenas/<id>.json` or `data/test-arenas/<id>.json`, for every arena. It also reads the orb table (`--orbs`, default `data/orbs.json`; a missing file is an empty table) and marks each arena's orb point |
 | `gen_champion.py` | Builds the placeholder or one of the nine roster champion glbs: the body, the six-bone rig and the six clips from constant pose tables, each keying only the channels it moves |
 | `blender_common.py` | Scene clearing, materials, the armature and clip helpers and export, shared by the generators. `add_box` takes an optional Euler XYZ in degrees about the box's centre, default identity |
 | `preview.py` | Renders committed glbs to PNGs in a given `--out` for local eyeballing: two arena views, a champion rest view and one strip per clip keyed at every key. Needs Blender, never writes under `assets/`, and its renders are not deterministic and not in CI |
-| `test_export_determinism.py` | Regenerates each model, every arena included, four times and compares it to the committed glb. Needs Blender, skips without it. Two tests, without Blender, check that every committed champion glb and the arena glbs, arena definitions and cases are the same set, where only a large arena may still wait for its glb |
+| `test_export_determinism.py` | Regenerates each model, every arena included, four times and compares it to the committed glb. Needs Blender, skips without it. Two tests, without Blender, check that the committed champion glbs, the arena glbs, the definitions of both folders and the cases are the same set, and that no definition is in both folders |
 | `test_preview.py` | Renders the placeholder through `preview.py` into a temporary directory and checks the rest PNG and one strip per clip exist and are non-empty. Needs Blender, skips without it |
-| `test_arena_principles.py` | Checks every `data/arenas/*.json` against `docs/design/arenas.md`, sections 3 to 7: spawns, heights, cover, gaps, reach and the end circle. It pins the spawn distance of the three small arenas and arena01's two grandfathered deviations, and compares the three large layouts with the table of the spec. Standard library only, no Blender |
-| `test_arena_models.py` | Contract test for the committed `arenas/*.glb` against `data/arenas/*.json` and `data/orbs.json`: the five materials, the floor field and trim border, one trim disc per spawn, the floor inlays (the end circle, the centre line and the orb mark), the four per-kind obstacle profiles and the wall caps. Standard library only, no Blender |
+| `test_arena_principles.py` | Checks every `data/arenas/*.json` and `data/test-arenas/*.json` against `docs/design/arenas.md`, sections 3 to 7: spawns, heights, cover, gaps, reach and the end circle. It pins the spawn distance of the three small arenas and arena01's two other deviations, and compares the three large layouts with the table of the spec. Standard library only, no Blender |
+| `test_arena_models.py` | Contract test for the committed `arenas/*.glb` against their definitions and `data/orbs.json`: the five materials, the floor field and trim border, one trim disc per spawn, the floor inlays (the end circle, the centre line and the orb mark), the four per-kind obstacle profiles and the wall caps. Standard library only, no Blender |
 | `test_champion_models.py` | Contract test for the committed `champions/*.glb`: node layout, bind pose, rigid weights, feet, facing, height at rest and at every clip key, footprint, budgets, the cue and head-piece boxes of all nine roster ids (each head piece at most 1.85 m at rest and inside the 0.5 m radius) and colour rules. Standard library only, no Blender |
 | `validate_glb.py` | Checks glb structure, node names, a champion's rig and clips and the arena JSON. Standard library only |
 | `test_validate_glb.py` | Unit tests for the validator, one rejection per rig and clip rule against a synthetic rigged document, and a drift test between the two tables in `assets.md` and the validator's constants. The committed-model tests need `assets/models` to exist |
@@ -345,7 +345,7 @@ reported as that file's FAIL line, and the remaining files still run.
   chunk lengths that are multiples of 4, and `asset.version` 2.0. `nodes` is
   a list of objects, and a node's `name`, if present, is a string.
 - The parent folder decides the rules. `arenas/<id>.glb` is checked against
-  `data/arenas/<id>.json`, and `champions/*.glb` needs a `Champion` node. Any
+  `data/arenas/<id>.json` or `data/test-arenas/<id>.json`, and `champions/*.glb` needs a `Champion` node. Any
   other folder fails.
 - Every file fails if it has `textures` or `images`, which enforces flat
   colours. An arena also fails if it has `animations` or `skins`.

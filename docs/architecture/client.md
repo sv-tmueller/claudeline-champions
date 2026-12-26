@@ -298,7 +298,8 @@ Brimwick, a Durnhal, a Wrenna or a Ysmeer (a pick of any of them gets bot allies
 usual rows). `createMatch`
 validates the kits, and a bad kit file shows up as a page error. The arenas work
 almost the same way: every file under `data/arenas/` goes through `parseArenaDef` (a
-bad file is a page error too), `pageArenas` in `arenas.ts` keeps the ones
+bad file is a page error too; the dev build reads `data/test-arenas/` too and can play
+those by their address, without listing them), `pageArenas` in `arenas.ts` keeps the ones
 `data/arena-order.json` lists, in its order (a wrong list is a page error), and
 `arenaById` hands the chosen one to `createLocalMatch`. `arenaModelUrl(arena.id)` and
 `data-arena` follow the id, so `arena02.glb` loads with no change in
@@ -1245,7 +1246,7 @@ It has nine elements, named by `data-hud` after
   ticks before sudden death it counts down "Sudden death in 10" to 1 from
   `phaseTicks` (one tick before the ring is made it still reads 1, since the sim
   makes the ring in the step that starts at 5400 phase ticks). Once `match.ring`
-  exists it shows "Ring 18.0 m", the ring's own radius, which falls to 3.0 m. While
+  exists it shows "Ring 25.2 m", the ring's own radius, which falls to 3.0 m. While
   the local champion is alive and outside the ring (`dx² + dy² > r²`, the sim's
   own test: exactly on the radius is inside) `data-outside` is true: the distance
   past the edge shows ("1.3 m outside") and a red edge draws along the viewport.

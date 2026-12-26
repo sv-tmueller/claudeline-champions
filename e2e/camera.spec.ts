@@ -370,13 +370,14 @@ test('the next round starts on a default zoom saved from the menu during the mat
     await orFail(page.waitForSelector('canvas[data-arena="arena01"][data-tick]'), failed);
     await waitForPhase(page, 'round', failed);
 
-    // The slider of the menu, moved and released: the store is 0.7 and the running zoom stays 0.4.
+    // The slider of the menu, moved and released: the store is 0.42, which arena01 starts at 0.7 (`startZoom`), and the
+    // running zoom stays 0.4.
     await page.keyboard.press('Escape');
     await orFail(page.waitForSelector('[data-menu="panel"][data-visible="true"]'), failed);
     await page.evaluate(() => {
       const slider = document.querySelector<HTMLInputElement>('[data-menu="panel"] [data-action="zoom"]');
       if (!slider) throw new Error('no zoom slider');
-      slider.value = '0.7';
+      slider.value = '0.42';
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       slider.dispatchEvent(new Event('change', { bubbles: true }));
     });

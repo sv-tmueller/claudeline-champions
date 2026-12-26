@@ -46,7 +46,7 @@ export interface ArenaEntry {
 }
 
 /**
- * One entry per arena, in the order given (the loaded list is sorted by id).
+ * One entry per arena, in the order given (the order of `data/arena-order.json`).
  * Each links to a relaunch on that arena with the current champion, difficulty
  * and team size.
  */

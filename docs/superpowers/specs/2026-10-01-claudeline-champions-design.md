@@ -446,6 +446,11 @@ Amended 2026-10-17 by [batch #134 decision 1](https://github.com/sv-tmueller/cla
 }
 ```
 
+Amended 2026-12-26 by the
+[larger arenas](2026-12-24-larger-arenas.md): the game offers three arenas of
+42 by 28 m from `data/arenas/`, and the 30 by 20 m ones, with the example above,
+are test data in `data/test-arenas/`.
+
 - `size` is the playable rectangle centred on the origin, in meters.
 - `spawns` lists up to three points per team; a 2v2 uses the first two.
 - Every obstacle blocks movement. `blocksProjectiles` also blocks line of sight.
