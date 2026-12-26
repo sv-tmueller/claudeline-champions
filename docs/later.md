@@ -41,12 +41,13 @@
 - [#452](https://github.com/sv-tmueller/claudeline-champions/issues/452) Decide how to show online aim previews when the lobby is ready
 - Menu key art (needs Higgsfield) — generate the main menu artwork; a menu layout with room for it does not have to wait
 - Champion portraits (needs Higgsfield) — generate nine for the champion screen, with the realistic models as reference
+- Realistic champions: armour that shines like metal — their textures are tuned for a game without reflections, so it needs new textures for all nine from the Mac and a reflection map; `design/lighting-effects` has the measurements
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
 - Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
   1. `larger-arenas` — approved on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; starts with three Blender commands on Thomas's Mac; branch `design/realistic-arenas`
   2. `new-menus` — built on 2026-12-26, on `dev`: a start screen, one champion screen, settings before a match, and pause, result and room in the same look; waits for Thomas's playtest, the list to try is at the end of `docs/superpowers/plans/2026-12-26-menu-proof.md`
   3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the larger arenas design lists what the scripts need
   4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
-  5. `lighting-effects` — waits for Astra's check and Thomas's approval, comes after 4; branch `design/lighting-effects`
+  5. `lighting-effects` — approved on 2026-12-26 after a pre-review by Fable, Astra's review is still owed; needs 1 to 4 on `dev`; branch `design/lighting-effects`
 - `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
 - Astra's open reviews: the nine champions and the designs of `larger-arenas`, `realistic-arenas` and `lighting-effects` — `claudeline-alpha-assessment/ASTRA-OPEN-REVIEWS.md`, outside Git, is the page to start from
