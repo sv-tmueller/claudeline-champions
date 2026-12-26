@@ -5,11 +5,11 @@ import type { ClipRig } from './clip-sampler';
 import type { HudDom } from './hud-dom';
 import type { TooltipModel } from './hud-tooltip';
 import type { InputCore, InputTarget } from './input';
+import type { ResultHandles } from './menus/result';
 import type { Screen } from './menus/screens';
 import type { Platform } from './platform';
 import type { PlayerSettings } from './player-settings';
 import type { RealisticRig } from './realistic/load';
-import type { ResultHandles } from './result-screen';
 import type { ScoreboardHandles } from './scoreboard';
 
 // The seam between the two starts (local-start.ts, online-start.ts) and the browser. `main.ts` builds the
@@ -56,7 +56,7 @@ export interface LoadedViews {
 
 /** What the match DOM is built from: the local champion and the arena of the match. */
 export interface MatchDomSetup {
-  /** The champion the local player plays (the menu over the match and the select links read it). */
+  /** The champion the local player plays (the menu over the match reads it). */
   champion: string;
   arena: string;
 }
@@ -69,10 +69,7 @@ export interface MatchDomSetup {
 export interface MatchDom {
   hud(roundsToWin: number, counterCap: number, models: readonly TooltipModel[], kit: KitDef | undefined): HudDom;
   scoreboard(champions: readonly ChampionState[], localTeam: ChampionState['team']): ScoreboardHandles;
-  /**
-   * The result panel. Local it holds the select links of the launch. Online it has none, since a link would
-   * start a local match.
-   */
+  /** The result screen, built hidden. Online its one way on leads back to the lobby. */
   result(setup: MatchDomSetup, online: boolean): ResultHandles;
   /** The menu over the match, built hidden. Online it is the menu with friends, and `restart` leaves the room. */
   menu(setup: MatchDomSetup, online: boolean): { screen: Pick<Screen, 'isOpen' | 'open' | 'close'>; buttons: { resume: EventTarget; restart: EventTarget } };

@@ -1,13 +1,6 @@
 import type { MatchState, TeamId } from '@claudeline/sim';
-import type { HudElement } from './hud';
 import { scoreIndex, scoreTexts } from './hud-views';
-
-/** The elements of the result panel that change: the panel itself, the title and the score. */
-export interface ResultHandles {
-  panel: HudElement;
-  title: HudElement;
-  score: HudElement;
-}
+import type { ResultHandles } from './menus/result';
 
 /** What `update` reads from the game state. */
 export interface ResultState {
@@ -16,13 +9,11 @@ export interface ResultState {
 
 const VICTORY = 'Victory';
 const DEFEAT = 'Defeat';
-const TRUE = 'true';
-const FALSE = 'false';
 
 /**
- * Shows the result panel at the end of the match: Victory or Defeat for the
+ * Shows the result screen at the end of the match: Victory or Defeat for the
  * local team against the team that reached the rounds to win, and the final
- * score with the local team first. The panel is built hidden, so nothing is
+ * score with the local team first. The screen is built hidden, so nothing is
  * written until the phase is `matchEnd`. Like the HUD it compares integers held
  * in cache fields and touches the DOM only on a change, so it is counted by the
  * heap probe in e2e/combat.spec.ts. The cache starts at 0, hidden, as built.
@@ -48,7 +39,7 @@ export class ResultScreen {
     if (match === undefined || match.phase !== 'matchEnd') {
       if (this.visible !== 0) {
         this.visible = 0;
-        this.handles.panel.setAttribute('data-visible', FALSE);
+        this.handles.hide();
       }
       return;
     }
@@ -66,7 +57,7 @@ export class ResultScreen {
     }
     if (this.visible !== 1) {
       this.visible = 1;
-      this.handles.panel.setAttribute('data-visible', TRUE);
+      this.handles.show(won === 1);
     }
   }
 }

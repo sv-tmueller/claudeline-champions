@@ -11,6 +11,7 @@ import { runOnline, showLost } from './lobby-dom';
 import { isLocal, readAddresses } from './lobby-link';
 import { startLocal } from './local-start';
 import { addPause } from './menus/pause';
+import { addResult } from './menus/result';
 import { loadViews } from './load-views';
 import { openChampions } from './menus/champions';
 import { createScreens, type Screen } from './menus/screens';
@@ -26,18 +27,17 @@ import { startOnline } from './online-start';
 import type { Page } from './page';
 import { createBrowserPlatform, type SettingsStorage } from './platform';
 import { PlayerSettings } from './player-settings';
-import { buildResult } from './result-dom';
 import { buildScoreboard } from './scoreboard-dom';
 import { createSocketTransport } from './socket-transport';
 import './style.css';
 import './hud.css';
-import './result.css';
 import './lobby.css';
 import './menus/base.css';
 import './menus/start.css';
 import './menus/champions.css';
 import './menus/settings.css';
 import './menus/pause.css';
+import './menus/result.css';
 
 // The page: what both starts share (the renderer, the scene with its lights, the settings, the input core and the
 // DOM builders), built once. Then the start: `startLocal` (local-start.ts), the match against bots, or
@@ -210,9 +210,6 @@ async function play(): Promise<void> {
   if (!container) throw new Error('missing #app container');
   const hudRoot = document.getElementById('hud');
   if (!hudRoot) throw new Error('missing #hud container');
-  const resultRoot = document.getElementById('result');
-  if (!resultRoot) throw new Error('missing #result container');
-
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setClearColor(new Color('#1b2230'));
   container.appendChild(renderer.domElement);
@@ -232,6 +229,13 @@ async function play(): Promise<void> {
   // The address's `zoom`, parsed once, NaN when it has none: a round start reads it again, with the stored zoom.
   const addressZoom = parseZoom(location.search, Number.NaN);
 
+  // The champion screen with the setup of this match. Back returns; "Start match" is a plain link to the next one.
+  function changeSetup(): void {
+    const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch, back: () => champions.remove() });
+  }
+  // The bare path: the start screen.
+  const leaveMatch = () => location.assign(location.pathname);
+
   const page: Page = {
     renderer,
     window,
@@ -248,8 +252,13 @@ async function play(): Promise<void> {
     dom: {
       hud: (roundsToWin, counterCap, models, kit) => buildHud(hudRoot, roundsToWin, counterCap, models, kit),
       scoreboard: (champions, localTeam) => buildScoreboard(hudRoot, champions, localTeam),
-      // The result panel builds no select online, so it needs only the address's launch, local or online.
-      result: (_setup, online) => buildResult(resultRoot, kitIds, arenas, launch, online),
+      result: (_setup, online) =>
+        addResult(screens, {
+          // The address is the setup, or the room: loading it again plays it again.
+          again: () => location.reload(),
+          change: online ? undefined : changeSetup,
+          leave: leaveMatch,
+        }),
       menu: (setup, online) =>
         addPause(screens, {
           champion: setup.champion,
@@ -259,14 +268,8 @@ async function play(): Promise<void> {
             settingsScreen.root.setAttribute('data-over', 'match');
             settingsScreen.open();
           },
-          // The setup of this match. Back returns to the pause; "Start match" is a plain link to the next one.
-          change: online
-            ? undefined
-            : () => {
-                const champions: Screen = openChampions(screens, { kits, arenas, bindings: settings.bindings, launch, back: () => champions.remove() });
-              },
-          // The bare path: the start screen.
-          leave: () => location.assign(location.pathname),
+          change: online ? undefined : changeSetup,
+          leave: leaveMatch,
         }),
     },
   };

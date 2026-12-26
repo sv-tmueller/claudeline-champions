@@ -82,7 +82,7 @@ export interface SceneInit {
   roundsToWin: number;
   /** The fog of the local team: a dev address may turn it off locally. Online it is filled from the snapshots. */
   fog: Fog;
-  /** Online matches have no select links on the result panel, and show no aim preview. */
+  /** Online matches show no aim preview. */
   online: boolean;
   /** The first alpha clock of the frame: local the loop's clock, online a record the start updates. */
   alpha: AlphaClock;
@@ -113,7 +113,7 @@ export interface MatchScene {
   writeHooks(): void;
   /** The combat hooks: counts, flashes, the orb and the floor. */
   writeCombatHooks(): void;
-  /** The HUD, the scoreboard and the result panel, from `frame.state`. */
+  /** The HUD, the scoreboard and the result screen, from `frame.state`. */
   updateUi(): void;
   /**
    * The event pass of one tick: the feedback, the sounds and the orb. `state.events` is what it routes. `previous`:
@@ -201,7 +201,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   const resultDom = page.dom.result(setup, online);
   const result = new ResultScreen(resultDom, human.team, roundsToWin);
 
-  // Built hidden, like the result panel. The Menu itself is made in bindControls, once the loop exists.
+  // Built hidden, like the result screen. The Menu itself is made in bindControls, once the loop exists.
   const menuDom = page.dom.menu(setup, online);
 
   // The canvas rect and the ground point of the last pointer sample. The rect is

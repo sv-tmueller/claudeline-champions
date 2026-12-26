@@ -1,10 +1,9 @@
 /*
- * The online screen. The rules of hud.css and result.css hold here too, and
+ * The online screen. The rules of hud.css hold here too, and
  * packages/client/src/hud-palette.test.ts checks them over this file:
  * - colours are hex literals, and only in the custom properties of #lobby;
  * - every size derives from --lobby-u, so the panel scales with the window;
  * - #lobby takes no pointer events, its panel does.
- * The palette is the one of result.css.
  */
 #lobby {
   --lobby-u: min(1vw, 1.78vh);

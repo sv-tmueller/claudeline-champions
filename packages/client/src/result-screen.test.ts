@@ -3,14 +3,17 @@ import { describe, expect, it } from 'vitest';
 import arena01Json from '../../../data/arenas/arena01.json';
 import { createBotDriver } from './bot-driver';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
-import { ResultScreen, type ResultHandles } from './result-screen';
+import type { ResultHandles } from './menus/result';
+import { ResultScreen } from './result-screen';
 import { fake } from './test-fake';
 import { TEST_KITS } from './test-kits';
 
-function rig() {
-  const elements = { panel: fake(), title: fake(), score: fake() };
-  const handles: ResultHandles = elements;
-  return { screen: new ResultScreen(handles, 'A', 3), elements };
+function rig(localTeam: 'A' | 'B' = 'A') {
+  const title = fake();
+  const score = fake();
+  const shown: string[] = [];
+  const handles: ResultHandles = { title, score, show: (won) => shown.push(won ? 'show:won' : 'show:lost'), hide: () => shown.push('hide') };
+  return { screen: new ResultScreen(handles, localTeam, 3), elements: { title, score, shown } };
 }
 
 function matchAt(phase: MatchPhase, score: { A: number; B: number }, roundsToWin = 3): { match: MatchState } {
@@ -18,7 +21,7 @@ function matchAt(phase: MatchPhase, score: { A: number; B: number }, roundsToWin
 }
 
 function writes(elements: ReturnType<typeof rig>['elements']): number {
-  return elements.panel.log.length + elements.title.log.length + elements.score.log.length;
+  return elements.shown.length + elements.title.log.length + elements.score.log.length;
 }
 
 describe('result screen', () => {
@@ -40,7 +43,7 @@ describe('result screen', () => {
     screen.update(matchAt('matchEnd', { A: 3, B: 1 }));
     expect(elements.title.log).toEqual(['text=Victory']);
     expect(elements.score.log).toEqual(['text=3 : 1']);
-    expect(elements.panel.log).toEqual(['data-visible=true']);
+    expect(elements.shown).toEqual(['show:won']);
   });
 
   it('shows Defeat when the other team reached the rounds to win', () => {
@@ -48,11 +51,12 @@ describe('result screen', () => {
     screen.update(matchAt('matchEnd', { A: 1, B: 3 }));
     expect(elements.title.log).toEqual(['text=Defeat']);
     expect(elements.score.log).toEqual(['text=1 : 3']);
+    expect(elements.shown).toEqual(['show:lost']);
   });
 
   it('shows the score of the local team first', () => {
-    const elements = { panel: fake(), title: fake(), score: fake() };
-    new ResultScreen(elements, 'B', 3).update(matchAt('matchEnd', { A: 1, B: 3 }));
+    const { screen, elements } = rig('B');
+    screen.update(matchAt('matchEnd', { A: 1, B: 3 }));
     expect(elements.title.log).toEqual(['text=Victory']);
     expect(elements.score.log).toEqual(['text=3 : 1']);
   });
@@ -67,16 +71,16 @@ describe('result screen', () => {
     expect(writes(elements)).toBe(before);
   });
 
-  it('hides the panel again when the phase leaves the match end', () => {
+  it('hides the screen again when the phase leaves the match end', () => {
     const { screen, elements } = rig();
     screen.update(matchAt('matchEnd', { A: 3, B: 0 }));
     screen.update(matchAt('warmup', { A: 0, B: 0 }));
-    expect(elements.panel.log).toEqual(['data-visible=true', 'data-visible=false']);
+    expect(elements.shown).toEqual(['show:won', 'hide']);
   });
 });
 
 describe('a match played to its result', () => {
-  it('ends with the panel visible, written once', { timeout: 60_000 }, () => {
+  it('ends with the screen shown once', { timeout: 60_000 }, () => {
     const { state, botIds } = createLocalMatch(
       { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: 'arena01', teamSize: 2 },
       parseArenaDef(arena01Json),
@@ -92,7 +96,7 @@ describe('a match played to its result', () => {
       screen.update(state);
     }
     expect(state.match?.phase).toBe('matchEnd');
-    expect(elements.panel.log).toEqual(['data-visible=true']);
+    expect(elements.shown).toHaveLength(1);
     expect(elements.title.log).toHaveLength(1);
     expect(elements.score.log).toHaveLength(1);
     const winner = (state.match?.score.A ?? 0) >= 1 ? 'Victory' : 'Defeat';

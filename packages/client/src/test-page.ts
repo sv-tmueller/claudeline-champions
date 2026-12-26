@@ -42,7 +42,7 @@ function fakeCanvas(): FakeCanvas {
 export interface FakeMatchDom {
   hud: HudDom & { score: Fake };
   rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
-  result: { panel: Fake; title: Fake; score: Fake };
+  result: { title: Fake; score: Fake; show(won: boolean): void; hide(): void };
   /** The screen of the menu, as the screens of the menus would have it. */
   menu: { readonly isOpen: boolean; open(): void; close(): void };
   buttons: { resume: EventTarget; restart: EventTarget };
@@ -111,7 +111,7 @@ export function fakePage(): FakePage {
   const dom: FakeMatchDom = {
     hud: fakeHudDom(),
     rows: [],
-    result: { panel: fake(), title: fake(), score: fake() },
+    result: { title: fake(), score: fake(), show() {}, hide() {} },
     menu: {
       get isOpen() {
         return menuOpen;

@@ -33,6 +33,9 @@ npm run e2e                      # Playwright e2e; screenshots scene.png,
                                  # fog-floor-arena02.png, fog-floor-arena03.png,
                                  # preview.png, online.png, online-fog-start.png,
                                  # online-fog.png, online-fog-ring.png,
+                                 # settings.png, settings-1080.png, pause.png,
+                                 # pause-1080.png, online-menu.png,
+                                 # result-1080.png, defeat.png,
                                  # start.png, start-1080.png, champions.png,
                                  # champions-1080.png, numbers.png
                                  # in test-results/*/
