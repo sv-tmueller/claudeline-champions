@@ -8,9 +8,11 @@ Blender.
 
 The test globs `data/arenas/*.json`, so a new arena is checked without an edit
 here. Every arena must break no rule, except the ids in ALLOWED_DEVIATIONS.
-arena01 is grandfathered. It breaks two rules, and it cannot change because
-every sim fixture checksums `state.arena`. The test pins both deviations, so a
-third one, or a repair that goes unnoticed, fails here.
+arena01, arena02 and arena03 are the small arenas, which are too narrow for the
+spawn distance of the large ones. arena01 is also grandfathered and breaks two
+more rules, and it cannot change because every sim fixture checksums
+`state.arena`. The test pins every deviation, so another one, or a repair that
+goes unnoticed, fails here.
 """
 import copy
 import json
@@ -24,7 +26,7 @@ REPO = Path(__file__).resolve().parents[2]
 ARENAS_DIR = REPO / "data" / "arenas"
 
 CHAMPION_RADIUS = 0.5
-OPPOSING_SPAWNS = (20.0, 26.0)
+OPPOSING_SPAWNS = (30.0, 36.0)
 PAIR_SPACING = (2.0, 4.0)
 MIN_TEAMMATES = 2.0
 MIN_SPAWN_TO_WALL = 2.0
@@ -41,9 +43,15 @@ AREA_GRID = 0.05
 EPS = 1e-9
 
 
-# The rules an arena may break, by id. arena01 is grandfathered by decision 14 on issue #63. No
-# other arena may break a rule, so a new arena needs no entry here.
-ALLOWED_DEVIATIONS = {"arena01": ["heights", "cover reach"]}
+# The rules an arena may break, by id, in the order CHECKS reports them. arena01's heights and
+# cover reach are grandfathered by decision 14 on issue #63. The three small arenas stand 20 to 26 m
+# apart; the large-switch plan of the larger arenas moves them out of this folder. No other arena
+# may break a rule, so a new arena needs no entry here.
+ALLOWED_DEVIATIONS = {
+    "arena01": ["opposing spawns", "heights", "cover reach"],
+    "arena02": ["opposing spawns"],
+    "arena03": ["opposing spawns"],
+}
 
 
 def load_arena(arena_id, directory=ARENAS_DIR):
@@ -304,18 +312,18 @@ class CommittedArenaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for arena_id in ("arena01", "arena02"):
                 shutil.copy(ARENAS_DIR / ("%s.json" % arena_id), tmp)
-            broken = load_arena("arena02")
-            broken["id"] = "arena03"
+            broken = load_arena("lockworks")
+            broken["id"] = "newyard"
             broken["obstacles"][0]["height"] = 1.0
-            with open(Path(tmp) / "arena03.json", "w") as f:
+            with open(Path(tmp) / "newyard.json", "w") as f:
                 json.dump(broken, f)
-            self.assertEqual(unexpected_deviations(tmp), {"arena03": ["heights"]})
+            self.assertEqual(unexpected_deviations(tmp), {"newyard": ["heights"]})
 
     def test_the_glob_catches_a_repaired_grandfathered_arena(self):
         with tempfile.TemporaryDirectory() as tmp:
             for arena_id in ("arena01", "arena02"):
                 shutil.copy(ARENAS_DIR / ("%s.json" % arena_id), tmp)
-            repaired = load_arena("arena02")
+            repaired = load_arena("lockworks")
             repaired["id"] = "arena01"
             with open(Path(tmp) / "arena01.json", "w") as f:
                 json.dump(repaired, f)
@@ -328,12 +336,14 @@ class CommittedArenaTests(unittest.TestCase):
             with self.subTest(arena=arena_id):
                 self.assertEqual(principle_problems(load_arena(arena_id)), [])
 
-    def test_arena01_breaks_exactly_its_two_known_deviations(self):
-        # Six blocking obstacles are 1.5 m high, and the corners are 10.7 m from blocking cover.
+    def test_arena01_breaks_exactly_its_known_deviations(self):
+        # The spawns are 24 m apart, six blocking obstacles are 1.5 m high, and the corners are
+        # 10.7 m from blocking cover.
         problems = principle_problems(load_arena("arena01"))
-        self.assertEqual(rule_names(problems), ["heights", "cover reach"], problems)
-        self.assertIn("1.5 m high", problems[0])
-        self.assertIn("10.7", problems[1])
+        self.assertEqual(rule_names(problems), ["opposing spawns", "heights", "cover reach"], problems)
+        self.assertIn("24.00 m apart", problems[0])
+        self.assertIn("1.5 m high", problems[1])
+        self.assertIn("10.7", problems[2])
 
     def test_arena02_layout_numbers(self):
         arena = load_arena("arena02")
@@ -343,107 +353,205 @@ class CommittedArenaTests(unittest.TestCase):
         # The 0.05 m grid gives 28.26 m2. The exact end circle is 28.274 m2.
         self.assertAlmostEqual(walkable_end_circle_area(arena), 28.26, places=2)
 
+    def test_large_arena_layout_numbers(self):
+        # id, blocks, cover share, farthest floor point from cover (m), walkable end circle (m2).
+        for arena_id, blocks, share, reach, end in (
+            ("quarry", 15, 0.0546, 7.52, 21.19),
+            ("lockworks", 16, 0.0527, 7.55, 28.26),
+            ("meridian", 17, 0.0510, 7.93, 24.26),
+        ):
+            with self.subTest(arena=arena_id):
+                arena = load_arena(arena_id)
+                size = arena["size"]["width"] * arena["size"]["height"]
+                self.assertEqual(len(arena["obstacles"]), blocks)
+                self.assertAlmostEqual(sum(area(o) for o in arena["obstacles"]) / size, share, places=4)
+                self.assertAlmostEqual(max_cover_distance(arena), reach, places=2)
+                self.assertAlmostEqual(walkable_end_circle_area(arena), end, places=2)
+
+
+def pillar(x, y, r):
+    return {"type": "circle", "x": x, "y": y, "r": r, "height": 2.0, "blocksProjectiles": True}
+
+
+def barrel(x, y, r):
+    return {"type": "circle", "x": x, "y": y, "r": r, "height": 0.6, "blocksProjectiles": False}
+
+
+def wall(x, y, w, h):
+    return {"type": "rect", "x": x, "y": y, "w": w, "h": h, "height": 2.0, "blocksProjectiles": True}
+
+
+def low(x, y, w, h):
+    return {"type": "rect", "x": x, "y": y, "w": w, "h": h, "height": 0.6, "blocksProjectiles": False}
+
+
+def four(x, y, r):
+    """A pillar in each quadrant, north before south and west before east."""
+    return [pillar(-x, y, r), pillar(x, y, r), pillar(-x, -y, r), pillar(x, -y, r)]
+
+
+# The table of the spec (docs/superpowers/specs/2026-12-24-larger-arenas.md, Layouts). The blocks
+# are in its order, top to bottom, west before east and north before south: the realistic courts
+# find blocks by their number.
+SPEC_LAYOUTS = {
+    "quarry": {
+        "name": "Quarry Court",
+        "spawns": [[-17, 2], [-17, -2], [-17, 0]],
+        "obstacles": [pillar(0, 0, 1.5)]
+        + [wall(-13, 0, 1, 4), wall(13, 0, 1, 4), wall(0, 10, 5, 1), wall(0, -10, 5, 1)]
+        + four(14.5, 8.5, 1.2)
+        + [pillar(-7, -7, 1.2), pillar(7, -7, 1.2), pillar(-6.5, 2.5, 0.8), pillar(6.5, 2.5, 0.8)]
+        + [low(-8, 7, 4, 1), low(8, 7, 4, 1)],
+    },
+    "lockworks": {
+        "name": "The Lockworks",
+        "spawns": [[-16, 2], [-16, -2], [-17.5, 0]],
+        "obstacles": [wall(-7, 0, 1, 5.5), wall(7, 0, 1, 5.5)]
+        + four(16.5, 7.5, 1.2)
+        + four(9, 8.5, 1)
+        + [pillar(0, 10.5, 1), pillar(0, -10.5, 1)]
+        + [low(-4, 5.5, 3.5, 1), low(4, 5.5, 3.5, 1), low(-4, -5.5, 3.5, 1), low(4, -5.5, 3.5, 1)],
+    },
+    "meridian": {
+        "name": "The Meridian",
+        "spawns": [[-16, 2], [-16, -2], [-17.5, 0]],
+        "obstacles": [wall(0, 0, 1, 4)]
+        + four(16.5, 7.5, 1.2)
+        + four(8.5, 8.5, 1)
+        + [pillar(0, 10.5, 1), pillar(0, -10.5, 1)]
+        + [low(-6, 5.5, 3.5, 1), low(6, 5.5, 3.5, 1), low(-6, -5.5, 3.5, 1), low(6, -5.5, 3.5, 1)]
+        + [barrel(-5.5, 0, 0.9), barrel(5.5, 0, 0.9)],
+    },
+}
+
+
+class SpecLayoutTests(unittest.TestCase):
+    def test_the_large_layouts_are_the_table_of_the_spec(self):
+        for arena_id, want in SPEC_LAYOUTS.items():
+            with self.subTest(arena=arena_id):
+                arena = load_arena(arena_id)
+                self.assertEqual(arena["id"], arena_id)
+                self.assertEqual(arena["name"], want["name"])
+                self.assertEqual(arena["size"], {"width": 42, "height": 28})
+                self.assertEqual(arena["ring"], {"startRadius": 25.2, "endRadius": 3, "damagePerSecond": 10})
+                self.assertEqual(arena["spawns"]["teamA"], want["spawns"])
+                self.assertEqual(arena["spawns"]["teamB"], [[-x, y] for x, y in want["spawns"]])
+                self.assertEqual(arena["obstacles"], want["obstacles"])
+
 
 class PrincipleCheckTests(unittest.TestCase):
-    """Each check must be able to fail, so a bad layout cannot pass in CI. Each case mutates arena02."""
+    """Each check must be able to fail, so a bad layout cannot pass in CI. Each case mutates
+    lockworks, which breaks no rule, so only the rule the case names may be reported."""
 
     def assertBreaks(self, rule, change, text=None):
-        problems = principle_problems(mutated("arena02", change))
-        self.assertIn(rule, rule_names(problems), problems)
+        problems = principle_problems(mutated("lockworks", change))
+        self.assertEqual(rule_names(problems), [rule], problems)
         if text is not None:
-            self.assertTrue(any(text in p for p in problems), "%r not in %r" % (text, problems))
+            self.assertIn(text, problems[0])
 
     def test_team_sides(self):
-        self.assertBreaks("team sides", lambda a: a["spawns"]["teamA"].__setitem__(2, [0.5, 0]))
+        # The teams swap halves, so every distance and every pair stays as it was.
+        def change(a):
+            a["spawns"]["teamA"], a["spawns"]["teamB"] = a["spawns"]["teamB"], a["spawns"]["teamA"]
+
+        self.assertBreaks("team sides", change)
 
     def test_opposing_distance(self):
-        self.assertBreaks("opposing spawns", lambda a: a["spawns"]["teamB"].__setitem__(0, [8, 2]))
+        # Team B 4 m nearer to the middle, 28 to 30 m from team A.
+        def change(a):
+            a["spawns"]["teamB"] = [[12, 2], [12, -2], [13.5, 0]]
+
+        self.assertBreaks("opposing spawns", change)
 
     def test_pair_spacing(self):
         # 5.00 m apart and mirrored, so only the spacing message applies.
         self.assertBreaks(
             "2v2 pair",
-            lambda a: a["spawns"]["teamA"].__setitem__(slice(0, 2), [[-11, 2.5], [-11, -2.5]]),
+            lambda a: a["spawns"]["teamA"].__setitem__(slice(0, 2), [[-16, 2.5], [-16, -2.5]]),
             "the range is",
         )
 
     def test_pair_mirror(self):
-        self.assertBreaks("2v2 pair", lambda a: a["spawns"]["teamA"].__setitem__(1, [-11, -1.5]))
+        self.assertBreaks("2v2 pair", lambda a: a["spawns"]["teamA"].__setitem__(1, [-16, -1.5]))
 
     def test_third_spawn_equidistant(self):
-        self.assertBreaks("third spawn", lambda a: a["spawns"]["teamA"].__setitem__(2, [-12.5, 0.5]))
+        self.assertBreaks("third spawn", lambda a: a["spawns"]["teamA"].__setitem__(2, [-17.5, 0.5]))
 
     def test_teammates(self):
         # A 3 m pair with the third spawn between them leaves it 1.5 m from each.
         def change(a):
-            a["spawns"]["teamA"] = [[-11, 1.5], [-11, -1.5], [-11, 0]]
+            a["spawns"]["teamA"] = [[-16, 1.5], [-16, -1.5], [-16, 0]]
 
         self.assertBreaks("teammates", change)
 
     def test_spawn_clearance_to_the_wall(self):
-        self.assertBreaks("spawn clearance", lambda a: a["spawns"]["teamA"].__setitem__(2, [-14, 0]))
+        # A narrower arena: the third spawns are 1.8 m from the wall, and no block comes too near it.
+        self.assertBreaks("spawn clearance", lambda a: a["size"].__setitem__("width", 38.6), "from the wall")
 
     def test_spawn_clearance_to_an_obstacle(self):
-        self.assertBreaks("spawn clearance", lambda a: a["spawns"]["teamA"].__setitem__(0, [-11, 3.5]))
+        # A low post 2 m from the spawn at (-16, 2).
+        self.assertBreaks(
+            "spawn clearance",
+            lambda a: a["obstacles"].append(barrel(-13.5, 2, 0.5)),
+            "from an obstacle",
+        )
 
     def test_blocking_height(self):
         self.assertBreaks("heights", lambda a: a["obstacles"][0].__setitem__("height", 1.6))
 
     def test_low_height(self):
-        self.assertBreaks("heights", lambda a: a["obstacles"][8].__setitem__("height", 0.9))
+        self.assertBreaks("heights", lambda a: a["obstacles"][12].__setitem__("height", 0.9))
 
     def test_cover_share_too_high(self):
-        # 36 m2 more is 72 m2, 12 percent.
+        # Four 4 by 5 m blocks are 80 m2 more, 12 percent in all.
         def change(a):
-            a["obstacles"].append(
-                {"type": "rect", "x": 0, "y": 0, "w": 6, "h": 6, "height": 2.0, "blocksProjectiles": True}
-            )
+            a["obstacles"] += [wall(x, y, 4, 5) for x in (-4.5, 4.5) for y in (-10, 10)]
 
         self.assertBreaks("cover share", change)
 
     def test_cover_share_too_low(self):
-        self.assertBreaks("cover share", lambda a: a.__setitem__("obstacles", a["obstacles"][:2]))
+        # Without two of the low blocks the floor is 4.7 percent covered.
+        self.assertBreaks("cover share", lambda a: a.__setitem__("obstacles", a["obstacles"][:-2]))
 
     def test_extent(self):
         self.assertBreaks("extent", lambda a: a["obstacles"][0].update(h=7))
 
     def test_mirrored_pair_that_blocks(self):
+        # Every western blocking block moves 1 cm, so none has its twin.
         def change(a):
             for o in a["obstacles"]:
-                o["blocksProjectiles"] = False
+                if o["blocksProjectiles"] and o["x"] < 0:
+                    o["x"] -= 0.01
 
         self.assertBreaks("mirrored kinds", change)
 
     def test_mirrored_pair_that_does_not_block(self):
         def change(a):
             for o in a["obstacles"]:
-                o["blocksProjectiles"] = True
+                o.update(blocksProjectiles=True, height=2.0)
 
         self.assertBreaks("mirrored kinds", change)
 
     def test_gap_to_the_wall(self):
-        self.assertBreaks("gaps", lambda a: a["obstacles"][6].update(y=9.0))
+        self.assertBreaks("gaps", lambda a: a["obstacles"][10].update(y=12), "from the wall")
 
     def test_gap_between_obstacles(self):
-        # The pillar at (-5.5, 6) is 0.41 m from the corner (-4.5, 5) of low wall 8.
-        self.assertBreaks("gaps", lambda a: a["obstacles"][2].update(x=-5.5))
+        # The low block moves to 0.75 m from the wall at (-7, 0).
+        self.assertBreaks("gaps", lambda a: a["obstacles"][12].update(x=-6.5, y=4), "obstacles 0 and 12")
 
     def test_cover_reach(self):
+        # The corner pillars move inwards, which leaves the corners 9.1 m from cover.
         def change(a):
-            a["obstacles"] = [o for i, o in enumerate(a["obstacles"]) if i not in (2, 3, 4, 5)]
+            for o in a["obstacles"][2:6]:
+                o["x"] = math.copysign(13, o["x"])
 
         self.assertBreaks("cover reach", change)
 
     def test_end_circle(self):
-        def change(a):
-            a["obstacles"].append(
-                {"type": "circle", "x": 0, "y": 0, "r": 2.5, "height": 2.0, "blocksProjectiles": True}
-            )
-
-        self.assertBreaks("end circle", change)
+        self.assertBreaks("end circle", lambda a: a["obstacles"].append(pillar(0, 0, 2.5)))
 
     def test_only_the_broken_rule_is_reported(self):
-        problems = principle_problems(mutated("arena02", lambda a: a["obstacles"][0].update(height=1.6)))
+        problems = principle_problems(mutated("lockworks", lambda a: a["obstacles"][0].update(height=1.6)))
         self.assertEqual(rule_names(problems), ["heights"])
 
 
