@@ -9,7 +9,7 @@ It comes before [realistic-arenas](2026-12-24-realistic-arenas.md), because the 
 ![The three layouts today and new, to scale](2026-12-24-larger-arenas.svg)
 
 ## Review status
-**Astra's independent review of this design and of [realistic-arenas](2026-12-24-realistic-arenas.md) is still owed.** Thomas wants a pre-review by Claude Fable 5.2 while Astra has no usage left, and Astra's review later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
+Fable covered the pre-review during Astra’s usage limit. Astra completed the [independent review](../../reviews/realistic-arenas/ASTRA-REVIEW.md) on 27 December. See the [review record](../../reviews/README.md) for pending changes.
 
 - **Versions for Astra:** Fable read commit 3a11b73 on `design/realistic-arenas`. The next commit on the branch has everything that changed because of it.
 - **Pre-review of 2026-12-26:** both designs are ready after named changes, no blocker. The report and its scripts are in `claudeline-alpha-assessment/Realistic-Arenas-Review/`, outside Git: `FABLE-PRE-REVIEW.md` and `fable-pre-review/`. Its section 6 says where Astra should look first.

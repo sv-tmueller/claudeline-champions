@@ -19,7 +19,7 @@
 - Room: a click on "Change champion" or "Switch team" is lost when the own place moves up between press and release, because the two buttons move with it
 - Room: with three or more networks and blocked copying, the sentence in the ring lies over its lower edge, and a long one runs below it
 - Online: a player whose match did not load stands still for the others until the page is loaded again, since the connection stays open — let a bot take over
-- Realistic champions: Astra's independent review of `6f6a926..3994f39` and the merge `74036a9` — merged on a pre-review by Fable; `docs/milestones/realistic-champions.md` says where to look first
+- Realistic champions — guard against a zero quaternion in extreme rotation interpolation ([review](reviews/realistic-champions/ASTRA-RE-REVIEW.md)).
 - Realistic champions: Wrenna's Longbow shows no arrow in chained shots — Thomas decides by eye on the Mac; try a 2-tick fade into Longbow, or let the arrow follow the new clip from the start of the fade
 - Realistic champions: the feet of all nine dip below the floor — decide the correction again on the new figures; if at all, once in the shared player after blending, which changes Hargrim's and Quillon's recorded poses
 - Realistic tests, before the release to `main`: `cast` in `e2e/realistic.spec.ts` waits only 5 s and failed once on a busy machine — give it 60 s; CI has never run this milestone
@@ -43,14 +43,21 @@
 - Champion portraits (needs Higgsfield) — generate nine for the champion screen, with the realistic models as reference
 - Realistic champions: armour that shines like metal — their textures are tuned for a game without reflections, so it needs new textures for all nine from the Mac and a reflection map; `design/lighting-effects` has the measurements
 - Music and sound effects (needs Higgsfield) — replace the six oscillator sounds in `packages/client/src/audio.ts` and add music
-- Next milestones, in this order (Thomas's decisions up to 2026-12-26; each design is on its own branch on GitHub until its milestone starts):
+- Milestone order as of 26 December. The [independent reviews](reviews/README.md) record changes requested on 27 December.
   1. `larger-arenas` — built on 2026-12-26: 42 × 28 m, a countdown before every round, three new layouts; waits for Thomas's playtest (`docs/larger-arenas-playtest.md`)
   2. `new-menus` — built on 2026-12-26, on `dev`: a start screen, one champion screen, settings before a match, and pause, result and room in the same look; waits for Thomas's playtest, the list to try is at the end of `docs/superpowers/plans/2026-12-26-menu-proof.md`
   3. The three realistic courts, rebuilt on the Mac for the new size — only after Thomas has played the larger arenas, then accepted again by Astra; the briefs are in `docs/realistic-courts/`
   4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
-  5. `lighting-effects` — approved on 2026-12-26 after a pre-review by Fable, Astra's review is still owed; needs 1 to 4 on `dev`; branch `design/lighting-effects`
+  5. `lighting-effects` — approved on 26 December. Resolve [EX Comet timing, sign sizes and benchmark comparisons](reviews/lighting-effects/ASTRA-REVIEW.md) before implementation. Depends on steps 1 to 4.
 - `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
-- Astra's open reviews: the nine champions and the designs of `larger-arenas`, `realistic-arenas` and `lighting-effects` — `claudeline-alpha-assessment/ASTRA-OPEN-REVIEWS.md`, outside Git, is the page to start from
+- Larger arenas — snap player poses and camera at the countdown boundary and test local and online transitions.
+- Realistic courts — correct Meridian pillar selection and verify the preview against the current game before accepting rebuilt art.
+- Loading — bound required loads, explain fallback, protect online seat recovery and compare equivalent download runs.
+- Alpha rehearsal — agree on trusted delivery, record build and feedback contact, and rehearse on the actual device.
+- First five players — add a short objective and controls introduction and a persistent self marker. Record deaths players cannot explain.
+- Bot variety — after the controlled test, try reproducible opposing lineups beyond Hargrim, Quillon and Lumeth and remeasure asset loading.
+- Before wider invitations — verify hit visibility, real-device performance and the [five-player gate](reviews/alpha-readiness/ASTRA-REVIEW.md).
+- Release candidate — verify asset provenance, friends mode on two devices and the exact candidate’s checks before main.
 - Bots that wait at their spawns (review of the countdown, 2026-12-26) — in 2v2 on the small Arena 1 both teams sometimes go back and stand still for about 12 s: 3 of 600 first rounds and 10 of 1,818 later ones; question 7 of the larger arenas' playtest
 - Online after a stall of more than about 3.4 s over a round's end (review of the countdown, 2026-12-26) — a fallen champion can lie at the spawn for up to 2.3 s of the next round; it was so before the countdown too
 - The memory probe of the fog match can count 11 of its own markers instead of 10 and stop (`e2e/heap-probe.ts`, `splitWindows`; seen once on 2026-12-26 in a full run, then 3 of 3 passed alone) — cause unknown; look into it if it comes back

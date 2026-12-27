@@ -11,7 +11,7 @@ Plans
 
 ## Review status
 
-**Astra's independent review is still owed.** The design says that Astra reviews the whole range before anything reaches `dev`. On 2026-12-25 Astra had no usage left, and Thomas decided to merge on a pre-review by Claude Fable 5.2 and to have Astra re-review later. Everything so far is Claude reviewing Claude.
+Thomas merged on Fable’s pre-review while Astra was at its usage limit. Astra completed the [independent post-merge review](../reviews/realistic-champions/ASTRA-RE-REVIEW.md) on 27 December. Keep the merge on dev and address the cast assertion before release.
 
 - **Range for Astra:** `6f6a926..3994f39` (61 commits), and the merge into `dev`, `74036a9`, for its one conflict.
 - **Pre-review:** ready for `dev`, no critical finding, nothing to fix before the merge.

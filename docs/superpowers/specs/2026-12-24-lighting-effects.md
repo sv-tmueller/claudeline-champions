@@ -7,7 +7,7 @@ Milestone `lighting-effects`. Status: **approved by Thomas on 2026-12-26 with th
 **Result for players:** every ability shows what it did and where. Realistic champions stand on the ground. It stays clear who shot what.
 
 ## Review status
-**Astra's independent review of this design is still owed.** Astra had no usage left, so Thomas asked for a pre-review by Claude Fable 5.2 and wants Astra's review later, even if building has started by then. A pre-review is Claude reading Claude and does not replace Astra's.
+Fable covered the pre-review during Astra’s usage limit. Astra completed the [independent review](../../reviews/lighting-effects/ASTRA-REVIEW.md) on 27 December. See the [review record](../../reviews/README.md) for pending changes.
 
 - **Versions for Astra:** Fable read commit 0c2b086 on `design/lighting-effects`. The next commit, 0e8c9dd, has everything that changed because of it. The commit after that only records Thomas's approval.
 - **Pre-review of 2026-12-26:** ready after ten named changes, no blocker. The report is [FABLE-PRE-REVIEW.md](../../reviews/lighting-effects/FABLE-PRE-REVIEW.md). Its section 7 says where Astra should look first. The scripts it names are outside Git, in `claudeline-alpha-assessment/Lighting-Effects-Review/fable-pre-review/`, and mine are in `lead-check/` beside it.

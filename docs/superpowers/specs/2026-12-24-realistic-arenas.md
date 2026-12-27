@@ -2,7 +2,7 @@
 
 Milestone `realistic-arenas`. Thomas approved this design on 2026-12-24. **Later that day Thomas chose larger arenas. The parts marked "New" follow from that, from online play and from a pre-review on 2026-12-26. They are not approved yet.** Nothing is built, claimed or merged yet.
 
-**Review status:** Astra's independent review is still owed. The pre-review by Claude Fable 5.2 on 2026-12-26 found no blocker and all six points under "Where I disagree with the brief" justified. [Larger Arenas](2026-12-24-larger-arenas.md#review-status) has the details and the questions for Astra.
+Fable covered the pre-review during Astra’s usage limit. Astra completed the [independent review](../../reviews/realistic-arenas/ASTRA-REVIEW.md) on 27 December. See the [review record](../../reviews/README.md) for pending changes.
 
 ## New: the arenas grow to 42 × 28 m
 Thomas played a test and chose 42 × 28 m instead of 30 × 20 m, with a countdown before every round. [Larger Arenas](2026-12-24-larger-arenas.md) has the layouts, the reasons and the plans. For this milestone it means:
@@ -32,7 +32,7 @@ Thomas played a test and chose 42 × 28 m instead of 30 × 20 m, with a countdow
 
 ## Design
 - **Presets:** `graphics=balanced` is realistic champions on the original court. `graphics=realistic` adds the textured court. Anything else is Classic. `hargrim=realistic` and online play do not change, and no setting is stored.
-- **Choice (new):** it moves to the champion screen of the [new menus](https://claude.ai/artifact/97ND93vBUHmJQErfxJJvny), beside "Start match", with one sentence on the look and the download (packed, about 5 to 10 MB for Balanced and, **new**, 11 to 18 MB for Realistic). Every link keeps it.
+- **Choice (new):** it moves to the champion screen of the [new menus](2026-12-25-new-menus.md), beside "Start match", with one sentence on the look and the download (packed, about 5 to 10 MB for Balanced and, **new**, 11 to 18 MB for Realistic). Every link keeps it.
 - **Order:** champions load first, together. The court starts when their downloads have finished or failed, while they are being decoded. The total time is the same, but at 5 Mbit/s four champions are in after 27 s instead of 34 s, so an early start keeps more.
 - **Limits:** the 60 s cover all optional files, decoding included. Required files get only the 10 s rule. A fallback file is requested as soon as its realistic file fails.
 - **Packing:** the build packs the files under the same names and checks each one. The loader accepts packed and plain files and checks the fingerprint after unpacking. The repo keeps the accepted files.
