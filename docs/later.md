@@ -22,7 +22,6 @@
 - Realistic champions — guard against a zero quaternion in extreme rotation interpolation ([review](reviews/realistic-champions/ASTRA-RE-REVIEW.md)).
 - Realistic champions: Wrenna's Longbow shows no arrow in chained shots — Thomas decides by eye on the Mac; try a 2-tick fade into Longbow, or let the arrow follow the new clip from the start of the fade
 - Realistic champions: the feet of all nine dip below the floor — decide the correction again on the new figures; if at all, once in the shared player after blending, which changes Hargrim's and Quillon's recorded poses
-- Realistic tests, before the release to `main`: `cast` in `e2e/realistic.spec.ts` waits only 5 s and failed once on a busy machine — give it 60 s; CI has never run this milestone
 - Realistic tests: Hargrim's memory scene passes with as little as 100 bytes to spare — if it fails on a runner, repeat it alone before looking for a cause
 - Realistic tests: no memory scene holds more than two realistic champions, a 3v3 has six — one scene of six different exports with its own limit
 - Realistic tests: only `e2e/teleport.spec.ts` notices when `routeEvents` in `match-scene.ts` stops passing the previous poses on — a unit test for that line

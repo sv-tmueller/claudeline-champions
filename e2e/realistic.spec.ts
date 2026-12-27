@@ -31,6 +31,8 @@ import { FOG_OFF, openChampions, watchProblems, readSetup } from './support';
 // The tests about a mixed match answer Lumeth's files with a 404, so that she stays classic in them.
 
 const TEST_TIMEOUT_MS = 180_000;
+/** A cast can wait for the wind-up of the one before it, which a busy machine stretches past the default 5 s. */
+const CAST_TIMEOUT_MS = 60_000;
 /** The match as players get it. */
 const ALL = '0:quillon 1:hargrim 2:lumeth 3:hargrim 4:quillon 5:lumeth';
 const ASSETS = ['hargrim', 'lumeth', 'quillon'].flatMap((id) => [`/realistic/${id}/${id}.glb`, `/realistic/${id}/${id}.json`]);
@@ -41,7 +43,7 @@ const withoutLumeth = (page: Page) => page.route('**/realistic/lumeth/*', (route
 /** Holds a key or a mouse button until the slot goes on cooldown, so that a slow frame cannot miss the press. */
 async function cast(page: Page, slot: string, down: () => Promise<void>, up: () => Promise<void>): Promise<void> {
   await down();
-  await expect(page.locator(`[data-slot="${slot}"]`), slot).toHaveAttribute('data-ready', 'false');
+  await expect(page.locator(`[data-slot="${slot}"]`), slot).toHaveAttribute('data-ready', 'false', { timeout: CAST_TIMEOUT_MS });
   await up();
 }
 
