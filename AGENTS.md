@@ -135,14 +135,14 @@ required check in place of the build and Playwright jobs.
 ## Local flow
 
 - Flow: local
-- Integration branch: dev
+- Integration branch: main
 - OrchestrAI workflow: autonomous-v1
 
 Use the installed OrchestrAI workflow for new milestones. Thomas approves
 the design once. Run plans in order within each milestone, review and test,
-then integrate verified milestones into dev one at a time. Ask Thomas before
-releasing the exact pending changes to main through a checked milestone PR
-with a merge commit. Never push directly to main. Keep in-flight legacy
+then integrate verified milestones into main one at a time, each through a
+checked milestone PR with a merge commit. Ask Thomas before merging the exact
+pending changes. There is no dev branch. Never push directly to main. Keep in-flight legacy
 plans on their original rules.
 
 These instructions take precedence over conflicting process and skill defaults.
