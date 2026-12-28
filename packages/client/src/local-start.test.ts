@@ -2,16 +2,30 @@
 // local-start.ts reads `import.meta.env`, and tsconfig.tools.json, which typechecks the tests, has no Vite types.
 import { parseArenaDef } from '@claudeline/sim';
 import { Group } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import quarryJson from '../../../data/arenas/quarry.json';
 import arena01Json from '../../../data/test-arenas/arena01.json';
 import { startLocal } from './local-start';
-import { STEP_MS } from './loop';
+import { STEP_MS, type FixedStepClock } from './loop';
 import { fakePage } from './test-page';
 import { TEST_KITS } from './test-kits';
 
 // The local start driven through a fake page: the real sim and bots, one frame a tick, over the fake canvas
 // whose attributes are the hooks. The human stands still, so the bots decide the round.
+
+// The loop clock of every start, so a test can say at what fraction of a tick a frame was drawn.
+const clocks = vi.hoisted((): FixedStepClock[] => []);
+vi.mock('./loop', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./loop')>();
+  return {
+    ...actual,
+    createFixedStepClock: (scale?: number) => {
+      const clock = actual.createFixedStepClock(scale);
+      clocks.push(clock);
+      return clock;
+    },
+  };
+});
 
 const ANIM_HOOKS = ['data-anim0', 'data-anim1', 'data-anim2', 'data-anim3'];
 
@@ -54,5 +68,74 @@ describe('the countdown of a local match', () => {
     expect(fell.size).toBeGreaterThan(0);
     expect(ANIM_HOOKS.map((hook) => hooks[hook])).toEqual(['Idle', 'Idle', 'Idle', 'Idle']);
     expect([fake.page.cameraRig.zoom, hooks['data-zoom']]).toEqual([start, String(start)]);
+  });
+
+  it('draws everyone and the camera at the spawns from the first step of the countdown', { timeout: 60_000 }, async () => {
+    const fake = fakePage();
+    fake.page.loadViews = (_arena, ids) =>
+      Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
+    const arena = parseArenaDef(quarryJson);
+    await startLocal(fake.page, {
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: arena.id, teamSize: 2 },
+      arena,
+      kits: TEST_KITS,
+      orb: undefined,
+      devLaunch: undefined,
+    });
+    const hooks = fake.canvas.attributes;
+    const clock = clocks.at(-1)!;
+    const spawns = [...arena.spawns.teamA.slice(0, 2), ...arena.spawns.teamB.slice(0, 2)];
+    /** Where the champion views and the camera are drawn. */
+    const drawn = () => ({
+      views: fake.page.scene.getObjectByName('Champions')!.children.map((view) => [view.position.x, view.position.z]),
+      camera: fake.page.camera.position.toArray(),
+    });
+    const offSpawn = (views: number[][], id: number): number =>
+      Math.hypot(views[id]![0]! - spawns[id]![0]!, -views[id]![1]! - spawns[id]![1]!);
+    // A tenth of a millisecond after the tick's time, so the blend of a frame is just over 0 and never just under 1.
+    const frameAt = (ticks: number): void => {
+      fake.nowMs = ticks * STEP_MS + 0.1;
+      fake.loop()!(fake.nowMs);
+    };
+    let ticks = 0;
+    frameAt(ticks);
+    let before = drawn();
+    let walking = false;
+    for (;;) {
+      frameAt(++ticks);
+      if (hooks['data-phase'] === 'warmup' && hooks['data-round'] === '1') break;
+      before = drawn();
+      // The human walks in the round, so that she ends it off her spawn too.
+      if (!walking && hooks['data-phase'] === 'round') {
+        walking = true;
+        const key = Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyD', repeat: false, ctrlKey: false, metaKey: false, altKey: false });
+        fake.page.window.dispatchEvent(key);
+      }
+      if (ticks > 20_000) throw new Error('round 1 never ended');
+    }
+    expect(offSpawn(before.views, 0)).toBeGreaterThan(1);
+    expect(Math.max(...[1, 2, 3].map((id) => offSpawn(before.views, id)))).toBeGreaterThan(1);
+
+    const tick = hooks['data-tick'];
+    const atBoundary = drawn();
+    expect(clock.alpha).toBeLessThan(0.05);
+    frameAt(ticks + 0.5);
+    const halfway = drawn();
+    expect(clock.alpha).toBeCloseTo(0.5, 1);
+    expect(hooks['data-tick']).toBe(tick);
+    for (let i = 1; i <= 60; i++) frameAt(ticks + i);
+    expect(hooks['data-phase']).toBe('warmup');
+    const late = drawn();
+    for (let id = 0; id < spawns.length; id++) expect(offSpawn(late.views, id)).toBeCloseTo(0, 6);
+
+    for (const [name, seen] of [['first frame', atBoundary], ['half a step on', halfway]] as const) {
+      for (let id = 0; id < spawns.length; id++) {
+        expect(seen.views[id]![0], `${name}, champion ${id} x`).toBeCloseTo(late.views[id]![0]!, 6);
+        expect(seen.views[id]![1], `${name}, champion ${id} z`).toBeCloseTo(late.views[id]![1]!, 6);
+      }
+      for (let axis = 0; axis < 3; axis++) {
+        expect(seen.camera[axis], `${name}, camera ${axis}`).toBeCloseTo(late.camera[axis]!, 6);
+      }
+    }
   });
 });

@@ -4,7 +4,7 @@ import { Object3D } from 'three';
 import arena01Json from '../../../data/test-arenas/arena01.json';
 import { routeEvents, type FeedbackHandlers } from './feedback';
 import { Fog, showChampions } from './fog';
-import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, type Pose } from './interpolate';
+import { capturePoses, createPoses, interpolatePoses, lerpAngle, placeChampion, spawnCount, type Pose } from './interpolate';
 import { BRIMWICK_KIT, HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
 
 const DEG = Math.PI / 180;
@@ -70,6 +70,22 @@ describe('capturePoses', () => {
     const withHealth = { ...champion(1, 2, 0.5), health: 7 };
     capturePoses([withHealth], poses);
     expect(Object.keys(poses[0] ?? {}).sort()).toEqual(['facing', 'x', 'y']);
+  });
+});
+
+describe('spawnCount', () => {
+  it('goes up once a countdown and not again as its round starts', () => {
+    const phases = [
+      ['warmup', 0],
+      ['round', 1],
+      ['roundEnd', 1],
+      ['warmup', 1],
+      ['round', 2],
+      ['roundEnd', 2],
+      ['matchEnd', 2],
+    ] as const;
+    expect(phases.map(([phase, round]) => spawnCount({ phase, round }))).toEqual([1, 1, 1, 2, 2, 2, 2]);
+    expect(spawnCount(undefined)).toBe(0);
   });
 });
 
