@@ -232,7 +232,7 @@ const cases: Case[] = [
   {
     name: 'sim test imports the arena data file',
     file: simTestFile,
-    code: "import arena from '../../../data/arenas/arena01.json'; export { arena };",
+    code: "import arena from '../../../data/test-arenas/arena01.json'; export { arena };",
     rule: null,
   },
   { name: 'sim .mts file imports three', file: simMtsFile, code: "import 'three';", rule: IMPORTS },
@@ -467,7 +467,7 @@ const cases: Case[] = [
   {
     name: 'protocol test imports the arena data file',
     file: protocolTestFile,
-    code: "import arena from '../../../data/arenas/arena02.json'; export { arena };",
+    code: "import arena from '../../../data/test-arenas/arena02.json'; export { arena };",
     rule: null,
   },
   {

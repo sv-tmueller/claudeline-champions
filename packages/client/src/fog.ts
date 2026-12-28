@@ -13,7 +13,8 @@ import {
  * Fog of war on the local path (docs/superpowers/specs/2026-12-07-fog-of-war-design.md, F3): what the
  * local team sees of a state, and which events the team is told of. The sim owns the rule (`teamSight`,
  * `lineOfSight`); this file keeps the record the client asks it to write every tick, and the sound and
- * ring gate that follows the event classes of design section 5.1. Nothing here allocates once the
+ * ring gate that follows the event classes of design section 5.1. Online the page computes no sight:
+ * `fromServer` writes the record from what the server marked as hidden. Nothing here allocates once the
  * record has grown to the state: it runs in every tick of the frame path (the heap probe counts it).
  */
 
@@ -42,6 +43,20 @@ export class Fog implements FogView {
     if (this.enabled) teamSight(state, this.team, this.sight);
   }
 
+  /** Online: the marks of a state the server has redacted. `hidden` names the unseen enemies, and every projectile and area in it is seen. */
+  fromServer(state: GameState): void {
+    if (!this.enabled) return;
+    const sight = this.sight;
+    // The phase rule is the sim's (`teamSight`): the fog applies in the round only.
+    sight.fog = state.match?.phase === 'round';
+    sight.champions = allSeen(sight.champions, state.champions.length);
+    sight.projectiles = allSeen(sight.projectiles, state.projectiles.length);
+    sight.areas = allSeen(sight.areas, state.areas.length);
+    const hidden = state.hidden;
+    if (hidden === undefined) return;
+    for (let i = 0; i < hidden.length; i++) sight.champions[hidden[i] as number] = 0;
+  }
+
   /** The mark of each champion by id (1 seen, 0 not), or undefined when every champion is drawn. */
   championMarks(): Uint8Array | undefined {
     return this.sight.fog ? this.sight.champions : undefined;
@@ -56,6 +71,12 @@ export class Fog implements FogView {
   areaMarks(): Uint8Array | undefined {
     return this.sight.fog ? this.sight.areas : undefined;
   }
+}
+
+/** `marks`, or a longer array when it is too short (it grows by doubling, so it settles), with every mark 1. */
+function allSeen(marks: Uint8Array, count: number): Uint8Array {
+  const out = marks.length >= count ? marks : new Uint8Array(Math.max(count, marks.length * 2, 8));
+  return out.fill(1);
 }
 
 /**

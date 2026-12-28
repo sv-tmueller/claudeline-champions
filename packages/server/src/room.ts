@@ -17,8 +17,16 @@ import type {
   ServerMessage,
   SessionMessage,
 } from '@claudeline/protocol';
-import { createMatch, DEFAULT_ROUNDS_TO_WIN, step } from '@claudeline/sim';
-import type { GameState, MatchConfig, PlayerInput } from '@claudeline/sim';
+import {
+  createMatch,
+  createTeamSight,
+  DEFAULT_ROUNDS_TO_WIN,
+  filterEventsFor,
+  redactFor,
+  step,
+  teamSight,
+} from '@claudeline/sim';
+import type { GameState, MatchConfig, PlayerInput, TeamId, TeamSight } from '@claudeline/sim';
 import type { RoomData } from './data';
 import { InputQueue } from './input-queue';
 import {
@@ -47,6 +55,15 @@ export const BAD_MESSAGE_LIMIT = 20;
  * treated as a disconnect (online design sections 4 and 8, a default).
  */
 export const CONGESTION_CLOSE_TICKS = 120;
+
+/**
+ * How long a human's seat waits for them after the socket is gone: in the lobby it is then freed, in
+ * a match a bot plays the champion until they are back.
+ */
+export const HOLD_MS = 10_000;
+
+/** A match with no human connected for this long is dropped, and the room is empty. */
+export const EMPTY_MATCH_MS = 60_000;
 
 /**
  * Hooks for a test that watches the Room. The loopback test records what the Room did with them;
@@ -78,6 +95,10 @@ export interface RoomOptions {
   empty(): void;
   /** `DEFAULT_ROUNDS_TO_WIN` unless a test shortens the match. */
   roundsToWin?: number;
+  /** `HOLD_MS` unless a test shortens it. */
+  holdMs?: number;
+  /** `EMPTY_MATCH_MS` unless a test shortens it. */
+  emptyMatchMs?: number;
   observer?: RoomObserver;
 }
 
@@ -92,6 +113,9 @@ interface ConnState {
 
 interface MatchRun {
   state: GameState;
+  /** What each team sees of `state`, written after every step: its bots and its players get no more. */
+  sights: Record<TeamId, TeamSight>;
+  config: MatchConfig;
   difficulty: Lobby['settings']['difficulty'];
   seed: number;
   /** Champion id to seat, and seat to champion id (-1 for a seat the room does not have). */
@@ -106,10 +130,30 @@ interface MatchRun {
   /** By seat: the tick of the last snapshot sent to that client (the match's first tick at the start). */
   sentTick: number[];
   inputs: (PlayerInput | undefined)[];
+  /** By champion id: the totals of the `death` events so far, for a player who returns. */
+  kills: number[];
+  deaths: number[];
+  /** Since when no human is connected, on the room's clock; null while one is. */
+  aloneSince: number | null;
 }
 
 /** An outcome of a lobby message: `bad` counts toward the twenty, anything else resets the count. */
 type Outcome = 'ok' | 'bad' | ErrorCode;
+
+function see(run: MatchRun): void {
+  teamSight(run.state, 'A', run.sights.A);
+  teamSight(run.state, 'B', run.sights.B);
+}
+
+/** The team of a champion id. The seats of a match do not change team while it runs. */
+function teamOf(run: MatchRun, id: number): TeamId {
+  return run.state.champions[id]?.team ?? 'A';
+}
+
+/** The one way a state leaves the room: as a team may have it (fog design section 6.1). */
+function stateJsonFor(run: MatchRun, team: TeamId): string {
+  return snapshotStateJson(redactFor(run.state, team, run.sights[team]));
+}
 
 function seedOf(bytes: Uint8Array): number {
   return ((bytes[0] ?? 0) | ((bytes[1] ?? 0) << 8) | ((bytes[2] ?? 0) << 16) | ((bytes[3] ?? 0) << 24)) >>> 0;
@@ -137,7 +181,12 @@ export class Room {
     return this.run === null ? 'lobby' : 'match';
   }
 
-  /** A connection arrived. Its first message must create or join. */
+  /** A match runs or a seat is held: the owner keeps calling `wake`. */
+  get waiting(): boolean {
+    return this.run !== null || humanSeats(this.lobby).some((i) => this.lobby.seats[i]?.conn === null);
+  }
+
+  /** A connection arrived. Its first message must create, join or reconnect. */
   open(conn: number): void {
     this.conns.set(conn, { seat: -1, bad: 0, congested: false });
   }
@@ -169,7 +218,10 @@ export class Room {
     if (st !== undefined) st.congested = on;
   }
 
-  /** A connection's socket is gone. */
+  /**
+   * A connection's socket is gone. The seat stays the player's, not ready, for `reconnect`; `wake`
+   * settles what becomes of it. In a match the champion gets the sim's missing input meanwhile.
+   */
   closed(conn: number): void {
     const st = this.conns.get(conn);
     if (st === undefined) return;
@@ -177,27 +229,65 @@ export class Room {
     if (st.seat === -1) return;
     const seat = this.lobby.seats[st.seat];
     if (seat === undefined) return;
-    if (this.run === null) {
-      this.freeLobbySeat(st.seat);
-      return;
-    }
-    // A match is running: the seat stays, with the sim's missing input, until the match ends (P5 adds
-    // the grace period and the return).
     seat.conn = null;
-    const run = this.run;
-    run.queues[st.seat]?.reset();
-    if (run.pending[st.seat] !== undefined) run.pending[st.seat] = [];
+    seat.ready = false;
+    seat.awaySince = this.o.now();
+    if (this.run !== null) {
+      this.drop(this.run, st.seat);
+      this.noteAlone(this.run);
+    }
     this.broadcastRoom();
   }
 
   /**
-   * The loop: runs the steps the injected clock owes, at most 5 for a wake and none while no match
-   * runs. A longer stall drops the backlog.
+   * The loop: settles the absent, then runs the steps the injected clock owes, at most 5 for a wake
+   * and none while no match runs. A longer stall drops the backlog.
    */
   wake(): void {
+    this.settleAbsent();
     if (this.run === null) return;
     const steps = this.clock.advance(this.o.now());
     for (let i = 0; i < steps && this.run !== null; i++) this.tick(this.run);
+  }
+
+  /** What time does to the players who are gone. */
+  private settleAbsent(): void {
+    const now = this.o.now();
+    const holdMs = this.o.holdMs ?? HOLD_MS;
+    const run = this.run;
+    if (run !== null && run.aloneSince !== null && now - run.aloneSince >= (this.o.emptyMatchMs ?? EMPTY_MATCH_MS)) {
+      this.dropMatch();
+      return;
+    }
+    for (const i of humanSeats(this.lobby)) {
+      const seat = this.lobby.seats[i];
+      if (seat === undefined || seat.awaySince === null || now - seat.awaySince < holdMs) continue;
+      // An absent seat is never ready, so no match starts before the last of these is freed.
+      if (run === null) this.freeLobbySeat(i);
+      else {
+        const id = run.idOfSeat[i] ?? -1;
+        if (id !== -1) run.bots[id] ??= createBot(id, run.difficulty, run.seed * 100 + id);
+      }
+    }
+  }
+
+  /** What is queued for a seat or from it goes with its socket. */
+  private drop(run: MatchRun, seat: number): void {
+    run.queues[seat]?.reset();
+    run.pending[seat] = [];
+  }
+
+  private noteAlone(run: MatchRun): void {
+    if (humanSeats(this.lobby).some((i) => this.lobby.seats[i]?.conn !== null)) run.aloneSince = null;
+    else run.aloneSince ??= this.o.now();
+  }
+
+  /** Nobody is coming back to this match: it is not played out. */
+  private dropMatch(): void {
+    this.run = null;
+    clearBots(this.lobby);
+    for (const seat of humanSeats(this.lobby)) leave(this.lobby, seat);
+    this.o.empty();
   }
 
   // The first message of a connection.
@@ -221,10 +311,12 @@ export class Room {
         else if (this.lobby.hostSeat === -1) this.fatal(conn, 'roomNotFound');
         else this.seat(conn, st, m.name);
         return;
-      case 'reconnect':
-        // P5 replaces this: no seat holds a token across a socket yet.
-        this.fatal(conn, 'badToken');
+      case 'reconnect': {
+        const seat = this.lobby.seats.findIndex((s) => s.kind === 'human' && s.token === m.token);
+        if (seat === -1) this.fatal(conn, 'badToken');
+        else this.back(conn, st, seat, m.token);
         return;
+      }
       default:
         return m satisfies never;
     }
@@ -238,6 +330,11 @@ export class Room {
       return;
     }
     st.seat = seat;
+    this.welcome(conn, seat, token);
+    this.broadcastRoom();
+  }
+
+  private welcome(conn: number, seat: number, token: string): void {
     this.send(conn, {
       t: 'welcome',
       v: PROTOCOL_VERSION,
@@ -247,7 +344,36 @@ export class Room {
       roster: this.o.data.roster,
       arenas: this.o.data.listings,
     });
+  }
+
+  /**
+   * A player returns to their seat on a new socket. A socket still on the seat is another tab, or one
+   * the network lost before the server noticed: it is told and closed, and reports nothing after that.
+   */
+  private back(conn: number, st: ConnState, index: number, token: string): void {
+    const seat = this.lobby.seats[index];
+    if (seat === undefined) return;
+    if (seat.conn !== null) {
+      this.fatal(seat.conn, 'badToken');
+    }
+    seat.conn = conn;
+    seat.awaySince = null;
+    // Not ready, whether or not the old socket was reported closed before this one arrived.
+    seat.ready = false;
+    st.seat = index;
+    this.welcome(conn, index, token);
     this.broadcastRoom();
+    const run = this.run;
+    if (run === null) return;
+    const id = run.idOfSeat[index] ?? -1;
+    if (id === -1) return;
+    run.bots[id] = undefined;
+    run.aloneSince = null;
+    // The new page counts its inputs from 0 again, and what happened before it is in the state.
+    this.drop(run, index);
+    this.matchStart(run, conn, id);
+    this.o.send(conn, encodeSnapshot(run.state.tick, -1, stateJsonFor(run, teamOf(run, id)), []));
+    run.sentTick[index] = run.state.tick;
   }
 
   // A message after welcome.
@@ -264,13 +390,7 @@ export class Room {
         return 'ok';
       }
       case 'leave':
-        if (this.run === null) {
-          this.o.close(conn);
-          this.conns.delete(conn);
-          this.freeLobbySeat(seat);
-        } else {
-          this.botTakesSeat(this.run, conn, st);
-        }
+        this.leaveSeat(conn, st);
         return 'ok';
       case 'ready':
         if (this.run !== null) return 'notInLobby';
@@ -306,8 +426,15 @@ export class Room {
       return;
     }
     this.error(conn, 'badMessage', true);
+    this.leaveSeat(conn, st);
+  }
+
+  /** A player is gone for good: the seat is free at once and its token dies with it. */
+  private leaveSeat(conn: number, st: ConnState): void {
     this.o.close(conn);
-    this.closed(conn);
+    this.conns.delete(conn);
+    if (this.run === null) this.freeLobbySeat(st.seat);
+    else this.botTakesSeat(this.run, st.seat);
   }
 
   // The lobby.
@@ -353,6 +480,8 @@ export class Room {
     });
     const run: MatchRun = {
       state,
+      sights: { A: createTeamSight(), B: createTeamSight() },
+      config,
       difficulty: lobby.settings.difficulty,
       seed,
       seatOfId: order,
@@ -362,10 +491,14 @@ export class Room {
       pending: lobby.seats.map(() => []),
       sentTick: lobby.seats.map(() => state.tick),
       inputs: [],
+      kills: order.map(() => 0),
+      deaths: order.map(() => 0),
+      aloneSince: null,
     };
     order.forEach((seat, id) => {
       if (lobby.seats[seat]?.kind === 'bot') run.bots[id] = createBot(id, run.difficulty, seed * 100 + id);
     });
+    see(run);
     this.run = run;
     this.o.observer?.matchStarted?.(seed, config);
 
@@ -373,36 +506,44 @@ export class Room {
     for (const seat of humanSeats(lobby)) {
       const conn = lobby.seats[seat]?.conn;
       if (conn === null || conn === undefined) continue;
-      this.send(conn, {
-        t: 'matchStart',
-        you: idOfSeat[seat] ?? 0,
-        config,
-        arena: state.arena,
-        kits: state.kits,
-        snapshotEvery: SNAPSHOT_EVERY,
-        renderDelay: RENDER_DELAY_TICKS,
-      });
+      this.matchStart(run, conn, idOfSeat[seat] ?? 0);
     }
     this.clock.reset();
     this.clock.advance(this.o.now());
   }
 
+  private matchStart(run: MatchRun, conn: number, you: number): void {
+    this.send(conn, {
+      t: 'matchStart',
+      you,
+      config: run.config,
+      arena: run.state.arena,
+      kits: run.state.kits,
+      kills: run.kills,
+      deaths: run.deaths,
+      snapshotEvery: SNAPSHOT_EVERY,
+      renderDelay: RENDER_DELAY_TICKS,
+    });
+  }
+
   /** A human leaves a running match: a bot takes the seat for good (online design section 5). */
-  private botTakesSeat(run: MatchRun, conn: number, st: ConnState): void {
-    const seat = this.lobby.seats[st.seat];
-    const id = run.idOfSeat[st.seat] ?? -1;
-    this.o.close(conn);
-    this.conns.delete(conn);
+  private botTakesSeat(run: MatchRun, index: number): void {
+    const seat = this.lobby.seats[index];
+    const id = run.idOfSeat[index] ?? -1;
     if (seat === undefined || id === -1) return;
     seat.kind = 'bot';
     seat.name = BOT_NAME;
     seat.ready = false;
     seat.conn = null;
     seat.token = null;
-    moveHost(this.lobby, st.seat);
+    moveHost(this.lobby, index);
     run.bots[id] = createBot(id, run.difficulty, run.seed * 100 + id);
-    run.queues[st.seat]?.reset();
-    run.pending[st.seat] = [];
+    this.drop(run, index);
+    if (humanSeats(this.lobby).length === 0) {
+      this.dropMatch();
+      return;
+    }
+    this.noteAlone(run);
     this.broadcastRoom();
   }
 
@@ -414,20 +555,21 @@ export class Room {
     for (let id = 0; id < run.seatOfId.length; id++) {
       const seat = run.seatOfId[id] ?? 0;
       const bot = run.bots[id];
-      if (bot !== undefined) inputs[id] = bot.think(state);
-      // A human with no socket gets the sim's missing input, not a repeat.
+      if (bot !== undefined) inputs[id] = bot.think(state, run.sights[teamOf(run, id)]);
+      // A human with no socket and no stand-in yet gets the sim's missing input, not a repeat.
       else inputs[id] = this.lobby.seats[seat]?.conn === null ? undefined : run.queues[seat]?.take();
     }
     step(state, inputs);
+    see(run);
     this.o.observer?.stepped?.(state, inputs);
-
-    if (state.events.length > 0) {
-      // step clears state.events in place on the next call, so a batch holds a copy.
-      const batch: EventBatch = { tick: state.tick, events: structuredClone(state.events) };
-      for (const seat of humanSeats(this.lobby)) {
-        if (this.lobby.seats[seat]?.conn !== null) run.pending[seat]?.push(batch);
-      }
+    // By the rule of the client's scoreboard: a death counts for its victim, a kill only for another.
+    for (const e of state.events) {
+      if (e.type !== 'death') continue;
+      run.deaths[e.targetId] = (run.deaths[e.targetId] ?? 0) + 1;
+      if (e.sourceId >= 0 && e.sourceId !== e.targetId) run.kills[e.sourceId] = (run.kills[e.sourceId] ?? 0) + 1;
     }
+
+    if (state.events.length > 0) this.batchEvents(run);
     const ended = state.events.find((e) => e.type === 'matchEnded');
     if (state.tick % SNAPSHOT_EVERY === 0 || ended !== undefined) this.snapshots(run);
     if (ended !== undefined && ended.type === 'matchEnded') {
@@ -441,8 +583,24 @@ export class Room {
     }
   }
 
+  /** The tick's events, filtered once for each team that has someone to send them to. */
+  private batchEvents(run: MatchRun): void {
+    const { state } = run;
+    const batches: Partial<Record<TeamId, EventBatch>> = {};
+    for (const seat of humanSeats(this.lobby)) {
+      if (this.lobby.seats[seat]?.conn === null) continue;
+      const team = teamOf(run, run.idOfSeat[seat] ?? -1);
+      // step clears state.events in place on the next call, so a batch holds a copy.
+      const batch = (batches[team] ??= {
+        tick: state.tick,
+        events: structuredClone(filterEventsFor(state, team, run.sights[team], state.events)),
+      });
+      if (batch.events.length > 0) run.pending[seat]?.push(batch);
+    }
+  }
+
   private snapshots(run: MatchRun): void {
-    const stateJson = snapshotStateJson(run.state);
+    const stateJson: Partial<Record<TeamId, string>> = {};
     for (const seat of humanSeats(this.lobby)) {
       const conn = this.lobby.seats[seat]?.conn;
       if (conn === null || conn === undefined) continue;
@@ -455,25 +613,23 @@ export class Room {
         continue;
       }
       const ack = run.queues[seat]?.ack ?? -1;
-      this.o.send(conn, encodeSnapshot(run.state.tick, ack, stateJson, run.pending[seat] ?? []));
+      const team = teamOf(run, run.idOfSeat[seat] ?? -1);
+      const json = (stateJson[team] ??= stateJsonFor(run, team));
+      this.o.send(conn, encodeSnapshot(run.state.tick, ack, json, run.pending[seat] ?? []));
       run.pending[seat] = [];
       run.sentTick[seat] = run.state.tick;
     }
   }
 
-  /** Back to the lobby: ready reset, bots cleared, the seats of humans who are gone freed. */
+  /** Back to the lobby: ready reset, bots cleared, and the hold of an absent human starts anew. */
   private endMatch(): void {
     this.run = null;
     clearBots(this.lobby);
     for (const seat of humanSeats(this.lobby)) {
       const s = this.lobby.seats[seat];
       if (s === undefined) continue;
-      if (s.conn === null) leave(this.lobby, seat);
-      else s.ready = false;
-    }
-    if (humanSeats(this.lobby).length === 0) {
-      this.o.empty();
-      return;
+      s.ready = false;
+      if (s.conn === null) s.awaySince = this.o.now();
     }
     this.broadcastRoom();
   }

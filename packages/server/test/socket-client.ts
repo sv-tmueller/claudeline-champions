@@ -37,10 +37,13 @@ export class SocketClient {
     });
   }
 
-  /** Connects to the router on `port` and resolves when the socket is open. */
-  static open(port: number): Promise<SocketClient> {
+  /**
+   * Connects to the router on `port` and resolves when the socket is open. With `autoPong: false`
+   * the client leaves the server's pings unanswered, as a lost one does.
+   */
+  static open(port: number, options: { autoPong?: boolean } = {}): Promise<SocketClient> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`, { autoPong: options.autoPong ?? true });
       const client = new SocketClient(ws);
       ws.once('open', () => resolve(client));
       ws.once('error', reject);
@@ -56,9 +59,21 @@ export class SocketClient {
     this.ws.send(data, { binary });
   }
 
-  /** Closes from the client's side. */
+  /** The network of this client dies: it reads nothing more and answers nothing, not even a close. */
+  freeze(): void {
+    this.ws.pause();
+  }
+
+  /** Gives the seat up and closes, so the room does not hold it. A socket that is shut sends nothing. */
+  leave(): void {
+    if (this.closeCode === null) this.send({ t: 'leave' });
+    this.close();
+  }
+
+  /** Closes from the client's side. A frozen client cannot shake hands, so it just drops the socket. */
   close(): void {
-    this.ws.close();
+    if (this.ws.isPaused) this.ws.terminate();
+    else this.ws.close();
   }
 
   private notify(): void {

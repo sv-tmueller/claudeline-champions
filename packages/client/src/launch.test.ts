@@ -1,7 +1,7 @@
 import { createBot } from '@claudeline/bots';
 import { describe, expect, it } from 'vitest';
 import { DEV_LAUNCH_KEYS } from './dev-launch';
-import { DIFFICULTIES, opensSelect, parseLaunch, relaunch } from './launch';
+import { DIFFICULTIES, opensSelect, parseLaunch, relaunch, selectLaunch } from './launch';
 
 const KITS = ['hargrim', 'quillon'];
 const ARENAS = ['arena01', 'arena02'];
@@ -63,14 +63,17 @@ describe('parseLaunch', () => {
     expect(parseLaunch('?scene=sandbox&champion=nobody', KITS, ARENAS, true).champion).toBe('hargrim');
   });
 
-  // The menu's kit view and the result screen show `launch.champion`, so it must be the champion the sandbox plays:
-  // another loaded kit (Lumeth here) is not one of the sandbox's two, and reads as Hargrim, who is the one played.
-  it('reads a loaded kit the sandbox does not play as Hargrim, so the pick shown is the pick played', () => {
+  // The pause and the champion screen show `launch.champion`, so it must be the champion the sandbox plays: any
+  // loaded kit (createLocalMatch).
+  it('reads any loaded kit in the sandbox, which plays it, and an unknown one as Hargrim', () => {
     const kits = ['hargrim', 'quillon', 'lumeth'];
-    expect(parseLaunch('?scene=sandbox&champion=lumeth', kits, ARENAS, true).champion).toBe('hargrim');
-    expect(parseLaunch('?scene=sandbox&champion=hargrim', kits, ARENAS, true).champion).toBe('hargrim');
-    expect(parseLaunch('?scene=sandbox&champion=quillon', kits, ARENAS, true).champion).toBe('quillon');
-    expect(parseLaunch('?champion=lumeth', kits, ARENAS, true).champion, 'a match plays any loaded kit').toBe('lumeth');
+    for (const id of kits) expect(parseLaunch(`?scene=sandbox&champion=${id}`, kits, ARENAS, true).champion, id).toBe(id);
+    expect(parseLaunch('?scene=sandbox&champion=nobody', kits, ARENAS, true).champion).toBe('hargrim');
+  });
+
+  it('ignores the sandbox and its pick rules in a production build', () => {
+    const kits = ['hargrim', 'quillon', 'lumeth'];
+    expect(parseLaunch('?scene=sandbox&champion=lumeth', kits, ARENAS, false)).toMatchObject({ scene: 'match', champion: 'lumeth' });
   });
 
   it('keeps the difficulty in the sandbox', () => {
@@ -84,19 +87,34 @@ describe('parseLaunch: the arena', () => {
     expect(parseLaunch('?arena=arena01', KITS, ARENAS, false).arena).toBe('arena01');
   });
 
-  it('reads an unknown, empty or inherited id as arena01', () => {
+  it('reads an unknown, empty or inherited id as the first id', () => {
     for (const bad of ['arena03', '', 'constructor', '__proto__', 'ARENA02']) {
       expect(parseLaunch(`?arena=${bad}`, KITS, ARENAS, false).arena, bad).toBe('arena01');
     }
   });
 
-  it('reads the first id when the list has no arena01', () => {
+  it('reads the first id of a list that does not start with arena01', () => {
     expect(parseLaunch('', KITS, ['arena02', 'arena03'], false).arena).toBe('arena02');
     expect(parseLaunch('?arena=arena09', KITS, ['arena02', 'arena03'], false).arena).toBe('arena02');
   });
 
+  it('starts the first offered arena for an address with no arena, an unknown one or a small one', () => {
+    const offered = ['quarry', 'lockworks', 'meridian'];
+    for (const search of ['', '?arena=yard', '?arena=arena01']) {
+      expect(parseLaunch(search, KITS, offered, false).arena, search).toBe('quarry');
+    }
+  });
+
+  it('opens a small arena by address when the dev build adds it, and still defaults to the first offered one', () => {
+    const dev = ['quarry', 'lockworks', 'meridian', 'arena01'];
+    expect(parseLaunch('?arena=arena01', KITS, dev, true).arena).toBe('arena01');
+    expect(parseLaunch('', KITS, dev, true).arena).toBe('quarry');
+    expect(parseLaunch('?arena=yard', KITS, dev, true).arena).toBe('quarry');
+  });
+
   it('keeps arena01 in the sandbox whatever the address asks, because the walk spec and the probe stand on its coordinates', () => {
     expect(parseLaunch('?scene=sandbox&arena=arena02', KITS, ARENAS, true).arena).toBe('arena01');
+    expect(parseLaunch('?scene=sandbox&arena=quarry', KITS, ['quarry', 'arena01'], true).arena).toBe('arena01');
   });
 
   it('keeps the arena next to the other parameters', () => {
@@ -178,7 +196,7 @@ describe('opensSelect', () => {
 });
 
 describe('relaunch', () => {
-  it('writes the whole setup, so the address reads back as the same launch and skips the select', () => {
+  it('writes the whole setup, so the address reads back as the same launch and skips the menus', () => {
     for (const champion of KITS) {
       for (const difficulty of DIFFICULTIES) {
         for (const arena of ARENAS) {
@@ -204,5 +222,35 @@ describe('relaunch', () => {
     expect(relaunch('hargrim', 'normal', 'arena01', 2)).toBe(
       '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
     );
+  });
+});
+
+describe('the graphics setting', () => {
+  it('is read for the exact value realistic only, and is absent otherwise', () => {
+    expect(parseLaunch('?graphics=realistic', KITS, ARENAS, false).graphics).toBe('realistic');
+    for (const search of ['', '?graphics=', '?graphics', '?graphics=Realistic', '?graphics=classic', '?Graphics=realistic']) {
+      expect('graphics' in parseLaunch(search, KITS, ARENAS, false), search).toBe(false);
+    }
+  });
+
+  it('is not a launch key, so the champion screen opens with it', () => {
+    expect(opensSelect('?graphics=realistic', [])).toBe(true);
+  });
+
+  it('is written last by relaunch, and nothing is written without it', () => {
+    expect(relaunch('hargrim', 'normal', 'arena01', 2, 'realistic')).toBe(
+      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2&graphics=realistic',
+    );
+    expect(relaunch('hargrim', 'normal', 'arena01', 2, undefined)).toBe(
+      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2',
+    );
+  });
+
+  it('is all the champion screen takes from the address it opens on', () => {
+    expect(selectLaunch('?graphics=realistic&utm=1', KITS, ARENAS)).toEqual({
+      ...parseLaunch('', KITS, ARENAS, false),
+      graphics: 'realistic',
+    });
+    expect(selectLaunch('?graphics=Realistic', KITS, ARENAS)).toEqual(parseLaunch('', KITS, ARENAS, false));
   });
 });

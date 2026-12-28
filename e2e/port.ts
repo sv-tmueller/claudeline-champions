@@ -22,3 +22,9 @@ export function readPort(env: Record<string, string | undefined> = process.env):
 export function originOf(port: number): string {
   return `http://${HOST}:${port}`;
 }
+
+/** The port of the game server the e2e suite starts beside the dev server: 8787 beside 5173. */
+export function serverPort(port: number): number {
+  const beside = port + 3614;
+  return beside > 65535 ? port - 3614 : beside;
+}

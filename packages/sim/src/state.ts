@@ -390,7 +390,10 @@ export interface CounterState {
   lastHitTick: number;
 }
 
-/** `warmup` before round 1, `roundEnd` is the pause after a decided round, `matchEnd` is final. */
+/**
+ * `warmup` is the countdown before every round, `roundEnd` is the pause after a decided round,
+ * `matchEnd` is final.
+ */
 export type MatchPhase = 'warmup' | 'round' | 'roundEnd' | 'matchEnd';
 
 /** The sudden death ring, centred on the arena centre. */
@@ -415,7 +418,7 @@ export interface MatchState {
   phase: MatchPhase;
   /** Steps completed in this phase. */
   phaseTicks: number;
-  /** 0 in warmup, then the current or last decided round, counting from 1. */
+  /** 0 before round 1, then the current or last decided round, counting from 1. */
   round: number;
   roundsToWin: number;
   score: { A: number; B: number };

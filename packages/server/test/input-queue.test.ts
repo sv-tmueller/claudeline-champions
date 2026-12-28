@@ -1,6 +1,6 @@
 import type { PlayerInput } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import { INPUT_QUEUE_CAP, InputQueue } from '../src/input-queue';
+import { INPUT_QUEUE_CAP, InputQueue, REPEAT_TICKS } from '../src/input-queue';
 
 // Online design section 7: a FIFO per human seat, capped at 6 with the oldest dropped, a mark that
 // drops duplicates and reordered messages, one input taken a tick, and an empty queue that repeats
@@ -101,5 +101,25 @@ describe('InputQueue', () => {
     queue.push(0, input(3));
     expect(queue.take()).toEqual(input(3));
     expect(queue.ack).toBe(0);
+  });
+});
+
+describe('the repeat of the last input', () => {
+  const walk = { moveX: 1, moveY: 0, aimX: 2, aimY: 3, buttons: 1 } as const;
+
+  it(`runs for at most ${REPEAT_TICKS} takes in a row, then gives the missing input until the next`, () => {
+    const queue = new InputQueue();
+    queue.push(0, walk);
+    expect(queue.take()).toEqual(walk);
+    for (let i = 0; i < REPEAT_TICKS; i++) expect(queue.take()).toEqual({ ...walk, buttons: 0 });
+    expect(queue.take()).toBeUndefined();
+    expect(queue.take()).toBeUndefined();
+    queue.push(1, walk);
+    expect(queue.take()).toEqual(walk);
+    expect(queue.take()).toEqual({ ...walk, buttons: 0 });
+  });
+
+  it('is half a second', () => {
+    expect(REPEAT_TICKS).toBe(30);
   });
 });

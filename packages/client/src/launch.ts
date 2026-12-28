@@ -3,6 +3,7 @@ import { ROSTER_IDS } from './roster';
 
 /** The bot tiers, easiest first. A test checks each one against the bots package. */
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 export type SceneName = 'match' | 'sandbox';
 
@@ -18,10 +19,12 @@ export interface Launch {
   arena: string;
   /** The team size the address asks for. The sandbox always asks 2; an arena may still play 2v2 (`playableTeamSize`). */
   teamSize: 2 | 3;
+  /** `realistic` draws the champions that have a realistic export with it, offline. Absent: classic. */
+  graphics?: 'realistic';
 }
 
-/** The arena the page plays when the address names none that exists. */
-const DEFAULT_ARENA = 'arena01';
+/** The arena of the dev-only sandbox: the walk spec and the heap probe stand on its coordinates. */
+const SANDBOX_ARENA = 'arena01';
 
 /**
  * Reads the query string. `kitIds` are the ids with a loaded kit, `arenaIds`
@@ -29,14 +32,12 @@ const DEFAULT_ARENA = 'arena01';
  * `import.meta.env.DEV`: a production build has one scene, so the sandbox is
  * honoured only when `dev` is true. Takes the string, not the location, so a
  * later platform layer can pass its own launch arguments. The champion is the
- * first kit of the roster order unless the query names another kit; the
- * sandbox keeps it only for Quillon (`createLocalMatch` swaps her to champion 0, so
- * the heap probe of the preview key can hold a teleport slot, #436) and reads any
- * other as the first kit, which it plays. The arena is the id the query names if it is loaded,
- * else arena01, else the first loaded id; the sandbox ignores it too, since
- * the walk spec and the heap probe stand on the coordinates of arena01.
+ * first kit of the roster order unless the query names another kit, in the
+ * sandbox too (`createLocalMatch` says how it takes the pick). The arena is the id the query names if it is in
+ * `arenaIds`, else the first of them, which is the first offered one. The sandbox ignores the query and plays
+ * arena01, a test arena that only a dev build loads.
  * The team size is 3 only for the exact string "3", else 2, and the sandbox
- * (a four-champion roster) reads 2.
+ * (a four-champion roster) reads 2. `graphics` is set for the exact value `realistic` only.
  */
 export function parseLaunch(
   search: string,
@@ -48,22 +49,26 @@ export function parseLaunch(
   const fallback = ROSTER_IDS.find((id) => kitIds.includes(id)) ?? kitIds[0] ?? (ROSTER_IDS[0] as string);
   const asked = params.get('champion') ?? '';
   const sandbox = dev && params.get('scene') === 'sandbox';
-  // The sandbox plays Quillon or Hargrim only (`createLocalMatch`), and the menu and the result screen show this id, so
-  // it keeps the pick for Quillon alone and reads every other as the fallback.
-  const champion = kitIds.includes(asked) && (!sandbox || asked === 'quillon') ? asked : fallback;
+  const champion = kitIds.includes(asked) ? asked : fallback;
   const difficulty = DIFFICULTIES.find((tier) => tier === params.get('difficulty')) ?? 'normal';
-  const fallbackArena = arenaIds.includes(DEFAULT_ARENA) ? DEFAULT_ARENA : (arenaIds[0] ?? DEFAULT_ARENA);
-  const askedArena = params.get('arena') ?? '';
-  const arena = !sandbox && arenaIds.includes(askedArena) ? askedArena : fallbackArena;
+  const askedArena = sandbox ? SANDBOX_ARENA : (params.get('arena') ?? '');
+  const arena = arenaIds.includes(askedArena) ? askedArena : (arenaIds[0] ?? '');
   const teamSize = !sandbox && params.get('teamsize') === '3' ? 3 : 2;
-  return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize };
+  const graphics: Pick<Launch, 'graphics'> = params.get('graphics') === 'realistic' ? { graphics: 'realistic' } : {};
+  return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize, ...graphics };
 }
 
-/** The keys of the address that start a match without the select, in every build. */
+/** The setup the champion screen opens on: the defaults, keeping the graphics of the address, which is not a launch key. */
+export function selectLaunch(search: string, kitIds: readonly string[], arenaIds: readonly string[]): Launch {
+  const { graphics } = parseLaunch(search, kitIds, arenaIds, false);
+  return { ...parseLaunch('', kitIds, arenaIds, false), ...(graphics ? { graphics } : {}) };
+}
+
+/** The keys of the address that start a match without the menus, in every build. */
 const LAUNCH_KEYS: readonly string[] = ['champion', 'difficulty', 'arena', 'teamsize'];
 
 /**
- * Whether the page opens on the pre-match select: when the query string has
+ * Whether the page opens on the menus before a match: when the query string has
  * none of the four launch keys and none of `devKeys`. "Has" is
  * `URLSearchParams.has`, so a key with any value, an empty or unknown one
  * included, skips the screen and plays as the address says; keys are
@@ -78,6 +83,14 @@ export function opensSelect(search: string, devKeys: readonly string[]): boolean
 }
 
 /** The query of a relaunch: the setup is the address, so a link is the whole choice. */
-export function relaunch(champion: string, difficulty: Difficulty, arena: string, teamSize: 2 | 3): string {
-  return `?${new URLSearchParams({ champion, difficulty, arena, teamsize: String(teamSize) }).toString()}`;
+export function relaunch(
+  champion: string,
+  difficulty: Difficulty,
+  arena: string,
+  teamSize: 2 | 3,
+  graphics?: Launch['graphics'],
+): string {
+  const params = new URLSearchParams({ champion, difficulty, arena, teamsize: String(teamSize) });
+  if (graphics) params.set('graphics', graphics);
+  return `?${params.toString()}`;
 }

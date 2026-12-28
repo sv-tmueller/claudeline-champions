@@ -7,6 +7,7 @@
 - Blender runs locally in background mode: `tools/blender/run.sh <script.py> -- <args>`
   locates Blender at `$BLENDER` or `/Applications/Blender.app/Contents/MacOS/Blender`.
 - `gen_arena.py --arena data/arenas/<id>.json --out assets/models/arenas/<id>.glb`
+  (`data/test-arenas/<id>.json` for a small arena)
   builds floor, boundary walls and every obstacle from the arena definition.
 - `gen_champion.py --champion <id> --out assets/models/champions/<id>.glb`
   builds a low-poly rigged humanoid with the six clips the spec names (`Idle`,
@@ -51,7 +52,8 @@ The commands and file list are in `tools/blender/README.md`.
 - `Floor` covers exactly `size.width` by `size.height`, 0.2 m thick, with its
   slab top at z = 0. It is a floor-coloured field inside a 1 m trim border,
   cut as a 3 by 3 grid of boxes that share whole edges. The cuts are at
-  x = -15, -14, 14, 15 and y = -10, -9, 9, 10 for every arena. The centre
+  x = -15, -14, 14, 15 and y = -10, -9, 9, 10 for the small arenas, and at
+  x = -21, -20, 20, 21 and y = -14, -13, 13, 14 for the large ones. The centre
   cell is `floor` and the other eight are `trim`.
 - One trim disc marks each spawn, teamA then teamB in JSON order. It is part
   of the `Floor` mesh, not a node: 0.6 m in radius, 32 segments, standing
@@ -122,17 +124,21 @@ The commands and file list are in `tools/blender/README.md`.
   profiles and the caps from the vertex data.
 - Five flat materials: `floor`, `trim`, `wall`, `blocking` and `open`.
 - The visuals come from the same JSON as the collision.
-- Every arena, `arena01`, `arena02` and `arena03`, has a committed glb and a
-  case in `test_export_determinism.py`, and `ArenaCoverageTests` fails if an
-  arena glb, an arena definition or a case is missing. The walls sit at
-  x = +-15 and y = +-10 in each. `arena02` and `arena03` needed no generator
+- Every arena has a case in `test_export_determinism.py`, and
+  `ArenaCoverageTests` fails if an arena glb, an arena definition or a case is
+  missing. A definition is in `data/arenas` or `data/test-arenas`, never both. The walls sit at
+  half of `size`: x = +-15 and y = +-10 in the small arenas, x = +-21 and
+  y = +-14 in the large ones. No arena after `arena01` needed a generator
   change: `gen_arena.py` is driven by the JSON.
-- The client loads every arena under `data/arenas` by id: `?arena=<id>` picks
-  the model (`arena02.glb` for `arena02`), `arena01` is the default and the
-  sandbox's arena, and the arena select links to each.
-- `test_arena_principles.py` checks every arena definition against the
-  [arena principles](../design/arenas.md). `arena01` is grandfathered for two
-  deviations, and the test pins them.
+- The client offers the arenas `data/arena-order.json` lists, in its order:
+  `quarry` (the default), `lockworks` and `meridian`. `?arena=<id>` picks one
+  and so its model (`lockworks.glb` for `lockworks`), and the champion screen
+  links to each. The small arenas of `data/test-arenas` are listed nowhere;
+  the dev server opens one by its address, and `arena01` is the sandbox's.
+- `test_arena_principles.py` checks every arena definition of `data/arenas`
+  against the [arena principles](../design/arenas.md), and none may break one.
+  The small arenas of `data/test-arenas` are not checked: they break the spawn
+  distance of the larger size, and `arena01` two more rules.
 
 ### Champion model
 
@@ -297,7 +303,7 @@ not move to make a model fit.
 has `animations` or `skins`.
 
 - The parent folder decides the rules. `arenas/<id>.glb` is checked against
-  `data/arenas/<id>.json`. `champions/*.glb` needs the rig and the clips above:
+  `data/arenas/<id>.json` or `data/test-arenas/<id>.json`. `champions/*.glb` needs the rig and the clips above:
   - the `Champion` node has a mesh and a skin, and there is exactly one skin
   - the joint names are exactly the six, once each, and every joint's parent
     matches the rig table (`Hips` hangs from the node `Rig`)
@@ -322,9 +328,101 @@ has `animations` or `skins`.
   `startRadius > endRadius > 0`, and exact mirror symmetry across `x = 0`.
 - It exits 1 if any file fails, and also if it finds no glb at all.
 
+## Realistic champion packages
+
+A realistic champion is a textured export made outside this repo. It sits next
+to the classic model and does not replace it. `validate_realistic.py` uses only
+the Python standard library, and `npm run assets:validate` runs it as
+`validate_realistic.py assets/realistic data/kits`.
+
+### Layout
+
+```
+assets/realistic/<id>/<id>.glb    the model, self-contained
+assets/realistic/<id>/<id>.json   its manifest
+data/kits/<id>.json               the kit it is checked against
+```
+
+A package folder holds exactly those two files, and `assets/realistic` holds
+only package folders. Anything else, a `.DS_Store` included, fails the check.
+
+### Budgets
+
+The GLB is at most 8 MiB, with at most 60,000 triangles, 64 joints and three
+WebP images of at most 2048 by 2048. The only extension allowed is
+`EXT_texture_webp`.
+
+### What the validator proves
+
+- The GLB is one skinned mesh with embedded buffers and images, inside the
+  budgets.
+- The manifest's `id`, `triangles` and `glb_bytes`, when present, match the kit
+  and the file.
+- The clips are the five loops, `Hit`, `Death` and the clips `actions` maps,
+  in both the GLB and the manifest.
+- `actions` names every kit slot and EX, and each clip's `fire` tick is that
+  ability's `windupTicks`. A `land` tick belongs to a dash.
+- Clip lengths, key ticks and animation values are consistent and finite, and
+  only joints are animated.
+- Every animation track is a joint's translation, rotation or scale with LINEAR
+  interpolation (the glTF default when none is named). The client's sampler
+  plays nothing else. Scale is for a prop that a clip hides, such as a thrown
+  hammer: launch points and the hand constraint leave it out.
+- The upper-body mask, launch anchors, attachment parents, grip pairs, hand
+  target and left-hand free ticks are consistent with the skeleton and clips.
+- A launch may name `midpoint_of`, two different joints: the shot then leaves
+  from the point midway between them, and `anchor` still names one joint. The
+  validator checks that both are joints, and that `string_free_ticks` (one range)
+  and `hand_free_ticks` (ranges by hand) lie inside their clip. `Death` alone may
+  end `string_free_ticks` one tick past itself: it holds its last pose and the
+  hand never goes back.
+
+It does not judge visual quality, whether the hands stay on the weapon between
+keys, or how two clips look blended. Those need eyes on the game.
+
+Two rules go beyond the asset queue's own checker, because the client needs
+them. A clip with a `land` event also has `sections.landing`, which is
+`[land, duration_ticks]`. A clip that lets the left hand go has
+`left_hand_free_ticks`, equal to its left-hand entry in `hand_release_ranges`.
+`grip_check` has one pair per hand that holds something, and a champion without
+a held weapon leaves it out.
+
+Hargrim's manifest predates this format. The validator converts a copy of it
+(`normalise`) and leaves the file alone. A new package uses Quillon's format.
+
+### Importing a package
+
+Treat the delivered archive as untrusted. Never run a script from it. A
+manifest that was generated there is checked, not trusted.
+
+1. Compare the archive's SHA256 (`sha256sum <archive>`) with the one in its
+   review.
+2. List it without extracting (`unzip -l <archive>`).
+3. Extract only the GLB and the manifest into a new empty directory outside the
+   repo (`unzip <archive> <glb path> <manifest path> -d <dir>`).
+4. Check the pair there. The validator takes a folder of packages, so put the
+   two files in `<staging>/<id>/` and run
+   `python3 -B tools/blender/validate_realistic.py <staging> data/kits`.
+5. Copy the two files into `assets/realistic/<id>/`.
+6. Compare the SHA256 of each copy with the reviewed values.
+7. Run `npm run assets:validate` and commit.
+
+Then add the client profile that puts the champion in the game:
+
+1. Compute the two fingerprints (FNV-1a, 32 bit) from the reviewed files:
+   `node -e "let h=2166136261;for(const b of require('fs').readFileSync(process.argv[1]))h=Math.imul(h^b,16777619);console.log(h>>>0)" <file>`.
+2. Write `packages/client/src/realistic/profile-<id>.ts`
+   ([client](client.md), "Realistic champions").
+3. Add it to `REALISTIC_PROFILES` in `roster.ts`, and its name to `COMBAT_CODE`
+   in `e2e/heap-probe.ts` and to the test in `tests/heap-probe.test.ts`.
+4. Run `npx vitest run packages/client/src/realistic tests/heap-probe`, with a
+   test on the real export like `profile-quillon.test.ts`, then
+   `npx playwright test e2e/realistic.spec.ts e2e/realistic-probe.spec.ts`.
+
 ## Arena definition
 
-File: `data/arenas/<id>.json`. The sim reads it for collision and the Blender
+File: `data/arenas/<id>.json`, or `data/test-arenas/<id>.json` for a small
+arena. The sim reads it for collision and the Blender
 scripts read it for visuals.
 
 ```json

@@ -70,8 +70,8 @@ export function buildScoreboard(
 /**
  * Connects Tab: a keydown of Tab (repeats included, and not with Ctrl, Alt or Meta held) shows
  * the scoreboard and stops the browser's focus movement, a keyup hides it, and so do a blur and a
- * visibility change, which can swallow the keyup. While the menu is open it neither acts nor
- * stops the default, so Tab keeps moving focus in the menu. Returns a function that removes the
+ * visibility change, which can swallow the keyup. While a screen with its own use for Tab is over the match it
+ * neither acts nor stops the default, so Tab keeps moving the focus there. Returns a function that removes the
  * listeners. The input core ignores Tab, which is reserved (bindings.ts), so nothing else reads it.
  */
 export function bindScoreboard(
@@ -79,6 +79,8 @@ export function bindScoreboard(
   scoreboard: Pick<Scoreboard, 'show' | 'hide'>,
   isMenuOpen: () => boolean,
 ): () => void {
+  /** A held Tab showed it, so its release hides it whatever opened meanwhile. */
+  let showed = false;
   const listeners: [string, (event: Event) => void][] = [
     [
       'keydown',
@@ -86,13 +88,16 @@ export function bindScoreboard(
         const key = event as KeyboardEvent;
         if (key.code !== 'Tab' || key.ctrlKey || key.altKey || key.metaKey || isMenuOpen()) return;
         event.preventDefault();
+        showed = true;
         scoreboard.show();
       },
     ],
     [
       'keyup',
       (event) => {
-        if ((event as KeyboardEvent).code === 'Tab' && !isMenuOpen()) scoreboard.hide();
+        if ((event as KeyboardEvent).code !== 'Tab' || (!showed && isMenuOpen())) return;
+        showed = false;
+        scoreboard.hide();
       },
     ],
     ['blur', () => scoreboard.hide()],

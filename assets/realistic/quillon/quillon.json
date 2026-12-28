@@ -1,0 +1,1012 @@
+{
+ "asset": "quillon.glb",
+ "version": "1",
+ "id": "quillon",
+ "kit": "quillon",
+ "kit_commit": "a51a01d",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 37152,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 4045456,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5
+ },
+ "creature_height_m": {
+  "bind_pose_hat_top": 1.7,
+  "guard_hat_top": 1.64
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "haste_percent": 30,
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "root": "root and model node are never animated; dashes, teleports and knockback belong to the client",
+  "rod": "the weapon joint is a child of handR",
+  "hat": "the hat joint is a child of head; it leaves the head only in Death"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.5,
+   "duration_ticks": 150,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    150
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.31
+    ],
+    "R": [
+     0.5,
+     0.81
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3
+    ],
+    "R": [
+     0.5,
+     0.8
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.29
+    ],
+    "R": [
+     0.5,
+     0.79
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.46666666865348816,
+   "duration_ticks": 28,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    14,
+    28
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 2.5667,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 14
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.29
+    ],
+    "R": [
+     0.5,
+     0.79
+    ]
+   }
+  },
+  "RodBolt": {
+   "role": "cast M1",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 6
+   },
+   "key_ticks": [
+    0,
+    6,
+    24
+   ],
+   "sections": {},
+   "movement": "free",
+   "launch": {
+    "anchor": "rod_tip",
+    "tick": 6,
+    "position_model_space": [
+     1.169,
+     1.154,
+     -0.004
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "BindShot": {
+   "role": "cast M2",
+   "duration_s": 0.7333333492279053,
+   "duration_ticks": 44,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    44
+   ],
+   "sections": {},
+   "movement": "slowed",
+   "launch": {
+    "anchor": "rod_tip",
+    "tick": 18,
+    "position_model_space": [
+     1.182,
+     1.108,
+     0.002
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "BindShotHeavy": {
+   "role": "cast EX_M2",
+   "duration_s": 0.8666666746139526,
+   "duration_ticks": 52,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    52
+   ],
+   "sections": {},
+   "movement": "slowed",
+   "launch": {
+    "anchor": "rod_tip",
+    "tick": 18,
+    "position_model_space": [
+     1.253,
+     1.083,
+     0.001
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "Skip": {
+   "role": "cast SPACE",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "folded": 3,
+    "open": 11
+   },
+   "key_ticks": [
+    0,
+    3,
+    11,
+    24
+   ],
+   "sections": {
+    "fold": [
+     0,
+     3
+    ],
+    "hold": [
+     3,
+     6
+    ],
+    "open": [
+     6,
+     24
+    ]
+   },
+   "movement": "free",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves her on this tick; the asset has no root motion"
+   }
+  },
+  "SnareOrb": {
+   "role": "cast Q",
+   "duration_s": 0.8999999761581421,
+   "duration_ticks": 54,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "fire": 24,
+    "regrip": 46
+   },
+   "key_ticks": [
+    0,
+    24,
+    46,
+    54
+   ],
+   "sections": {
+    "gather": [
+     0,
+     19
+    ],
+    "bowl": [
+     19,
+     24
+    ],
+    "recover": [
+     24,
+     54
+    ]
+   },
+   "left_hand_free_ticks": [
+    0,
+    46
+   ],
+   "movement": "locked",
+   "launch": {
+    "anchor": "palm_L",
+    "tick": 24,
+    "position_model_space": [
+     0.558,
+     1.213,
+     -0.036
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "Lance": {
+   "role": "cast E",
+   "duration_s": 1.2000000476837158,
+   "duration_ticks": 72,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "sight": 16,
+    "fire": 36
+   },
+   "key_ticks": [
+    0,
+    16,
+    36,
+    72
+   ],
+   "sections": {
+    "kneel": [
+     0,
+     16
+    ],
+    "sight": [
+     16,
+     34
+    ],
+    "fire": [
+     34,
+     36
+    ],
+    "recoil": [
+     36,
+     47
+    ],
+    "rise": [
+     47,
+     72
+    ]
+   },
+   "movement": "locked",
+   "launch": {
+    "anchor": "rod_tip",
+    "tick": 36,
+    "position_model_space": [
+     1.045,
+     0.929,
+     0.004
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "LanceFast": {
+   "role": "cast EX_E",
+   "duration_s": 0.800000011920929,
+   "duration_ticks": 48,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    48
+   ],
+   "sections": {
+    "coil": [
+     0,
+     13
+    ],
+    "fire": [
+     13,
+     18
+    ],
+    "recover": [
+     18,
+     48
+    ]
+   },
+   "movement": "locked",
+   "launch": {
+    "anchor": "rod_tip",
+    "tick": 18,
+    "position_model_space": [
+     1.283,
+     0.979,
+     0.011
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "HushWard": {
+   "role": "cast R",
+   "duration_s": 0.5333333611488342,
+   "duration_ticks": 32,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "regrip": 25
+   },
+   "key_ticks": [
+    0,
+    25,
+    32
+   ],
+   "sections": {},
+   "left_hand_free_ticks": [
+    0,
+    25
+   ],
+   "movement": "free",
+   "launch": {
+    "anchor": "palm_L",
+    "tick": 0,
+    "position_model_space": [
+     0.401,
+     1.073,
+     0.173
+    ],
+    "note": "shield and haste start on this tick; the gesture follows"
+   }
+  },
+  "Sunspear": {
+   "role": "cast F",
+   "duration_s": 1.399999976158142,
+   "duration_ticks": 84,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "raised": 18,
+    "fire": 48
+   },
+   "key_ticks": [
+    0,
+    18,
+    48,
+    84
+   ],
+   "sections": {
+    "raise_rod": [
+     0,
+     18
+    ],
+    "gather": [
+     18,
+     28
+    ],
+    "draw": [
+     28,
+     43
+    ],
+    "fire": [
+     43,
+     48
+    ],
+    "recover": [
+     48,
+     84
+    ]
+   },
+   "movement": "locked",
+   "launch": {
+    "anchor": "rod_tip",
+    "tick": 48,
+    "position_model_space": [
+     1.421,
+     1.05,
+     -0.002
+    ],
+    "note": "projectile leaves here; its travel and impact come later and belong to the client"
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2000000476837158,
+   "duration_ticks": 72,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "settled": 52
+   },
+   "key_ticks": [
+    0,
+    52,
+    72
+   ],
+   "sections": {
+    "fall": [
+     0,
+     52
+    ],
+    "held": [
+     52,
+     72
+    ]
+   },
+   "left_hand_free_ticks": [
+    7,
+    72
+   ]
+  }
+ },
+ "actions": {
+  "M1": "RodBolt",
+  "M2": "BindShot",
+  "EX_M2": "BindShotHeavy",
+  "SPACE": "Skip",
+  "Q": "SnareOrb",
+  "E": "Lance",
+  "EX_E": "LanceFast",
+  "R": "HushWard",
+  "F": "Sunspear"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "RodBolt",
+   "name": "Rod Bolt",
+   "movement": "free",
+   "anchor": "rod_tip",
+   "fire_tick": 6
+  },
+  "M2": {
+   "clip": "BindShot",
+   "name": "Bind Shot",
+   "movement": "slowed",
+   "anchor": "rod_tip",
+   "fire_tick": 18
+  },
+  "EX_M2": {
+   "clip": "BindShotHeavy",
+   "name": "Bind Shot (EX)",
+   "movement": "slowed",
+   "anchor": "rod_tip",
+   "fire_tick": 18
+  },
+  "SPACE": {
+   "clip": "Skip",
+   "name": "Skip",
+   "movement": "free",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "SnareOrb",
+   "name": "Snare Orb",
+   "movement": "locked",
+   "anchor": "palm_L",
+   "fire_tick": 24
+  },
+  "E": {
+   "clip": "Lance",
+   "name": "Lance",
+   "movement": "locked",
+   "anchor": "rod_tip",
+   "fire_tick": 36
+  },
+  "EX_E": {
+   "clip": "LanceFast",
+   "name": "Lance (EX)",
+   "movement": "locked",
+   "anchor": "rod_tip",
+   "fire_tick": 18
+  },
+  "R": {
+   "clip": "HushWard",
+   "name": "Hush Ward",
+   "movement": "free",
+   "anchor": "palm_L",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "Sunspear",
+   "name": "Sunspear",
+   "movement": "locked",
+   "anchor": "rod_tip",
+   "fire_tick": 48
+  }
+ },
+ "upper_body_mask": [
+  "spine",
+  "chest",
+  "clavL",
+  "clavR",
+  "neck",
+  "head",
+  "hair0",
+  "hair1",
+  "hat",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "fingAL",
+  "fingBL",
+  "palm_L",
+  "thumbL",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "fingAR",
+  "fingBR",
+  "palm_R",
+  "thumbR",
+  "weapon",
+  "grip_L",
+  "grip_R",
+  "handL_target",
+  "rod_tip"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "frontL0",
+   "frontL1",
+   "frontR0",
+   "frontR1",
+   "sideL0",
+   "sideL1",
+   "sideR0",
+   "sideR1",
+   "tailL0",
+   "tailL1",
+   "tailL2",
+   "tailR0",
+   "tailR1",
+   "tailR2",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "SnareOrb",
+   "Lance",
+   "LanceFast",
+   "Sunspear",
+   "Death"
+  ],
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "moving_casts": "RodBolt, BindShot, BindShotHeavy, Skip, HushWard and Hit: upper body from the action; the lower body follows the action only while standing (weight 1 - locomotion weight).",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. Rate = speed / 5.5.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_out": 6,
+   "interrupt": 6,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "left_hand": "After any blend run the two-bone solve (upperL, foreL): palm_L onto grip_L, handL turned like handL_target. If out of reach slide grip_L along the rod (local Y of weapon). While the left hand is free grip_L is baked onto the palm, so the same solve leaves it alone. Reference: viewer/src/animator.js solveLeftHand.",
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade 6 ticks to locomotion or guard; nothing after the interrupted tick is shown",
+  "skip": "Teleport the model on tick 0 and play Skip from 0 at the new place: folded at tick 3, open at 11. For an after-image, leave a copy at the old place and play ticks 0 to 3 on it.",
+  "dash_ended": "not used: Quillon has no dash; Skip is an instant teleport and Death is the only held clip",
+  "attack_vs_spawn": "spawn the projectile at the launch anchor on the fire tick; the aim direction is the facing, not the rod axis (at release the rod points 6 to 12 degrees across the aim line)"
+ },
+ "attachment": {
+  "rod_tip": {
+   "parent": "weapon",
+   "use": "M1, M2, E, F and their EX"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "Q orb, R ward"
+  },
+  "palm_R": {
+   "parent": "handR",
+   "use": "spare"
+  },
+  "grip_check": {
+   "left": [
+    "palm_L",
+    "grip_L"
+   ],
+   "right": [
+    "palm_R",
+    "grip_R"
+   ],
+   "limit_mm": 5
+  },
+  "left_hand_target": "handL_target",
+  "front_hand_slides": "in RodBolt, BindShot, Lance, LanceFast and Sunspear the left hand is a guide: grip_L slides along the rod with the palm on it"
+ },
+ "hand_release_ranges": {
+  "SnareOrb": {
+   "hand": "left",
+   "free_ticks": [
+    0,
+    46
+   ],
+   "regrip": 46
+  },
+  "HushWard": {
+   "hand": "left",
+   "free_ticks": [
+    0,
+    25
+   ],
+   "regrip": 25
+  },
+  "Death": {
+   "hand": "left",
+   "free_ticks": [
+    7,
+    72
+   ],
+   "regrip": null
+  }
+ },
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk, head, hat, weapon and grip joints: local +Y up the body or along the rod to its tip, +X front. Limb, finger and cloth joints: local +Y from the joint to its child, +X front.",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "frontL0": {
+    "parent": "pelvis"
+   },
+   "frontL1": {
+    "parent": "frontL0"
+   },
+   "frontR0": {
+    "parent": "pelvis"
+   },
+   "frontR1": {
+    "parent": "frontR0"
+   },
+   "sideL0": {
+    "parent": "pelvis"
+   },
+   "sideL1": {
+    "parent": "sideL0"
+   },
+   "sideR0": {
+    "parent": "pelvis"
+   },
+   "sideR1": {
+    "parent": "sideR0"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "hair0": {
+    "parent": "head"
+   },
+   "hair1": {
+    "parent": "hair0"
+   },
+   "hat": {
+    "parent": "head"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "palm_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "weapon": {
+    "parent": "handR"
+   },
+   "grip_L": {
+    "parent": "weapon"
+   },
+   "grip_R": {
+    "parent": "weapon"
+   },
+   "handL_target": {
+    "parent": "weapon"
+   },
+   "rod_tip": {
+    "parent": "weapon"
+   },
+   "tailL0": {
+    "parent": "pelvis"
+   },
+   "tailL1": {
+    "parent": "tailL0"
+   },
+   "tailL2": {
+    "parent": "tailL1"
+   },
+   "tailR0": {
+    "parent": "pelvis"
+   },
+   "tailR1": {
+    "parent": "tailR0"
+   },
+   "tailR2": {
+    "parent": "tailR1"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "cloth": [
+   "frontL0",
+   "frontL1",
+   "frontR0",
+   "frontR1",
+   "sideL0",
+   "sideL1",
+   "sideR0",
+   "sideR1",
+   "hair0",
+   "hair1",
+   "tailL0",
+   "tailL1",
+   "tailL2",
+   "tailR0",
+   "tailR1",
+   "tailR2"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "grip_L",
+   "grip_R",
+   "palm_L",
+   "palm_R",
+   "handL_target",
+   "rod_tip"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "Fingers: two joints for the four fingers and one for the thumb on each hand, so the casting palm can open.",
+  "The hat has its own joint and falls off in Death.",
+  "Coat skirt and braid are bone chains (tail, side, front, hair) baked per clip; the client needs no cloth simulation.",
+  "The left hand slides on the rod during thrusts instead of holding one spot.",
+  "No dash, so there is no landing section and no dashEnded rule.",
+  "Stride is 28 ticks instead of 30."
+ ]
+}

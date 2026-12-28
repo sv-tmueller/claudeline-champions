@@ -43,7 +43,7 @@ export {
   WOUND_MAX_STACKS,
   WOUND_PERCENT_PER_STACK,
 } from './constants';
-export { parseArenaDef } from './arena';
+export { offeredArenas, parseArenaDef } from './arena';
 export type {
   ArenaDef,
   CircleObstacle,

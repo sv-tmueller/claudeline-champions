@@ -1,5 +1,13 @@
-import type { HargrimMotion } from './hargrim-motion';
-import type { GameState, SimEvent, TeamId } from '@claudeline/sim';
+import type { RealisticMotion } from './realistic/motion';
+import {
+  ORB_COLLECTIBLE_TICKS,
+  ORB_WARNING_TICKS,
+  ROUND_END_TICKS,
+  type ChampionState,
+  type GameState,
+  type SimEvent,
+  type TeamId,
+} from '@claudeline/sim';
 import {
   CAST_ATTACK,
   CAST_OTHER,
@@ -13,8 +21,10 @@ import {
 } from './champion-anim';
 import { delivered, type FogView } from './fog';
 import { RING_TINT_ALLY, RING_TINT_ENEMY, RING_TINT_YELLOW, type ImpactRings, type RingTint } from './impact-rings';
+import { snapTeleport, type Pose } from './interpolate';
 import type { KillFeed } from './kill-feed';
-import { ORB_HIDDEN, ORB_WARNING, type OrbView } from './orb-view';
+import type { LaunchFlashes } from './launch-flash';
+import { ORB_HIDDEN, ORB_UP, ORB_WARNING, type OrbView } from './orb-view';
 
 /** A hit flash lasts this many sim ticks. */
 export const FLASH_TICKS = 8;
@@ -22,6 +32,7 @@ export const FLASH_TICKS = 8;
 export type ProjectileHitEvent = Extract<SimEvent, { type: 'projectileHit' }>;
 export type ProjectileExpiredEvent = Extract<SimEvent, { type: 'projectileExpired' }>;
 export type CastStartedEvent = Extract<SimEvent, { type: 'castStarted' }>;
+export type CastFiredEvent = Extract<SimEvent, { type: 'castFired' }>;
 export type CastInterruptedEvent = Extract<SimEvent, { type: 'castInterrupted' }>;
 
 /**
@@ -35,12 +46,14 @@ export interface FeedbackHandlers {
   damage(tick: number, targetId: number, sourceId: number): void;
   /** A cast began its windup. */
   cast(tick: number, event: CastStartedEvent): void;
+  /** A cast's windup is over: it takes effect now. */
+  fired(tick: number, event: CastFiredEvent): void;
   /** A cast in its windup was cut off. */
   interrupt(tick: number, event: CastInterruptedEvent): void;
   /** A champion's dash began (`active` 1) or ended (0). */
   dash(tick: number, championId: number, active: number): void;
-  /** A round began: the champions stand at their spawns again. */
-  roundStarted(tick: number): void;
+  /** Round `round` began, at the end of its countdown. */
+  roundStarted(tick: number, round: number): void;
   /** A round ended: the sim freezes a running dash and emits no dashEnded for it. */
   roundEnded(tick: number): void;
   /** A projectile touched a champion. */
@@ -64,8 +77,12 @@ export interface FeedbackHandlers {
  * that the Hit clip follows the gated `damage` event: an unseen champion's cast, dash and death still move its
  * clip, whose view is hidden, so a view that comes into sight shows what it is doing and no clip is left running
  * when a dash ends out of sight. Without `fog`, or with the fog off, every event is routed.
+ *
+ * `previous` is the offline start's: the poses the next draw comes from, which a teleport moves to its destination,
+ * seen or not. That is done here, and not in a pass of its own beside `step`, for V8: it inlined the small pass into
+ * the tick loop, whose optimized code then died with the event objects at every collection (#304).
  */
-export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: FogView): void {
+export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: FogView, previous?: Pose[]): void {
   const events = state.events;
   const tick = state.tick;
   for (let i = 0; i < events.length; i++) {
@@ -78,6 +95,9 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: 
       case 'castStarted':
         handlers.cast(tick, event);
         break;
+      case 'castFired':
+        if (fog === undefined || delivered(state, fog, event)) handlers.fired(tick, event);
+        break;
       case 'castInterrupted':
         handlers.interrupt(tick, event);
         break;
@@ -88,7 +108,7 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: 
         handlers.dash(tick, event.championId, 0);
         break;
       case 'roundStarted':
-        handlers.roundStarted(tick);
+        handlers.roundStarted(tick, event.round);
         break;
       case 'roundEnded':
         handlers.roundEnded(tick);
@@ -111,6 +131,9 @@ export function routeEvents(state: GameState, handlers: FeedbackHandlers, fog?: 
         break;
       case 'orbTaken':
         handlers.orbTaken(tick, event.championId);
+        break;
+      case 'teleport':
+        if (previous !== undefined) snapTeleport(event, previous);
         break;
       default:
         // Heal, area and the other spawn events have no feedback yet.
@@ -156,14 +179,17 @@ export class CombatFeedback implements FeedbackHandlers {
   /** Deaths that changed a count so far, so the scoreboard can skip its cells while it stands still. */
   tallyChanges = 0;
   private readonly flashEndTick: number[];
+  /** The round the page stands ready for (`getReady`). A new page stands ready for round 1. */
+  private readyRound = 1;
 
   /**
    * `champions` is the match's champion array (read for teams, so a hit's ring can tell a
    * heal bolt from a damage shot), `localTeam` the team whose projectiles are ally-coloured
    * and `anims` the animation record of each champion, which the handlers write the pending
    * triggers of (champion-anim.ts takes them in `draw`). `orb` is the view the orb events and the
-   * round's start and end set the mode of; a feedback built without one (most tests) only writes the feed.
-   * `onRoundStart` is called once from `roundStarted`, where the camera takes its start zoom back.
+   * countdown and end set the mode of; a feedback built without one (most tests) only writes the feed.
+   * `onRoundStart` is called once a round, from `getReady`, where the camera takes its start zoom back. `launches` is the
+   * flash of each realistic champion's shot (launch-flash.ts).
    */
   constructor(
     private readonly champions: readonly { readonly team: TeamId }[],
@@ -173,13 +199,14 @@ export class CombatFeedback implements FeedbackHandlers {
     private readonly anims: readonly ChampionAnim[],
     private readonly orb?: OrbView,
     private readonly onRoundStart?: () => void,
+    private readonly launches?: LaunchFlashes,
   ) {
     this.flashEndTick = Array.from({ length: champions.length }, () => 0);
     this.killCounts = new Int32Array(champions.length);
     this.deathCounts = new Int32Array(champions.length);
   }
 
-  readonly hargrim: (HargrimMotion | undefined)[] = [];
+  readonly realistic: (RealisticMotion | undefined)[] = [];
 
   damage(tick: number, targetId: number, sourceId: number): void {
     if (targetId >= 0 && targetId < this.flashEndTick.length) {
@@ -188,29 +215,40 @@ export class CombatFeedback implements FeedbackHandlers {
     // The round's ring (`RING_SOURCE_ID`, -1) hurts but does not stagger.
     if (sourceId >= 0) {
       const anim = this.anims[targetId];
-      this.hargrim[targetId]?.hit(tick);
+      this.realistic[targetId]?.hit(tick);
       if (anim !== undefined) triggerHit(anim);
     }
   }
 
-  cast(tick: number, event: CastStartedEvent): void {
+  cast(tick: number, event: Pick<CastStartedEvent, 'championId' | 'slot' | 'ex'>): void {
     const id = event.championId;
     const anim = this.anims[id];
-    this.hargrim[id]?.cast(tick, event.slot, event.ex);
+    this.realistic[id]?.cast(tick, event.slot, event.ex);
     if (anim !== undefined) triggerCast(anim, event.slot === 'M1' ? CAST_ATTACK : CAST_OTHER);
+  }
+
+  fired(tick: number, event: CastFiredEvent): void {
+    const id = event.championId;
+    const joints = this.realistic[id]?.launchJoints(event.slot, event.ex);
+    if (joints !== undefined) this.launches?.fire(id, tick, joints);
   }
 
   interrupt(tick: number, event: CastInterruptedEvent): void {
     const id = event.championId;
     const anim = this.anims[id];
-    this.hargrim[id]?.interrupt(tick);
+    this.realistic[id]?.interrupt(tick);
     if (anim !== undefined) triggerInterrupt(anim);
   }
 
   dash(tick: number, championId: number, active: number): void {
     const anim = this.anims[championId];
-    if (!active) this.hargrim[championId]?.land(tick);
+    if (!active) this.realistic[championId]?.land(tick);
     if (anim !== undefined) triggerDash(anim, active);
+  }
+
+  /** Online: a dash read from a state, for one whose event did not come. What the clips know already is left alone. */
+  settleDash(tick: number, championId: number, active: number): void {
+    if (this.anims[championId]?.dashing !== active) this.dash(tick, championId, active);
   }
 
   roundEnded(): void {
@@ -218,8 +256,31 @@ export class CombatFeedback implements FeedbackHandlers {
     for (let i = 0; i < this.anims.length; i++) triggerDash(this.anims[i] as ChampionAnim, 0);
   }
 
-  roundStarted(tick = 0): void {
-    for (let i = 0; i < this.hargrim.length; i++) this.hargrim[i]?.reset(tick);
+  /** Only a page that did not see the countdown (it slept through it) gets ready here. */
+  roundStarted(tick: number, round: number): void {
+    if (round > this.readyRound) this.getReady(tick, round);
+  }
+
+  /**
+   * Gets the page ready for the next round at its first sight of the countdown, when the sim has put
+   * everyone back. `state` is the one shown and `tick` the tick shown. Online the state can be ahead of
+   * the events still to come, and a death told afterwards would lay a champion down again: so this waits
+   * until `tick` is past the deciding step of the round before, the last one with events. Called every
+   * step or frame, it reads integers and allocates nothing.
+   */
+  standReady(state: GameState, tick: number): void {
+    const match = state.match;
+    if (match === undefined || match.phase !== 'warmup' || match.round < this.readyRound) return;
+    // The countdown began ROUND_END_TICKS - 1 steps after the deciding one.
+    if (tick <= state.tick - match.phaseTicks - ROUND_END_TICKS + 1) return;
+    this.getReady(tick, match.round + 1);
+  }
+
+  /** Clears what the last round left behind, for round `round`. */
+  private getReady(tick: number, round: number): void {
+    this.readyRound = round;
+    this.launches?.clear();
+    for (let i = 0; i < this.realistic.length; i++) this.realistic[i]?.reset(tick);
     this.orb?.setMode(ORB_HIDDEN);
     for (let i = 0; i < this.anims.length; i++) triggerSnap(this.anims[i] as ChampionAnim);
     this.onRoundStart?.();
@@ -244,10 +305,44 @@ export class CombatFeedback implements FeedbackHandlers {
 
   death(tick: number, targetId: number, sourceId: number): void {
     this.deaths += 1;
+    this.launches?.clear(targetId);
     this.tally(targetId, sourceId);
     this.killFeed.push(tick, sourceId, targetId);
     const anim = this.anims[targetId];
-    this.hargrim[targetId]?.death(tick);
+    this.realistic[targetId]?.death(tick);
+    if (anim !== undefined) triggerDeath(anim);
+  }
+
+  /**
+   * What a page that starts in the middle of a match has missed, from its first state and the server's
+   * totals: the counts, the orb and each champion's clips. At the start of a match it changes nothing.
+   */
+  resume(state: GameState, kills: readonly number[], deaths: readonly number[]): void {
+    this.killCounts.set(kills);
+    this.deathCounts.set(deaths);
+    this.tallyChanges += 1;
+    const match = state.match;
+    if (match?.phase === 'round' && match.orb !== undefined && !match.orb.taken) {
+      if (match.phaseTicks >= ORB_WARNING_TICKS) this.orb?.setMode(ORB_WARNING);
+      if (match.phaseTicks >= ORB_COLLECTIBLE_TICKS) this.orb?.setMode(ORB_UP);
+    }
+    const inRound = match?.phase === 'round';
+    for (const champion of state.champions) this.resumeChampion(state.tick, champion, inRound);
+  }
+
+  /**
+   * The clips of one champion as it is now: no line, no count, no sound. `inRound` is whether the state is of
+   * a running round: the end of a round freezes a dash and leaves it in the state.
+   */
+  resumeChampion(tick: number, champion: ChampionState, inRound: boolean): void {
+    const id = champion.id;
+    const anim = this.anims[id];
+    // The clips' last position may be the zeroed one of an unseen champion: no displacement is read from it.
+    if (anim !== undefined) anim.fresh = 1;
+    this.dash(tick, id, inRound && champion.dash !== null ? 1 : 0);
+    if (champion.cast !== null) this.cast(tick, { championId: id, slot: champion.cast.slot, ex: champion.cast.ex });
+    if (champion.alive) return;
+    this.realistic[id]?.death(tick);
     if (anim !== undefined) triggerDeath(anim);
   }
 

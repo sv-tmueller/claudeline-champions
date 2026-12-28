@@ -3,7 +3,8 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM"],
     "types": ["node"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "allowJs": true
   },
   "include": [
     "packages/*/test/**/*.ts",
@@ -11,6 +12,7 @@
     "tests/**/*.ts",
     "e2e/**/*.ts",
     "tools/trace/**/*.ts",
+    "tools/*.test.ts",
     "*.config.ts",
     "packages/*/*.config.ts"
   ]

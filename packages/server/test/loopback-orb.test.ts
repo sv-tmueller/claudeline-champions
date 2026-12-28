@@ -1,9 +1,8 @@
 import { SNAPSHOT_EVERY } from '@claudeline/protocol';
 import type { SimEvent } from '@claudeline/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadRoomData } from '../src/data';
 import type { RoomData } from '../src/data';
-import { Harness, roomData } from './loopback';
+import { Harness, smallArenaData } from './loopback';
 import type { TestClient } from './loopback';
 
 // The energy orb through the Room and the codec (online design section 5, Data; rules.md 3.3): the
@@ -75,7 +74,7 @@ function playToThePickup(played: Played, walkTo: { x: number; y: number } | unde
 // The play is one hook, about 1 s locally with the non-vacuous row; the runner is 3 to 4 times slower (the
 // loopback files of this folder), so the hook takes the 20 s top of the rule (testing.md, Check suite).
 describe('loopback: the energy orb', () => {
-  const data = roomData();
+  const data = smallArenaData();
   const point = data.orbs.get(ARENA_ID);
   let played: Played;
   let harness: Harness;
@@ -113,7 +112,9 @@ describe('loopback: the energy orb', () => {
       const received = client.batches.flatMap((b) => b.events.filter(inRound).map((e) => ({ tick: b.tick, e })));
       expect(received.map((r) => r.e.type)).toEqual(['orbSpawn', 'orbTaken']);
       expect(received.map((r) => r.tick)).toEqual([spawnTick[0], takenAt]);
-      expect(received[1]?.e).toEqual(taken);
+      // The other team is not told the taker's energy (fog design section 5.1).
+      const ally = harness.observed.config?.players[taken.championId]?.team === client.team;
+      expect(received[1]?.e).toEqual(ally ? taken : { ...taken, amount: 0, energy: 0 });
       expect(received[0]?.e).toEqual(harness.observed.events.get(spawnTick[0] ?? -1)?.find((e) => e.type === 'orbSpawn'));
     }
   });
@@ -127,21 +128,23 @@ describe('loopback: the energy orb', () => {
       expect(client.state?.tick).toBeGreaterThanOrEqual(takenAt);
       expect(client.state?.tick).toBeLessThan(takenAt + SNAPSHOT_EVERY);
       expect(client.state?.match?.orb).toEqual({ x: point?.x, y: point?.y, taken: true });
-      expect(client.state?.champions[taken.championId]?.energy).toBe(taken.energy);
+      // An unseen enemy's record holds no energy.
+      const hidden = client.state?.hidden?.includes(taken.championId) === true;
+      expect(client.state?.champions[taken.championId]?.energy).toBe(hidden ? 0 : taken.energy);
     }
   });
 
-  it('rebuilds the server checksum at every snapshot with the orb on', () => {
+  it("rebuilds the checksum of the team's state at every snapshot with the orb on", () => {
     for (const client of [host, guest]) {
       expect(client.rebuilt.length).toBeGreaterThan(300);
       for (const { tick, checksum } of client.rebuilt) {
-        expect(checksum, `checksum at tick ${tick}`).toBe(harness.observed.checksums.get(tick));
+        expect(checksum, `checksum at tick ${tick}`).toBe(harness.observed.shown[client.team].get(tick));
       }
     }
   });
 
   it('is not vacuous: data with no row for the arena gives no energyOrb key and no orb events', { timeout: 15_000 }, () => {
-    const bare: RoomData = { ...loadRoomData(), orbs: new Map() };
+    const bare: RoomData = { ...smallArenaData(), orbs: new Map() };
     const off = setUp(bare);
     playToThePickup(off, { x: 0, y: 2.5 }, CONTROL_FRAMES);
     expect(off.host.start).not.toBeNull();

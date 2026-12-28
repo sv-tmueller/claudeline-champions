@@ -21,8 +21,10 @@ export interface LobbySeat {
   ready: boolean;
   /** The connection of a human, null while the socket is gone and for open and bot seats. */
   conn: number | null;
-  /** The reconnect token of a human (P5 reads it). */
+  /** The reconnect token of a human. */
   token: string | null;
+  /** Since when a human's socket is gone, on the room's clock; null while it is there. */
+  awaySince: number | null;
 }
 
 export interface Lobby {
@@ -43,10 +45,10 @@ export interface Joiner {
 export type Refusal = 'badMessage' | 'teamFull';
 
 function openSeat(): LobbySeat {
-  return { kind: 'open', team: null, name: '', championId: null, ready: false, conn: null, token: null };
+  return { kind: 'open', team: null, name: '', championId: null, ready: false, conn: null, token: null, awaySince: null };
 }
 
-/** A new room: team size 2, the first arena by id (every listed arena has two spawns a team), `normal`. */
+/** A new room: team size 2, the first listed arena (every listed arena has two spawns a team), `normal`. */
 export function createLobby(data: LobbyData): Lobby {
   const first = data.listings[0];
   if (first === undefined) throw new Error('the room data has no arena');
@@ -94,6 +96,7 @@ export function join(lobby: Lobby, data: LobbyData, who: Joiner): number | null 
     ready: false,
     conn: who.conn,
     token: who.token,
+    awaySince: null,
   };
   if (lobby.hostSeat === -1) lobby.hostSeat = seat;
   return seat;

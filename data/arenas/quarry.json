@@ -1,0 +1,27 @@
+{
+  "id": "quarry",
+  "name": "Quarry Court",
+  "size": { "width": 42, "height": 28 },
+  "spawns": {
+    "teamA": [[-17, 2], [-17, -2], [-17, 0]],
+    "teamB": [[17, 2], [17, -2], [17, 0]]
+  },
+  "obstacles": [
+    { "type": "circle", "x": 0, "y": 0, "r": 1.5, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": -13, "y": 0, "w": 1, "h": 4, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": 13, "y": 0, "w": 1, "h": 4, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": 0, "y": 10, "w": 5, "h": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": 0, "y": -10, "w": 5, "h": 1, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -14.5, "y": 8.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 14.5, "y": 8.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -14.5, "y": -8.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 14.5, "y": -8.5, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -7, "y": -7, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 7, "y": -7, "r": 1.2, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": -6.5, "y": 2.5, "r": 0.8, "height": 2.0, "blocksProjectiles": true },
+    { "type": "circle", "x": 6.5, "y": 2.5, "r": 0.8, "height": 2.0, "blocksProjectiles": true },
+    { "type": "rect", "x": -8, "y": 7, "w": 4, "h": 1, "height": 0.6, "blocksProjectiles": false },
+    { "type": "rect", "x": 8, "y": 7, "w": 4, "h": 1, "height": 0.6, "blocksProjectiles": false }
+  ],
+  "ring": { "startRadius": 25.2, "endRadius": 3, "damagePerSecond": 10 }
+}

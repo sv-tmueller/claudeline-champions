@@ -18,7 +18,9 @@ tools/blender/              Python scripts run via Blender in background mode
 tools/balance/              bot-versus-bot win-rate harness, `npm run balance`
 tools/fixtures/             scripted roster fixture search, `npm run fixtures:search`
 tools/trace/                hook-free Chromium trace of a match, `npm run trace`
-data/arenas/                arena definitions (JSON), read by sim and by Blender scripts
+data/arenas/                definitions (JSON) of the arenas the game offers, read by sim and by Blender scripts
+data/test-arenas/           the small arenas, for tests and the dev server only
+data/arena-order.json       the ids of the arenas the game offers, in the order it shows them
 data/kits/                  roster kit definitions (JSON, one `KitDef` per champion), read like arenas
 assets/models/              generated .glb files, committed
 docs/architecture/          living reference for humans and agents
@@ -36,7 +38,8 @@ docs/superpowers/specs/     approved designs (the design spec)
   `document`, `fetch` or Node built-ins.
 - `bots` imports `sim` only.
 - `client` imports `sim`, `bots` and `protocol` (the net core in `src/net/` does,
-  #168, and the online start in `src/online-start.ts`, #434; `main.ts` reaches neither until P4c). It owns all rendering,
+  #168, and the online start in `src/online-start.ts`, #434; `main.ts` reaches the net core through the online
+  screen and then the online start). It owns all rendering,
   input, audio and UI. It never imports `server`: a lint block denies that
   today, for static imports, for `import()` expressions and for `import()`
   types, for `@claudeline/server` and any relative path with a `server`

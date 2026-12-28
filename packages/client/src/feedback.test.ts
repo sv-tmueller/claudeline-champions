@@ -13,7 +13,7 @@ import {
 } from '@claudeline/sim';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { CAST_ATTACK, CAST_OTHER, createAnims } from './champion-anim';
 import { PROJECTILE_ALLY_COLOUR, PROJECTILE_ENEMY_COLOUR } from './entity-views';
 import {
@@ -43,6 +43,7 @@ function recorder(): { handlers: FeedbackHandlers; calls: Call[]; records: SimEv
   const handlers: FeedbackHandlers = {
     damage: (tick, targetId, sourceId) => calls.push({ kind: 'damage', args: [tick, targetId, sourceId] }),
     cast: (tick, event) => calls.push({ kind: 'cast', args: [tick, event.championId, event.slot === 'M1' ? 1 : 2] }),
+    fired: (tick, event) => calls.push({ kind: 'fired', args: [tick, event.championId] }),
     interrupt: (tick, event) => calls.push({ kind: 'interrupt', args: [tick, event.championId] }),
     dash: (tick, championId, active) => calls.push({ kind: 'dash', args: [tick, championId, active] }),
     roundStarted: (tick) => calls.push({ kind: 'roundStarted', args: [tick] }),
@@ -244,8 +245,18 @@ describe('combat feedback', () => {
       feedback.orbSpawn();
       feedback.orbTaken(2, 0);
       feedback.roundEnded();
-      feedback.roundStarted();
+      feedback.roundStarted(3, 2);
     }).not.toThrow();
+  });
+
+  it('resets every realistic champion on roundStarted', () => {
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), createAnims(4));
+    const resets: number[] = [];
+    for (const id of [0, 2, 3]) {
+      feedback.realistic[id] = { reset: (tick: number) => resets.push(id * 1000 + tick) } as never;
+    }
+    feedback.roundStarted(7, 2);
+    expect(resets).toEqual([7, 2007, 3007]);
   });
 
   it('calls the round-start hook once for each roundStarted, and for nothing else', () => {
@@ -256,9 +267,9 @@ describe('combat feedback', () => {
     feedback.roundEnded();
     feedback.damage(10, 1, 0);
     expect(started).toBe(0);
-    feedback.roundStarted();
+    feedback.roundStarted(19, 2);
     expect(started).toBe(1);
-    routeEvents(fakeState(20, [{ type: 'roundStarted', round: 2 }]), feedback);
+    routeEvents(fakeState(20, [{ type: 'roundStarted', round: 3 }]), feedback);
     expect(started).toBe(2);
   });
 
@@ -778,6 +789,40 @@ describe('the animation triggers of real sim events', () => {
   });
 });
 
+describe('resuming the clips of a champion', () => {
+  // An unseen champion's record is zeroed, so the position the clips last read says nothing of where it walked.
+  it('reads no displacement from the frame before', () => {
+    const anims = createAnims(4);
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), anims);
+    const champion = createMatch({ teamSize: 2, roundsToWin: 3, players: [
+      { championId: 'hargrim', team: 'A' },
+      { championId: 'quillon', team: 'A' },
+      { championId: 'hargrim', team: 'B' },
+      { championId: 'quillon', team: 'B' },
+    ] }, parseArenaDef(arena01Json), 1, TEST_KITS).champions[2]!;
+    anims[2]!.fresh = 0;
+    feedback.resumeChampion(10, champion, true);
+    expect(anims[2]!.fresh).toBe(1);
+  });
+
+  // `land` skips a realistic clip to its landing, so a champion who does not dash must not hear of an end.
+  it('settles a dash only where the clips do not know it yet', () => {
+    const anims = createAnims(4);
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), anims);
+    const lands: number[] = [];
+    feedback.realistic[2] = { land: (tick: number) => lands.push(tick) } as never;
+    feedback.settleDash(10, 2, 0);
+    expect(lands).toEqual([]);
+    feedback.settleDash(13, 2, 1);
+    feedback.settleDash(16, 2, 1);
+    expect(anims[2]!.dashing).toBe(1);
+    feedback.settleDash(19, 2, 0);
+    feedback.settleDash(22, 2, 0);
+    expect(anims[2]!.dashing).toBe(0);
+    expect(lands).toEqual([19]);
+  });
+});
+
 describe('the kill and death tallies', () => {
   function feedbackOf(teams: readonly { readonly team: TeamId }[] = TEAMS_2V2): CombatFeedback {
     return new CombatFeedback(teams, 'A', createImpactRings(), createKillFeed(), createAnims(teams.length));
@@ -832,7 +877,7 @@ describe('the kill and death tallies', () => {
     const feedback = feedbackOf();
     feedback.death(1, 2, 0);
     feedback.roundEnded();
-    feedback.roundStarted();
+    feedback.roundStarted(0, 2);
     feedback.death(500, 3, 0);
     expect(feedback.killCounts[0]).toBe(2);
   });
@@ -874,5 +919,79 @@ describe('the kill and death tallies', () => {
     expect(Array.from(feedback.killCounts)).toEqual([1, 0, 0, 0]);
     expect(Array.from(feedback.deathCounts)).toEqual([0, 0, 1, 0]);
     expect(feedback.tallyChanges).toBe(1);
+  });
+});
+
+// Every round starts with a countdown, and the page gets ready for a round at its first sight of it. A countdown
+// begins at T + 179, where T is the deciding step, and the state shown can be ahead of the events still to come.
+describe('getting ready for a round', () => {
+  /** A state in the countdown after round `round`, `phaseTicks` in, at tick 540 + `phaseTicks`. */
+  const countdown = (round: number, phaseTicks = 0): GameState =>
+    ({ tick: 540 + phaseTicks, match: { phase: 'warmup', phaseTicks, round } }) as unknown as GameState;
+
+  function make() {
+    const anims = createAnims(4);
+    const calls = { start: 0, reset: [] as number[] };
+    const feedback = new CombatFeedback(TEAMS_2V2, 'A', createImpactRings(), createKillFeed(), anims, undefined, () => {
+      calls.start += 1;
+    });
+    feedback.realistic[0] = { reset: (tick: number) => calls.reset.push(tick) } as never;
+    return { anims, calls, feedback };
+  }
+
+  it('gets ready once, at the start of the countdown', () => {
+    const { anims, calls, feedback } = make();
+    feedback.standReady(countdown(1), 540);
+    expect([calls.start, calls.reset, anims.map((anim) => anim.pendSnap)]).toEqual([1, [540], [1, 1, 1, 1]]);
+    feedback.standReady(countdown(1, 1), 541);
+    feedback.roundStarted(720, 2);
+    expect(calls).toEqual({ start: 1, reset: [540] });
+  });
+
+  it('gets ready again for the round after', () => {
+    const { calls, feedback } = make();
+    feedback.standReady(countdown(1), 540);
+    feedback.roundStarted(720, 2);
+    feedback.standReady(countdown(2), 540);
+    expect(calls.start).toBe(2);
+  });
+
+  it('a page that slept through the countdown gets ready at roundStarted', () => {
+    const { calls, feedback } = make();
+    feedback.roundStarted(720, 2);
+    expect(calls).toEqual({ start: 1, reset: [720] });
+    feedback.roundStarted(720, 2);
+    expect(calls.start).toBe(1);
+  });
+
+  it('round 1 needs no reset: neither its countdown nor its start', () => {
+    const { calls, feedback } = make();
+    feedback.standReady({ tick: 5, match: { phase: 'warmup', phaseTicks: 5, round: 0 } } as unknown as GameState, 5);
+    feedback.roundStarted(180, 1);
+    expect(calls).toEqual({ start: 0, reset: [] });
+  });
+
+  it('does nothing outside a countdown', () => {
+    const { calls, feedback } = make();
+    for (const phase of ['round', 'roundEnd', 'matchEnd']) {
+      feedback.standReady({ tick: 900, match: { phase, phaseTicks: 0, round: 1 } } as unknown as GameState, 900);
+    }
+    feedback.standReady({ tick: 900 } as unknown as GameState, 900);
+    expect(calls.start).toBe(0);
+  });
+
+  it('waits for the events of the round before', () => {
+    const { anims, calls, feedback } = make();
+    // The state shown is 6 ticks into the countdown; the last event of the round before is at tick 361.
+    const shown = countdown(1, 6);
+    feedback.standReady(shown, 360);
+    feedback.standReady(shown, 361);
+    expect(calls.start).toBe(0);
+    routeEvents(fakeState(361, [{ type: 'death', targetId: 2, sourceId: 0 }]), feedback);
+    expect(anims[2]?.pendDeath).toBe(1);
+    feedback.standReady(shown, 362);
+    expect(calls.start).toBe(1);
+    // The snap clears the death that was told just before (champion-anim.ts takes it first).
+    expect(anims[2]?.pendSnap).toBe(1);
   });
 });

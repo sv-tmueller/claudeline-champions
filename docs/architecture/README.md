@@ -21,7 +21,7 @@ first.
 - Online (milestone 6, designed in the
   [online design](../superpowers/specs/2026-10-17-online-design.md); only
   `protocol`, the client's net core, the `server` with its router and the
-  client's online start (#434, unreachable until P4c) are built so far), the
+  client's lobby and its online start (#434) are built so far), the
   same sim runs on the server (`server`): clients send their input stream, the
   server stays authoritative, and both sides read and write the messages
   through the `protocol` codec.
@@ -88,16 +88,15 @@ first.
   her fused areas are aimed at the capped lead like any one-hit area (see
   [bots](bots.md), Aim).
 - `client`: a 2v2 with three bots or a 3v3 with five (`?teamsize=`), on either
-  arena (`main.ts` reads every file under `data/arenas`). `?champion=` picks any
+  arena (the arenas `data/arena-order.json` lists, in its order). `?champion=` picks any
   champion with a kit, `?difficulty=` picks the tier and `?arena=` picks the
   arena. The standard match has the energy orb on, at the arena's point of
   `data/orbs.json` (#224): a warning ring from `orbSpawn`, the orb while it is
   collectible, a kill-feed line naming the taker and a warning sound; the bots
   contest it (#225). The HUD has the ring warning and the kill feed, and the result screen
-  has the champion, arena, team size and difficulty select. Escape opens a menu
-  that pauses the match (Resume, Restart, the select again, a keys view that
-  rebinds the nine movement and slot keys and the held self-cast key C, and a
-  sound toggle). The first-pass sound is generated in code (a hit, a cast, a
+  leads on to the champion screen. Escape opens a menu that pauses the match
+  (Resume, Restart, change champion or arena, settings with all keys and the
+  sound, leave). The first-pass sound is generated in code (a hit, a cast, a
   death, a round start, a round end and the orb warning) and is counted by the heap probe. The
   `Platform` interface has its two settings methods, asynchronous, and a `sound`
   sub-object; the browser platform keeps the bindings and the mute in
@@ -110,11 +109,11 @@ first.
   colour of its team. The six clips play: a state machine per champion (Idle and
   Run, an Attack, Cast or Hit over the upper body, Death held) and a sampler of
   our own on the clip data, with `data-anim0` to `data-animN` hooks, both
-  counted by the heap probe. A bare address opens the pre-match select
-  (champion, arena, team size and difficulty), and any launch key plays a match
-  as before. Not built: music, the other three `Platform` methods (`identity`,
+  counted by the heap probe. A bare address opens the start screen, and any
+  launch key plays a match as before. Not built: music, the other three `Platform` methods (`identity`,
   `unlockAchievement`, `openUrl`).
-- Content: arena01, arena02 and arena03 (JSON and committed models); the Hargrim,
+- Content: the arenas Quarry Court, The Lockworks and The Meridian, and arena01,
+  arena02 and arena03 for tests only (JSON and committed models); the Hargrim,
   Quillon, Skerrow and Lumeth kits, and the Ondrel and Brimwick kits (bot
   profiles since #165); Durnhal's kit as data (#204) with his bot profile
   (#211); Wrenna's kit as data (#270), the first with a counter, with her bot
@@ -173,8 +172,7 @@ first.
   total decoders (first message, session message, server message), the
   encoders in the spec's key order and the snapshot splice, with the lint
   blocks that keep it to `@claudeline/sim` and relative paths (see
-  [Online](online.md)). The client's net core imports it (#168), and so does the online start (#434); `main.ts` does
-  not yet. The `server` imports it.
+  [Online](online.md)). The client's net core imports it (#168), and so do the online screen and the online start (#434). The `server` imports it.
 - `server`: the P2 skeleton (#167) and the P3 transport (#433): `Room` with the lobby and ready flow, bot
   fill, a 60 Hz accumulator loop on an injected clock, the input queue, the
   snapshot cadence and event batches, the 20-bad-messages close, the two-way
@@ -185,7 +183,9 @@ first.
   starts a router on `ws://127.0.0.1:8787` (`PORT` and `HOST` override) that draws
   the room code, forks one child process per room and relays each socket's
   text to it over IPC. The child runs the `Room` with a 4 ms timer while a
-  match plays and exits when the room is empty. `ws` is its one runtime
+  match plays and exits when the room is empty. `npm run online` hands out the
+  built page on the same address, to every network of the computer (see
+  [Online](online.md#hosting-for-friends)). `ws` is its one runtime
   dependency, pinned. The socket test plays a match over real sockets and checks
   that no child outlives it (see [Online](online.md#the-transport-and-processes-p3)).
 - `desktop`: not started (milestone 8).
@@ -198,6 +198,7 @@ Topics:
 - [Simulation](simulation.md): time and space, input, state, entities,
   statuses, abilities, match flow, determinism rules.
 - [Client](client.md): loop, input, camera, scene, HUD, platform interface.
+- [Menus](menus.md): the screens before, over and after a match.
 - [Bots](bots.md): navigation, decisions, aim, difficulty tiers.
 - [Online](online.md): the milestone 6 netcode design, its packages and tests,
   and the ladder principles. The approved source is the
@@ -244,8 +245,9 @@ Batch decisions that shaped the structure (none of them is a new ADR):
   [Bots](bots.md#in-the-browser).
 - arena01's two deviations are grandfathered:
   [batch #63 decision 14](https://github.com/sv-tmueller/claudeline-champions/issues/63#issuecomment-6002137472).
-  Recorded in [the arena design](../design/arenas.md#8-the-arenas) and pinned
-  in `tools/blender/test_arena_principles.py`.
+  Recorded in [the arena design](../design/arenas.md#8-the-arenas). Since the
+  larger arenas it is an arena for tests only, and nothing checks its layout
+  against the rules.
 - The bot think allocates 0 B in the optimizing tiers, returns the bot's own record, and
   has a heap check and an identity harness:
   [batch #53 decision 7](https://github.com/sv-tmueller/claudeline-champions/issues/53#issuecomment-5996786969),
@@ -283,12 +285,11 @@ Batch decisions that shaped the structure (none of them is a new ADR):
   [batch #91 decision 11](https://github.com/sv-tmueller/claudeline-champions/issues/91#issuecomment-6019098915),
   [batch #105 decision 2](https://github.com/sv-tmueller/claudeline-champions/issues/105#issuecomment-6031281041).
   Recorded in [Assets](assets.md#rig) and its [clips](assets.md#clips).
-- The address is the whole setup, the team size included: every select link
+- The address is the whole setup, the team size included: "Start match"
   writes `teamsize`, 2 too, and the arena decides what plays
   (`playableTeamSize`):
   [batch #91 decision 5](https://github.com/sv-tmueller/claudeline-champions/issues/91#issuecomment-6015194380).
-  Recorded in [Client](client.md#launch-and-match) and its
-  [select](client.md#result-screen-and-champion-select).
+  Recorded in [Client](client.md#launch-and-match) and in [Menus](menus.md).
 
 - The six clips play through our own LINEAR sampler on the clip data, counted
   by the heap probe, with three's `AnimationMixer` as the test oracle and not

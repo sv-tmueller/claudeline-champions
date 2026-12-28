@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   decodeServerMessage,
   encodeClientMessage,
   PROTOCOL_VERSION,
+  SNAPSHOT_EVERY,
+  snapshotStateJson,
 } from '@claudeline/protocol';
 import type {
   ClientMessage,
@@ -12,9 +18,9 @@ import type {
   ServerMessage,
   WelcomeMessage,
 } from '@claudeline/protocol';
-import { checksum } from '@claudeline/sim';
-import type { GameState, MatchConfig, MoveAxis, PlayerInput, SimEvent } from '@claudeline/sim';
-import { loadRoomData } from '../src/data';
+import { checksum, createTeamSight, filterEventsFor, redactFor, teamSight } from '@claudeline/sim';
+import type { GameState, MatchConfig, MoveAxis, PlayerInput, SimEvent, TeamId } from '@claudeline/sim';
+import { DATA_ROOT, loadRoomData } from '../src/data';
 import type { RoomData } from '../src/data';
 import { Room } from '../src/room';
 import type { RoomObserver, RoomOptions } from '../src/room';
@@ -30,6 +36,26 @@ let shared: RoomData | undefined;
 export function roomData(): RoomData {
   shared ??= loadRoomData();
   return shared;
+}
+
+let small: RoomData | undefined;
+/**
+ * The shipped kits and orb points with the small test arenas (data/test-arenas) in place of the offered
+ * ones, for the tests that play recorded or measured matches on them. Read through `loadRoomData`.
+ */
+export function smallArenaData(): RoomData {
+  if (small) return small;
+  const dir = mkdtempSync(join(tmpdir(), 'small-arenas-'));
+  try {
+    const from = (name: string) => fileURLToPath(new URL(name, DATA_ROOT));
+    cpSync(from('kits'), join(dir, 'kits'), { recursive: true });
+    cpSync(from('test-arenas'), join(dir, 'arenas'), { recursive: true });
+    cpSync(from('orbs.json'), join(dir, 'orbs.json'));
+    small = loadRoomData(pathToFileURL(`${dir}/`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return small;
 }
 
 /** An LCG on Math.imul, as the protocol snapshot test: the same bytes on every machine. */
@@ -55,6 +81,14 @@ export interface Observed {
   inputs: Map<number, (PlayerInput | undefined)[]>;
   /** The events of each tick that had any, copied. */
   events: Map<number, SimEvent[]>;
+  /** What each team may have: the checksum of its redacted state at every tick with a snapshot. */
+  shown: Record<TeamId, Map<number, number>>;
+  /** And its events of each tick that had any for it. */
+  shownEvents: Record<TeamId, Map<number, SimEvent[]>>;
+  /** The whole state after each step as a snapshot would write it, with `keepStates` only. */
+  states: Map<number, string>;
+  /** The Room's own state: what it is now, not a copy. */
+  live: GameState | null;
   steps: number;
   matchEndedAt: number | null;
 }
@@ -87,6 +121,8 @@ export class TestClient {
   readonly rebuilt: { tick: number; checksum: number }[] = [];
   /** Every event batch received, in arrival order. */
   readonly batches: EventBatch[] = [];
+  /** The text of every message received, in arrival order. */
+  readonly texts: string[] = [];
   private counter = 0;
   private readonly script: () => number;
   private readonly harness: Harness;
@@ -95,6 +131,13 @@ export class TestClient {
     this.harness = harness;
     this.conn = conn;
     this.script = lcg(scriptSeed);
+  }
+
+  /** The team of this client's champion in the match it was last told about. */
+  get team(): TeamId {
+    const player = this.start?.config.players[this.start.you];
+    if (player === undefined) throw new Error('no matchStart yet');
+    return player.team;
   }
 
   send(message: ClientMessage): void {
@@ -111,6 +154,10 @@ export class TestClient {
 
   join(name: string, roomCode: string = ROOM_CODE): void {
     this.send({ t: 'joinRoom', v: PROTOCOL_VERSION, roomCode, name });
+  }
+
+  reconnect(token: string): void {
+    this.send({ t: 'reconnect', v: PROTOCOL_VERSION, token });
   }
 
   /** The socket closes from the client's side. */
@@ -209,7 +256,11 @@ export interface HarnessOptions {
   /** The seed of the byte stream: tokens and the match seed come from it. */
   entropy?: number;
   roundsToWin?: number;
+  holdMs?: number;
+  emptyMatchMs?: number;
   data?: RoomData;
+  /** Keep the whole state of every step, for the test that reads what a team was sent. */
+  keepStates?: boolean;
   /** Left out to see what the Room does with no observer. */
   observe?: boolean;
 }
@@ -226,6 +277,10 @@ export class Harness {
     checksums: new Map(),
     inputs: new Map(),
     events: new Map(),
+    shown: { A: new Map(), B: new Map() },
+    shownEvents: { A: new Map(), B: new Map() },
+    states: new Map(),
+    live: null,
     steps: 0,
     matchEndedAt: null,
   };
@@ -238,6 +293,7 @@ export class Harness {
   private nextConn = 1;
 
   constructor(options: HarnessOptions = {}) {
+    const sight = createTeamSight();
     const observer: RoomObserver = {
       matchStarted: (seed, config) => {
         this.observed.seed = seed;
@@ -247,6 +303,16 @@ export class Harness {
         this.observed.steps++;
         this.observed.checksums.set(state.tick, checksum(state));
         this.observed.inputs.set(state.tick, inputs.map(copyInput));
+        this.observed.live = state;
+        if (options.keepStates === true) this.observed.states.set(state.tick, snapshotStateJson(state));
+        const snapshotDue = state.tick % SNAPSHOT_EVERY === 0 || state.events.some((e) => e.type === 'matchEnded');
+        for (const team of ['A', 'B'] as const) {
+          if (!snapshotDue && state.events.length === 0) break;
+          teamSight(state, team, sight);
+          if (snapshotDue) this.observed.shown[team].set(state.tick, checksum(redactFor(state, team, sight)));
+          const events = filterEventsFor(state, team, sight, state.events);
+          if (events.length > 0) this.observed.shownEvents[team].set(state.tick, structuredClone(events));
+        }
         if (state.events.length > 0) {
           this.observed.events.set(state.tick, structuredClone(state.events));
           if (state.events.some((e) => e.type === 'matchEnded')) this.observed.matchEndedAt = state.tick;
@@ -265,6 +331,8 @@ export class Harness {
       },
     };
     if (options.roundsToWin !== undefined) roomOptions.roundsToWin = options.roundsToWin;
+    if (options.holdMs !== undefined) roomOptions.holdMs = options.holdMs;
+    if (options.emptyMatchMs !== undefined) roomOptions.emptyMatchMs = options.emptyMatchMs;
     if (options.observe !== false) roomOptions.observer = observer;
     this.room = new Room(roomOptions);
   }
@@ -300,6 +368,7 @@ export class Harness {
       if (client.closed) continue;
       const decoded = decodeServerMessage(down.text);
       if (!decoded.ok) throw new Error(`the server sent a message that does not decode: ${decoded.reason}`);
+      client.texts.push(down.text);
       client.receive(decoded.message);
     }
   }
@@ -307,6 +376,14 @@ export class Harness {
   /** One frame of the manual clock: the clock moves one step, the Room wakes, everything is delivered. */
   frame(): void {
     this.now += STEP_MS;
+    this.room.wake();
+    this.flush();
+  }
+
+  /** Time passes with nothing to say, then the Room wakes once. A long stall drops its backlog. */
+  sleep(ms: number): void {
+    this.flush();
+    this.now += ms;
     this.room.wake();
     this.flush();
   }

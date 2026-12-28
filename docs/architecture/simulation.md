@@ -1227,8 +1227,8 @@ adds `ORB_ENERGY` to one champion, cut to the room under 100, and emits
 Cast records are dropped in step 7 once no windup, projectile, area or dash of
 the cast refers to them.
 
-`resetAbilityState(state)` in `cast.ts` is the hook `startRound` in `flow.ts`
-calls at the start of every round, inside `roundStarted`. It sets every
+`resetAbilityState(state)` in `cast.ts` is the hook `resetRound` in `flow.ts`
+calls, at the end of the pause and at the start of every round. It sets every
 champion's energy and cooldowns to 0, drops its windup and dash, empties
 `statuses` and `state.casts`, sets `castId` to null on the projectiles and areas
 still alive, sets the `counter` of a champion that has one to `{ count: 0,
@@ -1286,7 +1286,7 @@ projectile, energy, counter, cast), so it looks the kit up itself. It adds no
 
 ## Match flow
 
-State machine: `warmup -> round -> roundEnd -> (round | matchEnd)`. The numbers
+State machine: `warmup -> round -> roundEnd -> (warmup | matchEnd)`. The numbers
 are in rules.md section 1; the code is `flow.ts` and three checks in `step.ts`.
 
 **Opt-in.** A match has match flow when its config has `roundsToWin`.
@@ -1296,7 +1296,7 @@ are in rules.md section 1; the code is `flow.ts` and three checks in `step.ts`.
 interface MatchState {
   phase: 'warmup' | 'round' | 'roundEnd' | 'matchEnd';
   phaseTicks: number;             // steps completed in this phase
-  round: number;                  // 0 in warmup, then the current or last decided round
+  round: number;                  // 0 before round 1, then the current or last decided round
   roundsToWin: number;
   score: { A: number; B: number };
   ring: { x: number; y: number; radius: number; damagePerTick: number } | null;
@@ -1317,8 +1317,10 @@ entity id.
 
 **Phases.**
 
-- Warmup: 180 ticks (`WARMUP_TICKS`). The steps that make `state.tick` 1 to 180
-  are locked, and round 1 starts in the step that makes it 180.
+- Warmup: 180 ticks (`WARMUP_TICKS`), the countdown before every round. The
+  steps that make `state.tick` 1 to 180 are locked, and round 1 starts in the
+  step that makes it 180. A later warmup has `round` still at the last decided
+  one, everyone alive at their spawns, and nothing is hidden (rules.md 1.4).
 - Round: no length of its own. Steps 3 to 7 run as in free play. The round
   clock is 5400 ticks (`ROUND_TICKS`); from the step that makes `state.tick`
   5581 (counting from a round that started at tick 180) sudden death runs.
@@ -1331,8 +1333,9 @@ entity id.
   is no win by timer: only a dead team decides a round.
 - Round end pause: 180 ticks (`ROUND_END_TICKS`). The deciding step is the
   first of them, so a round decided in the step that makes `state.tick` T is
-  followed by `roundStarted` or `matchEnded` in the step that makes it T + 179.
-  Locked.
+  followed in the step that makes it T + 179 by `matchEnded`, or by the reset
+  into the warmup, which emits no event. `roundStarted` of the next round comes
+  in the step that makes `state.tick` T + 359. Locked.
 - Match end: reached from the pause when a score has reached `roundsToWin`,
   with `matchEnded`, `phaseTicks` 0. It never ends; the steps are locked.
 - No cap on rounds: draws score nothing, so a match can run longer than
@@ -1351,15 +1354,16 @@ exactly one `projectileExpired`. A projectile with an `endArea` spawns nothing
 here: the lists are replaced without the phase 4 sweep or the phase 6 expiry
 (rules 2.8, round end). The client package may rely on this order.
 
-**The round reset** (`startRound`, the same for round 1 and every later round)
-runs in the last locked step of the warmup or the pause: leftover projectiles and
-areas end with `projectileExpired` (`roundEnd`) or `areaExpired` (only a dev
+**The round reset** (`resetRound`) runs in the last locked step of the pause,
+into the warmup, and again in the last locked step of every warmup
+(`startRound`, the same for round 1 and every later round): leftover projectiles
+and areas end with `projectileExpired` (`roundEnd`) or `areaExpired` (only a dev
 tool spawn made between steps in a locked phase can leave one), each champion
 goes back to its spawn in the team slot order of `createMatch` with velocity
 `+0`, `health = maxHealth`, `recoverable = 0` and `alive = true`, `resetAbilityState` runs (energy
 0, cooldowns 0, no status, dash or cast, `casts` empty, an on-hit counter at
 `{ 0, 0 }`), the ring is dropped,
-the orb, when there is one, is untaken again, `round` counts up, the phase is `round`, and `roundStarted` is emitted last. The
+the orb, when there is one, is untaken again. `startRound` then counts `round` up, sets the phase `round` and emits `roundStarted` last. The
 score and `nextEntityId` carry over, and so do the aim and the facing.
 
 `createMatch` rejects a bad `roundsToWin` (see [State and

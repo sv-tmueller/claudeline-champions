@@ -16,17 +16,14 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from test_validate_glb import table_rows
+from test_validate_glb import arena_definitions, table_rows
 
 REPO = Path(__file__).resolve().parents[2]
 CHAMPIONS_DIR = REPO / "assets" / "models" / "champions"
-# One glb per arena definition, so a new arena is checked without an edit here.
-# A definition without a glb fails the lookup, a glb without one fails
+# One glb per arena definition, offered or for tests, so a new arena is checked without an edit
+# here. A definition without a glb fails the lookup. A glb without a definition fails
 # ArenaCoverageTests in test_export_determinism.py.
-ARENA_GLBS = {
-    path.stem: REPO / "assets" / "models" / "arenas" / ("%s.glb" % path.stem)
-    for path in sorted((REPO / "data" / "arenas").glob("*.json"))
-}
+ARENA_GLBS = {arena_id: REPO / "assets" / "models" / "arenas" / ("%s.glb" % arena_id) for arena_id in sorted(arena_definitions())}
 
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942

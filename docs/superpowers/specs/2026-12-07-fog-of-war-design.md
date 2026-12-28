@@ -612,6 +612,13 @@ Other documents the build packages amend, so none goes stale:
 - `docs/design/balance.md`, only with 4B or 4C: sections 1, 3 (Tier and rules),
   4 (the block) and 7.
 
+Written 2026-12-25 by plan online-fog-server of the
+[play with friends design](2026-12-25-online-friends.md), which built 3B and the online half of 4C (F7):
+the dated lines of the 3B and bot columns are in the online design. Section 9
+there waits for plan online-fog-view. The sizes and tick times measured again
+are in its section 8: a snapshot of a team is 14 to 29 percent smaller than the
+full one, and the tick's 99th percentile with six humans is 0.2 ms.
+
 ## 12. The package map
 
 Sizes follow the planning scale (S, M, L). Each package is one pull request and

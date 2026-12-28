@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PORT_VARIABLE, originOf, readPort } from '../e2e/port';
+import { PORT_VARIABLE, originOf, readPort, serverPort } from '../e2e/port';
 
 // The one port the dev server, Playwright and the heap probe tests share
 // (e2e/port.ts). CI never sets CLAUDELINE_PORT, so these tests pin the default
@@ -33,5 +33,18 @@ describe('originOf', () => {
   it('builds the loopback origin with no trailing slash', () => {
     expect(originOf(readPort({}))).toBe('http://127.0.0.1:5173');
     expect(originOf(6172)).toBe('http://127.0.0.1:6172');
+  });
+});
+
+describe('serverPort', () => {
+  it('puts the game server of the default port on 8787, the one the dev page asks for', () => {
+    expect(serverPort(5173)).toBe(8787);
+  });
+
+  it('moves with the port of the checkout, and stays a port', () => {
+    expect(serverPort(6172)).toBe(9786);
+    expect(serverPort(61921)).toBe(65535);
+    expect(serverPort(61922)).toBe(58308);
+    expect(serverPort(65535)).toBe(61921);
   });
 });

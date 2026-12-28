@@ -1,0 +1,1252 @@
+{
+ "asset": "ysmeer.glb",
+ "version": "1",
+ "id": "ysmeer",
+ "kit": "ysmeer",
+ "kit_commit": "a51a01d",
+ "kind": "browser asset; the game client is integrated separately",
+ "ticks_per_second": 60,
+ "units": "metres, seconds, degrees",
+ "triangles": 28725,
+ "materials": 1,
+ "textures": "three 1024x1024 WebP maps (EXT_texture_webp): base colour, tangent normal, packed occlusion/roughness/metalness",
+ "glb_bytes": 3876272,
+ "facing": {
+  "forward": "+X",
+  "up": "+Y",
+  "left": "-Z",
+  "rotation_y": "facing angle in radians",
+  "chest_forward_local": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "feet": "origin on the ground between the feet, y = 0",
+  "reference_radius_m": 0.5,
+  "read_from_above": "pale front panel and face in front, long dark veil behind"
+ },
+ "creature_height_m": {
+  "guard_head_top": 1.606,
+  "guard_crown_highest_point": 1.625,
+  "bind_head_top": 1.649
+ },
+ "movement": {
+  "kit_speed_mps": 5.5,
+  "cast_slow_factor": 0.5,
+  "slowed_mps": 2.75,
+  "haste_percent": {
+   "SPACE": 30
+  },
+  "dash": {
+   "SPACE": {
+    "distance_m": 4,
+    "ticks": 12
+   }
+  },
+  "phase": "all four gaits share one phase: left foot lands at 0, right foot at 0.5; keep the phase when the direction changes"
+ },
+ "playback": {
+  "interpolation": "LINEAR",
+  "unkeyed_joints": "take the rest transform of the node",
+  "root": "root and model node are never animated; dash and knockback belong to the client",
+  "diamonds": "ornL and ornR are joints of the root and part of the mesh; every clip moves them",
+  "crown": "child of head, still in every clip but Death"
+ },
+ "clips": {
+  "Guard": {
+   "role": "idle loop",
+   "duration_s": 2.5,
+   "duration_ticks": 150,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    150
+   ],
+   "sections": {}
+  },
+  "Run": {
+   "role": "locomotion Run",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    9,
+    18
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 1.65,
+   "travel_direction_deg": 0,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 9
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3055555555555556
+    ],
+    "R": [
+     0.5,
+     0.8055555555555556
+    ]
+   }
+  },
+  "Backpedal": {
+   "role": "locomotion Backpedal",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    9,
+    18
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 1.65,
+   "travel_direction_deg": 180,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 9
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.3055555555555556
+    ],
+    "R": [
+     0.5,
+     0.8055555555555556
+    ]
+   }
+  },
+  "StrafeLeft": {
+   "role": "locomotion StrafeLeft",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    9,
+    18
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 1.65,
+   "travel_direction_deg": 90,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 9
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.2777777777777778
+    ],
+    "R": [
+     0.5,
+     0.7777777777777778
+    ]
+   }
+  },
+  "StrafeRight": {
+   "role": "locomotion StrafeRight",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": true,
+   "layer": "base",
+   "events": {},
+   "key_ticks": [
+    0,
+    9,
+    18
+   ],
+   "sections": {},
+   "nominal_speed_mps": 5.5,
+   "stride_length_m": 1.65,
+   "travel_direction_deg": 270,
+   "playback_rate_at_slowed_2_75_mps": 0.5,
+   "foot_contact_ticks": {
+    "L": 0,
+    "R": 9
+   },
+   "stance_phase": {
+    "L": [
+     0,
+     0.2777777777777778
+    ],
+    "R": [
+     0.5,
+     0.7777777777777778
+    ]
+   }
+  },
+  "Starbolt": {
+   "role": "cast M1",
+   "duration_s": 0.4000000059604645,
+   "duration_ticks": 24,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 6
+   },
+   "key_ticks": [
+    0,
+    6,
+    24
+   ],
+   "sections": {
+    "pluck": [
+     0,
+     3
+    ],
+    "flick": [
+     3,
+     6
+    ],
+    "follow": [
+     6,
+     9
+    ],
+    "recover": [
+     9,
+     24
+    ]
+   },
+   "movement": "free",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 6,
+    "position_model_space": [
+     0.632,
+     1.293,
+     0.017
+    ],
+    "note": "the projectile leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "FallingStar": {
+   "role": "cast M2",
+   "duration_s": 0.8999999761581421,
+   "duration_ticks": 54,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "reach": 14,
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    14,
+    24,
+    54
+   ],
+   "sections": {
+    "reach": [
+     0,
+     14
+    ],
+    "take_hold": [
+     14,
+     19
+    ],
+    "pull_down": [
+     19,
+     24
+    ],
+    "hold": [
+     24,
+     32
+    ],
+    "recover": [
+     32,
+     54
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed point",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 24,
+    "position_model_space": [
+     0.671,
+     1.001,
+     0.013
+    ],
+    "note": "the star is placed at the aimed point (up to 11 m away) on this tick and lands 45 ticks later; nothing leaves her hand"
+   }
+  },
+  "FallingStarEX": {
+   "role": "cast EX_M2",
+   "duration_s": 1.0666667222976685,
+   "duration_ticks": 64,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "reach": 14,
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    14,
+    24,
+    64
+   ],
+   "sections": {
+    "gather": [
+     0,
+     7
+    ],
+    "lift": [
+     7,
+     14
+    ],
+    "take_hold": [
+     14,
+     19
+    ],
+    "tear_down": [
+     19,
+     24
+    ],
+    "hold": [
+     24,
+     34
+    ],
+    "recover": [
+     34,
+     64
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed point",
+   "launch": {
+    "anchor": "palm_R",
+    "midpoint_of": [
+     "palm_L",
+     "palm_R"
+    ],
+    "tick": 24,
+    "position_model_space": [
+     0.619,
+     0.862,
+     -0.0
+    ],
+    "note": "the wider star is placed at the aimed point on this tick and lands 45 ticks later; nothing leaves her hands"
+   }
+  },
+  "Drift": {
+   "role": "cast SPACE",
+   "duration_s": 0.5,
+   "duration_ticks": 30,
+   "loop": false,
+   "layer": "full body until it lands, then upper body over locomotion",
+   "events": {
+    "fire": 0,
+    "land": 12
+   },
+   "key_ticks": [
+    0,
+    12,
+    30
+   ],
+   "sections": {
+    "rise": [
+     0,
+     5
+    ],
+    "carry": [
+     5,
+     11
+    ],
+    "land": [
+     12,
+     17
+    ],
+    "settle": [
+     17,
+     30
+    ],
+    "landing": [
+     12,
+     30
+    ]
+   },
+   "movement": "free",
+   "target": "dash",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "the sim moves her from this tick, 4 m in 12 ticks; the asset has no root motion"
+   }
+  },
+  "GravityWell": {
+   "role": "cast Q",
+   "duration_s": 0.8999999761581421,
+   "duration_ticks": 54,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24
+   },
+   "key_ticks": [
+    0,
+    24,
+    54
+   ],
+   "sections": {
+    "gather": [
+     0,
+     8
+    ],
+    "turn_and_draw_in": [
+     8,
+     16
+    ],
+    "push": [
+     16,
+     24
+    ],
+    "lean": [
+     24,
+     33
+    ],
+    "recover": [
+     33,
+     54
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "midpoint_of": [
+     "palm_L",
+     "palm_R"
+    ],
+    "tick": 24,
+    "position_model_space": [
+     0.505,
+     1.26,
+     -0.0
+    ],
+    "note": "the slow orb leaves the point midway between the palms here; from tick 8 the client may show it growing there"
+   }
+  },
+  "Comet": {
+   "role": "cast E",
+   "duration_s": 0.800000011920929,
+   "duration_ticks": 48,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    18,
+    48
+   ],
+   "sections": {
+    "turn": [
+     0,
+     6
+    ],
+    "cock": [
+     6,
+     12
+    ],
+    "throw": [
+     12,
+     18
+    ],
+    "follow": [
+     18,
+     24
+    ],
+    "recover": [
+     24,
+     48
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 18,
+    "position_model_space": [
+     0.718,
+     1.267,
+     0.009
+    ],
+    "note": "the projectile leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "CometEX": {
+   "role": "cast EX_E",
+   "duration_s": 0.9333333373069763,
+   "duration_ticks": 56,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "drawn": 12,
+    "fire": 18
+   },
+   "key_ticks": [
+    0,
+    12,
+    18,
+    56
+   ],
+   "sections": {
+    "nock": [
+     0,
+     5
+    ],
+    "draw": [
+     5,
+     12
+    ],
+    "hold": [
+     12,
+     15
+    ],
+    "loose": [
+     15,
+     18
+    ],
+    "lunge": [
+     18,
+     27
+    ],
+    "recover": [
+     27,
+     56
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed",
+   "launch": {
+    "anchor": "palm_R",
+    "tick": 18,
+    "position_model_space": [
+     0.663,
+     1.215,
+     0.012
+    ],
+    "note": "the projectile leaves the palm here; its travel and impact come later and belong to the client"
+   }
+  },
+  "Eclipse": {
+   "role": "cast R",
+   "duration_s": 0.6666666865348816,
+   "duration_ticks": 40,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 0,
+    "open": 4,
+    "closed": 15
+   },
+   "key_ticks": [
+    0,
+    4,
+    15,
+    40
+   ],
+   "sections": {
+    "fling": [
+     0,
+     4
+    ],
+    "sweep": [
+     4,
+     8
+    ],
+    "close": [
+     8,
+     15
+    ],
+    "hold": [
+     15,
+     25
+    ],
+    "recover": [
+     25,
+     40
+    ]
+   },
+   "movement": "free",
+   "target": "self",
+   "launch": {
+    "anchor": "root",
+    "tick": 0,
+    "position_model_space": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "note": "blast and shield exist on this tick around her; the arms fling out by tick 4 and close by tick 15. The shield lasts 240 ticks, longer than the clip"
+   }
+  },
+  "Supernova": {
+   "role": "cast F",
+   "duration_s": 1.4666666984558105,
+   "duration_ticks": 88,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "fire": 24,
+    "pull": 60
+   },
+   "key_ticks": [
+    0,
+    24,
+    60,
+    88
+   ],
+   "sections": {
+    "fold": [
+     0,
+     9
+    ],
+    "rise": [
+     9,
+     24
+    ],
+    "arms_high": [
+     24,
+     38
+    ],
+    "take_hold": [
+     38,
+     50
+    ],
+    "drag_down": [
+     50,
+     60
+    ],
+    "recover": [
+     60,
+     88
+    ]
+   },
+   "movement": "slowed",
+   "target": "aimed point",
+   "launch": {
+    "anchor": "palm_R",
+    "midpoint_of": [
+     "palm_L",
+     "palm_R"
+    ],
+    "tick": 24,
+    "position_model_space": [
+     0.034,
+     1.647,
+     -0.004
+    ],
+    "note": "the huge star is placed at the aimed point (up to 12 m away) on this tick and lands 90 ticks later, after the clip; her arms are at their highest here and drag it down until tick 60"
+   }
+  },
+  "Hit": {
+   "role": "hit",
+   "duration_s": 0.30000001192092896,
+   "duration_ticks": 18,
+   "loop": false,
+   "layer": "upper body over locomotion; full body when standing",
+   "events": {
+    "peak": 3
+   },
+   "key_ticks": [
+    0,
+    3,
+    18
+   ],
+   "sections": {}
+  },
+  "Death": {
+   "role": "death",
+   "duration_s": 1.2999999523162842,
+   "duration_ticks": 78,
+   "loop": false,
+   "layer": "full body",
+   "events": {
+    "crown_off": 28,
+    "settled": 56
+   },
+   "key_ticks": [
+    0,
+    28,
+    56,
+    78
+   ],
+   "sections": {
+    "sink": [
+     0,
+     20
+    ],
+    "topple": [
+     20,
+     40
+    ],
+    "settle": [
+     40,
+     56
+    ],
+    "held": [
+     56,
+     78
+    ]
+   },
+   "crown_free_ticks": [
+    28,
+    78
+   ]
+  }
+ },
+ "actions": {
+  "M1": "Starbolt",
+  "M2": "FallingStar",
+  "EX_M2": "FallingStarEX",
+  "SPACE": "Drift",
+  "Q": "GravityWell",
+  "E": "Comet",
+  "EX_E": "CometEX",
+  "R": "Eclipse",
+  "F": "Supernova"
+ },
+ "action_roles": {
+  "M1": {
+   "clip": "Starbolt",
+   "name": "Starbolt",
+   "movement": "free",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 6
+  },
+  "M2": {
+   "clip": "FallingStar",
+   "name": "Falling Star",
+   "movement": "slowed",
+   "target": "aimed point",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "EX_M2": {
+   "clip": "FallingStarEX",
+   "name": "Falling Star (EX)",
+   "movement": "slowed",
+   "target": "aimed point",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "SPACE": {
+   "clip": "Drift",
+   "name": "Drift",
+   "movement": "free",
+   "target": "dash",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "Q": {
+   "clip": "GravityWell",
+   "name": "Gravity Well",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  },
+  "E": {
+   "clip": "Comet",
+   "name": "Comet",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 18
+  },
+  "EX_E": {
+   "clip": "CometEX",
+   "name": "Comet (EX)",
+   "movement": "slowed",
+   "target": "aimed",
+   "anchor": "palm_R",
+   "fire_tick": 18
+  },
+  "R": {
+   "clip": "Eclipse",
+   "name": "Eclipse",
+   "movement": "free",
+   "target": "self",
+   "anchor": "root",
+   "fire_tick": 0
+  },
+  "F": {
+   "clip": "Supernova",
+   "name": "Supernova",
+   "movement": "slowed",
+   "target": "aimed point",
+   "anchor": "palm_R",
+   "fire_tick": 24
+  }
+ },
+ "telling_casts_apart": {
+  "thrown": {
+   "clips": [
+    "Starbolt",
+    "GravityWell",
+    "Comet",
+    "CometEX"
+   ],
+   "sign": "one hand (Gravity Well: both palms) ends on the aim line, ahead of the rest of her, at chest height"
+  },
+  "placed": {
+   "clips": [
+    "FallingStar",
+    "FallingStarEX",
+    "Supernova"
+   ],
+   "sign": "the arms go up to the sky first and the star is then pulled down to the ground ahead; Falling Star one arm, its EX both arms spread, Supernova fires while both arms are still high"
+  },
+  "self": {
+   "clips": [
+    "Eclipse"
+   ],
+   "sign": "symmetric: both arms fling open to the sides, then cross over the breast; diamonds swing in front; no hand on the aim line"
+  },
+  "dash": {
+   "clips": [
+    "Drift"
+   ],
+   "sign": "turned sidelong, one arm forward, one back, toes off the floor"
+  },
+  "comet_and_ex": "two techniques with the same release tick: E is thrown over the shoulder off the left foot; EX is drawn like a bow between the diamonds and loosed with the heel of the palm in a deep right-foot lunge"
+ },
+ "diamonds": {
+  "joints": [
+   "ornL",
+   "ornR"
+  ],
+  "parent": "root",
+  "colour": "lilac-white with a thin gilt edge; chosen away from the cyan and coral shots and the green and red health bars in the game captures",
+  "guard_orbit": {
+   "L": {
+    "x": [
+     -0.245,
+     -0.075
+    ],
+    "y": [
+     0.4,
+     0.46
+    ],
+    "z": [
+     -0.505,
+     -0.485
+    ]
+   },
+   "R": {
+    "x": [
+     -0.245,
+     -0.075
+    ],
+    "y": [
+     0.4,
+     0.46
+    ],
+    "z": [
+     0.485,
+     0.505
+    ]
+   }
+  },
+  "rule": "they are ornaments, not shots: projectiles start at the launch anchors, never at a diamond",
+  "freeze": "sample Guard at tick 0 for the still arrangement used in the silhouette check"
+ },
+ "upper_body_mask": [
+  "ornL",
+  "ornR",
+  "spine",
+  "chest",
+  "clavL",
+  "clavR",
+  "neck",
+  "head",
+  "crown",
+  "upperL",
+  "elbowL",
+  "foreL",
+  "handL",
+  "fingAL",
+  "fingBL",
+  "palm_L",
+  "thumbL",
+  "sleeveL0",
+  "sleeveL1",
+  "upperR",
+  "elbowR",
+  "foreR",
+  "handR",
+  "fingAR",
+  "fingBR",
+  "palm_R",
+  "thumbR",
+  "sleeveR0",
+  "sleeveR1",
+  "veil0",
+  "veil1",
+  "veil2"
+ ],
+ "blending": {
+  "split_joint": "spine",
+  "lower_body": [
+   "root",
+   "pelvis",
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2",
+   "frontL0",
+   "frontL1",
+   "frontL2",
+   "frontR0",
+   "frontR1",
+   "frontR2",
+   "sideL0",
+   "sideL1",
+   "sideL2",
+   "sideR0",
+   "sideR1",
+   "sideR2",
+   "thighL",
+   "kneeL",
+   "shinL",
+   "footL",
+   "toeL",
+   "thighR",
+   "kneeR",
+   "shinR",
+   "footR",
+   "toeR"
+  ],
+  "full_body_clips": [
+   "Death"
+  ],
+  "parent_transform": "Blend the spine rotation in model space: spine_local = inverse(final pelvis model rotation) * slerp(base spine model rotation, action spine model rotation, weight). All other joints blend in local space.",
+  "moving_casts": "No cast locks movement. Upper body, veil, sleeves and diamonds from the action; the lower body follows the action only while standing (weight 1 - locomotion weight).",
+  "locomotion": "Play the one gait nearest the travel direction (8 degrees of hysteresis) and turn hips and legs by the remaining angle; do not mix two gaits. While a gait fades out keep its hip turn within 53 degrees. Rate = speed / 5.5; under the 30 % haste of Drift it is 1.3.",
+  "fade_ticks": {
+   "action_in": 3,
+   "action_out": 6,
+   "interrupt": 6,
+   "dash_landing": 2,
+   "idle_to_move": 8,
+   "gait_change": 6,
+   "death": 4
+  },
+  "dash": "Hold Drift between ticks 5 and 11 until the sim reports dashEnded, then continue from tick 12 with a 2-tick fade, whether the dash ended early or on time.",
+  "hit": "play Hit only when no action runs",
+  "interruption": "stop(): freeze the current pose, drop the action, fade 6 ticks to locomotion or guard; nothing after the interrupted tick is shown",
+  "attack_vs_impact": "fire is the tick on which the sim creates the shot or places the star. Travel, fuse and landing come later and belong to the client."
+ },
+ "attachment": {
+  "palm_R": {
+   "parent": "handR",
+   "use": "M1, M2, E, EX_E"
+  },
+  "palm_L": {
+   "parent": "handL",
+   "use": "with palm_R for Q, EX_M2 and F"
+  },
+  "midpoint": "Q, EX_M2 and F use the point midway between palm_L and palm_R",
+  "root": {
+   "use": "SPACE, R"
+  },
+  "grip_note": "no grip_check: nothing is held in either hand"
+ },
+ "hand_release_ranges": {},
+ "crown_release": {
+  "clip": "Death",
+  "free_ticks": [
+   28,
+   78
+  ],
+  "note": "the crown leaves the head and rolls clear; it does not come back within the clip"
+ },
+ "rig_axes": {
+  "note": "Bind-pose joint axes in model space (+X forward, +Y up, -Z left). Trunk, head, crown and diamond joints: local +Y up, +X front. Limb, finger, robe, veil and sleeve joints: local +Y from the joint to its child, +X front (robe: outward).",
+  "joints": {
+   "root": {
+    "parent": null
+   },
+   "ornL": {
+    "parent": "root"
+   },
+   "ornR": {
+    "parent": "root"
+   },
+   "pelvis": {
+    "parent": "root"
+   },
+   "backL0": {
+    "parent": "pelvis"
+   },
+   "backL1": {
+    "parent": "backL0"
+   },
+   "backL2": {
+    "parent": "backL1"
+   },
+   "backR0": {
+    "parent": "pelvis"
+   },
+   "backR1": {
+    "parent": "backR0"
+   },
+   "backR2": {
+    "parent": "backR1"
+   },
+   "frontL0": {
+    "parent": "pelvis"
+   },
+   "frontL1": {
+    "parent": "frontL0"
+   },
+   "frontL2": {
+    "parent": "frontL1"
+   },
+   "frontR0": {
+    "parent": "pelvis"
+   },
+   "frontR1": {
+    "parent": "frontR0"
+   },
+   "frontR2": {
+    "parent": "frontR1"
+   },
+   "sideL0": {
+    "parent": "pelvis"
+   },
+   "sideL1": {
+    "parent": "sideL0"
+   },
+   "sideL2": {
+    "parent": "sideL1"
+   },
+   "sideR0": {
+    "parent": "pelvis"
+   },
+   "sideR1": {
+    "parent": "sideR0"
+   },
+   "sideR2": {
+    "parent": "sideR1"
+   },
+   "spine": {
+    "parent": "pelvis"
+   },
+   "chest": {
+    "parent": "spine"
+   },
+   "clavL": {
+    "parent": "chest"
+   },
+   "clavR": {
+    "parent": "chest"
+   },
+   "neck": {
+    "parent": "chest"
+   },
+   "head": {
+    "parent": "neck"
+   },
+   "crown": {
+    "parent": "head"
+   },
+   "upperL": {
+    "parent": "chest"
+   },
+   "elbowL": {
+    "parent": "upperL"
+   },
+   "foreL": {
+    "parent": "upperL"
+   },
+   "handL": {
+    "parent": "foreL"
+   },
+   "fingAL": {
+    "parent": "handL"
+   },
+   "fingBL": {
+    "parent": "fingAL"
+   },
+   "palm_L": {
+    "parent": "handL"
+   },
+   "thumbL": {
+    "parent": "handL"
+   },
+   "sleeveL0": {
+    "parent": "foreL"
+   },
+   "sleeveL1": {
+    "parent": "sleeveL0"
+   },
+   "upperR": {
+    "parent": "chest"
+   },
+   "elbowR": {
+    "parent": "upperR"
+   },
+   "foreR": {
+    "parent": "upperR"
+   },
+   "handR": {
+    "parent": "foreR"
+   },
+   "fingAR": {
+    "parent": "handR"
+   },
+   "fingBR": {
+    "parent": "fingAR"
+   },
+   "palm_R": {
+    "parent": "handR"
+   },
+   "thumbR": {
+    "parent": "handR"
+   },
+   "sleeveR0": {
+    "parent": "foreR"
+   },
+   "sleeveR1": {
+    "parent": "sleeveR0"
+   },
+   "veil0": {
+    "parent": "chest"
+   },
+   "veil1": {
+    "parent": "veil0"
+   },
+   "veil2": {
+    "parent": "veil1"
+   },
+   "thighL": {
+    "parent": "pelvis"
+   },
+   "kneeL": {
+    "parent": "thighL"
+   },
+   "shinL": {
+    "parent": "thighL"
+   },
+   "footL": {
+    "parent": "shinL"
+   },
+   "toeL": {
+    "parent": "footL"
+   },
+   "thighR": {
+    "parent": "pelvis"
+   },
+   "kneeR": {
+    "parent": "thighR"
+   },
+   "shinR": {
+    "parent": "thighR"
+   },
+   "footR": {
+    "parent": "shinR"
+   },
+   "toeR": {
+    "parent": "footR"
+   }
+  }
+ },
+ "joints": {
+  "robe": [
+   "backL0",
+   "backL1",
+   "backL2",
+   "backR0",
+   "backR1",
+   "backR2",
+   "frontL0",
+   "frontL1",
+   "frontL2",
+   "frontR0",
+   "frontR1",
+   "frontR2",
+   "sideL0",
+   "sideL1",
+   "sideL2",
+   "sideR0",
+   "sideR1",
+   "sideR2"
+  ],
+  "veil": [
+   "veil0",
+   "veil1",
+   "veil2"
+  ],
+  "sleeves": [
+   "sleeveL0",
+   "sleeveL1",
+   "sleeveR0",
+   "sleeveR1"
+  ],
+  "diamonds": [
+   "ornL",
+   "ornR"
+  ],
+  "crown": [
+   "crown"
+  ],
+  "fingers": [
+   "fingAL",
+   "fingBL",
+   "thumbL",
+   "fingAR",
+   "fingBR",
+   "thumbR"
+  ],
+  "sockets": [
+   "palm_L",
+   "palm_R"
+  ],
+  "foot_check": {
+   "left_ball": "toeL",
+   "right_ball": "toeR"
+  }
+ },
+ "deviations_from_reference": [
+  "No weapon and nothing held: both hands are empty, so there is no grip to solve.",
+  "Two diamonds hang in the air as joints of the root.",
+  "The crown is a joint of its own and comes off in Death.",
+  "Fingers: two joints for the four fingers and one for the thumb on each hand.",
+  "Robe, veil and sleeves are bone chains baked per clip; the client needs no cloth simulation.",
+  "Stride is 18 ticks instead of 30: quick short steps hidden by a long robe.",
+  "Supernova fires with the arms at their highest; the pull down follows, because the star lands 90 ticks later.",
+  "No projectile, star, shield or zone geometry is baked into the mesh or the clips."
+ ]
+}

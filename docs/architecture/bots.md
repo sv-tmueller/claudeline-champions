@@ -31,8 +31,9 @@ difficulty tiers, not hidden information.
   gives the same input and the same intent and target as the bot that thinks on
   the state, tick after tick, for every kit's profile in 2v2 and 3v3. The client's
   driver passes one since F9 (#413: the local game with the fog on, each bot the record of its
-  champion's team, [client.md](client.md#fog-of-war)). The harness of `tools/balance` (F6) and the
-  server (F7) do not yet, so no match played there changes with it.
+  champion's team, [client.md](client.md#fog-of-war)). The server passes one too (F7: each bot, a
+  stand-in included, the record of its champion's team, [online.md](online.md#fog-of-war)). The harness of
+  `tools/balance` plays with the sight since F6, unless run with `--vision full`.
   The readers and what stays ungated are listed under Fog of war below.
 - The memory and the search (fog of war F5b, #409; the section Fog of war: the memory and the
   search, below). A bot with a record whose `fog` is on keeps, for each enemy it has seen, where it

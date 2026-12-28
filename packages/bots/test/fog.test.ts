@@ -23,7 +23,7 @@ import type {
   TeamId,
   TeamSight,
 } from '@claudeline/sim';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import orbsJson from '../../../data/orbs.json';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';

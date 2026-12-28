@@ -2,14 +2,14 @@ import type { ArenaDef, ChampionState, KitDef } from '@claudeline/sim';
 import type { Camera, Object3D, PerspectiveCamera, Scene } from 'three';
 import type { CameraRig, CanvasRect } from './camera';
 import type { ClipRig } from './clip-sampler';
-import type { HargrimRig } from './hargrim-view';
 import type { HudDom } from './hud-dom';
 import type { TooltipModel } from './hud-tooltip';
 import type { InputCore, InputTarget } from './input';
-import type { MenuButtons } from './menu-dom';
-import type { MenuHandles } from './menu';
-import type { Platform, Settings } from './platform';
-import type { ResultHandles } from './result-screen';
+import type { ResultHandles } from './menus/result';
+import type { Screen } from './menus/screens';
+import type { Platform } from './platform';
+import type { PlayerSettings } from './player-settings';
+import type { RealisticRig } from './realistic/load';
 import type { ScoreboardHandles } from './scoreboard';
 
 // The seam between the two starts (local-start.ts, online-start.ts) and the browser. `main.ts` builds the
@@ -49,13 +49,14 @@ export interface LoadedViews {
   champions: Object3D[];
   /** One rig per champion view, in id order: empty for a view with no clips. */
   rigs: (ClipRig | null)[];
-  hargrimRigs?: Map<number, HargrimRig>;
+  /** The champions drawn with a realistic export, by champion id. */
+  realistic?: Map<number, RealisticRig>;
   dispose?(): void;
 }
 
 /** What the match DOM is built from: the local champion and the arena of the match. */
 export interface MatchDomSetup {
-  /** The champion the local player plays (the kit view of the menu and the select links read it). */
+  /** The champion the local player plays (the menu over the match reads it). */
   champion: string;
   arena: string;
 }
@@ -68,13 +69,10 @@ export interface MatchDomSetup {
 export interface MatchDom {
   hud(roundsToWin: number, counterCap: number, models: readonly TooltipModel[], kit: KitDef | undefined): HudDom;
   scoreboard(champions: readonly ChampionState[], localTeam: ChampionState['team']): ScoreboardHandles;
-  /**
-   * The result panel. Local it holds the select links of the launch. Online it has none, since a link would
-   * start a local match.
-   */
+  /** The result screen, built hidden. Online its one way on leads back to the lobby. */
   result(setup: MatchDomSetup, online: boolean): ResultHandles;
-  /** The Escape menu. Online its Restart button is a Leave button and its select view is not offered. */
-  menu(setup: MatchDomSetup, online: boolean): { handles: MenuHandles; buttons: MenuButtons };
+  /** The menu over the match, built hidden. Online it is the menu with friends, and `restart` leaves the room. */
+  menu(setup: MatchDomSetup, online: boolean): { screen: Pick<Screen, 'isOpen' | 'open' | 'close'>; buttons: { resume: EventTarget; restart: EventTarget } };
 }
 
 /** Everything a start needs from the browser, built once by `main.ts`. */
@@ -86,13 +84,15 @@ export interface Page {
   readonly camera: PerspectiveCamera;
   readonly input: InputCore;
   readonly platform: Platform;
-  /** The settings the platform loaded, before the first frame. */
-  readonly settings: Settings;
+  /** The player's settings, loaded before the first frame. */
+  readonly settings: PlayerSettings;
   readonly cameraRig: CameraRig;
   /** The address's `zoom`, NaN when it has none: a round start reads it again, with the stored zoom. */
   readonly addressZoom: number;
   /** The clock of the animation loop and of the net core's arrival times: `performance.now()`, in ms. */
   now(): number;
+  /** The topmost screen over the match, or undefined: the match's keys, clicks and tooltips rest while there is one. */
+  top(): string | undefined;
   /** Loads the arena model and one model per champion (a rejected load is a page error, as before). */
   loadViews(arena: ArenaDef, championIds: readonly string[], online: boolean): Promise<LoadedViews>;
   readonly dom: MatchDom;

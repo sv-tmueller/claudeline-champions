@@ -59,8 +59,8 @@ function buildTooltip(root: HTMLElement, model: TooltipModel): TooltipKeys {
 
 /**
  * Builds the HUD under `root`, once at startup, and returns the elements the
- * `Hud` writes. The seven `data-hud` elements built here carry the names of
- * rules.md section 8 (the eighth, the scoreboard, is built by scoreboard-dom.ts).
+ * `Hud` writes. The eight `data-hud` elements built here carry the names of
+ * rules.md section 8 (the ninth, the scoreboard, is built by scoreboard-dom.ts).
  * States are data attributes that the e2e specs read: `data-ready`,
  * `data-windup`, `data-blocked` and `data-silenced` on a slot (the silence is
  * the same for all seven), `data-ready` on an energy mark,
@@ -70,7 +70,7 @@ function buildTooltip(root: HTMLElement, model: TooltipModel): TooltipKeys {
  * (rules.md section 5) sits in the same track, before the shield: `data-part="band"` carries `data-visible`
  * and `data-recoverable`, and its `band-fill` child the width.
  * The timer also carries `data-sudden`, true while it shows the sudden death
- * text. The ring warning carries `data-visible`, `data-counting` (the countdown
+ * text. The countdown carries `data-visible` and the number as its text. The ring warning carries `data-visible`, `data-counting` (the countdown
  * before the ring) and `data-outside` (the red edge). The counter pips sit under
  * the energy bar: `data-part="pips"` carries `data-visible` and each pip
  * `data-filled` (rules.md section 2.6). `roundsToWin` is the "first to N" of the
@@ -146,6 +146,8 @@ export function buildHud(
   const scoreText = make(score, 'span', { 'data-part': 'score' });
   make(score, 'span', { 'data-part': 'goal' }, `first to ${roundsToWin}`);
   const timer = make(root, 'div', { 'data-hud': 'round-timer' });
+  // Built hidden, which `Hud` starts from, so the first update of a running round writes nothing for it.
+  const countdownNumber = make(root, 'div', { 'data-hud': 'countdown', 'data-visible': 'false' });
 
   // The warning's root covers the viewport so that it can draw the red edge. Its text
   // sits on a panel of its own. Built hidden, not counting and not outside.
@@ -200,6 +202,7 @@ export function buildHud(
     slots,
     score: scoreText,
     timer,
+    countdown: countdownNumber as HudElement,
     ring: {
       root: warning as HudElement,
       countdown: countdown as HudElement,

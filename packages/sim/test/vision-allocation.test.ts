@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import arena03Json from '../../../data/arenas/arena03.json';
+import arena03Json from '../../../data/test-arenas/arena03.json';
 import {
   createMatch,
   createTeamSight,

@@ -571,6 +571,9 @@ timeouts stand.
   `closed`, which the router sends only after the exit, see below). A seeded match
   in the child has the checksum of the in-process `Room` at every snapshot (its
   entropy was seen to fail the comparison when the in-process seed differs).
+  A quiet socket that answers the router's ping stays past the idle time, one
+  that does not (`autoPong: false`) is closed, and a pong does not extend the
+  time for the first message.
   Rows for each refusal and close of the router (the congested close through
   `congestionBytes: -1`, a child in `test/room-child-rogue.ts` that
   addresses another room's socket, and a child in `test/room-child-empty.ts`
@@ -602,10 +605,101 @@ timeouts stand.
 - E2e tests (Playwright, `e2e/*.spec.ts`): the client loads, renders the arena
   and responds to input; each spec writes its screenshots to the test output
   for human review (the live probe spec has no picture).
-- Asset validation: `validate_glb.py` over `assets/models/`. See
-  [assets](assets.md).
+- Asset validation: `validate_glb.py` over `assets/models/` and
+  `validate_realistic.py` over `assets/realistic/`. See [assets](assets.md).
 - Strict TypeScript, ESLint with the dependency-boundary rule. See
   [packages](packages.md).
+
+### Realistic roster coverage
+
+The test list of the realistic roster milestone (`docs/superpowers/specs/2026-12-22-realistic-roster.md`). `C` is
+`packages/client/src`. The `realistic.spec.ts` tests that step the match pause the clock before the page loads and run
+frames through `__runProbeFrames` with the GPU left out, so the same input gives the same match; they compare the drawn
+skeleton with the export's own clips, loaded in the test.
+
+| Item | Tests |
+| --- | --- |
+| Existing classic rendering | `e2e/realistic.spec.ts` "the default address downloads nothing realistic", and the classic e2e specs (`scene`, `match`, `combat`, `walk`) |
+| Existing realistic Hargrim rendering | `e2e/hargrim.spec.ts`, `C/realistic/pose-fixture.test.ts`, `C/realistic/animator.test.ts` |
+| Quillon activation | `C/realistic/roster.test.ts`, `C/realistic/profile-quillon.test.ts` "the pinned export loads", `realistic.spec.ts` "the champion screen keeps the setting into a 3v3 with every realistic champion" |
+| Combined realistic rendering | `realistic.spec.ts` "the champion screen keeps the setting ...", `realistic-probe.spec.ts` (Quillon with Hargrim) |
+| Duplicate champion instances | `C/load-views.test.ts` "binds duplicate ... slots with one asset request", `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
+| Independent skeleton animation | `C/realistic/load.test.ts` ("loads the pinned pair once and gives duplicates their own skeletons over shared resources", "gives two clones of one champion their own poses at the same time"), `realistic.spec.ts` "in 3v3 two Quillons pose apart ..." |
+| Shared resources | `load.test.ts` "loads the pinned pair once and gives duplicates their own skeletons over shared resources" |
+| Missing and malformed asset fallback | `load.test.ts` ("releases an asset that parses but lacks ...", "falls back before parsing unrecognized bytes"), `load-views.test.ts`, `realistic.spec.ts` "... costs only that champion its realistic look" |
+| Stalled asset download | `load.test.ts` "gives up on a GLB whose ... stalls when the download limit ends, and closes the request", `realistic.spec.ts` "a Quillon GLB whose ... stalls costs only her realistic look, and the round starts" |
+| All ability mappings and EX variants | `profile-quillon.test.ts` "each cast plays its clip", `animator.test.ts` ("plays from event ticks ...", "an EX without its own clip uses the slot clip"), `realistic.spec.ts` "every cast of a realistic Quillon plays its clip ..." (all nine in the browser) |
+| Moving casts | `animator.test.ts` "keeps both palms on the hammer through moving strikes ...", `profile-quillon.test.ts` ("the legs run again after a locked cast", "over every clip, direction and interrupt"), `realistic-probe.spec.ts` |
+| Projectile release timing | `profile-quillon.test.ts` ("each cast plays its clip", "the launch anchor is where the manifest says ..."), `C/launch-flash.test.ts` ("the place of a flash", "fades and shrinks within a tick"), `realistic.spec.ts` "every cast ... flashes on its release tick" |
+| Teleportation | `profile-quillon.test.ts` "Skip leaves the root alone", `realistic.spec.ts` "Skip puts the view where the simulation is from the next tick on ..." (whole ticks; a frame inside the tick of the cast still slides, see `docs/realistic-roster-playtest.md`) |
+| Interruptions | `animator.test.ts` ("a dead champion ignores a cast and an interrupt", "stopping a moving champion's full-body clip ..."), `profile-quillon.test.ts` ("a cut-off cast does not twirl the rod", "an interrupt returns to guard or run", "a hit does not replace a cast") |
+| Death and round restart | `profile-quillon.test.ts` ("death holds its last pose", "a round reset clears a cast in progress"), `realistic.spec.ts` "... the dead hold their last pose and the next round starts in guard" |
+| Fog visibility | `launch-flash.test.ts` ("ends for good when its champion goes into the fog", "a champion the team does not see"), `realistic.spec.ts` "an unseen realistic enemy has no view or bar ..." (no enemy fires while unseen there, so the flash is left to the unit tests) |
+| Health-bar readability | `C/realistic/bar-sweep.test.ts`, `C/health-bars.test.ts`, `realistic.spec.ts` ("a mixed match shows the realistic and the classic bar ...") |
+| Resource cleanup | `load.test.ts` "releases each shared resource once and every clone's skeleton ...", `load-views.test.ts` "releases every realistic asset once when a classic model fails to load", `realistic.spec.ts` "leaving the page releases every realistic geometry ..." |
+
+### The realistic champions
+
+`C/realistic/champion-checks.ts` declares what every champion on the shared
+player must pass, against its real export, manifest and kit: the pinned export
+loads, each cast and EX plays its clip on the kit's tick, the flashes are
+exactly the casts that fire a projectile, the launch point, the grips, the
+largest joint step (reversals and a cast cutting off the last one included),
+landing, interrupt, the legs after a locked cast or a dash, hit, death, round
+reset and weapon scale. A champion's own test file calls it once
+(`profile-lumeth.test.ts`), with its named exceptions. `bar-sweep.test.ts` has one
+test per champion for what its bar may not hide. `e2e/realistic-roster.spec.ts`
+plays every cast of each in the sandbox, and `e2e/realistic-support.ts` holds
+what it shares with `realistic.spec.ts`. In `realistic.spec.ts` the tests about
+a mixed match answer Lumeth's files with a 404.
+
+### Nine realistic champions coverage
+
+The acceptance points of `docs/superpowers/specs/2026-12-23-realistic-champions.md`, "Done means" and R1 to R6. `C`
+is `packages/client/src`. "shared checks" are `C/realistic/champion-checks.ts`, run by each champion's
+`profile-<id>.test.ts` (Hargrim's and Quillon's own tests stay as they were).
+
+| Point | Tests |
+| --- | --- |
+| All nine picked and played offline; classic the default, online classic | `e2e/realistic-roster.spec.ts` "each of the nine, picked on the champion screen, ...", `C/realistic/roster.test.ts` ("online stays classic", "stays classic without the exact value"), `realistic.spec.ts` "the default address downloads nothing realistic" |
+| A missing, broken or stalled export costs only that champion its look | `realistic-roster.spec.ts` "... only <id> of the 3v3 is classic" (nine) and "with four exports, a stalled GLB of ..." (one, two), `realistic.spec.ts` "... costs only that champion its realistic look", `C/realistic/load.test.ts`, `C/load-views.test.ts` |
+| Every cast and EX plays its clip and releases on its kit tick | shared checks "each cast plays its clip on the kit's tick", `realistic-roster.spec.ts` "every cast of a realistic <name> ..." |
+| Landing, interrupt, death, round reset for the seven | shared checks ("lands on time and early", "an interrupt returns to guard or run", "death holds its last pose", "a round reset clears a cast in progress") |
+| Hargrim and Quillon unchanged | `C/realistic/pose-fixture.test.ts`, `profile-quillon.test.ts`, `e2e/hargrim.spec.ts`, unedited |
+| A browser test over all casts of each new champion, and picture sheets | `realistic-roster.spec.ts`; the sheets are made by the capture script of the evidence directory, outside Git |
+| R1 weapon visibility | `profile-durnhal.test.ts` (throws), `profile-wrenna.test.ts` (arrow), `C/realistic/animator.test.ts` ("a blend never scales a weapon", "a round reset shows a hidden prop at once"), two browser tests in `realistic-roster.spec.ts` |
+| R2 launch points | shared checks ("flashes are exactly the casts that fire a projectile", "the launch point is where the manifest says"), `C/launch-flash.test.ts` ("launches from the midpoint of two joints"), `tools/blender` `test_launch_and_free_ticks` |
+| R3 teleports | `C/interpolate.test.ts` (all four teleports, blocked, others moving, fog), `e2e/teleport.spec.ts` (view, bar, camera, both looks) |
+| R4 Skerrow's legs at tick 30, Ysmeer's exception, Wrenna's fingers, Last Bastion | `profile-skerrow.test.ts` and shared checks "the legs run again", `profile-ysmeer.test.ts` (`jumps`), `C/realistic/string-hand.test.ts` and `profile-wrenna.test.ts`, `profile-durnhal.test.ts` ("plays to its end ...", "ends when he walks after the hit ...") |
+| R4 health bar sweep for all nine | `C/realistic/bar-sweep.test.ts` |
+| R5 cost of start, download, frames and resources | `npm run bench:realistic` (below), `tools/realistic-benchmark.test.ts` for its stops; disposal in `load.test.ts`, `load-views.test.ts`, `realistic.spec.ts` and `realistic-roster.spec.ts` "leaving ..."; the stalled download as above |
+| R6 allocation | `e2e/realistic-probe.spec.ts` (limits unchanged) |
+
+### The realistic benchmark
+
+Manual, on any machine with a checkout; CI neither runs nor builds it.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run build
+npm run bench:realistic -- --headed --out test-results/benchmark
+```
+
+It serves `packages/client/dist` with Vite's preview and plays the production
+page: classic, the default line-up realistic, and four exports with Brimwick
+(the largest file) and with Wrenna (the most work per frame) as the pick, three
+runs each. A run loads the match in a new browser context (cold), again in the
+same page (warm), and times 600 frames from tick 360 (240 on a software
+renderer), the human standing still. A second pass switches Chromium's frame
+limit off. It writes `benchmark.md` and `benchmark.json`, and stops with a
+reason when a champion fell back, a response failed, the page reported an error,
+frames are missing or the tick window is wrong, or the build is older than the
+sources. `--frames <n>` and `--only classic|default|brimwick|wrenna` shorten it.
+
+Use `--headed` for numbers of a real graphics card: a headless Chromium may
+render in software, and the report says so when it does. The viewport is
+1280x720 at pixel ratio 1.
 
 ## Balance reproduction
 
@@ -795,56 +889,71 @@ batch 16 for Durnhal, #204, and #270 and #271 for Wrenna and Ysmeer):
 
 The specs are in `e2e/*.spec.ts`. They run against the Vite dev server, which
 Playwright starts itself, on port 5173 or on `CLAUDELINE_PORT` when it is set.
+It starts the game server (`npm run server`) beside it, on the port
+`serverPort` of `e2e/port.ts` gives: 8787 beside 5173, and another for each
+`CLAUDELINE_PORT`. On the port above that one it starts
+`e2e/short-match-server.ts`, whose rooms play two rounds to win on a clock one
+and a half times as fast (a page's render clock catches up at most twice as fast
+as real time, so it cannot follow a faster room). That one first builds the page, into `node_modules/.cache` so that
+a `npm run build` at the same time does not disturb it, and hands it out on its
+own port as `npm run online` does. `online.spec.ts`: "Play with friends"
+and Back (`friends-start.png` is the form), two browsers that enter one room and leave it (`room-two.png`,
+`room-guest.png`, `room-champions.png`), a room full of long names and the room of host and guest at both sizes
+(`friends.png`, `room.png`, `room-1080.png`, `room-east.png`, `room-east-1080.png`), the links for several
+networks and for a browser that blocks copying (`room-networks.png`, `room-byhand.png`), two players who pick,
+ready up and play into the first round (`online.png`, the guest's screen, and `online-menu.png`, the menu over
+it), the fog of an online match on The Lockworks
+(`online-fog-start.png`, `online-fog.png`, `online-fog-ring.png`: two browsers and two players with no page,
+so no bot walks into sight, and one of the two walks an exact way, however slowly the pages draw), and a code no room has, a
+port where nothing listens and a server address that is not valid, each with its
+sentence. It also reloads the room and opens a second tab (`room-away.png`),
+reloads and cuts a running match through a TCP relay in the test (`lost.png`),
+loads a match that fails (`match-not-loaded.png`), and, on the built page, joins by the copied link, plays a
+short match to its result (`result.png`, `defeat.png`, both also at 1920x1080, and `online-result.png`),
+back to the lobby and into a second one, with no request to any other address and every font and picture
+answered from the page's own address with its own type. In that last one, an observer in both pages
+(`noteCountdowns` of `support.ts`) notes the canvas hooks and the countdown
+number at every change, and both pages must have seen the countdown of the second
+round: clips Idle, bars full and the start zoom from its first note on, and
+numbers that fall from 3 to 1 (a slow frame may miss one). Also on the built page,
+an old link to `?arena=arena01` starts Quarry Court.
 
-A bare `/` opens the pre-match select, not a match (see
-[client](client.md#pre-match-select)). A spec that wants the default match
-enters on `DEFAULT_MATCH` of `e2e/support.ts`,
-`/?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2`, the address
-Start writes for the defaults. Its launch is the one of the old bare `/`, so the
-match, the bots, the seeds and the ticks are the same. Only `select.spec.ts`
-enters on a bare `/`, through a constant, so a grep for `goto('/')` finds no
-other spec.
+A bare `/` opens the start screen, not a match (see [Menus](menus.md)). A spec
+that wants the default match enters on `DEFAULT_MATCH` of `e2e/support.ts`,
+`/?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2`, the address
+"Start match" writes for the defaults. A spec that stands on measured ticks or on the
+coordinates of the small arena enters on `WHOLE_ARENA_MATCH`, the same match on
+arena01 at zoom 1.
 
 The camera follows the local champion and a match starts zoomed in
 ([client](client.md#camera)). A spec that maps pixels to ground points, or whose
 picture is the whole arena, launches with `zoom=1`, where the view is the former
-fixed one: `WHOLE_ARENA_MATCH` is `DEFAULT_MATCH` with `&zoom=1`, and the other
+fixed one: `WHOLE_ARENA_MATCH` is the match on the small test arena `arena01` with
+`&zoom=1`, on whose coordinates the probes and the pixel tests stand, and the other
 addresses carry `&zoom=1` themselves (`arena`, `scene`, `match`, `orb`,
 `lingering`, `walk`, `fuse`, `self-cast`, `live-probe` and `combat`). The one
 spec that plays the follow camera is `camera.spec.ts`, and `combat.spec.ts`
 wheels in to the start zoom before its heap probe, so the measured windows run
 the follow update on a zoomed camera.
 
-- `select.spec.ts`: the pre-match select (`select.png`, at 1280x720). On `/` the
-  panel shows and no canvas exists; the champion row is the nine roster ids in
-  order, all available, on one line inside the panel's padding, the panel inside the 1280 x
-  720 viewport (`expectChampionRowFits` of `support.ts`: the select panel measures
-  1216 x 647 px with a row of 1114 px, and at most 704 px with the longest kit panel; `match-end.spec.ts` and `menu.spec.ts` call it for the
-  result panel, 1208 x 679 px with a row of 1106 px, and the menu's select, 1208 x 666 px with the same row;
-  the helper also reads the computed gap and entry padding of the champion row against the arena row's, 1.0u
-  of 1.5u and 0.8u of 1.2u, which fails when a later shared rule of the same specificity overrides them: it
-  did in `menu.css` until fix round 2 of #307, where the row measured 1157 px and the panel 1260 px), with Hargrim, arena01, 2v2 and normal current and the
-  Start href the default setup. Picking Quillon, arena02, 3v3 and Hard updates
-  each `data-current`, leaves the address search empty and makes the Start href
-  `?champion=quillon&difficulty=hard&arena=arena02&teamsize=3`. Start plays it:
-  `canvas[data-arena="arena02"][data-tick]` appears, the search equals the href,
-  health reads 120 / 120, `data-bar5` exists, `#select` is empty, and the
-  result panel's and the menu's rows read hard, arena02 and 3v3 as current with
-  links that carry them. `page.reload()` goes straight into the same match, and
-  `/?champion=quillon` and `/?difficulty=brutal` show no panel and a canvas
-  while `/?foo=1` shows the panel. A keyboard pick (focus an entry, press
-  Enter), on Quillon and then on Hard, leaves the focus on the rebuilt entry,
-  now current, and the address search stays empty. The kit panel (`data-part="kit-panel"`)
-  shows Hargrim's seven slots in HUD order with an EX line under M2 and SPACE (`Shift + M2`,
-  name ending in EX, an `Energy cost` row of `EX_ENERGY_COST`), no digit in any sentence, and
-  Quillon's after a pick, with her EX lines under M2 and E; picking each of the nine keeps seven plain
-  lines and two EX lines, the rows of every line equal to `abilityStats` for the kit file
-  (`expectKitRows` of `support.ts`), and the select panel inside the viewport.
+- `start.spec.ts` (`start.png`, `start-1080.png`): the start screen on a bare address, with its own fonts and
+  pictures, and by keyboard. `champions.spec.ts` (`champions.png`, `champions-1080.png`, `numbers.png`): the
+  champion screen's picks, keys, list, all numbers and "Start match", and a match that cannot load.
+  `settings.spec.ts` (`settings.png`, `settings-1080.png`, `settings-says.png`): the settings before a match.
+- `menus.spec.ts`: every state of every screen in the real game, against bots, with friends on the built page, and
+  the menu over a match with friends. In each state the focus is on the screen before any key, every control has a
+  name, and Tab and the arrow keys alone must reach every control, with a focus that can be seen, uncovered and inside
+  the window (`expectWalkable` of `support.ts`). The screen must be whole, with nothing cut and no parts on each other,
+  at 1280x720, 1920x1080, 1024x768, 1366x768, 2560x1080 and 900x1200 (`expectUncut`). A state that does not open fails
+  the test. It keeps a picture of each state at 1280 and 1920 wide. A new screen or state goes into this walk. The
+  match with friends does not wait for a slow computer and its end closes the menu, so the page's clock stands while
+  that menu is walked. The walk does not notice a control that is missing or disabled by mistake, a cover that takes no
+  clicks, or an outline that is painted over.
 - `arena.spec.ts`: the arena and the F3 overlay render (`arena.png`,
   `arena-overlay.png`), and `data-arena` is set only after the first draw.
 - `scene.spec.ts`: the default match's HUD (`scene.png`): health, the round
-  timer against the tick, the hidden result panel with its champion, arena and
-  team select (every href writes `teamsize`, with 2v2 current), and the launch
+  timer against the tick, the hidden result screen, the champion screen of the
+  match from the pause (`readSetup`: its picks, and the address of "Start match"), and the launch
   address `?champion=quillon`. Five rows next to it, `?champion=ondrel`,
   `?champion=brimwick`, `?champion=durnhal`, `?champion=wrenna` and `?champion=ysmeer`, read health
   130 / 130, 120 / 120, 160 / 160, 120 / 120 and 120 / 120, the scoreboard's row 0 name (built hidden at
@@ -855,19 +964,17 @@ the follow update on a zoomed camera.
   at load. Durnhal's row also writes `scene-durnhal.png` (1280x720), the one
   in-game look at his model, and Wrenna's `scene-wrenna.png` with the HUD's counter pips
   visible and three slots, the first e2e read of pips on a real kit, and Ysmeer's
-  `scene-ysmeer.png` (1280x720), the one in-game look at her model. A row on `/?arena=arena02`
-  (`scene-arena02.png`) checks `data-arena` and the human's position,
-  (-1100, 200), which proves the sim got arena02 and not only the hook, and
-  the arena links; the row on `/?arena=arena03` (`scene-arena03.png`) does the
-  same for the third arena, whose spawns match arena02's. A row on
-  `/?teamsize=3` reads `data-bar0` to `data-bar5` at 100 and no `data-bar6`, the
-  human at (-1200, 200), 3v3 current and the links carrying `teamsize=3`. The
-  default test also reads the difficulty row (easy, normal and hard, normal
-  current, the three hrefs written out). A row on
-  `/?champion=quillon&difficulty=hard&arena=arena02&teamsize=3` has hard current
-  and every link of the other three rows carrying `difficulty=hard` (fourteen links:
-  nine champions, three arenas, two team sizes), and `/?difficulty=brutal` reads
-  normal as current. The default test lists eight `data-hud` elements (the
+  `scene-ysmeer.png` (1280x720), the one in-game look at her model. A row on
+  `/?arena=<id>&zoom=1&fog=off` for each of `quarry`, `lockworks` and `meridian` reads the
+  human on the first spawn and writes `scene-<id>.png`, and one on the default match reads
+  the start zoom 0.24 (`scene-quarry-start.png`). The rows on `/?arena=arena02` and
+  `/?arena=arena03` (`scene-arena02.png`, `scene-arena03.png`) show that the dev server
+  opens a small arena from its address, and that its champion screen still lists only the
+  offered ones, with Quarry Court chosen. A row on
+  `/?teamsize=3` reads `data-bar0` to `data-bar5` at 100 and no `data-bar6` and the
+  human at (-1700, 200). A row on `/?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3`
+  reads that setup back from the champion screen, and `/?difficulty=brutal` reads normal.
+  The default test lists eight `data-hud` elements (the
   eighth is `scoreboard`, hidden and not displayed) and reads
   `data-silenced="false"` on all seven slots, while only F reads
   `data-blocked="true"`: the silence flag is not the energy gate. The box (package I3 of the icons
@@ -953,7 +1060,7 @@ the follow update on a zoomed camera.
   measured reads.
 - `fuse.spec.ts`: the armed look of a fused area (`fuse.png`, at 1280x720), on
   the dev-only sandbox with a paused clock and tick budgets, like
-  `lingering.spec.ts`. Only Ysmeer's kit has fuses (#271; she is in the select
+  `lingering.spec.ts`. Only Ysmeer's kit has fuses (#271; she is on the champion screen
   since #307, but the sandbox plays the Hargrim and Quillon kits), so Shift+F4
   spawns one at the aim through `debug.spawnArea` (fuse 90 ticks, radius 2.5 m,
   one hit of 30 damage to the enemy team; client.md, Input). After the warmup the cursor goes
@@ -991,15 +1098,21 @@ the follow update on a zoomed camera.
   load on the runner (2.0 to 2.7 s locally); the 150 s timeout is more than
   twice the slowest reading (59.2 s). The once-per-step mapping of `main.ts` is not pinned here (see
   client.md, Input).
+- `countdown.spec.ts`: the countdown before every round against the bots, on the
+  paused clock at `?timescale=10` (`countdown.png`, 1280x720): 3, 2, 1 before
+  round 1; on the first frame after round 1 the number 3, a 1:30 timer, the start
+  zoom, full bars, every clip Idle and the champion at her spawn; a movement key
+  and the left button held do nothing, a wheel step made in it survives the
+  round's start, and then she moves.
 - `camera.spec.ts`: the follow camera (`camera.png`, the zoomed-in match at
-  1280x720), on the default match without `zoom`, so it starts at 0.4. The hooks
+  1280x720), on arena01 without `zoom`, so it starts at 0.4 (0.24 on a large arena). The hooks
   are `data-zoom` (the session zoom, written by the wheel handler) and
   `data-view` (`follow`, or `arena` at zoom 1 and while the champion is dead).
   It checks the start zoom, the wheel's steps (0.4, 0.5, 0.3, down to 0, up to
   1, one step for any delta) and that the view is `arena` at zoom 1, that the
   wheel does nothing while the menu is open, that the zoom keys step the same way
   (`=` and `-`, clamped to 0 and 1), do nothing while the menu is open and follow
-  a rebinding made in the keys view, that a resting pointer keeps its
+  a rebinding made in the settings, that a resting pointer keeps its
   offset from the champion as she walks (her facing, which follows the aim,
   stays east of her for a pixel 2 m east on the close view, where a fixed
   camera would have her turn west after 2 m) and turns east on the whole arena
@@ -1012,17 +1125,17 @@ the follow update on a zoomed camera.
   320x180, since the match is three rounds and a slow host on a real clock lets
   round 3 start before the second wait reads the round it waits past (a match
   with no round 4: #406). Two more tests on the same launch, on the real clock,
-  change the zoom (the keys with an address `zoom`, or the slider of the menu
+  change the zoom (the keys with an address `zoom`, or the slider of the settings
   saved during the match), wait for the next round and expect its start zoom:
   the address's `zoom` when it has one, or the slider's saved value. The zoom keys test waits for the
-  first round before it presses a key, since that round start resets the zoom. The
+  first round before it presses a key. The
   units are `camera.test.ts` and `input.test.ts`.
 - `tooltip.spec.ts`: the ability names under the HUD boxes and the hover tooltip
   (`tooltip.png`, at 1280x720), on the default match with a paused clock. It
   reads the names and that the row keeps its width at 320x180, then moves the
   real mouse over each box after a resize and reads `data-visible` of the
   tooltips (one at a time, the EX line on the two slots of Hargrim's `ex` only,
-  hidden off the boxes and while the Escape menu is open, back after it). The
+  hidden off the boxes and while the pause is open, back after it). The
   rows are read as labels and values only: their content is the unit tests'. A
   second test holds M1 with the left button over the M1 box and M2 with the
   right button over the M2 box: both cast, and the `contextmenu` event of the
@@ -1055,15 +1168,15 @@ the follow update on a zoomed camera.
   the ring and the flash of an unseen enemy are `fog-routing.test.ts`, on the real sim. The ghost marker
   test holds the human south until Lumeth is hidden and reads `data-ghosts` 110 ticks later (still showing)
   and 130 ticks later (gone) with her still hidden: the marker lasts the 120 ticks of `GHOST_TICKS`. The
-  floor test runs once for each arena, in the default match at the round's start at 1280x720: `data-floor`
+  floor test runs once for each small arena, in a 2v2 at the round's start at 1280x720: `data-floor`
   is `on`, the bytes are lit or dark with 3 to 70 percent of them dark and the cell under the human lit,
   and a second page loads the same address with `fog=off` and the same tick (to a frame): the pictures are
   compared pixel by pixel in the page, and the floor is darker where the fog is on in 3 to 30 percent of the
   pixels (10.6 to 15.1 percent read; a floor that does not sample its texture is dark whole, about half
   of the viewport, which the upper bound catches: the first alpha-only format did exactly that). The two
   heap-probe scenes are below.
-- `live-probe.spec.ts`: the heap probe's second scene, the default match
-  (`DEFAULT_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
+- `live-probe.spec.ts`: the heap probe's second scene, Hargrim's 2v2 on arena01
+  (`WHOLE_ARENA_MATCH`, with `fog=off`) at time scale 1 with a pointer that moves before every
   window, no picture (see the heap probe below). It also reads the clips of the
   match: `data-anim0` starts with Run at every measured read (the human walks,
   with M1 held), a bot reads Cast and a champion reads Hit in some read, and the
@@ -1078,7 +1191,7 @@ the follow update on a zoomed camera.
   `/?arena=arena02`; `match-3v3.png` and `match-3v3-arena02.png` for the same
   addresses with `teamsize=3`): input, one bar hook per champion (four, or six
   in a 3v3), a projectile and a hit within tick budgets, the timer and the
-  hidden result panel. It asserts budgets only, never an exact tick, because
+  hidden result screen. It asserts budgets only, never an exact tick, because
   any bots change can move the ticks: the 3v3 rows log the headless ticks next
   to the ones they read (projectile 267 and 271, hit 290 and 319, with a Lumeth
   on each team, as before the dodge; 267 and 275, 301 and 307 with two
@@ -1109,9 +1222,11 @@ the follow update on a zoomed camera.
   rounds run longer, so their rows use 2900 for a round (the longest measured is
   2801, with a Lumeth on each team and the dodge, not measured again at #213; it was
   1954 before the dodge and 1557 with two Quillons a side). Each row logs its wall time, and a row
-  over 40 s gets its own timeout. The test follows the Quillon link of the
-  result panel, which keeps the arena and the team size. The arena01 2v2 row
-  also holds Tab at the match end: the scoreboard shows over the result panel,
+  over 40 s gets its own timeout. The result screen takes no click
+  at once (`result.png`, `result-1080.png`); a 2v2 row then plays again on the same setup, and a 3v3 row goes to
+  the champion screen, back, and on to a match as Quillon with the same team size, on Quarry Court, which the screen
+  has chosen because it does not list a test arena. The arena01 2v2 row
+  also holds Tab at the match end: the scoreboard shows over the result screen,
   its deaths column sums to `data-deaths` (every death counts for its victim),
   its kills column is at most that (a ring death credits no kill), and
   releasing Tab hides it. The other plays the
@@ -1121,57 +1236,27 @@ the follow update on a zoomed camera.
   without the edge). These assert budgets and tick relations from the rules, and
   the frame budget makes a page without the scale fail at once, however fast the
   machine is.
-- `menu.spec.ts`: the Escape menu on a paused clock in frames of 16 ms
-  (`menu.png`, `menu-kit.png`). The pause: 60 frames under the open menu leave the tick as it
-  was, and the 10 frames after Resume run at most 10 ticks (8 with the clock
-  reset of the resume, 13 without it, which catches up the paused 960 ms to the
-  5 step cap). Restart reloads the page on the same champion and arena, back to
-  select relaunches on arena02 (its team row is read there), the select's 3v3
-  link reloads to six bars with the menu hidden and Restart keeps it, and a
-  rebinding of right to KeyL is refused on a second action as a duplicate,
-  survives `page.reload()`, moves the champion east on KeyL and not on KeyD, and
-  is reset. Another case rebinds Q to KeyZ and SPACE to Digit1 and reads the HUD boxes (`Z` and `1`,
-  the others unchanged, a refused duplicate changing none) and each tooltip's key and EX key (`Z`, `1`
-  and `Shift + 1`; `hud.test.ts` "writes a rebound key into the tooltip of its slot" is its unit), reloads
-  (the boxes and the tooltips show the saved keys) and resets (`Space` and `Q` again). The menu is clicked at 1280x720 and the frames run at 320x180. The
-  menu's select reads the difficulty row (normal current, the three hrefs), its
-  hard link reloads to
-  `?champion=hargrim&difficulty=hard&arena=arena01&teamsize=2` with hard current
-  in the menu, and Restart keeps it. The kit view (`menu-kit.png`): on a Quillon match the Kit
-  button shows the view with the match still paused, every line of the kit panel holds the rows
-  `abilityStats` gives for her kit file (`expectKitRows` of `support.ts`, which reads the file and the
-  client's own `abilityStats`, so the spec holds no number and follows every balance change), seven base
-  lines and two EX lines, and the panel lies inside the viewport; Escape goes back to the main view with
-  the menu open, a second Escape closes it, and the Back button goes back the same way. A sound test replaces
-  `window.AudioContext` with a counting fake through `page.addInitScript`
-  (a play is one `cancelScheduledValues` on a voice, voices in `SOUNDS` order,
-  and the fake's `currentTime` throws) and runs on `/?timescale=100` in 96-tick
-  frames: a key press in the warmup is the gesture, the mouse is held for one
-  frame of the round, and at the end of round 1 the round-start plays equal
-  `data-round`, the round-end plays are 1, the death plays equal `data-deaths`,
-  the hit plays are at least `data-hits` and more than 0, and the cast plays at
-  least 1. Mute from the menu: the button reads "Sound: off" and no count moves
-  through the next round start. After `page.reload()` the settings hold
-  version 4 and a true `muted`, the button reads muted and the round start is
-  silent; unmuting plays the next round start once and the round end before it.
-  A volume test uses the same fake, whose master gain records its `value`: the
-  gain is 0.2 at the default volume and follows `input` events of the slider at
-  once (0.2 times the volume), nothing is stored until its `change` event, and the
-  mute and a rebind save the volume with them. A new page builds the master at the
-  stored volume and the slider shows it. A migration test seeds a version 2 text
-  (a rebind and a true mute) before the page loads: the button reads muted, the
-  slider reads 1, the rebind shows, and the first save is version 4 with all three and
-  the default zoom. A second migration test seeds a version 3 text (ten actions, a
-  rebind, a true mute and a volume of 0.3): the volume slider reads 0.3, the zoom
-  slider 0.4, the keys view shows `=` and `-` on the two zoom rows, and the first save
-  carries all of it. A third seeds a text that binds `=` to another action and reads
-  the defaults whole. The default-zoom test drags the zoom slider (nothing is stored
-  and the session zoom stays), releases it (version 4 with `zoom` and the volume), and
-  closes the menu with a move that was not released (saved by the close); a new page
-  starts on the stored zoom (`data-zoom`), the slider shows it, and `zoom=1` in the
-  address overrides it with the store unchanged. The main view and the keys view,
-  with its twelve rows in two columns, lie inside the 1280 x 720 viewport.
-
+- `menu.spec.ts`: the menu over a match against bots, on a paused clock in frames of 16 ms
+  (`pause.png`, `pause-1080.png`, `menu.png`, `menu-kit.png`). The pause: 60 frames under the open menu leave
+  the tick as it was, and the 10 frames after Resume run at most 10 ticks (8 with the clock reset of the resume,
+  13 without it, which catches up the paused 960 ms to the 5 step cap). Restart reloads the page on the same
+  champion and arena. "Change champion or arena" opens the champion screen with the setup of the match, starts
+  another arena, 3v3 and Hard, and Restart keeps them; from a test arena the screen opens with Quarry Court chosen;
+  Back returns to the pause; "Leave the match" reaches the
+  start screen. Keys of the match still work the menus, and what is held over the pause starts nothing in the
+  match but a movement key. The pause of every champion and all numbers, whose rows are what `abilityStats` gives
+  for the kit file (`expectKitRows` of `support.ts`, so the spec holds no number and follows every balance
+  change), have nothing cut. A rebinding is refused on a taken key, survives a reload, moves the champion, shows
+  in the HUD boxes and tooltips, and is reset. A sound test replaces `window.AudioContext` with a counting fake
+  (`installFakeAudio` of `support.ts`: a play is one `cancelScheduledValues` on a voice, voices in `SOUNDS`
+  order) and runs on `/?timescale=100` in 96-tick frames: a key press in the warmup is the gesture, the mouse is
+  held for one frame of the round, and at the end of round 1 the round-start plays equal `data-round`, the
+  round-end plays are 1, the death plays equal `data-deaths`, the hit plays are at least `data-hits` and more
+  than 0, and the cast plays at least 1. Sound off in the settings stops every play, and stays off after a
+  reload. The volume slider changes the master gain at once and is stored on release; the zoom slider is stored
+  on release or when the settings close, and the next match starts on it unless the address has a `zoom`. Stored
+  texts of older versions migrate, one that binds a key twice reads as the defaults, whole, and a set that binds
+  V elsewhere starts the preview key unbound.
 - Run them with `CI=1`. Without it Playwright reuses whatever listens on the
   port, which can be a sibling session's dev server serving other code. With
   `CI=1` it always starts its own, and fails with "already used" when something
@@ -1228,8 +1313,8 @@ the follow update on a zoomed camera.
   On the Actions runner the two probes get shorter timeouts, selected by `GITHUB_ACTIONS`, which only
   Actions sets (not by `CI`, which a development host sets by hand: `CI=1 npm run check`, above, keeps the
   1200 s values there):
-  `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s is the whole `timeout-minutes: 20` of the
-  e2e job, so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
+  `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s was the whole `timeout-minutes: 20` of the
+  e2e job when these were sized (45 since #497, where 176 tests on 2 workers were cut at 20 minutes with 141 done), so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
   timeout bounds would be the job's. The sizes come from the runner's own readings in 8 runs on main (runs
   49249095845 to 49362098342): the live probe read 1.0 to 2.5 min (2.5 min twice, 150 s), the fog-on probe
   49.7 s to 1.6 min (96 s), and 360 s is 2.4 times 150 s, 240 s is 2.5 times 96 s. A hung probe fails on the
@@ -1257,7 +1342,7 @@ the follow update on a zoomed camera.
   still holds the rule on the runner (twice 58.1 s is 116.2 s, and 58.1 s is under half of 120 s). It gets 360 s there too for another reason:
   #451 sizes one value per case from the slowest local reading under load, and a larger value on the runner costs nothing unless a case
   hangs. The new values hold the rule on both hosts. A single hang still fails
-  by name inside the 20 min e2e job (600 s is its largest, next to a suite of 6 to 12 min), and `combat`'s waits after
+  by name inside the e2e job (45 min since #497; 600 s is its largest, next to a suite that needs more than 20 min), and `combat`'s waits after
   the page load are tick budgets.
   - `scene.spec.ts` (the render test, which had the 30 s default) to 90 s: 5.9 s / 11.2 s / 16.4 to 29.0 s, one cut at
     30 s / 21.8 to 24.4 s, 15.2 to 30.1 s.
@@ -1277,7 +1362,7 @@ the follow update on a zoomed camera.
   The slowest runs came when more processes ran beside the loops (the fixture CLI test three times at once, load average
   38 to 54): `fuse` 51.4 s, `preview` 66 s and `self-cast` 59.2 s. Each timeout is more than twice the slowest
   reading, or twice the old timeout for a case that was cut, and no reading is past half of it. They apply on the
-  runner too, where the largest, 600 s, is half of the e2e job's 20 minutes (the probes' runner values above are
+  runner too, where the largest, 600 s, is under a quarter of the e2e job's 45 minutes (the probes' runner values above are
   unchanged). Each case still fails on what it checks, from a mutation under the same load: Hargrim's health 160 to
   161 (`scene`), her move speed 5.5 to 6 (`walk`), the damage of the Shift+F4 area 30 to 20 (`fuse`) and of the F4 shot
   (`combat`), the `data-preview` count written as 0 (`preview`), the self-cast key read as another key (`self-cast`), the
@@ -1385,6 +1470,36 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   before the first shot ends at 162. The end assertions prove the casting ran
   (the M1 icon is on cooldown) and that nothing else happened (the round, one
   death, the bot at 100, no flash).
+- The realistic scene (`realistic-probe.spec.ts`): the sandbox with
+  `?hargrim=realistic`, M1 held and the champion walking diagonally, south-east
+  and north-west in turn, with the pointer west of him so that the arc hurts
+  nobody. In every scene Lumeth's and Skerrow's manifests are answered with a
+  404, so that they are drawn classic, as when the limits were set. A second scene does the same as Quillon
+  (`champion=quillon&graphics=realistic`), where Hargrim, her ally, is drawn
+  realistic too and stands idle: two rigs, so it has its own limit,
+  `REALISTIC_PAIR_ALLOCATION_LIMIT_BYTES`, 9368 B (8528 to 9268 B over 24 local
+  attempts; Quillon alone read 3696 to 4272 B with Hargrim left out by a
+  temporary edit). A third scene plays her alone, with Hargrim's manifest
+  answered by a 404, under the one-champion limit (the asserted figure read
+  3804 to 3864 B in four attempts; the limit is so far above that one small
+  escaping object a frame passes, about 4750 B, and two arrays a frame fail,
+  6940 B). A fourth and a fifth scene play Wrenna and Ysmeer alone under the same
+  limit. Ysmeer's manifest holds `{ x, y, z }` records of lists, which cost the
+  poses their double fields while they were literals (6720 B, `PoseRecord` in
+  `interpolate.ts`). 24 warm-up windows, then five measured ones, asserted with
+  `pickSteadyLow` against `REALISTIC_ALLOCATION_LIMIT_BYTES`, 5524 B. The
+  counted files are the sandbox's plus the player's per-frame ones
+  (`src/realistic/`), whose bytes (about 4.1 to 5.3 KB a window) are boxed
+  doubles of its maths. Measured locally, one worker, on a shared 6-core host at
+  a 1-minute load of 5 to 7, the new player and the Hargrim-only code it
+  replaced (`a51a01d`, its three `hargrim-*.ts` files counted instead), ten
+  attempts each in a row and ten each in turns: the asserted figure read 4896 to
+  5376 B and 4824 to 5304 B new, 4872 to 5328 B and 4968 to 5592 B old. So the
+  player allocates what the old code did; a single set of ten can read higher on
+  either side (the first set's largest was 48 B above the old one's). The limit is
+  100 B above the largest clean new value, 5424 B, read in one of the five attempts
+  after `held` was added (4944 to 5424 B). An escaping `{ dt }` in every
+  `Animator.update` read 5748, 5776 and 5792 B and failed 3 of 3 attempts.
 - The preview key window (#436, V4; `combat.spec.ts`, its second test): the sandbox with Quillon
   as the human (`/?scene=sandbox&champion=quillon&zoom=1&fog=off`), because the two scenes above hold M1
   and never draw a teleport marker, and Hargrim has no teleport. Quillon's SPACE is one with no windup, so
@@ -1403,8 +1518,8 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   fails it. The block test of the marker is the sim's `lineOfSight`, whose bytes the probe files under `sim/`
   and does not count; `packages/sim/test/vision-allocation.test.ts` measures it. The window proves that the
   counted code of a held key on a teleport slot is clean.
-- The live scene is the default match, entered on `DEFAULT_MATCH` (a bare `/`
-  opens the select), at time scale 1, where the hooks and the HUD change in
+- The live scene is Hargrim's 2v2 on arena01, entered on `WHOLE_ARENA_MATCH` (a bare `/`
+  opens the start screen), at time scale 1, where the hooks and the HUD change in
   every window (the human's `data-p0x` and `data-f0` on every tick, projectiles,
   hits and bars as the bots fight) and a pointer moves before every window. It
   is the scene that counts the table-driven change writes and the pointer aim
@@ -1630,7 +1745,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   is event code and is not counted), the kill feed, the champion names, the
   result screen's writer (`result-screen.ts`), the text tables of the hooks and
   the HUD (`hook-text.ts`), the client's bot-driving glue
-  (`bot-driver.ts`), the sound (`audio.ts`: `routeSounds` and `play` run on
+  (`bot-driver.ts`), the realistic player's per-frame files (`realistic/`:
+  `animator.ts`, `rig.ts`, `hand-constraint.ts`, `motion.ts` and each
+  champion's profile file), the sound (`audio.ts`: `routeSounds` and `play` run on
   every step's events, and both probe specs unlock the audio with a real
   gesture before the first measured window, so the counted calls reach real
   Web Audio), the champions' clips (`champion-anim.ts`, the state machine, and
@@ -1645,10 +1762,9 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   runs once; the hook hosting `frameMany` is in `local-start.ts`, and the draw, the sampling of the aim and the
   hook writers are in `match-scene.ts`, so the figures of earlier batches that name `main.ts:frameMany`,
   `main.ts:draw` or `main.ts:writeCombatHooks` are those functions) and the
-  one `opensSelect` call of the page's module evaluation. The pre-match select
-  (`select-dom.ts`, with `launch.ts` and `result-dom.ts`, uncounted builders
-  like `hud-dom.ts`) never runs in a frame and never runs in either probe, since
-  both addresses carry a key, so `COMBAT_CODE` has no entry for it.
+  one `opensSelect` call of the page's module evaluation. The menus
+  (`menus/` and `launch.ts`, which build and write their elements like `hud-dom.ts`, not in a frame) never run
+  in either probe, since both addresses carry a key, so `COMBAT_CODE` has no entry for them.
   Three's `onAnimationFrame` is logged and not counted: no frame
   of a measured window runs through it. A new module on the frame path goes
   into the pattern. The bots package is not counted, and its bytes are the
@@ -2086,7 +2202,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   every attempt of every clean run.
 - The lingering-area path runs in neither scene: the sandbox is Hargrim and
   Quillon against Lumeth and Skerrow with only the Hargrim and Quillon kits,
-  and the live probe is `DEFAULT_MATCH` on `ENEMY_ROSTER`, so neither plays an
+  and the live probe is `WHOLE_ARENA_MATCH` on `ENEMY_ROSTER`, so neither plays an
   Ondrel and no area outlives its tick in a measured window. Neither scene
   changed with the roster at six (batch #177, package C): the live round 3 still
   begins by tick 4289 and the windows stay at 4349 to 4499 (until #213: the measured round
@@ -2150,7 +2266,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   dependency). The figure is the median over 15 windows of the `heapUsed` delta
   around 1000 steady calls, per call, after 30 000 warm-up calls through the
   same loop; the median is not moved by the one window a scavenge shrinks or a
-  compile inflates. It runs three states for the local team A, a won `matchEnd` one (A:3 B:1, Victory; the panel shown once,
+  compile inflates. It runs three states for the local team A, a won `matchEnd` one (A:3 B:1, Victory; the screen shown once,
   and the test asserts that no measured call wrote), a lost `matchEnd` one (A:1 B:3, Defeat, which
   pins the Defeat arm) and a `round` one (hidden).
   The limit is 4 B a call. It sits 3.7 B above the clean reading (0.256 B a
@@ -2179,7 +2295,7 @@ end assertions. `tests/heap-probe.test.ts` pins the pure part.
   | Mutation, with the lost-match state (three states) | 3 of 3 fail, 24.256 B against 4 B, all three states |
 
   What it does not gate: an allocation on a branch the three steady states do
-  not reach (the writes run once, in the call that shows the panel, which the
+  not reach (the writes run once, in the call that shows the screen, which the
   test makes before the warm-up), and anything that depends on how a browser tiers `update`
   up. `result-screen` stays in `COMBAT_CODE`, so the browser probes still
   count its bytes. A new branch of `update` that runs in a steady state needs a

@@ -58,7 +58,7 @@ describe('a first message that is not acceptable', () => {
     expect(client.closed).toBe(true);
   });
 
-  it('answers a reconnect with a fatal badToken (P5 replaces this)', () => {
+  it('answers a reconnect with a token no seat has with a fatal badToken', () => {
     const harness = new Harness();
     const client = harness.client();
     client.sendText(JSON.stringify({ t: 'reconnect', v: PROTOCOL_VERSION, token: `${ROOM_CODE}.AAAAAAAAAAAAAAAAAAAAAA` }));

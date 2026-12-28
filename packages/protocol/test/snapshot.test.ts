@@ -1,4 +1,4 @@
-import arena02Json from '../../../data/arenas/arena02.json';
+import arena02Json from '../../../data/test-arenas/arena02.json';
 import orbsJson from '../../../data/orbs.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import lumethJson from '../../../data/kits/lumeth.json';
@@ -108,6 +108,8 @@ function play(
       config: matchConfig,
       arena: live.arena,
       kits: live.kits,
+      kills: matchConfig.players.map(() => 0),
+      deaths: matchConfig.players.map(() => 0),
       snapshotEvery: 3,
       renderDelay: 6,
     }),

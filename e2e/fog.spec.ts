@@ -102,7 +102,7 @@ const PROBE_TEST_TIMEOUT_MS = 360_000;
 // enough beside other work (#426): 5.0 min at load average 27 (#411); beside the loops 5.3, 5.2, 5.6, 4.8,
 // 4.2, 7.2, 5.2, 4.8, 4.3 and 7.2 min, and in the three `npm run check` runs 8.5, 4.8 and 4.7 min. On a
 // development host the timeout is 1200 s: more than twice the slowest reading (8.5 min is 510 s; twice it is
-// 1020 s). On the Actions runner it is 240 s: the 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
+// 1020 s). On the Actions runner it is 240 s: the 1200 s was the whole e2e job, 20 minutes until #497 (ci.yml), so
 // a hang there would end as a cancelled job with no test name. The runner read 49.7 s to 1.6 min in 8 runs
 // on main (1.6 min in runs 49339114472 and 49291781145), and 240 s is 2.5 times the slowest, 96 s. The
 // runner is told apart by `GITHUB_ACTIONS`, which only Actions sets: `CI=1` is set by hand on a development host

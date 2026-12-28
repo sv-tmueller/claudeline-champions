@@ -322,6 +322,13 @@ function readBatch(v: unknown, path: string): EventBatch {
   };
 }
 
+/** One whole number from 0 for each player of the config. */
+function counts(v: unknown, path: string, length: number): number[] {
+  const list = array(v, path);
+  if (list.length !== length) return bad(path, `${length} entries, one per player`);
+  return list.map((n, i) => nat(n, `${path}[${i}]`));
+}
+
 function buildFirst(o: Obj): FirstMessage {
   checkVersion(o);
   const t = typeOf(o);
@@ -391,16 +398,21 @@ function buildServer(o: Obj): ServerMessage {
         seats: seats.map((s, i) => readSeat(s, `seats[${i}]`)),
       };
     }
-    case 'matchStart':
+    case 'matchStart': {
+      const you = seatIndex(get(o, 'you'), 'you');
+      const config = readConfig(get(o, 'config'), 'config');
       return {
         t,
-        you: seatIndex(get(o, 'you'), 'you'),
-        config: readConfig(get(o, 'config'), 'config'),
+        you,
+        config,
         arena: record(get(o, 'arena'), 'arena') as unknown as ArenaDef,
         kits: array(get(o, 'kits'), 'kits') as unknown as KitDef[],
+        kills: counts(get(o, 'kills'), 'kills', config.players.length),
+        deaths: counts(get(o, 'deaths'), 'deaths', config.players.length),
         snapshotEvery: exactly(get(o, 'snapshotEvery'), 'snapshotEvery', SNAPSHOT_EVERY),
         renderDelay: exactly(get(o, 'renderDelay'), 'renderDelay', RENDER_DELAY_TICKS),
       };
+    }
     case 'snapshot':
       return {
         t,
@@ -535,6 +547,8 @@ export function encodeServerMessage(m: ServerMessage): string {
         config,
         arena: m.arena,
         kits: m.kits,
+        kills: m.kills,
+        deaths: m.deaths,
         snapshotEvery: m.snapshotEvery,
         renderDelay: m.renderDelay,
       });

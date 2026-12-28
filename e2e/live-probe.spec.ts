@@ -12,9 +12,8 @@ import {
 import { createDriver } from './live-driver';
 import { FOG_OFF, orFail, WHOLE_ARENA_MATCH, watchProblems } from './support';
 
-// The second heap-probe scene: the default match, entered on `WHOLE_ARENA_MATCH`
-// (`DEFAULT_MATCH` at zoom 1, which the facing reads below map pixels for; a
-// bare `/` opens the select) at time scale 1, where the hooks and the HUD change
+// The second heap-probe scene: Hargrim's 2v2 on arena01, entered on `WHOLE_ARENA_MATCH`
+// (at zoom 1, which the facing reads below map pixels for; a bare `/` opens the menus) at time scale 1, where the hooks and the HUD change
 // in every window (the position and facing of the human on every tick,
 // projectiles, hits and bars as the bots fight). The first scene, combat.spec.ts,
 // is a steady state. This one counts the table-driven change writes with real
@@ -163,7 +162,7 @@ const RUN_ON_BUDGET_TICKS = 1200;
 // min at a load average of 62 to 66). On a development host the timeout is 1200 s: more than twice the
 // slowest reading (9.0 min is 540 s; twice it is 1080 s), and a run past half of it applies the rule of
 // testing.md again.
-// On the Actions runner the timeout is 360 s. The 1200 s is the whole `timeout-minutes: 20` of the e2e job (ci.yml), so
+// On the Actions runner the timeout is 360 s. The 1200 s was the whole e2e job, 20 minutes until #497 (ci.yml), so
 // there a hang would end as a cancelled job with no test name, and the slowdown it bounds would be the
 // job's. The runner read 1.0 to 2.5 min in 8 runs on main (2.5 min in runs 49339114472 and 49291781145,
 // 2.0 in 49298199703, 1.0 to 1.5 in the other five), and 360 s is 2.4 times the slowest, 150 s. The

@@ -1,3 +1,4 @@
+import type { SimEvent } from '@claudeline/sim';
 import type { Object3D } from 'three';
 
 const TAU = Math.PI * 2;
@@ -9,8 +10,19 @@ export interface Pose {
   facing: number;
 }
 
+/**
+ * A class, because V8 keeps literals and parsed JSON records of the same size and first keys in one family of shapes. As
+ * a literal, a pose lost its fields of doubles as soon as Ysmeer's manifest was parsed, which holds records of three
+ * lists `{ x, y, z }`, and from then on every fraction written to a pose was a new object.
+ */
+class PoseRecord implements Pose {
+  x = 0;
+  y = 0;
+  facing = 0;
+}
+
 export function createPoses(count: number): Pose[] {
-  return Array.from({ length: count }, () => ({ x: 0, y: 0, facing: 0 }));
+  return Array.from({ length: count }, () => new PoseRecord());
 }
 
 /** Copies position and facing into `into` in place; no allocation per call. */
@@ -23,6 +35,18 @@ export function capturePoses(champions: readonly Pose[], into: Pose[]): void {
     pose.y = champion.y;
     pose.facing = champion.facing;
   }
+}
+
+/**
+ * Puts the previous place of a champion that teleported at the destination, so the draw never shows it on the way
+ * there: a teleport has no way between its ends. A blocked teleport moved nobody. It takes the event record, so no raw
+ * double crosses a call.
+ */
+export function snapTeleport(event: Extract<SimEvent, { type: 'teleport' }>, previous: Pose[]): void {
+  const pose = previous[event.championId];
+  if (event.blocked || !pose) return;
+  pose.x = event.toX;
+  pose.y = event.toY;
 }
 
 /** Interpolates along the shortest arc. The result may lie outside (-pi, pi]. */

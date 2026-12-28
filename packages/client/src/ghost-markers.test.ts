@@ -222,4 +222,14 @@ describe('GhostMarkers', () => {
     ghosts.draw(11 + 200, STILL);
     expect(writes, 'and one hide').toBe(2);
   });
+  it('reads the champions of the state it is given: online every snapshot brings new ones', () => {
+    const { state, ghosts } = setup();
+    const next = structuredClone(state);
+    place(next, 2, 9, -2);
+    ghosts.update(next, SEEN);
+    next.tick = 5;
+    ghosts.update(next, SECOND_ENEMY_UNSEEN);
+    ghosts.draw(5, STILL);
+    expect(drawnAt(ghosts, 2)).toEqual({ x: 9, y: -2 });
+  });
 });

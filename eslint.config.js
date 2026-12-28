@@ -28,7 +28,7 @@ const intoClient = {
   message: 'bots must not reach into the client, protocol or server packages.',
 };
 // data/ stays allowed: packages.md says sim reads data/arenas, and sim tests
-// import it.
+// import it, and data/test-arenas.
 const outOfPackage = {
   regex: '(^|/)(node_modules|packages|tests|e2e)(/|$)',
   message: 'Relative imports must stay inside the package.',
@@ -216,6 +216,11 @@ export default defineConfig(
   {
     files: ['**/*.config.{js,ts}', 'tests/**', 'e2e/**'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // The benchmark runs in Node and hands functions to the page.
+    files: ['tools/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
     files: ['packages/client/**/*.ts'],

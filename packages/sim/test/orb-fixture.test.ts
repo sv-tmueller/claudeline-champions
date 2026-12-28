@@ -5,8 +5,8 @@
 // only, in the format of the rounds fixture: a segment holds its inputs for `ticks` ticks, and an
 // entry is [moveX, moveY, aimX, aimY, buttons], or null for a missing input. `checkpoints` hold the
 // checksum of the whole state after the step that makes `state.tick` equal to `tick`; `checksum`
-// is the one after the last tick. Round 1 starts at tick 180 and round 2 at tick 2237, so the
-// warning comes at ticks 1201 and 3258 and the first collectible step makes ticks 1381 and 3438.
+// is the one after the last tick. Round 1 starts at tick 180 and round 2 at tick 2417, so the
+// warning comes at ticks 1201 and 3438 and the first collectible step makes ticks 1381 and 3618.
 //
 // How the committed script was made: a throwaway generator (not committed) ran the match and chose
 // each tick's inputs from the live state, then recorded them. Every locked tick (warmup, each
@@ -22,6 +22,11 @@
 //   the 25 energy are cut to 20 and it holds 100. Then the enemy striker walks to (0.7, 2), touches
 //   the orb and nothing happens, and the striker of team A kills both enemies.
 // - After the match end the locked inputs run on for 100 more ticks, up to a multiple of 100.
+// Re-recorded for the countdown before every round (larger arenas design): after the pause that
+// round 2 follows, the segment of the pause holds its locked inputs 180 ticks longer, and the last
+// segment 20 ticks longer to end on a multiple of 100. The events of the run before are the events of
+// this one, those after the countdown 180 ticks later.
+//
 // The checksums were then set to 0, `npx vitest run --project sim
 // packages/sim/test/orb-fixture.test.ts` run, and the actual values copied in. Changing gameplay or
 // `test/kits.ts` on purpose means regenerating them the same way in the same change.
@@ -182,8 +187,8 @@ function touches(s: GameState, id: number): boolean {
 
 describe('the orb fixture', () => {
   it('decodes to the committed shape', () => {
-    expect(fixture.ticks).toBe(4300);
-    expect(fixture.checkpoints).toHaveLength(43);
+    expect(fixture.ticks).toBe(4500);
+    expect(fixture.checkpoints).toHaveLength(45);
     expect(fixture.config.roundsToWin).toBe(2);
     expect(fixture.config.energyOrb).toEqual({ x: 0, y: 2.5 });
   });
@@ -192,24 +197,24 @@ describe('the orb fixture', () => {
     const log = events();
     expect(of(log, 'roundStarted').map((l) => [l.tick, l.event.round])).toEqual([
       [180, 1],
-      [2237, 2],
+      [2417, 2],
     ]);
     expect(of(log, 'orbSpawn').map((l) => [l.tick, l.event.round, l.event.x, l.event.y])).toEqual([
       [1201, 1, 0, 2.5],
-      [3258, 2, 0, 2.5],
+      [3438, 2, 0, 2.5],
     ]);
     expect(
       of(log, 'orbTaken').map((l) => [l.tick, l.event.round, l.event.championId, l.event.amount, l.event.energy]),
     ).toEqual([
       [1381, 1, 2, 25, 25],
-      [3438, 2, 1, 20, 100],
+      [3618, 2, 1, 20, 100],
     ]);
     expect(of(log, 'roundEnded').map((l) => [l.tick, l.event.round, l.event.winner, l.event.scoreA, l.event.scoreB])).toEqual([
       [2058, 1, 'A', 1, 0],
-      [3971, 2, 'A', 2, 0],
+      [4151, 2, 'A', 2, 0],
     ]);
     expect(of(log, 'matchEnded').map((l) => [l.tick, l.event.winner, l.event.scoreA, l.event.scoreB])).toEqual([
-      [4150, 'A', 2, 0],
+      [4330, 'A', 2, 0],
     ]);
   });
 

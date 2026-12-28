@@ -1,4 +1,4 @@
-import type { ArenaDef, ChampionState, GameState } from '@claudeline/sim';
+import { createTeamSight, type ArenaDef, type ChampionState, type GameState } from '@claudeline/sim';
 import { Group } from 'three';
 import { bindSoundUnlock, routeSounds } from './audio';
 import {
@@ -7,6 +7,7 @@ import {
   followCamera,
   groundAimFromPointer,
   refreshCanvasRect,
+  startZoom,
   zoomAfterWheel,
   type GroundAim,
 } from './camera';
@@ -17,9 +18,9 @@ import { buildDebugOverlay, updateChampionCircles } from './debug-overlay';
 import { createAreaViews, createProjectileViews } from './entity-views';
 import { createFloorOverlay } from './floor-overlay';
 import { CombatFeedback, flashText, flashTexts, routeEvents } from './feedback';
-import { Fog, drawnMask, showChampions } from './fog';
+import { Fog, drawnMask, showChampions, type FogView } from './fog';
 import { createGhostMarkers } from './ghost-markers';
-import { createHealthBars } from './health-bars';
+import { REALISTIC_BAR_NORTH, REALISTIC_BAR_UP, createHealthBars } from './health-bars';
 import { cmText, facingKey, facingText, intText, percentText } from './hook-text';
 import { Hud } from './hud';
 import { HudTooltips, tooltipModels } from './hud-tooltip';
@@ -34,8 +35,8 @@ import {
   type Pose,
 } from './interpolate';
 import { createKillFeed } from './kill-feed';
-import { Menu, type MenuActions } from './menu';
-import { bindMenu } from './menu-dom';
+import { createLaunchFlashes } from './launch-flash';
+import { Menu, bindMenu, type MenuActions } from './menu';
 import { ORB_TEXTS, createOrbView } from './orb-view';
 import type { MatchDomSetup, Page } from './page';
 import { createAimPreview } from './preview';
@@ -80,9 +81,9 @@ export interface SceneInit {
   localId: number;
   arena: ArenaDef;
   roundsToWin: number;
-  /** The fog of the local team: enabled locally (a dev address may turn it off), never online. */
+  /** The fog of the local team: a dev address may turn it off locally. Online it is filled from the snapshots. */
   fog: Fog;
-  /** Online matches have no select links on the result panel, and show no aim preview. */
+  /** Online matches show no aim preview. */
   online: boolean;
   /** The first alpha clock of the frame: local the loop's clock, online a record the start updates. */
   alpha: AlphaClock;
@@ -113,17 +114,22 @@ export interface MatchScene {
   writeHooks(): void;
   /** The combat hooks: counts, flashes, the orb and the floor. */
   writeCombatHooks(): void;
-  /** The HUD, the scoreboard and the result panel, from `frame.state`. */
+  /** The HUD, the scoreboard and the result screen, from `frame.state`. */
   updateUi(): void;
-  /** The event pass of one tick: the feedback, the sounds and the orb. `state.events` is what it routes. */
-  routeEvents(state: GameState): void;
+  /**
+   * The event pass of one tick: the feedback, the sounds and the orb. `state.events` is what it routes. `previous`:
+   * the poses a teleport moves to its destination, given by the offline start only.
+   */
+  routeEvents(state: GameState, previous?: Pose[]): void;
+  /** After the events of a step or a frame: the feedback gets ready once a countdown shows (`standReady`, feedback.ts). */
+  standReady(state: GameState, tick: number): void;
   /** Draws the poses between `frame.previous` and `frame.state`, the views and the camera. Never steps anything. */
   draw(): void;
   render(): void;
   /** The attributes that say the first draw is done: the arena and the fog. */
   markReady(): void;
   /**
-   * Builds the Escape menu from the controls the match shares and binds it, with the wheel, the zoom keys and
+   * Builds the menu over the match from the controls the match shares and binds it, with the wheel, the zoom keys and
    * Tab. `actions` is what differs: the pause and the restart (local), or no pause and Leave (online).
    */
   bindControls(actions: Pick<MenuActions, 'setPaused' | 'restart'>): Menu;
@@ -152,24 +158,29 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   // frame path only reads the count out of the state.
   const counterCaps = state.champions.map((champion) => counterCap(state.kits, champion.championId));
   const localCounterCap = counterCaps[localId] ?? 0;
+  // What gates an event's flash, ring and sound. Online the server has already left out what the team may not
+  // hear, and the page has no sight of its own to ask, so a record with the fog off tells everything.
+  const told: FogView = online ? { team: human.team, sight: createTeamSight() } : fog;
   const projectileViews = createProjectileViews(human.team);
   const areaViews = createAreaViews(human.team);
   const impactRings = createImpactRings();
   const healthBars = createHealthBars(state.champions, human.team, counterCaps);
   const killFeed = createKillFeed();
+  // The flash at a realistic champion's launch point; a champion is bound to it once its export has loaded.
+  const launchFlashes = createLaunchFlashes(state.champions, human.team);
   // The state of each champion's clips: the event pass writes its triggers, draw plays it.
   const anims = createAnims(state.champions.length);
   // The orb's warning ring and the orb, hidden until the sim's events show them.
   const orbView = createOrbView(state);
-  // A round start gives the camera its start zoom back (startRoundZoom below); the roundStarted event calls it.
+  // Getting ready for a round gives the camera its start zoom back (startRoundZoom below).
   const feedback = new CombatFeedback(state.champions, human.team, impactRings, killFeed, anims, orbView, () => {
     startRoundZoom();
-  });
+  }, launchFlashes);
   // The unseen floor and the ghost markers of the fog (floor-overlay.ts, ghost-markers.ts): both hidden until the fog
   // shows what they draw. Both are built in every match, `fog=off` included, and neither is ever shown by a match without it.
   const floorOverlay = createFloorOverlay(arena);
   const ghosts = createGhostMarkers(state.champions, human.team);
-  page.scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, orbView.group);
+  page.scene.add(floorOverlay.mesh, areaViews.group, projectileViews.group, impactRings.group, ghosts.group, healthBars.group, launchFlashes.group, orbView.group);
   // The aim and range preview of the local champion's kit (preview.ts): its plans are built here, once, and the
   // teleport marker asks the sim's own line of sight, bound to this match's arena. A champion with no kit has
   // none. The frame path only writes the pooled meshes. Online there is none (client.md, Online): the preview
@@ -193,7 +204,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   const resultDom = page.dom.result(setup, online);
   const result = new ResultScreen(resultDom, human.team, roundsToWin);
 
-  // Built hidden, like the result panel. The Menu itself is made in bindControls, once the loop exists.
+  // Built hidden, like the result screen. The Menu itself is made in bindControls, once the loop exists.
   const menuDom = page.dom.menu(setup, online);
 
   // The canvas rect and the ground point of the last pointer sample. The rect is
@@ -259,12 +270,18 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   });
 
   input.setBindings(settings.bindings);
-  // The HUD boxes show the keys that are bound; the menu calls the same writer when a key is rebound or reset.
+  // The HUD boxes show the keys that are bound, now and after a key is changed in the settings.
   hud.writeKeys(input.bindings);
+  settings.onChange(() => {
+    if (input.bindings === settings.bindings) return;
+    input.setBindings(settings.bindings);
+    hud.writeKeys(input.bindings);
+  });
   platform.sound.setMuted(settings.muted);
   platform.sound.setVolume(settings.volume);
   bindSoundUnlock(win, platform.sound);
-  bindInput(win, canvas, input);
+  // While a screen is over the match, no key or button of it reaches the match.
+  bindInput(win, input, () => page.top() !== undefined);
 
   /** Reads the pointer into the aim point. No pointer or no ground hit keeps the last aim. */
   function sampleAim(): void {
@@ -354,7 +371,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   }
 
   // The last value written to each combat hook, so the DOM is only touched on a change.
-  const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1, ghosts: -1, floor: -1 };
+  const written = { projectiles: -1, areas: -1, hits: -1, deaths: -1, flashMask: -1, rings: -1, orb: -1, preview: -1, ghosts: -1, floor: -1, launches: -1 };
 
   function writeCombatHooks(): void {
     const state = frame.state;
@@ -449,13 +466,19 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       const anim = anims[i];
       if (!anim) continue;
       if (rig) poseChampion(rig, anim);
-      else feedback.hargrim[i]?.draw(frame, drawnPoses[i]!, i);
+      else feedback.realistic[i]?.draw(frame, drawnPoses[i]!, i);
       // A champion the team does not see reads `x`, not its clip; the clip itself is still maintained.
       const code = marks !== undefined && marks[i] !== 1 ? HIDDEN_ANIM_CODE : anim.code;
       if (code !== wroteAnim[i]) {
         wroteAnim[i] = code;
         canvas.setAttribute(ANIM_ATTRIBUTES[i] as string, ANIM_HOOK_TEXTS[code] as string);
       }
+    }
+    // After the views are placed and posed above: a flash sits on a joint of the pose drawn this frame.
+    launchFlashes.draw(tick, frame.tickAlpha, marks);
+    if (launchFlashes.visibleCount !== written.launches) {
+      written.launches = launchFlashes.visibleCount;
+      canvas.setAttribute('data-flashes', intText(written.launches));
     }
     projectileViews.draw(frame.alpha);
     areaViews.draw(frame.alpha);
@@ -492,34 +515,41 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       };
       win.addEventListener('pagehide', onHide);
     }
-    if (loaded.hargrimRigs?.size) canvas.setAttribute('data-hargrim-views', String(loaded.hargrimRigs.size));
+    if (loaded.realistic?.size) {
+      const rigs = [...loaded.realistic];
+      canvas.setAttribute('data-realistic', rigs.map(([id, rig]) => `${id}:${rig.id}`).join(' '));
+      const hargrims = rigs.filter(([, rig]) => rig.id === 'hargrim').length;
+      if (hargrims) canvas.setAttribute('data-hargrim-views', String(hargrims));
+    }
     if (loaded.arena) page.scene.add(loaded.arena);
     // One view per champion in id order, so champions.children[i] is champion i.
     for (const view of loaded.champions) champions.add(view);
-    loaded.hargrimRigs?.forEach((rig, id) => {
-      feedback.hargrim[id] = rig.motion;
+    loaded.realistic?.forEach((rig, id) => {
+      feedback.realistic[id] = rig.motion;
+      launchFlashes.bind(id, rig.root, rig.motion);
+      // Only a champion whose realistic export loaded: one that fell back keeps the classic place.
+      healthBars.anchor(id, rig.bar?.up ?? REALISTIC_BAR_UP, rig.bar?.north ?? REALISTIC_BAR_NORTH);
     });
     rigs.push(...loaded.rigs);
     looks = createChampionLooks(champions.children);
   }
 
-  // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
-  // zoom key or a round start changes it.
-  canvas.setAttribute('data-zoom', String(cameraRig.zoom));
-  // The Menu is made in bindControls; a round start reads the default zoom it holds.
-  let menu: Menu | undefined;
   /**
-   * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom the menu
-   * holds (the stored one, or the slider's last save). Called from the roundStarted event, so it runs once
-   * per round and never in a frame; the wheel and the zoom keys then change the zoom until the next round.
+   * Every round starts on the start zoom: the address's `zoom` when it has one, else the default zoom of the
+   * settings (the stored one, or where the slider was left), as this arena needs it (`startZoom`). Called when
+   * the scene is built, with the arena the match really has, and from the feedback's `getReady`, at the start of
+   * a countdown, so it runs once per round; the wheel and the zoom keys then change the zoom until the next one.
    */
   function startRoundZoom(): void {
-    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : (menu?.defaultZoom ?? settings.zoom);
+    cameraRig.zoom = page.addressZoom >= 0 ? page.addressZoom : startZoom(settings.zoom, arena.size.width);
+    // The session zoom is on the canvas for the e2e specs, written here and not per frame: only a wheel, a
+    // zoom key or a round start changes it.
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
   }
+  startRoundZoom();
   /** One wheel step, from the wheel or a key: a negative delta zooms in, a positive one out. Returns whether it was taken. */
   function stepZoom(deltaY: number): boolean {
-    if (menu?.isOpen) return false;
+    if (page.top() !== undefined) return false;
     cameraRig.zoom = zoomAfterWheel(cameraRig.zoom, deltaY);
     canvas.setAttribute('data-zoom', String(cameraRig.zoom));
     return true;
@@ -549,9 +579,12 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       scoreboard.update(frame.state);
       result.update(frame.state);
     },
-    routeEvents(state) {
-      routeEvents(state, feedback, fog);
-      routeSounds(state, platform.sound, localId, fog);
+    standReady(state, tick) {
+      feedback.standReady(state, tick);
+    },
+    routeEvents(state, previous) {
+      routeEvents(state, feedback, told, previous);
+      routeSounds(state, platform.sound, localId, told);
       // After the events: the warning becomes the orb when the state reads 1200 ticks of the round.
       orbView.sync(state);
     },
@@ -563,30 +596,24 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
       canvas.dataset['fog'] = fog.enabled ? 'on' : 'off';
     },
     bindControls(actions) {
-      const built = new Menu(
-        menuDom.handles,
-        input,
-        platform,
-        {
-          ...actions,
-          // Opening the menu hides the scoreboard along with the held keys.
-          releaseInput() {
-            input.releaseAll();
-            scoreboard.hide();
-          },
-          bindingsChanged: (bindings) => hud.writeKeys(bindings),
+      const built = new Menu(menuDom.screen, {
+        ...actions,
+        // Opening the menu hides the scoreboard along with the held keys.
+        releaseInput() {
+          input.releaseAll();
+          scoreboard.hide();
         },
-        settings.muted,
-        settings.volume,
-        settings.zoom,
-      );
-      menu = built;
-      bindMenu(win, built, menuDom.buttons);
-      // The wheel and the zoom keys zoom, while the menu is closed.
+      });
+      // Escape opens the menu only when nothing else is over the match.
+      bindMenu(win, built, menuDom.buttons, () => page.top() === undefined);
+      // The wheel and the zoom keys zoom, while no screen is over the match.
       bindWheel(win, stepZoom);
       bindZoomKeys(win, input, stepZoom);
-      // Tab, while the menu is closed.
-      bindScoreboard(win, scoreboard, () => built.isOpen);
+      // Tab, while nothing else uses it.
+      bindScoreboard(win, scoreboard, () => {
+        const top = page.top();
+        return top !== undefined && top !== 'result';
+      });
       return built;
     },
   };

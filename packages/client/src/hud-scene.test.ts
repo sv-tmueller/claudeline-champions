@@ -1,6 +1,6 @@
 import { Button, SLOTS, createMatch, debug, parseArenaDef, step, type GameState, type PlayerInput } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
-import arena01Json from '../../../data/arenas/arena01.json';
+import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createAnims } from './champion-anim';
 import { CombatFeedback, routeEvents } from './feedback';
 import { Hud, type HudHandles } from './hud';
@@ -66,6 +66,7 @@ function scene(): Scene {
     slots,
     score: fake(),
     timer: fake(),
+    countdown: fake(),
     ring: { root: fake(), countdown: fake(), radius: fake(), distance: fake() },
     lines: Array.from({ length: KILL_FEED_LINES }, () => ({ line: fake(), killer: fake(), victim: fake() })),
   };
