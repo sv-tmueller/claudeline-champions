@@ -32,7 +32,8 @@ import { arena01, arena02, configMirror, nineKits } from './helpers';
  *
  *   `kiteDirectionInto @213`: the fifth direction of a kite, a negation no call before it ran.
  *   `explorePointInto @451`: the turn of team B, the same.
- *   `plan @185`: the first plan of a bot that stands in a blocked cell.
+ *   `plan @185`: the first plan of a bot that stands in a blocked cell. The first plan to a goal in one
+ *     (`@79`) is the same drop.
  *   `move @324`, `@353` and `@419`: the first cornered kite, and the first cornered kite and the first
  *     shot sought by a second bot. `follow` and `seekShot` are closures, one of each a bot, so a call that
  *     one bot alone has reached speculates on that bot's closure ("wrong call target").
@@ -291,42 +292,52 @@ describe('explorePointInto, the first bot of team B', () => {
   });
 });
 
-describe('plan, the first start in a blocked cell', () => {
+describe('plan, the first end in a blocked cell', () => {
   /**
+   * The start and the goal are the two ends, with a call of their own each in the code before the change.
    * `plan` is private, so the pin reads its bytes: baseline code boxes the two doubles of the goal it copies.
    * The goal is behind a wall across the whole arena, so no plan has a path and `splitPath` returns at once:
    * its own first exit point (a row of its own) is not reached and does not hide in the figure.
    */
-  it.runIf(MAGLEV)('keeps plan optimised at the first plan from a blocked cell', () => {
-    const wall = { type: 'rect', x: 1.1, y: 0, w: 1, h: 4, height: 1.5, blocksProjectiles: true } as const;
-    const grid = buildNavGrid({ ...arena01, size: { width: 8, height: 4 }, obstacles: [wall] });
-    const free: Vec2 = { x: -2.2, y: 0.3 };
-    const goal: Vec2 = { x: 3.2, y: 0.3 };
-    // A point a champion can stand on in a cell whose centre is too near the wall.
-    const inBlocked: Vec2 = { x: 0.05, y: 0.3 };
-    const blockedAt = (p: Vec2): boolean | undefined => grid.blocked[cellIndexAt(grid, p)];
-    expect([free, goal, inBlocked].map(blockedAt), 'the cells of the three points').toEqual([false, false, true]);
+  const wall = { type: 'rect', x: 1.25, y: 0, w: 1.3, h: 4, height: 1.5, blocksProjectiles: true } as const;
+  const free: Vec2 = { x: -2.2, y: 0.3 };
+  const goal: Vec2 = { x: 3.2, y: 0.3 };
+  // Points a champion can stand on in cells whose centres are too near the wall, one on each side of it.
+  const blockedStart: Vec2 = { x: 0.05, y: 0.3 };
+  const blockedGoal: Vec2 = { x: 2.45, y: 0.3 };
 
+  function expectClean(changed: { from: Vec2; to: Vec2 }): void {
+    const grid = buildNavGrid({ ...arena01, size: { width: 8, height: 4 }, obstacles: [wall] });
+    const blockedAt = (p: Vec2): boolean | undefined => grid.blocked[cellIndexAt(grid, p)];
+    expect([free, goal, blockedStart, blockedGoal].map(blockedAt)).toEqual([false, false, true, true]);
     const command = { moveX: 0, moveY: 0 } as Parameters<typeof followPathInto>[0];
-    const planFrom = (from: Vec2): number => {
+    const planBytes = (from: Vec2, to: Vec2): number => {
       const follower = createFollower();
       const before = heap();
-      followPathInto(command, grid, follower, from, goal);
+      followPathInto(command, grid, follower, from, to);
       const bytes = heap() - before;
       expect(follower.points.length, 'no plan has a path').toBe(0);
       return bytes;
     };
     const figure = (): number => {
-      for (let i = 0; i < WINDOW; i++) deltas[i] = planFrom(free);
+      for (let i = 0; i < WINDOW; i++) deltas[i] = planBytes(free, goal);
       return median(deltas);
     };
-    for (let i = 0; i < WARM_UP / 4; i++) planFrom(free);
+    for (let i = 0; i < WARM_UP / 4; i++) planBytes(free, goal);
     const before = figure();
-    planFrom(inBlocked);
+    planBytes(changed.from, changed.to);
     const extra = figure() - before;
-    console.log(`cold branch feedback, the first plan from a blocked cell: ${before} B per plan before, ${extra} B more after`);
+    console.log(`cold branch feedback, the first blocked end of a plan: ${before} B per plan before, ${extra} B more after`);
     expect(before, 'a plan allocates its goal and its empty path').toBeGreaterThan(0);
     expect(extra, 'median bytes per plan after the change, over those before').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  }
+
+  it.runIf(MAGLEV)('keeps plan optimised at the first plan from a blocked cell', () => {
+    expectClean({ from: blockedStart, to: goal });
+  });
+
+  it.runIf(MAGLEV)('keeps plan optimised at the first plan to a blocked cell', () => {
+    expectClean({ from: free, to: blockedGoal });
   });
 });
 

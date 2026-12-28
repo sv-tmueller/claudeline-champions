@@ -115,14 +115,21 @@ function splitPath(grid: NavGrid, path: readonly Vec2[], exit: Vec2 | undefined)
 }
 
 /**
- * Plans from the bot's cell to the goal's, each replaced by the nearest free cell when it is blocked. A plan
- * from a blocked cell first walks to the centre of the free one (`splitPath`'s `exit`).
- *
- * The start has no branch of its own. A blocked start is rare, so V8 compiled the function before one came,
- * and the calls behind it had no type feedback: the first one dropped `plan` to baseline code, to the end of
- * the match (#472, bots.md). Now every plan searches for the exit, a free start over its own cell alone with
- * the answer unused, and the path starts at the centre of the start cell, which `findPath` reads only as a
- * cell. The point of the start is made on every plan, so the point of the goal no longer is.
+ * The cell a path starts or ends in: `own`, the cell of p, or the nearest free one when it is blocked; -1 when
+ * there is none. The search runs for a free cell too, over that cell alone and with its answer unused. A
+ * blocked end is rare: behind a branch V8 compiled `plan` before one came, so the calls there had no type
+ * feedback, and the first one dropped it to baseline code, to the end of the match (#472, bots.md).
+ */
+function openCell(grid: NavGrid, p: Vec2, own: number): number {
+  const free = grid.blocked[own] === false;
+  const nearest = nearestFreeCell(grid, p, free ? 0 : FALLBACK_RADIUS);
+  return free ? own : nearest;
+}
+
+/**
+ * Plans from the bot's cell to the goal's (`openCell` of each). A bot in a blocked cell first walks to the
+ * centre of the free one, the `exit` of `splitPath`. Both kinds of start run the same calls: the path starts
+ * at a cell's centre, which `findPath` reads as that cell only.
  */
 function plan(grid: NavGrid, follower: PathFollower, position: Vec2, goal: Vec2): void {
   follower.goal = { x: goal.x, y: goal.y };
@@ -131,18 +138,15 @@ function plan(grid: NavGrid, follower: PathFollower, position: Vec2, goal: Vec2)
   follower.age = 0;
 
   const startCell = cellIndexAt(grid, position);
-  let goalCell = cellIndexAt(grid, goal);
+  const goalCell = cellIndexAt(grid, goal);
   if (startCell < 0 || goalCell < 0) return;
-  if (grid.blocked[goalCell] !== false) goalCell = nearestFreeCell(grid, goal);
-  if (goalCell < 0) return;
-  cellCenterInto(goalPoint, grid, goalCell);
-
-  const free = grid.blocked[startCell] === false;
-  const exit = nearestFreeCell(grid, position, free ? 0 : FALLBACK_RADIUS);
-  const start = free ? startCell : exit;
-  if (start < 0) return;
+  const start = openCell(grid, position, startCell);
+  const end = openCell(grid, goal, goalCell);
+  if (start < 0 || end < 0) return;
   const startPoint = cellCenter(grid, start);
-  follower.points = splitPath(grid, findPath(grid, startPoint, goalPoint), free ? undefined : startPoint);
+  cellCenterInto(goalPoint, grid, end);
+  const exit = start === startCell ? undefined : startPoint;
+  follower.points = splitPath(grid, findPath(grid, startPoint, goalPoint), exit);
 }
 
 /** Skips the points already reached; `scratch` takes the steering test of each. */
