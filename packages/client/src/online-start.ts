@@ -8,7 +8,7 @@ import {
 } from '@claudeline/protocol';
 import { createMatch, type ChampionState, type GameState, type PlayerInput, type SimEvent } from '@claudeline/sim';
 import { Fog } from './fog';
-import { capturePoses } from './interpolate';
+import { capturePoses, spawnCount } from './interpolate';
 import { createLinkWatch } from './net/link-watch';
 import type { SelfPosition } from './input';
 import { createFixedStepClock } from './loop';
@@ -185,7 +185,10 @@ export async function startOnline(
   let shownB: SnapshotMessage | null = null;
   /** The champions the pair drawn last hid in its B (`hiddenMask`). */
   let shownHidden = 0;
-  /** The poses before: A's record of each champion, or B's for one that A hides. Refilled per pair. */
+  /**
+   * The poses before: A's record of each champion, or B's for one that A hides, and B's for everyone when a countdown
+   * began between A and B. Refilled per pair.
+   */
   const before: ChampionState[] = initial.champions.slice();
 
   /**
@@ -207,8 +210,10 @@ export async function startOnline(
     // A hidden champion's record is zeroed: nothing may slide from it, so it starts where B has it.
     const hiddenA = hiddenMask(a.state);
     const champions = b.state.champions;
+    // Put back at the spawns since A, even when a stall skipped the countdown itself: nothing is left to blend from.
+    const spawned = spawnCount(a.state.match) !== spawnCount(b.state.match);
     for (let i = 0; i < champions.length; i++) {
-      before[i] = ((hiddenA & (1 << i)) !== 0 ? champions[i] : a.state.champions[i]) as ChampionState;
+      before[i] = (spawned || (hiddenA & (1 << i)) !== 0 ? champions[i] : a.state.champions[i]) as ChampionState;
     }
     frameRecord.previous = before;
     scene.fog.fromServer(shownState);

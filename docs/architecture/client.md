@@ -15,6 +15,12 @@ offline start puts the champion's previous place at the destination of its
 its bar and the camera are there from that tick on. A blocked teleport moved
 nobody. The online start does not ask for it.
 
+A countdown that begins puts everyone back at the spawns in one step, so nothing
+is blended from before it: `spawnCount` (`interpolate.ts`) counts how often the
+sim has done that, and when a step changes the count the offline start takes the
+new poses as the previous ones. Champions and camera stand at the spawns from
+the countdown's first frame, and movement within a phase stays blended.
+
 `createFixedStepClock(scale)` takes an integer time scale, 1 by default, which
 multiplies the elapsed time and the step cap (5 steps per frame, times the
 scale). Only the dev-only launch sets it, from `?timescale=<n>` (1 to 200, see
@@ -1801,6 +1807,8 @@ server runs, over a `Transport` and the same `Page` the local start takes (see S
   `settleDash` takes it from the pair where A and B agree. Both only run a dash in the `round` phase: the end
   of a round freezes one in the state. A new round clears the ghost markers, since a page in the background
   never drew the pause that does it.
+  When a countdown began between A and B (their `spawnCount` differs, a countdown a stall skipped whole
+  included), `frame.previous` is B's record for everyone.
 - **What B means for the rest.** The hooks, the HUD, the scoreboard, the result screen, the health bars and
   the camera's `alive` read B, the newer of the pair, so they run up to a snapshot gap (3 ticks, 50 ms) ahead
   of the events and the interpolated poses. The `data-p0x`, `data-p0y` and `data-f0` hooks are B's position
