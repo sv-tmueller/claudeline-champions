@@ -2670,6 +2670,197 @@ allocated by the call.
 
 **Not measured, not decided.** The tier of each function between windows was not read, and there is no forced-tier replay, so joint rows stay joint and class U stays unattributed. The default match with the normal tier is C0 of #318 and is not retraced here. The two open follow-ups of #348 (`think @724`, `seekShot @9`, `findPath @79` of C5) and of #347 (`hasStatus`, `chooseTarget @49` of C3) were not measured: they are not in these configurations. The runs are listed on PR #468 (`pkg352-*.log` for the raw logs, the `.out` files for the runner's reports, `pkg352-inst-*.json` for the readings).
 
+### The ten configurations on main, traced again (#505)
+
+The screen of #352 ran on ab7bf2a, before #349 (the class X waves), #460, #463, #475 and #476 changed the state and what a bot
+decides. This section traces its eight configurations again on main, with C3 and C5 of #318, and settles each fix row of #472 and
+each row and wave of #471. It uses the rule of #318 ("The rule, in order", above) with no new limit. Measurement only: nothing
+under `packages/`, `tools/` or `data/` changes. The fix issues that follow use this section and not the matches of #352.
+
+**What was run.** Commit 8be7b1f of main; `packages/`, `tools/` and `data/` of every run are those of that commit (the two scratch
+copies below differ from it only as they say). Chromium 153.0.8010.12 (Playwright's, headless), fog on, the local match only. Three
+kinds of run, one after the other and never two at a time, on 6 cores:
+
+- 30 hook-free runs, `npm run trace -- --champion <kit> --teamsize <n> --arena <id> --difficulty <tier>`, 3 of each configuration.
+  They decide which rows there are, their ticks and T.
+- 10 instrumented runs, one of each configuration, measured as "How E was measured" of #352 tells (the same hook, flags, drive and
+  definition of the worst bot). They give E and S. A no-op think reads 16 B (2990 to 2994 of 3000 calls), which is subtracted. The
+  windows (tick, phase and round) of each are those of the hook-free runs.
+- 9 inlining runs, one of each configuration with a row that is open to the match end (all but skerrow): a scratch copy of the
+  runner that adds `--trace-maglev-inlining --trace-turbo-inlining`.
+
+The three runs of a configuration have the same rounds, warm-up end and match end:
+
+| Config | Warm-up end | Match end | Rounds begin at | Load average at the start, runs 1 / 2 / 3 | Instrumented run | Inlining run |
+|---|---|---|---|---|---|---|
+| brimwick 2v2 arena02, normal | 5429 | 8789 | 209, 1739, 5429, 7469 | 0.44 / 3.84 / 4.03 | 4.25 | 5.63 |
+| durnhal 3v3 arena01, normal | 2699 | 10 109 | 209, 2699, 5069, 7439 | 4.09 / 4.40 / 4.13 | 5.16 | 4.90 |
+| ondrel 2v2 arena03, normal | 2969 | 3989 | 209, 1619, 2969 | 4.28 / 4.02 / 3.96 | 6.05 | 4.29 |
+| skerrow 3v3 arena02, normal | 4139 | 5789 | 209, 1859, 4139 | 3.98 / 3.44 / 3.61 | 6.36 | - |
+| wrenna 3v3 arena03, normal | 5429 | 13 349 | 209, 1559, 5429, 6929 | 3.45 / 4.63 / 4.87 | 6.19 | 3.75 |
+| ysmeer 2v2 arena01, normal | 2279 | 7619 | 209, 2279, 3839, 6209 | 4.25 / 3.75 / 3.73 | 6.40 | 4.80 |
+| hargrim 2v2 arena01, easy | 3899 | 7619 | 209, 2069, 3899, 5849 | 3.67 / 4.05 / 4.24 | 6.07 | 4.25 |
+| hargrim 2v2 arena01, hard | 3569 | 9569 | 209, 1979, 3569, 5069, 6959 | 4.82 / 4.68 / 3.79 | 6.13 | 4.21 |
+| C3, hargrim 2v2 arena03, normal | 2939 | 4109 | 209, 1529, 2939 | 4.25 / 4.25 / 3.98 | 5.80 | 4.66 |
+| C5, lumeth 3v3 arena03, normal | 3359 | 4919 | 209, 1859, 3359 | 3.94 / 3.98 / 4.17 | 5.98 | 4.13 |
+
+**How to read the rows.** A row is a drop of a bots function that begins at or after the warm-up end, or that is open across it, in
+one run or more. "Runs" is the number of hook-free runs with the drop. T is the whole stint and, for one that crosses the warm-up
+end, the part after it. E is given against the reference and, in brackets, against zero; S the same way. E is the whole reading of
+the bot in the windows and not the function's own, so for a row under 8 B it is an upper bound, and rows that overlap share it.
+A persistent row has no S; its "at most" is the highest mean reading of a bot. "One-run E" marks a row with S from 3 to 13 B, or
+with a drop in fewer than 3 runs. `hasStatus*` is ambiguous (the bots and the sim have one). `think*` and `aim*` are the bots'
+functions: the client's of the same names are a six-line loop and a short arrow function, which do not reach these offsets.
+
+| Cfg | Row | Drop tick | Runs | T | E (B) | S (B) | Decision |
+|---|---|---|---|---|---|---|---|
+| brimwick | `chooseCast @2` and `hasStatus* @27` (wrong map) | 5669 | 3 of 3 | 30 | 0.0 | 0.0 | accepted (3) |
+| brimwick | `splitPath @133` (type feedback, binary operation) | 5759 | 3 of 3 | 120 | 0.0 (bot 1 plans 56 of its 120 thinks; it does so from 5669 to 6119, so not for the drop) | 0.0 | accepted (3) |
+| brimwick | `chooseEscape @229` (type feedback, call) | 6149 | 3 of 3 | 270 | 2.9 (25.2; bot 1, the reference holds class U); 0.0 in 6179, the one window before `move` drops | 1.3 (11.3); with `move` 22.7 | joint with `move @419` (rule 4: 210 of the 270 ticks overlap); one-run E |
+| brimwick | `chooseCast @237` (type feedback, call) | 6149 | 3 of 3 | 30 | 0.0 | 0.0 | accepted (3) |
+| brimwick | `move @419` (wrong call target) | 6209 | 3 of 3 | 1230 | 23.6 (bot 1, clean reference; the reading starts in the window of the drop and ends in the window of the recompile) | 23.6 | fix |
+| brimwick | `seekShot @35` (wrong call target) | 6209 | 3 of 3 | open to the match end, 2580 | at most 11.1, with `move` in it; 1.1 after `move` is back | - | fix: persistent |
+| brimwick | `chooseCast @251` (type feedback, named access) | 6659 | 3 of 3 | 30 | 7.5 (42.7) | 0.4 (2.1) | accepted (3) |
+| durnhal | `insideShrunkBoundary @0` (wrong map) | 29 | 2 of 3 | open, 10 080; 7410 after | at most 5.8 | - | accepted: inlined, not a stint (below); one-run E |
+| durnhal | `decide @152` (out of bounds) | 2339 | 3 of 3 | 390; 30 after | 0.0 | 0.0 | accepted (3) |
+| durnhal | `seekShot @107` (type feedback, call) | 2519 | 3 of 3 | 3000 (back 5519); 2820 after | at most 5.2 | - | fix: persistent |
+| durnhal | `splitPath @34` (type feedback, binary operation) | 3389 | 3 of 3 | 690 | 7.9 (bot 3, clean reference; 7.85 before rounding) | 7.9 | accepted (3); one-run E |
+| durnhal | `chooseEscape @229` (type feedback, call) | 5399 | 3 of 3 | 510 | 1.4 (1.7) | 1.2 (1.5) | accepted (3) |
+| durnhal | `think* @795` (wrong call target) | 6599 | 3 of 3 | 270 | 1.7 | 0.7 | accepted (3) |
+| durnhal | `plan @185` (type feedback, call) | 7619 | 3 of 3 | open, 2490 | at most 11.5, with `move` in it; 1.8 before `move` drops and 0.4 after 8669 | - | fix: persistent |
+| durnhal | `splitPath @133` (type feedback, binary operation) | 7619 | 3 of 3 | 210 | -0.2 (0.4) | -0.1 (0.2) | accepted (3) |
+| durnhal | `move @353` (wrong call target) | 8009 | 3 of 3 | 600 | 22.2 (24.2; bot 4) | 22.2 (24.2) | fix |
+| durnhal | `nearerThanEnemies @165` (wrong map) | 8639 | 3 of 3 | 30 | 15.9 | 0.8 | accepted (3) |
+| ondrel | `insideShrunkBoundary @0` (wrong map) | 29 | 2 of 3 | open, 3960; 1020 after | at most 12.8 | - | accepted: inlined, not a stint (below); one-run E |
+| ondrel | `move @703` (wrong call target) | 2129 | 3 of 3 | 1080; 240 after | 24.7 (25.0; bot 3) | 9.9 (10.0); with `finisher` 19.1 | joint with `finisher @121` (rule 4: all 240 ticks overlap); one-run E |
+| ondrel | `finisher @121` (type feedback, compare) | 2609 | 3 of 3 | 900; 540 after | 21.2 (bot 2, clean reference); 19.4 after `move` is back | 19.1; 9.7 for the 300 ticks after `move` is back | fix |
+| ondrel | `hasStatus* @7` (wrong map); `hasStatus* @27` (wrong map) at 3239 | 3149 | 1 of 3 | 30; 0 | 19.4 (24.0) | 1.0 (1.2); 0 | accepted (3); one-run E |
+| skerrow | `finisher @121` (type feedback, compare) | 4979 | 3 of 3 | 630 | 16.5 (bot 3, clean reference); 12.7 after `decide` is back | 16.5; 12.1 | fix |
+| skerrow | `decide @326` (type feedback, call) | 4979 | 3 of 3 | 60 | 31.6 (55.4), with `finisher` in it | 3.2 (5.5) | accepted (3); one-run E |
+| wrenna | `insideShrunkBoundary @0` (wrong map) | 29 | 3 of 3 | open, 13 320; 7920 after | at most 0.5 | - | accepted: inlined, not a stint (below) |
+| wrenna | `kiteDirectionInto @213` (type feedback, binary operation) | 2039 | 3 of 3 | 3600 (back 5639); 210 after | at most 13.2 | - | fix: persistent |
+| wrenna | `chooseEscape @229` (type feedback, call) | 5669 | 3 of 3 | 510 | -0.2 (0.4) | -0.2 (0.4) | accepted (3) |
+| wrenna | `decide @396` (wrong map) | 6089 | 3 of 3 | 60 | 1.5 | 0.2 | accepted (3) |
+| ysmeer | `exFor @35` (type feedback, named access) | 389 | 3 of 3 | 3060 (back 3449), 3600 in run 3 (back 3989); 1170 to 1710 after | at most 18.4 | - | fix: persistent |
+| ysmeer | `splitPath @34` (type feedback, binary operation) | 689 | 3 of 3 | 1620; 30 after | 11.9 (24.0) | 0.6 (1.2) | accepted (3) |
+| ysmeer | `move @754` (wrong call target) | 1199 | 3 of 3 | 1200; 120 after | 20.9 | 4.2 | accepted (3); one-run E |
+| ysmeer | `abilityFor @15` (type feedback, named access) | 1229 | 3 of 3 | 2700 (back 3929); 1650 after | at most 9.2 | - | fix: persistent |
+| ysmeer | `decide @152` (out of bounds) | 1589 | 3 of 3 | 690 (back 2279, the window of the warm-up end); 0 after | - | - | accepted (2) |
+| ysmeer | `explorePointInto @451` (type feedback, unary operation; its TurboFan code) | 1769 | 3 of 3 | 3780 (back 5549) in runs 1 and 2, 3270 after; 0 in run 3, where a second TurboFan compile completes in the window of the drop | at most 8.1 | - | fix: persistent (2 of 3 runs); one-run E |
+| ysmeer | `seekShot @107` (type feedback, call) | 2099 | 3 of 3 | open, 5520; 5340 after | at most 6.2 | - | fix: persistent |
+| ysmeer | `aim* @429` (wrong map) | 2459 | 3 of 3 | 360 | 21.5 (24.0; bot 3, 1 think: the other 357 read more than 300 B, see below) | 12.9 (14.4) | fix; one-run E |
+| ysmeer | `chooseCast @261` (type feedback, named access; its TurboFan code in the inlining run) | 2819 | 3 of 3 | 150 in runs 1 and 2, 60 in run 3 | 44.3 against zero (bot 2, alive 30 ticks, no reference) | 2.2 | accepted (3) |
+| ysmeer | `explorePointInto @789` (prepare for on stack replacement) | 5549 | 2 of 3 | 0 in run 1, 90 in run 2 | 10.3 (11.6) | 1.5 (1.7) | accepted (3); one-run E |
+| easy | `kiteDirectionInto @213` (type feedback, binary operation) | 4289 | 3 of 3 | open, 3330 | at most 8.7, with `move` in it; 4.0 after `move` is back | - | fix: persistent |
+| easy | `move @324` (type feedback, call) | 4289 | 3 of 3 | 870 | 25.6 (26.5; bot 3) | 25.6 (26.5) | fix |
+| hard | `insideShrunkBoundary @0` (wrong map) | 29 | 3 of 3 | 8520 (back 8549) in runs 1 and 2, open, 9540, in run 3; 4980 to 6000 after | at most 13.2 | - | accepted: inlined, not a stint (below) |
+| hard | `kiteDirectionInto @213` (type feedback, binary operation) | 2339 | 3 of 3 | 5010 (back 7349); 3780 after | at most 18.9 | - | fix: persistent |
+| hard | `splitPath @133` (type feedback, binary operation) | 2399 | 3 of 3 | 1200; 30 after | 0.0 | 0.0 | accepted (3) |
+| hard | `think* @818` (type feedback, call) | 8549 | 3 of 3 | 600 | 21.3 (bot 1, clean reference) | 21.3 | fix |
+| hard | `segmentClear @453` (type feedback, binary operation; its TurboFan code) | 8549 | 3 of 3 | 0 (back in Maglev in the window of the drop) | - | 0 | accepted (3) |
+| C3 | `orbUpInto @51` (type feedback, named access) | 2549 | 3 of 3 | open, 1560; 1170 after | 5.8 (bot 2, clean reference) | 5.8 | accepted (3); one-run E |
+| C3 | `chooseCast @261` (type feedback, named access) | 3629 | 3 of 3 | 150 | 7.5 | 1.9 | accepted (3) |
+| C3 | `think* @1015` (type feedback, call) | 3749 | 3 of 3 | 240 | 19.4 (20.0; bot 1, alive 172 of the 240 ticks) | 5.6 (5.7) | accepted (3); one-run E |
+| C5 | `plan @79` (type feedback, call) | 3659 | 3 of 3 | open, 1260 | 10.5 (bot 1, alive 214 of the 1260 ticks, clean reference) | 3.8 | accepted (3); one-run E |
+| C5 | `think* @779` (type feedback, call) | 4409 | 3 of 3 | 270 | -0.1 (0.2) | 0.0 (0.1) | accepted (3) |
+| C5 | `splitPath @34` (type feedback, binary operation) | 4739 | 3 of 3 | open, 180 | 0.0 | 0.0 | accepted (3) |
+
+The table was checked against a script that lists each stint of the 30 reports that is open at the warm-up end, crosses it or begins
+at or after it, and against the raw logs: no report has a line of a bots function after its last window. The windows between two
+rounds count in E and T, as in #352; with only the windows of the round phase, no decision changes.
+
+**`aim* @429` in ysmeer.** The rule leaves out readings over 300 B, because they are plan thinks. Here they are not: in 2489 to 2789
+each think of all three bots reads more than 300 B, most often 900 B, from the window after the drop to the window of the recompile.
+So the S of the row comes from one think, and the true cost is far higher. The decision is fix with both. No other row has a
+stint like it: in the other rows with an S these readings are 47 percent of a bot's thinks at most (bot 1 of brimwick, which plans
+often from 5669 to 6119), and 20 percent at most outside those windows.
+
+**The rows open to the match end.** The inlining runs show if the function is inlined into the optimized code of its caller:
+
+| Row | Caller | Inlined |
+|---|---|---|
+| `insideShrunkBoundary @0` (durnhal, ondrel, wrenna, hard) | `segmentClear` | yes, by TurboFan (Maglev skips it: call frequency 0.93 under 0.95). `segmentClear` is in TurboFan code from 239 to 359 to the match end in each hook-free run with the row open. The one exception is hard, where `segmentClear` drops at 8549 and is back in TurboFan at 8609: in run 3 the function runs in baseline code for those 60 ticks, joint with `think* @818` |
+| `seekShot @35` (brimwick), `seekShot @107` (ysmeer) | `move` | no: skipped in each Maglev compile of `move`, the ones after the drop included (call frequency 0.05 to 0.12 under 0.95) |
+| `plan @185` (durnhal), `plan @79` (C5) | `followPathInto` | no: skipped in the compile of `followPathInto` that is in force at the drop (0.08 and 0.11 under 0.95), and there is none after it |
+| `kiteDirectionInto @213` (easy) | `kiteStepInto`, `chooseEscape` | no: skipped in `kiteStepInto` (too large: 221 bytes against 100), and no inline line in `chooseEscape` |
+| `orbUpInto @51` (C3) | `decide`, `think` | no: no inline line in any compile |
+| `splitPath @34` (C5) | `plan` | no: skipped (too large: 367 bytes against 100), and `plan` is itself in baseline code |
+
+The persistent rows that come back were checked in the same runs: `seekShot @107` (durnhal), `kiteDirectionInto @213` (wrenna, hard)
+and `abilityFor @15` (ysmeer) are not inlined. `exFor @35` (ysmeer) is inlined into the TurboFan code of `chooseCast` from 2399 to
+2819 only; the other 2640 ticks of its stint are over 1800, so the row stays persistent. The inlining runs of hard and C3 also have a
+drop of `explorePointInto @797` (8609 and 3749) that none of the hook-free runs has: no row, by step 1.
+
+**The waves.** No configuration has a wave after the warm-up end, and none of the marks after it is of a bots function. The marks with a reason
+`dependent ... changed` at or after the warm-up end, all functions of the page counted:
+
+| Config | Tick and number of marks, runs 1 / 2 / 3 | Functions |
+|---|---|---|
+| brimwick | 5489: 2 / 5699: 2 / 6269: 2 (`allocation site tenuring`) | three.js (`Matrix3`, `Matrix4`) |
+| durnhal | 4199: 3 / 3839: 5 / 4139: 3 (`allocation site tenuring`) | `update`, and three.js |
+| wrenna | 5819: 4 in each run (`field type constness`) | the sim's `stepCounters`; the client's `update`, `updatePips`, `updateCounter` |
+| ysmeer | 5339: 2 / 5759: 2 / 5339: 2 (`allocation site tenuring`) | three.js (`Matrix3`, `Matrix4`) |
+| ondrel, skerrow, easy, hard, C3, C5 | none | - |
+
+**The rows of #472.** Rows are matched by function and reason; the offsets move with the code. "Not reproduced (0 of 3)" means that
+no hook-free run has the drop at or after the warm-up end or open across it.
+
+| Row of #472 | Result |
+|---|---|
+| skerrow `findPath @79` (array literal) | not reproduced (0 of 3; no drop of `findPath` at all) |
+| hard `kiteDirectionInto @213` (binary operation) | row hard `kiteDirectionInto @213`: fix |
+| hard `move @324` (call), with it | not reproduced (0 of 3) in hard. The same pair is in easy, rows easy `kiteDirectionInto @213` and `move @324` |
+| durnhal `move @353` (wrong call target) | row durnhal `move @353`: fix |
+| durnhal `decide @130` (out of bounds) | row durnhal `decide @152` (the same reason): accepted |
+| durnhal `think* @753` (named access), with it | not reproduced (0 of 3) |
+| ysmeer `splitPath @34` (binary operation) | row ysmeer `splitPath @34`: accepted |
+| ysmeer `needsPlan @94` (out of bounds) | not reproduced (0 of 3); the drop is in the warm-up, 929 to 1649 (runs 1 and 3) or 2249 (run 2), warm-up end 2279 |
+| ondrel `needsPlan @94` (out of bounds) | not reproduced (0 of 3); the drop is in the warm-up, 1019 to 1979, warm-up end 2969 |
+| brimwick `pointBlocked` (field type constness) | not reproduced (0 of 3) |
+| durnhal `segmentHitsBox @228` (wrong map) | not reproduced (0 of 3) |
+| ondrel `buildNavGrid @313` (type feedback) | not reproduced (0 of 3) |
+
+**The rows and waves of #471.** The matches are not those of #352, and two of them end before the tick of the old wave.
+
+| Row or wave of #471 | Result |
+|---|---|
+| brimwick, the waves of 2759 and 8009 | not reproduced (0 of 3; the match ends at 8789) |
+| ysmeer, the wave of 6479 | not reproduced (0 of 3; the match ends at 7619) |
+| ondrel, the wave of 9659 | not reproduced (0 of 3; the match ends at 3989) |
+| durnhal, the wave of 10 319 | not reproduced (0 of 3; the match ends at 10 109) |
+| the remnants of the waves (marks): `finisher`, `teamAhead`, `ownSpawnInto`, `dodgeInto`, `enemyInReach`, `nearerThanEnemies`, and `chooseEscape` in durnhal | not reproduced (0 of 3 in each of the four configurations). `finisher @121` in ondrel, `chooseEscape @229` in brimwick and durnhal, and `nearerThanEnemies @165` in durnhal are drops for another reason, rows of the table |
+| brimwick `isRemembered @21` (type feedback) | not reproduced (0 of 3) |
+| durnhal `seekShot @107` (call) | row durnhal `seekShot @107`: fix |
+| durnhal `seekShot @107` (wrong call target) | not reproduced (0 of 3) |
+| ysmeer `seekShot @107` (wrong call target) | not reproduced (0 of 3) for that reason; the same offset drops for type feedback of a call, row ysmeer `seekShot @107`: fix |
+| easy `nearerThanEnemies @147` (named access) | not reproduced (0 of 3); the drop is in the warm-up, 3149 to 3209, warm-up end 3899 |
+| ysmeer `exFor @35` (named access) | row ysmeer `exFor @35`: fix |
+| ysmeer `abilityFor @15` (named access) | row ysmeer `abilityFor @15`: fix |
+| ysmeer `aim* @329` (wrong map) | row ysmeer `aim* @429` (the same reason): fix. The drop at `@329` is in the warm-up, 1229 to 2159 |
+| ysmeer `hasStatus*` (`embedded weak objects cleared`) | not reproduced (0 of 3) |
+| C5 `think* @724` (wrong call target) | not reproduced (0 of 3) |
+| C5 `seekShot @9` (named access), open | not reproduced (0 of 3) |
+| C5 `think* @708` (call; crossing) | row C5 `think* @779` (the same reason; it begins after the warm-up end and does not cross it): accepted |
+| C5 `splitPath @154` (object literal; crossing) | not reproduced (0 of 3) for that reason; `splitPath @34` drops for a binary operation, row C5 `splitPath @34`: accepted |
+| C3 `hasStatus* @7` and `@27` (wrong map) | not reproduced (0 of 3); `@27` drops in the warm-up, 1769 to 1799, warm-up end 2939 |
+| C3 `chooseTarget @49` | not reproduced (0 of 3) |
+
+**Limits.** E is from one instrumented run of each configuration, with its own JIT timeline. Joint rows stay joint and class U stays
+unattributed: no tier was read between windows. "Not reproduced" is for these matches; a match that plays out in another way can still
+reach the same cold branch. The online room's bots and C0, C1, C2 and C4 were not traced.
+
+**The rows with the decision fix or undetermined.** No row is undetermined. The fix rows, with the joint rows that belong to them:
+
+- brimwick: `move @419` (S 23.6), joint with it `chooseEscape @229`; `seekShot @35` (persistent).
+- durnhal: `seekShot @107` (persistent); `plan @185` (persistent); `move @353` (S 22.2).
+- ondrel: `finisher @121` (S 19.1), joint with it `move @703`.
+- skerrow: `finisher @121` (S 16.5).
+- wrenna: `kiteDirectionInto @213` (persistent).
+- ysmeer: `exFor @35` (persistent); `abilityFor @15` (persistent); `explorePointInto @451` (persistent, 2 of 3 runs, one-run E); `seekShot @107` (persistent); `aim* @429` (S 12.9, one-run E).
+- hargrim easy: `kiteDirectionInto @213` (persistent); `move @324` (S 25.6).
+- hargrim hard: `kiteDirectionInto @213` (persistent); `think* @818` (S 21.3).
+- C3 and C5: none.
+
 ### The default tiers on the runner
 
 On the first attempt of PR #132 (run 39014736086, job 117344361894: the checks
