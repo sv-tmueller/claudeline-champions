@@ -193,7 +193,9 @@ The two lamps are in the scene from loading on, at strength 0, and only their st
 ## Fairness
 
 - **V47. No earlier warning.** No effect, lamp or mark appears before the event that the game shows today. A fuse has no lamp. The falling star is seen only over a circle that is already drawn.
-- **V48. Fog.** #495's rules hold for every layer: an effect starts only if its event is `delivered` and the caster is an ally or the team sees the point it starts from. The two exceptions stay too: a fused circle bursts if the team saw it one tick earlier, and EX Comet bursts from the spawn the team saw. Lamps and marks have no rule of their own. If the sign may not be drawn, nothing of the effect is.
+- **V48. Fog.** Every layer follows the game's [vision rules](../../design/rules.md#14-vision-fog-of-war).
+  - Live shots and circles follow the team's current sight marks (`projectileMarks` and `areaMarks`), even if the team missed the spawn event. A living ally within reach of an enemy circle sees its edge and clock even behind a wall. Show them at once, with the time left on the fuse. Cut the live effect as soon as sight is lost, including any travelling lamp. Start the trail afresh when the shot comes back into sight.
+  - For a separate event such as a swing or a pulse, #495's rule holds. The event must be `delivered` and either the caster is an ally or the team sees the point it starts from. The two exceptions stay too. A fused circle bursts if the team saw it one tick earlier, and EX Comet bursts from the spawn the team saw. A lamp or mark can start only with an effect the team may see.
   - No layer shows whether a circle hit somebody. Crosses show only heals the team may see.
   - A lamp shines through walls, since it casts no shadow, but only from an effect the team sees. It never makes an unseen champion visible, because that champion is not drawn.
   - A mark in unseen floor stays as it was when the team last saw it, and fades on time. No new mark appears there.
