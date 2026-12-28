@@ -11,6 +11,8 @@ const measure = createMeasure();
 const cell: Vec2 = { x: 0.5, y: 0.5 };
 /** The centre of the goal cell of a plan. `findPath` reads it and keeps no reference to it. */
 const goalPoint: Vec2 = { x: 0.5, y: 0.5 };
+/** The end of a plan that `openCell` searches from. */
+const endPoint: Vec2 = { x: 0.5, y: 0.5 };
 
 /** Ticks after which the follower plans again even when nothing changed. */
 export const REPLAN_INTERVAL = 30;
@@ -119,10 +121,16 @@ function splitPath(grid: NavGrid, path: readonly Vec2[], exit: Vec2 | undefined)
  * there is none. The search runs for a free cell too, over that cell alone and with its answer unused. A
  * blocked end is rare: behind a branch V8 compiled `plan` before one came, so the calls there had no type
  * feedback, and the first one dropped it to baseline code, to the end of the match (#472, bots.md).
+ *
+ * The search reads a copy of p. p is mostly a champion, and the first plans run before any has moved: the
+ * code V8 compiles then for the grid build, which shares `insideShrunkBoundary` with the search, would take
+ * a champion's position for a constant and be thrown away at the first step.
  */
 function openCell(grid: NavGrid, p: Vec2, own: number): number {
   const free = grid.blocked[own] === false;
-  const nearest = nearestFreeCell(grid, p, free ? 0 : FALLBACK_RADIUS);
+  endPoint.x = p.x;
+  endPoint.y = p.y;
+  const nearest = nearestFreeCell(grid, endPoint, free ? 0 : FALLBACK_RADIUS);
   return free ? own : nearest;
 }
 
