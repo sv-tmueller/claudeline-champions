@@ -58,8 +58,8 @@ An effect has up to five layers and sometimes a lamp:
 
 ### Who
 
-- **V5.** Your team is blue `#5cd6ff`, the enemy is orange `#ff8a5c`, as today, whoever the champion is. The colour sits on the edge, the tint, the shot's shell and the rim around a champion.
-- **V6.** Champion colours never change with the side. They are used only inside the sign.
+- **V5.** Your team is blue `#5cd6ff`, the enemy is orange `#ff8a5c`, as today, whoever the champion is. The colour sits on the edge, the tint, the shot's shell and the rim around a champion. A hit without an area shows it in one narrow fan of sparks along the shot.
+- **V6.** Champion colours never change with the side, and never take the place of the team colour.
 - **V7.** No champion colour comes closer than 80 to ally blue, enemy orange or the orb's deep blue `#2f4bff`. That is the repo's own colour distance. Three champions therefore leave a colour of their clothes out of their effects: Brimwick her orange, Durnhal and Ysmeer their blue.
 - **V8.** The outer 0.27 m of a harmful circle, its edge and teeth, belongs to the team. Only champions, obstacles, bars, signs and thin air may cover it.
 
@@ -111,7 +111,7 @@ At the widest zoom on a 42 m arena, one metre is 20 to 28 pixels in a window of 
 All numbers are upper limits.
 
 - **V19.** The level comes from the slot and from EX, never from the damage. It changes how much is drawn and for how long. It never changes the edge, the team colour or the timing.
-- **V20. EX is the same shape, doubled.** It keeps the regular silhouette and adds one thin inner line in the champion's bright colour, or a pair of fine lines beside a shot. A player learns this once for all 18.
+- **V20. EX is the same shape, doubled.** It keeps the regular silhouette and adds one thin inner line in the champion's bright colour, or a pair of fine lines along a shot's trail. The pair ends behind the shot's head, so the shot does not look wider than it hits. A player learns this once for all 18.
 - **V21.** An ultimate has two beats: the hit, then an echo in the champion's own way, such as rubble landing, a last crackle or rising petals. The echo is only air and never looks like a second hit.
 - **V22.** Light and heavy shots stay as #495 sorts them, by damage and radius. A heavy shot with a radius of 0.4 m or more has the round core. A narrow heavy shot such as Lance keeps the dart, with a longer core and trail, because a round halo would look wider than it hits. The level comes on top, so EX Comet is a dart with the EX pair.
 - **V23.** While a lasting circle lives, its sign stays and its body moves calmly. Its pulse is one soft step of the body, not a new hit.
@@ -240,7 +240,7 @@ What can hurt you stays. What decorates goes.
 | Marks | 12 | New limit |
 | Signs | 32 shots, 24 circles and wedges | New limit |
 
-Full pools give up air first, then marks, then bodies. A harmful edge, a wedge and a shell always get a place.
+When a pool is full, the oldest piece gives way. If there is still too much, marks go first, then air, then bodies. A harmful edge, a wedge and a shell always get a place.
 
 The target of 12 is one batch each for marks, tints, bodies, edges, shells with trails, rims, hard air, soft air, lit stones, slabs, signs with crosses, and ground shadows. It is an estimate.
 
@@ -252,7 +252,7 @@ The target of 12 is one batch each for marks, tints, bodies, edges, shells with 
 | --- | --- |
 | Ally blue to enemy orange | 243. Simulated: 178 protan, 168 deutan, 295 tritan |
 | Champion colours to ally, enemy and orb | 93 or more everywhere. Closest: spark gold and brass to orange |
-| Floors without a lamp: the three accepted courts, Classic, the stand-in | 99% of pixels are at least 116 from blue and 95 from orange. Single pixels go down to 74 from orange, hence V17 |
+| Floors without a lamp, four places each: the three accepted courts, Classic, the stand-in | 99% of pixels are at least 116 from blue and 95 from orange. Single pixels go down to 74 from orange, hence V17 |
 | The same floors under a lamp of 8 cd in the four lamp colours | 99% are at least 98 from blue and 91 from orange. Single pixels go down to 55 from orange |
 | Two lamps in a Realistic scene with six champions | 0.2 ms at 3456 × 1944, nothing measurable at 1920 × 1080. The cost is there even at strength 0 |
 | Four lamps, same scene | 0.4 to 0.5 ms at 3456 × 1944 |
@@ -273,7 +273,7 @@ The target of 12 is one batch each for marks, tints, bodies, edges, shells with 
 - Blue and orange, the sim's own edges, filled for harm and open for help.
 - All fog rules, the rule that a circle never tells whether it hit, and clearing at the countdown.
 - Light and heavy shots, the rim, the crosses, the signs for stun, silence, root and slow, the ground shadow, impact rings, hit and launch flashes, the aim preview, the orb.
-- Bars over every effect, the switch `effects=off`, 30 draw calls, 1 ms, no allocation per frame.
+- Bars over every effect, a fading mark gives way first, the switch `effects=off`, 30 draw calls, 1 ms, no allocation per frame.
 - No effects online for now.
 - The bright edge without a darker orange rim, as Astra asked.
 
@@ -289,7 +289,6 @@ The target of 12 is one batch each for marks, tints, bodies, edges, shells with 
 | One bright edge | Same edge, with a neutral dark line inside the radius | Single floor pixels come within 74 of orange. The line is not the dark orange rim that was dropped, which was close to copper |
 | Every heavy shot has a round core with a halo | Only the wide ones. Narrow ones keep the dart | A halo would look wider than the shot hits |
 | One look per type, designs per ability later | The type gives the sign. The champion gives body, air and mark | This is the art direction that #495 waited for |
-| Full pools: a fading mark gives way first | Air goes first, then marks, then bodies | There are more layers now |
 
 **Astra's open findings** on #495 stay with #495: the landing of EX Comet, the size of the signs and the matched benchmark. This language fits them: EX Comet bursts once, on its own pulse, and a trail starts where the shot was first seen (V25).
 
@@ -304,7 +303,7 @@ The target of 12 is one batch each for marks, tints, bodies, edges, shells with 
 | 3 | Does it fit in about 100 bytes per frame? | The allocation test passes with one full effect | Stop and show Thomas the number, as in #495 |
 | 4 | How long does drawing the 1024 × 1024 picture take while loading? | Under 50 ms | Half the size |
 | 5 | Do slabs look like the court's own stone? | Thomas accepts a picture on each court | Cracks and rubble only |
-| 6 | Are 10 and 16 points right for people? | Thomas never loses sight of the own champion in a full 3v3 | Lower the limits |
+| 6 | Are 10 and 16 points right for people? | Thomas never loses sight of their champion in a full 3v3 | Lower the limits |
 | 7 | Do teeth, arcs and the EX line read at the widest zoom, also with colour blindness? Is night or peat ever taken for unseen floor? | Someone who has not read this names harm, help, EX and unseen floor correctly | Wider teeth and lines, lighter bodies |
 | 8 | Does the movement feel right? | Thomas accepts Quarry Break and Supernova in motion | Change the times inside the limits |
 | 9 | Does the yellow impact ring fit beside the new hits? | It does not look like a hit area | A separate decision, since #495 keeps the ring |
