@@ -1313,8 +1313,8 @@ the follow update on a zoomed camera.
   On the Actions runner the two probes get shorter timeouts, selected by `GITHUB_ACTIONS`, which only
   Actions sets (not by `CI`, which a development host sets by hand: `CI=1 npm run check`, above, keeps the
   1200 s values there):
-  `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s is the whole `timeout-minutes: 20` of the
-  e2e job, so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
+  `live-probe.spec.ts` 360 s and the fog-on probe 240 s. 1200 s was the whole `timeout-minutes: 20` of the
+  e2e job when these were sized (45 since #497, where 176 tests on 2 workers were cut at 20 minutes with 141 done), so on the runner a hang would end as a cancelled job with no test name, and the slowdown the
   timeout bounds would be the job's. The sizes come from the runner's own readings in 8 runs on main (runs
   49249095845 to 49362098342): the live probe read 1.0 to 2.5 min (2.5 min twice, 150 s), the fog-on probe
   49.7 s to 1.6 min (96 s), and 360 s is 2.4 times 150 s, 240 s is 2.5 times 96 s. A hung probe fails on the
@@ -1342,7 +1342,7 @@ the follow update on a zoomed camera.
   still holds the rule on the runner (twice 58.1 s is 116.2 s, and 58.1 s is under half of 120 s). It gets 360 s there too for another reason:
   #451 sizes one value per case from the slowest local reading under load, and a larger value on the runner costs nothing unless a case
   hangs. The new values hold the rule on both hosts. A single hang still fails
-  by name inside the 20 min e2e job (600 s is its largest, next to a suite of 6 to 12 min), and `combat`'s waits after
+  by name inside the e2e job (45 min since #497; 600 s is its largest, next to a suite that needs more than 20 min), and `combat`'s waits after
   the page load are tick budgets.
   - `scene.spec.ts` (the render test, which had the 30 s default) to 90 s: 5.9 s / 11.2 s / 16.4 to 29.0 s, one cut at
     30 s / 21.8 to 24.4 s, 15.2 to 30.1 s.
@@ -1362,7 +1362,7 @@ the follow update on a zoomed camera.
   The slowest runs came when more processes ran beside the loops (the fixture CLI test three times at once, load average
   38 to 54): `fuse` 51.4 s, `preview` 66 s and `self-cast` 59.2 s. Each timeout is more than twice the slowest
   reading, or twice the old timeout for a case that was cut, and no reading is past half of it. They apply on the
-  runner too, where the largest, 600 s, is half of the e2e job's 20 minutes (the probes' runner values above are
+  runner too, where the largest, 600 s, is under a quarter of the e2e job's 45 minutes (the probes' runner values above are
   unchanged). Each case still fails on what it checks, from a mutation under the same load: Hargrim's health 160 to
   161 (`scene`), her move speed 5.5 to 6 (`walk`), the damage of the Shift+F4 area 30 to 20 (`fuse`) and of the F4 shot
   (`combat`), the `data-preview` count written as 0 (`preview`), the self-cast key read as another key (`self-cast`), the
