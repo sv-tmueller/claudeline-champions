@@ -2772,8 +2772,8 @@ rounds count in E and T, as in #352; with only the windows of the round phase, n
 **`aim* @429` in ysmeer.** The rule leaves out readings over 300 B, because they are plan thinks. Here they are not: in 2489 to 2789
 each think of all three bots reads more than 300 B, most often 900 B, from the window after the drop to the window of the recompile.
 So the S of the row comes from one think, and the true cost is far higher. The decision is fix with both. No other row has a
-stint like it: these readings are 47 percent of a bot's thinks at most in the other stints (bot 1 of brimwick, which plans often
-from 5669 to 6119), and 20 percent at most without that bot's rows.
+stint like it: in the other rows with an S these readings are 47 percent of a bot's thinks at most (bot 1 of brimwick, which plans
+often from 5669 to 6119), and 20 percent at most outside those windows.
 
 **The rows open to the match end.** The inlining runs show if the function is inlined into the optimized code of its caller:
 
@@ -2791,14 +2791,14 @@ and `abilityFor @15` (ysmeer) are not inlined. `exFor @35` (ysmeer) is inlined i
 2819 only; the other 2640 ticks of its stint are over 1800, so the row stays persistent. The inlining runs of hard and C3 also have a
 drop of `explorePointInto @797` (8609 and 3749) that none of the hook-free runs has: no row, by step 1.
 
-**The waves.** No configuration has a wave after the warm-up end, and no mark after it is of a bots function. The marks with a reason
+**The waves.** No configuration has a wave after the warm-up end, and none of the marks after it is of a bots function. The marks with a reason
 `dependent ... changed` at or after the warm-up end, all functions of the page counted:
 
 | Config | Tick and number of marks, runs 1 / 2 / 3 | Functions |
 |---|---|---|
 | brimwick | 5489: 2 / 5699: 2 / 6269: 2 (`allocation site tenuring`) | three.js (`Matrix3`, `Matrix4`) |
 | durnhal | 4199: 3 / 3839: 5 / 4139: 3 (`allocation site tenuring`) | `update`, and three.js |
-| wrenna | 5819: 4 in each run (`field type constness`) | the client's `stepCounters`, `update`, `updatePips`, `updateCounter` |
+| wrenna | 5819: 4 in each run (`field type constness`) | the sim's `stepCounters`; the client's `update`, `updatePips`, `updateCounter` |
 | ysmeer | 5339: 2 / 5759: 2 / 5339: 2 (`allocation site tenuring`) | three.js (`Matrix3`, `Matrix4`) |
 | ondrel, skerrow, easy, hard, C3, C5 | none | - |
 
