@@ -34,9 +34,15 @@ export interface ScoreboardState {
   readonly champions: readonly { readonly alive: boolean }[];
 }
 
-/** Hits of the attempts in whole percent, or -1 before the first attempt (and for an enemy not told). */
+/**
+ * Hits of the attempts in whole percent, a half rounded up, or -1 before the first attempt (and for an enemy
+ * not told). It counts up in integers: a division makes a heap number each time, and it runs while a round is on.
+ */
 function hitRate(hits: number, attempts: number): number {
-  return attempts > 0 ? Math.round((100 * hits) / attempts) : -1;
+  if (attempts <= 0) return -1;
+  let percent = 0;
+  while ((2 * percent + 1) * attempts <= 200 * hits) percent++;
+  return percent;
 }
 
 const TRUE = 'true';
@@ -60,6 +66,8 @@ export class Scoreboard {
   private readonly healing: Int32Array;
   private readonly hits: Int32Array;
   private readonly attempts: Int32Array;
+  /** The percent each row shows. The DOM is built with no attempt anywhere. */
+  private readonly rates: Int32Array;
   private tallyChanges = 0;
   private visible = 0;
 
@@ -75,6 +83,7 @@ export class Scoreboard {
     this.healing = Int32Array.from(start.healing);
     this.hits = Int32Array.from(start.hits);
     this.attempts = Int32Array.from(start.attempts);
+    this.rates = new Int32Array(handles.rows.length).fill(-1);
   }
 
   /** `numbers` is what the local team may know (`writeNumbersFor`), -1 where it may not. */
@@ -128,12 +137,12 @@ export class Scoreboard {
       const hits = numbers.hits[i] as number;
       const attempts = numbers.attempts[i] as number;
       if (hits === this.hits[i] && attempts === this.attempts[i]) continue;
-      // The division only when one of the two changed, so a steady frame makes no double.
-      const rate = hitRate(hits, attempts);
-      const written = hitRate(this.hits[i] as number, this.attempts[i] as number);
       this.hits[i] = hits;
       this.attempts[i] = attempts;
-      if (rate !== written) handle.hitRate.textContent = rateText(rate);
+      const rate = hitRate(hits, attempts);
+      if (rate === this.rates[i]) continue;
+      this.rates[i] = rate;
+      handle.hitRate.textContent = rateText(rate);
     }
   }
 
