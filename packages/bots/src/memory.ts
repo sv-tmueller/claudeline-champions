@@ -289,10 +289,13 @@ export function explorePointInto(
     rowMin = Math.max(0, Math.floor((centreY - ring.radius - grid.originY) / grid.cellSize));
     rowMax = Math.min(grid.rows - 1, Math.floor((centreY + ring.radius - grid.originY) / grid.cellSize));
   }
-  // The bot's position about the centre, turned by 45 degrees (cos and sin are both 1/sqrt 2).
+  // The bot's position about the centre, turned by 45 degrees (cos and sin are both 1/sqrt 2). The sine of
+  // team B is negated on every call: in the arm of the choice the negation had no type feedback until a bot
+  // of team B explored, which dropped the function from optimized code (#472, bots.md).
   const vx = me.x - centreX;
   const vy = me.y - centreY;
-  const sin = me.team === 'A' ? Math.SQRT1_2 : -Math.SQRT1_2;
+  const minusSin = -Math.SQRT1_2;
+  const sin = me.team === 'A' ? Math.SQRT1_2 : minusSin;
   sight.from.x = centreX + vx * Math.SQRT1_2 - vy * sin;
   sight.from.y = centreY + vx * sin + vy * Math.SQRT1_2;
   let best = -1;

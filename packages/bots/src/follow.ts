@@ -9,6 +9,8 @@ import type { MoveCommand } from './steer';
 // What the checks of the follower use instead of allocating: a distance, and a cell centre.
 const measure = createMeasure();
 const cell: Vec2 = { x: 0.5, y: 0.5 };
+/** The centre of the goal cell of a plan. `findPath` reads it and keeps no reference to it. */
+const goalPoint: Vec2 = { x: 0.5, y: 0.5 };
 
 /** Ticks after which the follower plans again even when nothing changed. */
 export const REPLAN_INTERVAL = 30;
@@ -112,6 +114,16 @@ function splitPath(grid: NavGrid, path: readonly Vec2[], exit: Vec2 | undefined)
   return points;
 }
 
+/**
+ * Plans from the bot's cell to the goal's, each replaced by the nearest free cell when it is blocked. A plan
+ * from a blocked cell first walks to the centre of the free one (`splitPath`'s `exit`).
+ *
+ * The start has no branch of its own. A blocked start is rare, so V8 compiled the function before one came,
+ * and the calls behind it had no type feedback: the first one dropped `plan` to baseline code, to the end of
+ * the match (#472, bots.md). Now every plan searches for the exit, a free start over its own cell alone with
+ * the answer unused, and the path starts at the centre of the start cell, which `findPath` reads only as a
+ * cell. The point of the start is made on every plan, so the point of the goal no longer is.
+ */
 function plan(grid: NavGrid, follower: PathFollower, position: Vec2, goal: Vec2): void {
   follower.goal = { x: goal.x, y: goal.y };
   follower.points = [];
@@ -123,18 +135,14 @@ function plan(grid: NavGrid, follower: PathFollower, position: Vec2, goal: Vec2)
   if (startCell < 0 || goalCell < 0) return;
   if (grid.blocked[goalCell] !== false) goalCell = nearestFreeCell(grid, goal);
   if (goalCell < 0) return;
-  const goalPoint = cellCenter(grid, goalCell);
+  cellCenterInto(goalPoint, grid, goalCell);
 
-  if (grid.blocked[startCell] === false) {
-    follower.points = splitPath(grid, findPath(grid, position, goalPoint), undefined);
-    return;
-  }
-  const exit = nearestFreeCell(grid, position);
-  if (exit < 0) return;
-  const exitPoint = cellCenter(grid, exit);
-  const route = findPath(grid, exitPoint, goalPoint);
-  if (route.length === 0) return;
-  follower.points = splitPath(grid, route, exitPoint);
+  const free = grid.blocked[startCell] === false;
+  const exit = nearestFreeCell(grid, position, free ? 0 : FALLBACK_RADIUS);
+  const start = free ? startCell : exit;
+  if (start < 0) return;
+  const startPoint = cellCenter(grid, start);
+  follower.points = splitPath(grid, findPath(grid, startPoint, goalPoint), free ? undefined : startPoint);
 }
 
 /** Skips the points already reached; `scratch` takes the steering test of each. */
