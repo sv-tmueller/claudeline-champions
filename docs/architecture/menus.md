@@ -120,7 +120,8 @@ Tests find things by these attributes, not by classes or texts.
 - A screen: `[data-screen="<name>"]`, open with `data-visible="true"`.
 - A control: `data-action`. A field: `data-field` (`name`, `code`, `link`).
 - A choice: `data-champion`, `data-arena-id`, `data-team-size`,
-  `data-difficulty`, `data-graphics`, `data-sound`.
+  `data-ally-difficulty`, `data-difficulty`, `data-graphics`, `data-sound`. On the
+  champion screen `data-difficulty` is the enemy bots, in the room all bots.
 - A key row: `data-binding` and `data-rebind`. An ability of the list: `data-ab`.
   A line of all numbers: `data-kit-slot` and `data-ex` under
   `data-part="kit-panel"`.

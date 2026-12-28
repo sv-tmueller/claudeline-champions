@@ -10,7 +10,7 @@ import { DEFAULT_MATCH, expectKitRows, expectUncut, openChampions, orFail, readK
 // "Start match" plays the setup, and the screen stays until the match shows its first picture.
 
 const ROSTER = ['hargrim', 'quillon', 'lumeth', 'skerrow', 'ondrel', 'brimwick', 'durnhal', 'wrenna', 'ysmeer'];
-const PICKED = '?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3';
+const PICKED = '?champion=quillon&difficulty=hard&allydifficulty=easy&arena=lockworks&teamsize=3';
 const CHAMPIONS = '[data-screen="champions"]';
 const NUMBERS = '[data-screen="numbers"]';
 const START = '[data-screen="start"]';
@@ -25,7 +25,7 @@ const start = (page: Page) => on(page, '[data-action="start"]');
 
 /** The values of the chosen entry of each group. */
 async function chosen(page: Page): Promise<(string | null)[]> {
-  const marks = ['data-champion', 'data-arena-id', 'data-team-size', 'data-difficulty', 'data-graphics'];
+  const marks = ['data-champion', 'data-arena-id', 'data-team-size', 'data-ally-difficulty', 'data-difficulty', 'data-graphics'];
   return Promise.all(marks.map((mark) => on(page, `[${mark}][aria-checked="true"]`).getAttribute(mark)));
 }
 
@@ -78,7 +78,7 @@ test('opens with the defaults, and nothing is cut or moves', async ({ page }, te
   expect(await on(page, '[data-champion]').evaluateAll((found) => found.map((entry) => entry.getAttribute('data-champion')))).toEqual(ROSTER);
   for (const id of ROSTER) await expect(champion(page, id)).toHaveAttribute('data-available', 'true');
   await expect(champion(page, 'hargrim')).toBeFocused();
-  expect(await chosen(page)).toEqual(['hargrim', 'quarry', '2', 'normal', 'classic']);
+  expect(await chosen(page)).toEqual(['hargrim', 'quarry', '2', 'normal', 'normal', 'classic']);
   await expect(on(page, '[data-arena-id="quarry"]')).toHaveText('Quarry Court');
   await expect(on(page, '[data-graphics]')).toHaveText(['Classic', 'Realistic']);
   await expect(start(page)).toHaveAttribute('href', DEFAULT_MATCH.slice(1));
@@ -136,12 +136,16 @@ test('the keyboard alone sets up a match and starts it', async ({ page }) => {
   await press('Tab', on(page, '[data-team-size="2"]'));
   await press('ArrowRight', on(page, '[data-team-size="3"]'));
   await press('Enter', on(page, '[data-team-size="3"]'));
+  await press('Tab', on(page, '[data-ally-difficulty="normal"]'));
+  await press('ArrowLeft', on(page, '[data-ally-difficulty="easy"]'));
+  await press('Enter', on(page, '[data-ally-difficulty="easy"]'));
+  expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'easy', 'normal', 'classic']);
   await press('Tab', on(page, '[data-difficulty="normal"]'));
   await press('ArrowRight', on(page, '[data-difficulty="hard"]'));
   await press('Enter', on(page, '[data-difficulty="hard"]'));
   await press('Tab', on(page, '[data-graphics="classic"]'));
   await press('Tab', start(page));
-  expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'hard', 'classic']);
+  expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'easy', 'hard', 'classic']);
   // The picks never leave the page.
   expect(new URL(page.url()).search).toBe('');
   await page.keyboard.press('Enter');
@@ -221,9 +225,10 @@ test('Back and Escape keep the picks', async ({ page }) => {
   await champion(page, 'quillon').click();
   await on(page, '[data-arena-id="lockworks"]').click();
   await on(page, '[data-team-size="3"]').click();
+  await on(page, '[data-ally-difficulty="easy"]').click();
   await on(page, '[data-difficulty="hard"]').click();
   await on(page, '[data-graphics="realistic"]').click();
-  const picked = ['quillon', 'lockworks', '3', 'hard', 'realistic'];
+  const picked = ['quillon', 'lockworks', '3', 'easy', 'hard', 'realistic'];
   expect(await chosen(page)).toEqual(picked);
   for (const leave of [() => on(page, '[data-action="back"]').click(), () => page.keyboard.press('Escape')]) {
     await leave();
@@ -326,6 +331,7 @@ test('works again every time the match cannot load', async ({ page }) => {
   await champion(page, 'quillon').click();
   await on(page, '[data-arena-id="lockworks"]').click();
   await on(page, '[data-team-size="3"]').click();
+  await on(page, '[data-ally-difficulty="easy"]').click();
   await on(page, '[data-difficulty="hard"]').click();
   // The first start leaves the page where it is. The others load the address of the setup, the last one once more.
   for (let i = 0; i < 3; i++) {
@@ -333,7 +339,7 @@ test('works again every time the match cannot load', async ({ page }) => {
     await start(page).click();
     await expect.poll(() => problems.length, { timeout: 60_000 }).toBeGreaterThan(before);
     await expect(champion(page, 'quillon')).toBeFocused({ timeout: 60_000 });
-    expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'hard', 'classic']);
+    expect(await chosen(page)).toEqual(['quillon', 'lockworks', '3', 'easy', 'hard', 'classic']);
     expect(new URL(page.url()).search).toBe(PICKED);
   }
   await page.unroute(ARENA_MODEL);

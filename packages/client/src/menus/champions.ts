@@ -141,12 +141,12 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
     const teams = addSetting(foot, 'Teams', 'data-team-size', [{ value: '2', label: '2v2' }, { value: '3', label: '3v3' }], (size) =>
       pick({ teamSize: size === '3' ? 3 : 2 }),
     );
-    const bots = addSetting(
-      foot,
-      'Bots',
-      'data-difficulty',
-      DIFFICULTIES.map((tier) => ({ value: tier, label: DIFFICULTY_LABELS[tier] })),
-      (tier) => pick({ difficulty: tier as Launch['difficulty'] }),
+    const tiers = DIFFICULTIES.map((tier) => ({ value: tier, label: DIFFICULTY_LABELS[tier] }));
+    const allyBots = addSetting(foot, 'Ally bots', 'data-ally-difficulty', tiers, (tier) =>
+      pick({ allyDifficulty: tier as Launch['allyDifficulty'] }),
+    );
+    const enemyBots = addSetting(foot, 'Enemy bots', 'data-difficulty', tiers, (tier) =>
+      pick({ difficulty: tier as Launch['difficulty'] }),
     );
     const graphics = addSetting(
       foot,
@@ -177,15 +177,16 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
     return {
       back: () => match.back?.({ ...launch, champion }),
       show(): void {
-        const { difficulty, teamSize } = launch;
+        const { teamSize } = launch;
         const arena = arenas.find((candidate) => candidate.id === launch.arena);
         if (!arena) throw new Error(`the arena "${launch.arena}" is not loaded`);
         maps.update(arena.id);
         // The size asked for is kept, so it comes back with an arena that can play it.
         teams.update(String(playableTeamSize(teamSize, arena)), (size) => String(playableTeamSize(size === '3' ? 3 : 2, arena)) === size);
-        bots.update(difficulty);
+        allyBots.update(launch.allyDifficulty);
+        enemyBots.update(launch.difficulty);
         graphics.update(launch.graphics ?? 'classic');
-        start.setAttribute('href', relaunch(champion, difficulty, arena.id, teamSize, launch.graphics));
+        start.setAttribute('href', relaunch({ ...launch, champion }));
       },
     };
   }

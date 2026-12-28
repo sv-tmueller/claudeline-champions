@@ -234,15 +234,16 @@ test('restarts the match from the menu: a new page on the same arena and champio
   }
 });
 
-test('opens the champion screen with the setup of the match, starts another arena, 3v3 and Hard, and a restart keeps them', async ({ page }) => {
+test('opens the champion screen with the setup of the match, starts another arena, 3v3, Easy allies and Hard enemies, and a restart keeps them', async ({ page }) => {
   test.setTimeout(TEST_TIMEOUT_MS);
   const { problems, failed } = watchProblems(page);
   const radio = (mark: string, value: string) => page.locator(`${CHAMPIONS} [${mark}="${value}"]`);
-  const chosen = async (arena: string, size: string, tier: string): Promise<void> => {
+  const chosen = async (arena: string, size: string, ally: string, enemy: string): Promise<void> => {
     await expect(radio('data-champion', 'hargrim')).toHaveAttribute('aria-checked', 'true');
     await expect(radio('data-arena-id', arena)).toHaveAttribute('aria-checked', 'true');
     await expect(radio('data-team-size', size)).toHaveAttribute('aria-checked', 'true');
-    await expect(radio('data-difficulty', tier)).toHaveAttribute('aria-checked', 'true');
+    await expect(radio('data-ally-difficulty', ally)).toHaveAttribute('aria-checked', 'true');
+    await expect(radio('data-difficulty', enemy)).toHaveAttribute('aria-checked', 'true');
   };
   try {
     await open(page, DEFAULT_MATCH, failed);
@@ -250,7 +251,7 @@ test('opens the champion screen with the setup of the match, starts another aren
     await mark(page);
     await openMenu(page);
     await inPause(page, 'change').click();
-    await chosen('quarry', '2', 'normal');
+    await chosen('quarry', '2', 'normal', 'normal');
     // The match is still paused behind it.
     const paused = await readHooks(page);
     await useProbeViewport(page);
@@ -260,11 +261,12 @@ test('opens the champion screen with the setup of the match, starts another aren
 
     await radio('data-arena-id', 'lockworks').click();
     await radio('data-team-size', '3').click();
+    await radio('data-ally-difficulty', 'easy').click();
     await radio('data-difficulty', 'hard').click();
     await page.locator(`${CHAMPIONS} [data-action="start"]`).click();
     await waitForReload(page, failed);
     expect(await isMarked(page), 'a new page').toBe(false);
-    const search = '?champion=hargrim&difficulty=hard&arena=lockworks&teamsize=3';
+    const search = '?champion=hargrim&difficulty=hard&allydifficulty=easy&arena=lockworks&teamsize=3';
     expect(new URL(page.url()).search).toBe(search);
     await orFail(page.waitForSelector('canvas[data-arena="lockworks"][data-bar5]'), failed);
     let after = await readHooks(page);
@@ -274,7 +276,7 @@ test('opens the champion screen with the setup of the match, starts another aren
     await mark(page);
     await openMenu(page);
     await inPause(page, 'change').click();
-    await chosen('lockworks', '3', 'hard');
+    await chosen('lockworks', '3', 'easy', 'hard');
     await page.locator(`${CHAMPIONS} [data-action="back"]`).click();
     await inPause(page, 'restart').click();
     await waitForReload(page, failed);
