@@ -51,7 +51,7 @@ A sound has up to four layers:
 | 4. Room | The answer of the stone court | Adds size. The first layer to go |
 
 - **S1.** Edge and body are enough to play. Weight and room add force, never information, because small speakers have no weight and a full fight has no room.
-- **S2.** A sound starts with its sim event, at full strength. Nothing sounds before the event. One exception: a basic swing is one sound from the start of the cast and is loudest at the hit.
+- **S2.** A sound starts with its sim event. Nothing sounds before it, and harm is at full strength at once. One exception: a basic swing is one sound from the start of the cast and is loudest at the hit.
 - **S3.** Every sound has a real material in it. A pure synthesizer tone is only for the public cues.
 - **S4.** No champion borrows another one's material. A little stone dust from the floor is common to all.
 
@@ -346,13 +346,13 @@ Online, some things that a sound needs are missing:
 
 | | Budget | Why |
 | --- | --- | --- |
-| Voices | 24 one-shots and 8 loops | In the bot matches, basic sounds went missing only 1.5% of the time. The most loops ever was 9 |
+| Voices | 24 one-shots and 8 loops | In the bot matches it was crowded only 1.5% of the time. The most loops ever was 9 |
 | Memory | 4 MB for a champion, 4 MB shared, 28 MB for a match with six different champions | 20 s of mono sound is 3.8 MB in memory |
 | Download | 250 KB for a champion, 2.5 MB for everything | The nine realistic champions are 34 MB today |
 | Delay, event to speaker | 60 ms on a wired output, of which at most one frame is ours | Later than that, a hit feels loose. Bluetooth adds more, and we cannot change it |
 | Garbage | At most 24 bytes for each sound that starts. None in a frame without a start | See below |
-| Work in the audio thread | At most 5% of one core with 32 voices | |
-| Frame time | At most 0.2 ms more at p95 | |
+| Work in the audio thread | At most 5% of one core with 32 voices | 24 voices took 0.8% to 3.2% |
+| Frame time | At most 0.2 ms more at p95 | The effects of #514 already ask for 1 ms |
 
 **The garbage budget is the tight one.** The allocation test has about 100 bytes of room in 30 frames. By our count that is enough in the middle (6 sounds, 90 bytes) and not enough in a full fight (22 sounds, 360 bytes). So the first champion must be measured with the real test. If it fails, D3 decides. The other way is to mix in an `AudioWorklet`, which starts sounds without new nodes but is much more work.
 
@@ -369,7 +369,7 @@ Online, some things that a sound needs are missing:
 | The browser's compressor as limiter | A mix with peaks of +7.3 dB comes out at -0.9 dB. No sample clips |
 | Delay the browser reports | 5 ms inside, 24 ms to the speakers |
 | The 3v3 sample | Peak -1.1 dB. In mono it loses 0.7 dB. See the [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md#measured) |
-| What the server and the page hold back | Run on the real sim: fused landings, hidden swings and shots, as in the table above |
+| What the server and the page hold back | Run on the real sim: the landing of a fused circle and a hidden swing. The other rows of that table come from reading the code |
 
 **From documents, not tried:** Ogg Opus in Safari, `suspended` and `interrupted` after a lost device, one start for each source.
 
@@ -390,7 +390,7 @@ Online, some things that a sound needs are missing:
 | Does it feel right? | Thomas plays three rounds as Hargrim against bots | Thomas accepts it |
 | Does it tire? | Two minutes of Maul Swing on a bot | Thomas does not want to turn it off |
 | Is it understood? | Someone who has not read this hears 12 single sounds, without a picture | Names harm or help in 11 of 12, and the level in 9 of 12 |
-| Do threats get through? | The same person watches nothing and hears three recorded 3v3 fights. They press a key when something threatens them | 9 of 10 threats within 0.5 s |
+| Do threats get through? | The same person hears three recorded 3v3 fights without a picture. They press a key when something threatens them | 9 of 10 threats within 0.5 s |
 | Does it work everywhere? | The two tests again: headphones, laptop speakers, one speaker in mono | At most one more mistake on each |
 | Does it betray anything? | A test plays the same fight twice, once with a hidden enemy acting and once without | The mixer's decisions are identical |
 | Does it fit #514? | Thomas looks at Ground Slam with picture and sound together | Both feel like one event |

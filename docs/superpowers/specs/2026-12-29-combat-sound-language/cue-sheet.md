@@ -72,11 +72,11 @@ Where the mix differs from the rules:
 
 - Highest peak: -1.1 dB, or -1.0 dB after encoding. Nothing clips. The limiter turned the mix down by at most 2.7 dB.
 - 147 sounds, and at most 14 voices at once.
-- **Do the important sounds stand out?** For each one, a script compared it with everything else in the same 0.2 s, in the narrow band where it stands out most. It did so for headphones, for small speakers without anything under 300 Hz, and for mono.
+- **Do the important sounds stand out?** For each one, a script compared it with everything else in the same 0.2 s, in the narrow band where it stands out most. It did so for headphones, for small speakers without anything under 300 Hz, and for mono. Basic attacks were not checked.
 
 | Sound | Louder than the rest by |
 | --- | --- |
-| All other warnings, heals, shield and public sounds | About 7 dB or more |
+| All other sounds that were checked: windups and hits of bigger abilities, heals, shield, public sounds | About 7 dB or more |
 | Your stun, under the Supernova that causes it | 4 dB |
 | Supernova's windup, and the Firecracker windup at 14.93 | 0 dB. As loud as the rest, so just audible at best |
 | "You hit somebody" with Ground Slam | 4 dB |
