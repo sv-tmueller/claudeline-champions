@@ -267,6 +267,7 @@ test('renders the scene and the HUD', async ({ page }, testInfo) => {
       arenas: ['quarry', 'lockworks', 'meridian'],
       arena: 'quarry',
       teamSize: '2',
+      allyDifficulty: 'normal',
       difficulty: 'normal',
       graphics: 'classic',
       start: '?champion=hargrim&difficulty=normal&arena=quarry&teamsize=2',
@@ -454,13 +455,14 @@ test('starts on the hard tier from the launch address, and reads an unknown tier
       champion: 'quillon',
       arena: 'lockworks',
       teamSize: '3',
+      allyDifficulty: 'hard',
       difficulty: 'hard',
       start: '?champion=quillon&difficulty=hard&arena=lockworks&teamsize=3',
     });
 
     await page.goto('/?difficulty=brutal&zoom=1');
     await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
-    expect(await readSetup(page)).toMatchObject({ difficulty: 'normal' });
+    expect(await readSetup(page)).toMatchObject({ allyDifficulty: 'normal', difficulty: 'normal' });
   } finally {
     expect(problems).toEqual([]);
   }

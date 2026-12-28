@@ -14,9 +14,11 @@ This document defines how a match plays and how it is controlled. The sim, the c
 - Where this document and the issue acceptance criteria seem to disagree, the spec governs. One such case is in section 3.2.
 - Difficulty tiers for bots (easy, normal, hard) change only reaction delay,
   aim error and dodge probability. They do not change any rule in this
-  document `[spec]`. The champion screen offers
-  the three tiers, and the address (`?difficulty=`) picks one, normal by
-  default `[tuned]`.
+  document `[spec]`. In a match against bots each team has its own tier: the
+  champion screen offers the three tiers as "Ally bots" and as "Enemy bots",
+  both normal by default, and the address picks them (`?difficulty=` for the
+  enemy bots, `?allydifficulty=` for the ally bots, which play the enemy tier
+  without it) `[tuned]`. A room has one tier for all its bots.
 
 ## 1. Match and round flow
 

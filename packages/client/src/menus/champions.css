@@ -115,6 +115,10 @@
   height: 102px;
   border-top: 1px solid var(--copper);
 }
+/* Four scales beside the maps and "Start match" fill the row. */
+#menus [data-screen='champions'] .foot {
+  gap: 26px;
+}
 #menus .foot .go {
   margin-left: auto;
   text-decoration: none;

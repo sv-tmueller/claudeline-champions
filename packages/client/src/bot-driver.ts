@@ -47,14 +47,19 @@ interface Driven {
 }
 
 /**
- * One bot per id, all on the same difficulty. The bot of champion `id` gets
+ * One bot per id, all on the same difficulty or each on the one `difficulty` gives for its id. The bot of champion `id` gets
  * the seed `seed * 100 + id`, so the bots of one match draw from separate
  * streams and the same seed gives the same bots. The list is built once and
  * `think` is an indexed loop over it, since it runs in the frame path: this
  * file is counted by the heap probe in e2e/combat.spec.ts.
  */
-export function createBotDriver(ids: readonly number[], difficulty: Difficulty, seed: number): BotDriver {
-  const driven: Driven[] = ids.map((id) => ({ id, bot: createBot(id, difficulty, seed * 100 + id) }));
+export function createBotDriver(
+  ids: readonly number[],
+  difficulty: Difficulty | ((id: number) => Difficulty),
+  seed: number,
+): BotDriver {
+  const tierOf = typeof difficulty === 'function' ? difficulty : () => difficulty;
+  const driven: Driven[] = ids.map((id) => ({ id, bot: createBot(id, tierOf(id), seed * 100 + id) }));
   return {
     think(state, inputs, sights) {
       for (let i = 0; i < driven.length; i++) {
