@@ -627,6 +627,15 @@ def hurt(r):
     return fade(norm(y), .05)
 
 
+def landed(r):
+    """You hit somebody you see: one small high knock, 5 ticks after the blow, where the blow leaves room for it."""
+    late = secs(5 / 60)
+    n = secs(.14)
+    p = r.uniform(.98, 1.02)
+    y = layers(n, (tone(n, 2900 * p, 2637 * p, .004) * decay(n, .024, .0004), 0), (tone(n, 1400 * p, 1318 * p, .004) * decay(n, .016, .0004), -4))
+    return np.concatenate([np.zeros(late), fade(norm(y), .03)])
+
+
 def stunned(r):
     """Two beating tones that sway: the player's own stun."""
     n = secs(.8)

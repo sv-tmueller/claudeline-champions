@@ -123,12 +123,12 @@ def limit(st, ceiling=CEILING):
 def samples():
     rng = np.random.default_rng
     lead = 12
-    # 1. Six swings at the real pace of 36 ticks. The first one misses. Four hits, then the first one again.
-    t = Track(5.4)
+    # 1. Six swings as fast as the kit allows, one every 36 ticks. The first one misses. Four hits, then the first again.
+    t = Track(4.6)
     hits = [s.maul_hit(rng(20 + i)) for i in range(4)]
     airs = [s.maul_swing(rng(40 + i)) for i in range(4)]
     for i in range(6):
-        start = lead + i * 45
+        start = lead + i * 36
         t.add(airs[i % 4], start, IMPACT['basic'] - 5, 'basic', 0)
         if i > 0:
             t.add(hits[(i - 1) % 4], start + 9, IMPACT['basic'] + rng(60 + i).uniform(-1, 1), 'basic', .05)
@@ -275,6 +275,8 @@ def fight():
         elif ph == 'hurt':
             if any(k['phase'] == 'impact' and k['rel'] == 'enemy' for k in now):
                 cue(c, s.hurt(variant('hurt')), IMPACT['basic'] + 1, 'basic', 'Your body takes it', prio=1, wet=False)
+        elif ph == 'confirm' and not any(k['phase'] == 'impact' and k['rel'] == 'own' and k['slot'] == 'M1' for k in now):
+            cue(c, s.landed(variant('landed')), IMPACT['basic'] + 2, 'basic', 'You hit somebody', rel='own', prio=2, wet=False, note='only for a target you see; 5 ticks late, so that the slam does not cover it')
         elif ph == 'absorb':
             cue(c, s.iron_absorb(variant('absorb')), IMPACT['basic'] + 1, 'basic', 'Your shield takes it', prio=1)
         elif ph == 'heal' and mine:
@@ -378,7 +380,7 @@ def clock(t):
 def table(cues, data):
     rel = {'own': 'You', 'threat': 'Enemy, threat', 'enemy': 'Enemy', 'ally': 'Ally', 'public': 'Everyone'}
     rows = ['| Time (s) | Tick | Sim event | Who | Sound | Counts as | Level (LUFS) | Pan | Decision |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |']
-    ev = {'windup': 'castStarted', 'release': 'castFired', 'interrupt': 'castInterrupted', 'fuse': 'areaSpawned', 'move': 'teleport', 'hurt': 'damage', 'absorb': 'shieldAbsorbed', 'status': 'statusApplied', 'heal': 'heal', 'projectile': 'projectile seen'}
+    ev = {'windup': 'castStarted', 'release': 'castFired', 'interrupt': 'castInterrupted', 'fuse': 'areaSpawned', 'move': 'teleport', 'hurt': 'damage', 'absorb': 'shieldAbsorbed', 'confirm': 'damage', 'status': 'statusApplied', 'heal': 'heal', 'projectile': 'projectile seen'}
     melee, area = ('hargrim', 'skerrow'), ('Ground Slam', 'Firecracker', 'Supernova')
     for q in cues:
         e = ev.get(q['event'], q['event'])
