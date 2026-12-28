@@ -8,3 +8,4 @@ Plans
 - large-layouts
 - large-switch
 - large-proof
+- countdown-snap (kept)
