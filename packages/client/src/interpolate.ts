@@ -1,4 +1,4 @@
-import type { SimEvent } from '@claudeline/sim';
+import type { MatchState, SimEvent } from '@claudeline/sim';
 import type { Object3D } from 'three';
 
 const TAU = Math.PI * 2;
@@ -35,6 +35,15 @@ export function capturePoses(champions: readonly Pose[], into: Pose[]): void {
     pose.y = champion.y;
     pose.facing = champion.facing;
   }
+}
+
+/**
+ * How often the sim has put everyone back at the spawns: as the match is made and as each later countdown starts (the
+ * reset as a round starts finds them there). Two states that differ in it are not to be blended.
+ */
+export function spawnCount(match: Pick<MatchState, 'phase' | 'round'> | undefined): number {
+  if (match === undefined) return 0;
+  return match.phase === 'warmup' ? match.round + 1 : match.round;
 }
 
 /**
