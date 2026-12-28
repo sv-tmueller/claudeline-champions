@@ -13,8 +13,10 @@ export interface Launch {
   scene: SceneName;
   /** The champion the human plays: an id with a loaded kit. */
   champion: string;
-  /** The tier of every bot. */
+  /** The tier of the bots on the other team. */
   difficulty: Difficulty;
+  /** The tier of the bots on the human's team: that of the other team unless the address names one. */
+  allyDifficulty: Difficulty;
   /** The arena of the match: an id with a loaded definition. The sandbox always plays arena01. */
   arena: string;
   /** The team size the address asks for. The sandbox always asks 2; an arena may still play 2v2 (`playableTeamSize`). */
@@ -37,7 +39,8 @@ const SANDBOX_ARENA = 'arena01';
  * `arenaIds`, else the first of them, which is the first offered one. The sandbox ignores the query and plays
  * arena01, a test arena that only a dev build loads.
  * The team size is 3 only for the exact string "3", else 2, and the sandbox
- * (a four-champion roster) reads 2. `graphics` is set for the exact value `realistic` only.
+ * (a four-champion roster) reads 2. The ally bots play the difficulty of the enemy bots unless
+ * `allydifficulty` names a tier, so a link from before that key plays the same match. `graphics` is set for the exact value `realistic` only.
  */
 export function parseLaunch(
   search: string,
@@ -51,11 +54,12 @@ export function parseLaunch(
   const sandbox = dev && params.get('scene') === 'sandbox';
   const champion = kitIds.includes(asked) ? asked : fallback;
   const difficulty = DIFFICULTIES.find((tier) => tier === params.get('difficulty')) ?? 'normal';
+  const allyDifficulty = DIFFICULTIES.find((tier) => tier === params.get('allydifficulty')) ?? difficulty;
   const askedArena = sandbox ? SANDBOX_ARENA : (params.get('arena') ?? '');
   const arena = arenaIds.includes(askedArena) ? askedArena : (arenaIds[0] ?? '');
   const teamSize = !sandbox && params.get('teamsize') === '3' ? 3 : 2;
   const graphics: Pick<Launch, 'graphics'> = params.get('graphics') === 'realistic' ? { graphics: 'realistic' } : {};
-  return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, arena, teamSize, ...graphics };
+  return { scene: sandbox ? 'sandbox' : 'match', champion, difficulty, allyDifficulty, arena, teamSize, ...graphics };
 }
 
 /** The setup the champion screen opens on: the defaults, keeping the graphics of the address, which is not a launch key. */
@@ -65,11 +69,11 @@ export function selectLaunch(search: string, kitIds: readonly string[], arenaIds
 }
 
 /** The keys of the address that start a match without the menus, in every build. */
-const LAUNCH_KEYS: readonly string[] = ['champion', 'difficulty', 'arena', 'teamsize'];
+const LAUNCH_KEYS: readonly string[] = ['champion', 'difficulty', 'allydifficulty', 'arena', 'teamsize'];
 
 /**
  * Whether the page opens on the menus before a match: when the query string has
- * none of the four launch keys and none of `devKeys`. "Has" is
+ * none of the five launch keys and none of `devKeys`. "Has" is
  * `URLSearchParams.has`, so a key with any value, an empty or unknown one
  * included, skips the screen and plays as the address says; keys are
  * case-sensitive, like `parseLaunch` reads them. A bare address, a lone
@@ -82,15 +86,15 @@ export function opensSelect(search: string, devKeys: readonly string[]): boolean
   return params.get('hargrim') !== 'realistic' && !LAUNCH_KEYS.some((key) => params.has(key)) && !devKeys.some((key) => params.has(key));
 }
 
-/** The query of a relaunch: the setup is the address, so a link is the whole choice. */
-export function relaunch(
-  champion: string,
-  difficulty: Difficulty,
-  arena: string,
-  teamSize: 2 | 3,
-  graphics?: Launch['graphics'],
-): string {
-  const params = new URLSearchParams({ champion, difficulty, arena, teamsize: String(teamSize) });
+/**
+ * The query of a relaunch: the setup is the address, so a link is the whole choice. The ally difficulty is
+ * written only when it is not the enemy difficulty.
+ */
+export function relaunch({ champion, difficulty, allyDifficulty, arena, teamSize, graphics }: Omit<Launch, 'scene'>): string {
+  const params = new URLSearchParams({ champion, difficulty });
+  if (allyDifficulty !== difficulty) params.set('allydifficulty', allyDifficulty);
+  params.set('arena', arena);
+  params.set('teamsize', String(teamSize));
   if (graphics) params.set('graphics', graphics);
   return `?${params.toString()}`;
 }

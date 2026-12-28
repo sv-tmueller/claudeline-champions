@@ -225,12 +225,13 @@ instead:
 - `readDevLaunch(location.search)` in `dev-launch.ts` reads `?timescale`, in a
   dev build only.
 
-`relaunch(champion, difficulty, arena, teamSize)` in `launch.ts` is the writer:
-the query of "Start match", which writes all four keys. The
+`relaunch(launch)` in `launch.ts` is the writer: the query of "Start match",
+which writes `champion`, `difficulty`, `arena` and `teamsize` always, and
+`allydifficulty` only when it is not the value of `difficulty`. The
 address is the whole setup (batch #91 decision 5).
 
 The entry rule: the start screen opens exactly when the query string has none of
-`champion`, `difficulty`, `arena` or `teamsize`, and in a dev build none of
+`champion`, `difficulty`, `allydifficulty`, `arena` or `teamsize`, and in a dev build none of
 `scene` or `timescale` either. "Has" is `URLSearchParams.has`: a key with any
 value, an empty or unknown one included, skips the menus, so `?champion=`,
 `?difficulty=brutal` and `?teamsize=4` play a match as they always did. A bare
@@ -248,9 +249,11 @@ must not reach a production file (the dist grep).
   Hargrim, against Lumeth and Skerrow, with its own kit added; when it is Lumeth
   or Skerrow, Ysmeer takes that enemy's place, so no enemy has a kit and none
   deals damage.
-- `?difficulty=easy|normal|hard`: the tier of every bot. Anything else
-  reads as normal. The champion screen offers the three tiers and "Start match"
-  writes the one chosen.
+- `?difficulty=easy|normal|hard`: the tier of the enemy bots. Anything else
+  reads as normal. The champion screen offers the three tiers as "Enemy bots".
+- `?allydifficulty=easy|normal|hard`: the tier of the ally bots, "Ally bots" on
+  the champion screen. Absent or anything else, the ally bots play the tier
+  `difficulty` reads as, so a link without the key gives every bot one tier.
 - `?arena=<id>`: the arena of the match, `quarry`, `lockworks` or `meridian`; anything
   else reads as the first offered one, `quarry`. The dev server also takes the small
   test arenas arena01, arena02 and arena03. The sandbox ignores it and always plays
@@ -349,7 +352,9 @@ orb's view is `orb-view.ts` (see Scene):
 
 The bots run in the main thread, through `bot-driver.ts`. `createBotDriver(ids,
 difficulty, seed)` makes one bot per driven id with the seed `seed * 100 + id`
-(the local seed is 1), and `think(state, inputs, sights?)` writes `inputs[id]` for each
+(the local seed is 1). `difficulty` is one tier for all or a function of the id;
+`local-start.ts` gives the bots of the human's team `allyDifficulty` and the others
+`difficulty`. Then `think(state, inputs, sights?)` writes `inputs[id]` for each
 before `step` in every tick, each bot reading the sight of its own team when `sights` is given (see
 [Fog of war](#fog-of-war)). The human's entry is the shared input object and
 is left alone. The glue is one indexed loop over a list built once. A bot's
@@ -1390,7 +1395,7 @@ screen's own way back.
   open. Pausing this way keeps `frame`, `stepSim`, `draw` and the hook writers
   as they are: nothing in the menu runs per frame. The heap probes never open it.
 - **Resume** is Escape again or the button. **Restart** is `location.reload()`: the
-  address is the setup (champion, difficulty, arena, team size and the dev time
+  address is the setup (champion, both difficulties, arena, team size and the dev time
   scale), and the tick still never goes back to 0 within a page. **Change
   champion or arena** opens the champion screen over the paused match, and its
   "Start match" is a link to the next one. **Leave the match** loads the bare
