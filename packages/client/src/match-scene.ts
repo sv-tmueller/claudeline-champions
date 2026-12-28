@@ -1,4 +1,4 @@
-import { createTeamSight, type ArenaDef, type ChampionState, type GameState } from '@claudeline/sim';
+import { createMatchNumbers, createTeamSight, type ArenaDef, type ChampionState, type GameState, type MatchNumbers } from '@claudeline/sim';
 import { Group } from 'three';
 import { bindSoundUnlock, routeSounds } from './audio';
 import {
@@ -72,6 +72,8 @@ export interface DrawFrame {
    * read `(state.tick + alpha) / 60` as they always did (`updateAnims`).
    */
   drawn: DrawnTime | undefined;
+  /** The scoreboard's numbers as the local team may know them: counted (local-numbers.ts), or the server's. */
+  numbers: MatchNumbers;
 }
 
 export interface SceneInit {
@@ -200,7 +202,8 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
   // The scoreboard shows while Tab is held (bindScoreboard, below). It reads the tallies of the feedback.
   // The status readers see every shape of a status before the first frame (hud-views.ts).
   primeStatusReads();
-  const scoreboard = new Scoreboard(page.dom.scoreboard(state.champions, human.team), feedback);
+  const numbers = createMatchNumbers(state.champions, human.team);
+  const scoreboard = new Scoreboard(page.dom.scoreboard(state.champions, human.team), feedback, numbers);
   const resultDom = page.dom.result(setup, online);
   const result = new ResultScreen(resultDom, human.team, roundsToWin);
 
@@ -224,6 +227,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     tick: state.tick,
     tickAlpha: init.alpha,
     drawn: undefined,
+    numbers,
   };
   // The local champion's drawn pose, which the camera follows.
   const drawnHuman = drawnPoses[localId];
@@ -576,7 +580,7 @@ export function createMatchScene(page: Page, init: SceneInit): MatchScene {
     writeCombatHooks,
     updateUi() {
       hud.update(frame.state);
-      scoreboard.update(frame.state);
+      scoreboard.update(frame.state, frame.numbers);
       result.update(frame.state);
     },
     standReady(state, tick) {

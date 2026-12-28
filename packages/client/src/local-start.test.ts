@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // local-start.ts reads `import.meta.env`, and tsconfig.tools.json, which typechecks the tests, has no Vite types.
-import { parseArenaDef } from '@claudeline/sim';
+import { countStep, createMatchTally, parseArenaDef, type GameState, type MatchTally } from '@claudeline/sim';
 import { Group } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import quarryJson from '../../../data/arenas/quarry.json';
@@ -23,6 +23,25 @@ vi.mock('./loop', async (importOriginal) => {
       const clock = actual.createFixedStepClock(scale);
       clocks.push(clock);
       return clock;
+    },
+  };
+});
+
+// A second count beside each start's own, of everyone and up to now, so a test can say what the page may not show yet.
+const tallies = vi.hoisted((): MatchTally[] => []);
+vi.mock('./local-numbers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./local-numbers')>();
+  return {
+    createLocalNumbers: (...args: Parameters<typeof actual.createLocalNumbers>) => {
+      const own = actual.createLocalNumbers(...args);
+      const tally = createMatchTally(args[0]);
+      tallies.push(tally);
+      return {
+        count(state: GameState) {
+          own.count(state);
+          countStep(tally, state);
+        },
+      };
     },
   };
 });
@@ -137,5 +156,51 @@ describe('the countdown of a local match', () => {
         expect(seen.camera[axis], `${name}, camera ${axis}`).toBeCloseTo(late.camera[axis]!, 6);
       }
     }
+  });
+});
+
+describe('the scoreboard of a local match', () => {
+  it("changes the enemies' numbers only when a round ends, and ends on the totals of all", { timeout: 60_000 }, async () => {
+    const fake = fakePage();
+    await startLocal(fake.page, {
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: arena01Json.id, teamSize: 2 },
+      arena: parseArenaDef(arena01Json),
+      kits: TEST_KITS,
+      orb: undefined,
+      devLaunch: undefined,
+    });
+    const hooks = fake.canvas.attributes;
+    const cells = (id: number) => {
+      const row = fake.dom.rows[id]!;
+      return [row.damage, row.healing, row.hitRate];
+    };
+    const enemyWrites = () => [2, 3].flatMap(cells).reduce((sum, cell) => sum + cell.log.length, 0);
+    const allyWrites = () => [0, 1].flatMap(cells).reduce((sum, cell) => sum + cell.log.length, 0);
+    let phase = 'warmup';
+    let seen = 0;
+    let live = 0;
+    for (let frames = 0; phase !== 'matchEnd'; frames++) {
+      if (frames > 60_000) throw new Error('the match never ended');
+      const own = allyWrites();
+      fake.nowMs = frames * STEP_MS;
+      fake.loop()!(fake.nowMs);
+      const now = hooks['data-phase'] ?? phase;
+      if (allyWrites() > own && now === 'round') live++;
+      if (enemyWrites() !== seen) {
+        expect([phase, now], `the enemies' numbers in frame ${frames}`).toEqual(['round', 'roundEnd']);
+        seen = enemyWrites();
+      }
+      phase = now;
+    }
+    expect(live).toBeGreaterThan(10);
+    expect(seen).toBeGreaterThan(0);
+    const { damage, hits, attempts } = tallies.at(-1)!.live;
+    for (const id of [0, 1, 2, 3]) {
+      const [dealt, , rate] = cells(id).map((cell) => cell.log.at(-1));
+      expect(dealt ?? 'text=0', `the damage of champion ${id}`).toBe(`text=${Math.round(damage[id]!)}`);
+      const percent = attempts[id]! > 0 ? `text=${Math.round((100 * hits[id]!) / attempts[id]!)}%` : undefined;
+      expect(rate, `the hit rate of champion ${id}`).toBe(percent);
+    }
+    expect(damage[2]! + damage[3]!).toBeGreaterThan(0);
   });
 });

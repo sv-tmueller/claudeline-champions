@@ -11,7 +11,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // input sampler, the pointer aim (camera.ts), the HUD writer with its views, the
 // tooltip hover of the ability boxes (hud-tooltip.ts) and the kill feed, the scoreboard writer (scoreboard.ts), the text tables of the hooks and the
 // HUD (hook-text.ts), the champion names, the result screen's writer, the client's
-// bot-driving glue (bot-driver.ts),
+// bot-driving glue (bot-driver.ts), the count of the scoreboard's numbers (local-numbers.ts, after every step),
 // the sound (audio.ts: routeSounds and play run on every step's events, and both
 // probe specs unlock the audio with a real gesture before the first measured window),
 // the fog of war (fog.ts: the sight record's writer, the event gate that routeEvents and routeSounds call, and the
@@ -47,7 +47,7 @@ import type { CDPSession, Page } from '@playwright/test';
 // callee V8 inlines into it land on it, so excluding it would hide a regression
 // (the escaping array in frame passed with the hook excluded).
 export const COMBAT_CODE =
-  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|launch-flash|animator|rig|hand-constraint|motion|profile-hargrim|profile-quillon|profile-lumeth|profile-skerrow|profile-brimwick|profile-ondrel|profile-ysmeer|profile-durnhal|profile-wrenna|string-hand)\.ts:|^main\.ts:/;
+  /^(entity-views|health-bars|impact-rings|champion-look|feedback|interpolate|debug-overlay|loop|input|hud|hud-views|hud-tooltip|scoreboard|hook-text|kill-feed|roster|bot-driver|result-screen|camera|audio|champion-anim|clip-sampler|orb-view|fog|floor-overlay|ghost-markers|preview|preview-plan|preview-views|match-scene|local-start|local-numbers|launch-flash|animator|rig|hand-constraint|motion|profile-hargrim|profile-quillon|profile-lumeth|profile-skerrow|profile-brimwick|profile-ondrel|profile-ysmeer|profile-durnhal|profile-wrenna|string-hand)\.ts:|^main\.ts:/;
 // Three's own animation callback. It is logged and never counted.
 const ON_ANIMATION_FRAME = /^three\.module[^:]*:onAnimationFrame$/;
 // The sweep files of the sim. Their garbage was huge (about 790 KB per window, in

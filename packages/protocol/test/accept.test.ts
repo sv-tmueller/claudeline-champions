@@ -47,7 +47,7 @@ describe('the first-message decoder accepts the edge of each bound', () => {
 });
 
 function padFirst(bytes: number): string {
-  const head = '{"t":"createRoom","v":2,"name":"Ada","x":"';
+  const head = '{"t":"createRoom","v":3,"name":"Ada","x":"';
   return `${head}${'a'.repeat(bytes - head.length - 2)}"}`;
 }
 
@@ -136,7 +136,7 @@ describe('the decoders build a fresh object of the known fields', () => {
     const result = decodeServerMessage(text);
     expect(result.ok).toBe(true);
     if (result.ok && result.message.t === 'snapshot') {
-      expect(Object.keys(result.message)).toEqual(['t', 'tick', 'ack', 'state', 'events']);
+      expect(Object.keys(result.message)).toEqual(['t', 'tick', 'ack', 'state', 'numbers', 'events']);
       expect(Object.keys(result.message.events[0] ?? {})).toEqual(['tick', 'events']);
       expect((result.message.state as unknown as Record<string, unknown>).extra).toBe(2);
     }
@@ -221,6 +221,6 @@ describe('the server decoder', () => {
 
 describe('a stray v on a session message', () => {
   it('is dropped', () => {
-    expect(decodeClientMessage('{"t":"ping","id":1,"v":2}')).toEqual({ ok: true, message: { t: 'ping', id: 1 } });
+    expect(decodeClientMessage('{"t":"ping","id":1,"v":3}')).toEqual({ ok: true, message: { t: 'ping', id: 1 } });
   });
 });

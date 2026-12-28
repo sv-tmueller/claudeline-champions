@@ -167,6 +167,11 @@ picked where the spec leaves them open:
   holds a copy of the events, because `step` clears `state.events` in place.
   A client has one pending list. P3 adds the `congested` flag and the 120-tick
   close (see below).
+- **The scoreboard's numbers (#508).** `MatchRun.tally` is the sim's `MatchTally`, counted after every step on
+  the whole events. Every snapshot, also the one after a return, carries `numbers`: `damage`, `healing`, `hits`
+  and `attempts`, each one whole number per champion id, written per team by `writeNumbersFor`. The enemies' are the
+  totals at the end of the last round, and -1 before the first round has ended. A client keeps nothing, so a page that
+  loads in mid-match shows the right totals from its first snapshot. The key made `PROTOCOL_VERSION` 3.
 - **Since P2.** A socket closed, `leave` in a match and an empty room are under [Coming back](#coming-back).
   A second `createRoom` into a room that has a host is a fatal `badMessage` (the router never sends one).
 - **The energy orb.** `Room.startMatch` adds `energyOrb` to the config of every
@@ -298,6 +303,8 @@ A browser never receives what its team cannot see. The rules are the sim's
   return. It is written once per team with a connected human.
 - **Events.** Each team's pending batches hold `filterEventsFor` of the step. A
   team with nothing to hear gets no batch for the tick.
+- **Numbers.** The enemies' damage, healing, hits and attempts of the running round are not sent (see The
+  scoreboard's numbers above). `room-fog.test.ts` reads every text for them too, also after a return.
 - **Bots.** `think` gets the sight of its champion's team, a stand-in included.
 - **Public.** `matchStart` with its kills and deaths, `room` and `matchEnd`
   hold no position.

@@ -52,24 +52,24 @@ badEverywhere('null', 'null', 'message');
 badEverywhere('a number', '5', 'message');
 badEverywhere('a string', '"ping"', 'message');
 badEverywhere('a boolean', 'true', 'message');
-badEverywhere('a missing t', '{"v":2,"id":1}', 't');
-badEverywhere('a t that is not a string', '{"t":5,"v":2}', 't');
-badEverywhere('an unknown t', '{"t":"nope","v":2}', 't');
+badEverywhere('a missing t', '{"v":3,"id":1}', 't');
+badEverywhere('a t that is not a string', '{"t":5,"v":3}', 't');
+badEverywhere('an unknown t', '{"t":"nope","v":3}', 't');
 for (const t of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', '']) {
-  badEverywhere(`t is "${t}"`, JSON.stringify({ t, v: 2, id: 1 }), 't');
+  badEverywhere(`t is "${t}"`, JSON.stringify({ t, v: 3, id: 1 }), 't');
 }
-badEverywhere('an own __proto__ key that holds the t', '{"v":2,"__proto__":{"t":"ping","id":1}}', 't');
+badEverywhere('an own __proto__ key that holds the t', '{"v":3,"__proto__":{"t":"ping","id":1}}', 't');
 badEverywhere('deep nesting', `${'['.repeat(200000)}${']'.repeat(200000)}`, 'message');
 
 // Each decoder knows its own types only.
 for (const m of firstMessages) bad(`client: the first message ${m.t}`, 'client', goldens[m.t] ?? '', 'badMessage', 't');
 for (const m of sessionMessages) {
   bad(`first: the session message ${m.t} without v`, 'first', goldens[m.t] ?? '', 'badMessage', 'v');
-  bad(`first: the session message ${m.t} with v`, 'first', edit(m, ['v', 2]), 'badMessage', 't');
+  bad(`first: the session message ${m.t} with v`, 'first', edit(m, ['v', 3]), 'badMessage', 't');
 }
 for (const m of serverMessages) {
   bad(`client: the server message ${m.t}`, 'client', goldens[m.t] ?? '', 'badMessage', 't');
-  bad(`first: the server message ${m.t}`, 'first', edit(m, ['v', 2]), 'badMessage', 't');
+  bad(`first: the server message ${m.t}`, 'first', edit(m, ['v', 3]), 'badMessage', 't');
 }
 for (const m of clientMessages) {
   bad(`server: the client message ${m.t}`, 'server', goldens[m.t] ?? '', 'badMessage', 't');
@@ -82,18 +82,18 @@ bad('first: v 1.5', 'first', edit(createRoom, ['v', 1.5]), 'badMessage', 'v');
 bad('first: v null', 'first', edit(createRoom, ['v', null]), 'badMessage', 'v');
 bad('first: v true', 'first', edit(createRoom, ['v', true]), 'badMessage', 'v');
 bad('first: v 1e999', 'first', '{"t":"createRoom","v":1e999,"name":"Ada"}');
-bad('first: v 3', 'first', edit(createRoom, ['v', 3]), 'version', 'v');
-bad('first: v 1, the version before', 'first', edit(createRoom, ['v', 1]), 'version', 'v');
+bad('first: v 4', 'first', edit(createRoom, ['v', 4]), 'version', 'v');
+bad('first: v 2, the version before', 'first', edit(createRoom, ['v', 2]), 'version', 'v');
 bad('first: v 0', 'first', edit(createRoom, ['v', 0]), 'version', 'v');
 bad('first: v -1', 'first', edit(createRoom, ['v', -1]), 'version', 'v');
-bad('first: v 3 on joinRoom', 'first', edit(joinRoom, ['v', 3]), 'version', 'v');
-bad('first: v 3 on reconnect', 'first', edit(reconnect, ['v', 3]), 'version', 'v');
-bad('first: v 3 beats an unknown t', 'first', '{"t":"nope","v":3}', 'version');
-bad('first: v 3 beats a missing t', 'first', '{"v":3}', 'version');
-bad('first: v 3 beats a bad name', 'first', edit(createRoom, ['v', 3], ['name', '']), 'version');
-bad('first: v 3 beats a session type', 'first', '{"t":"ping","v":3,"id":1}', 'version');
-bad('server: welcome with v 3', 'server', edit(welcome, ['v', 3]), 'version', 'v');
-bad('server: welcome with v 3 and nothing else', 'server', '{"t":"welcome","v":3}', 'version');
+bad('first: v 4 on joinRoom', 'first', edit(joinRoom, ['v', 4]), 'version', 'v');
+bad('first: v 4 on reconnect', 'first', edit(reconnect, ['v', 4]), 'version', 'v');
+bad('first: v 4 beats an unknown t', 'first', '{"t":"nope","v":4}', 'version');
+bad('first: v 4 beats a missing t', 'first', '{"v":4}', 'version');
+bad('first: v 4 beats a bad name', 'first', edit(createRoom, ['v', 4], ['name', '']), 'version');
+bad('first: v 4 beats a session type', 'first', '{"t":"ping","v":4,"id":1}', 'version');
+bad('server: welcome with v 4', 'server', edit(welcome, ['v', 4]), 'version', 'v');
+bad('server: welcome with v 4 and nothing else', 'server', '{"t":"welcome","v":4}', 'version');
 bad('server: welcome v missing', 'server', edit(welcome, ['v', undefined]), 'badMessage', 'v');
 bad('server: welcome v as a string', 'server', edit(welcome, ['v', '1']), 'badMessage', 'v');
 
@@ -101,7 +101,7 @@ bad('server: welcome v as a string', 'server', edit(welcome, ['v', '1']), 'badMe
 const frame = (pad: string): string => `{"t":"ping","id":1,"x":"${pad}"}`;
 const room1024 = 1024 - frame('').length;
 bad('client: 1025 ASCII bytes', 'client', frame('a'.repeat(room1024 + 1)));
-const frameFirst = (pad: string): string => `{"t":"createRoom","v":2,"name":"Ada","x":"${pad}"}`;
+const frameFirst = (pad: string): string => `{"t":"createRoom","v":3,"name":"Ada","x":"${pad}"}`;
 bad('first: 1025 ASCII bytes', 'first', frameFirst('a'.repeat(1024 - frameFirst('').length + 1)));
 bad('client: 5000 ASCII bytes', 'client', frame('a'.repeat(5000)));
 bad('client: 600 two-byte characters, 1200 bytes in 626 units', 'client', frame('é'.repeat(600)));
@@ -339,6 +339,16 @@ for (const ack of [-2, 1.5, '0', null, undefined]) {
 for (const state of [null, [], 'state', 5, undefined]) {
   bad(`snapshot: state ${JSON.stringify(state)}`, 'server', edit(snapshot, ['state', state]), 'badMessage', 'state');
 }
+for (const numbers of [null, [], 5, undefined]) {
+  bad(`snapshot: numbers ${JSON.stringify(numbers)}`, 'server', edit(snapshot, ['numbers', numbers]), 'badMessage', 'numbers');
+}
+for (const key of ['damage', 'healing', 'hits', 'attempts']) {
+  bad(`snapshot: numbers.${key} missing`, 'server', edit(snapshot, [`numbers.${key}`, undefined]), 'badMessage', `numbers.${key}`);
+  bad(`snapshot: numbers.${key} of -2`, 'server', edit(snapshot, [`numbers.${key}.0`, -2]), 'badMessage', `numbers.${key}[0]`);
+  bad(`snapshot: numbers.${key} of 1.5`, 'server', edit(snapshot, [`numbers.${key}.0`, 1.5]), 'badMessage', `numbers.${key}[0]`);
+}
+bad('snapshot: numbers of seven champions', 'server', edit(snapshot, ['numbers.damage', [0, 0, 0, 0, 0, 0, 0]]), 'badMessage', 'numbers.damage');
+bad('snapshot: hits of fewer champions than damage', 'server', edit(snapshot, ['numbers.hits', [0]]), 'badMessage', 'numbers.hits');
 bad('snapshot: events not an array', 'server', edit(snapshot, ['events', {}]), 'badMessage', 'events');
 bad('snapshot: events missing', 'server', edit(snapshot, ['events', undefined]), 'badMessage', 'events');
 bad('snapshot: a batch that is null', 'server', edit(snapshot, ['events.0', null]), 'badMessage', 'events[0]');

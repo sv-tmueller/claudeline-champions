@@ -3,6 +3,7 @@ import type {
   GameState,
   KitDef,
   MatchConfig,
+  MatchNumbers,
   PlayerInput,
   SimEvent,
   TeamId,
@@ -154,6 +155,11 @@ export interface SnapshotMessage {
   /** The last input tick the server applied for this client, -1 before the first. */
   ack: number;
   state: SnapshotState;
+  /**
+   * The scoreboard's damage, healing, hits and attempts as the receiver's team may know them: its own up
+   * to this tick, the enemies' up to the end of the last round, -1 before that.
+   */
+  numbers: MatchNumbers;
   events: EventBatch[];
 }
 export interface MatchEndMessage {
