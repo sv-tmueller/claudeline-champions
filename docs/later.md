@@ -49,7 +49,6 @@
   4. `realistic-arenas` — first version approved on 2026-12-24, the parts marked "New" not yet; needs 1 to 3 on `dev`; branch `design/realistic-arenas`
   5. `lighting-effects` — approved on 26 December. Resolve [EX Comet timing, sign sizes and benchmark comparisons](reviews/lighting-effects/ASTRA-REVIEW.md) before implementation. Depends on steps 1 to 4.
 - `balance-2v2` — waits for Thomas's playtest of the test page, comes after `larger-arenas`; branch `design/balance-2v2`
-- Larger arenas — snap player poses and camera at the countdown boundary and test local and online transitions.
 - Realistic courts — correct Meridian pillar selection and verify the preview against the current game before accepting rebuilt art.
 - Loading — bound required loads, explain fallback, protect online seat recovery and compare equivalent download runs.
 - Alpha rehearsal — agree on trusted delivery, record build and feedback contact, and rehearse on the actual device.
