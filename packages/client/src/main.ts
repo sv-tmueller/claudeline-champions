@@ -167,8 +167,7 @@ function openMenus(picks: Launch) {
         ? undefined
         : (launch) => {
             picks = launch;
-            const { champion, difficulty, arena, teamSize, graphics } = launch;
-            history.replaceState(null, '', relaunch(champion, difficulty, arena, teamSize, graphics));
+            history.replaceState(null, '', relaunch(launch));
             picked('bots');
           },
       back(launch) {

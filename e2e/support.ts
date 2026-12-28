@@ -241,6 +241,7 @@ export interface Setup {
   arenas: string[];
   arena: string | null;
   teamSize: string | null;
+  allyDifficulty: string | null;
   difficulty: string | null;
   graphics: string | null;
   start: string | null;
@@ -260,6 +261,7 @@ export async function readSetup(page: Page): Promise<Setup> {
       arenas: all('data-arena-id'),
       arena: checked('data-arena-id'),
       teamSize: checked('data-team-size'),
+      allyDifficulty: checked('data-ally-difficulty'),
       difficulty: checked('data-difficulty'),
       graphics: checked('data-graphics'),
       start: screen.querySelector('[data-action="start"]')?.getAttribute('href') ?? null,
