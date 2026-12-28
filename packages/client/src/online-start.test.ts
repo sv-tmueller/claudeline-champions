@@ -737,6 +737,65 @@ describe('the fog of an online match', () => {
     return { x: out[id]!.x, y: out[id]!.y };
   }
 
+  /** The spawn of champion `id`, where BASE has them. */
+  const spawnOf = (id: number) => ({ x: BASE.champions[id]!.x, y: BASE.champions[id]!.y });
+  /** Puts the four champions away from their spawns, as a round leaves them. */
+  const scatter = (state: GameState): void => {
+    for (let id = 0; id < 4; id++) moveTo(state, id, spawnOf(id).x + (id < 2 ? 4 : -4), spawnOf(id).y + 1);
+  };
+  const roundTwo = (state: GameState): void => {
+    state.match!.round = 2;
+  };
+  const expectAtSpawns = (run: Run): void => {
+    for (let id = 0; id < 4; id++) {
+      for (const alpha of [0, 0.5]) expect(poseAt(run, id, alpha), `champion ${id}, alpha ${alpha}`).toEqual(spawnOf(id));
+    }
+  };
+
+  it('draws everyone and the camera at the spawns from the first pair of the countdown', async () => {
+    const run = await fogged(
+      script(300, (tick) => (tick < 213 ? { phase: 'roundEnd', edit: scatter } : { phase: 'warmup' })),
+    );
+    run.show(210);
+    for (let id = 0; id < 4; id++) {
+      expect([view(run, id).position.x, view(run, id).position.z]).toEqual([
+        spawnOf(id).x + (id < 2 ? 4 : -4),
+        -(spawnOf(id).y + 1),
+      ]);
+    }
+    run.show(213);
+    expectAtSpawns(run);
+    const first = run.fake.page.camera.position.toArray();
+    run.show(270);
+    const late = run.fake.page.camera.position.toArray();
+    for (let axis = 0; axis < 3; axis++) expect(first[axis], `camera ${axis}`).toBeCloseTo(late[axis]!, 6);
+  });
+
+  it('does so when a stall skips the whole countdown', async () => {
+    const stream = script(660, (tick) => (tick <= 150 ? { phase: 'roundEnd', edit: scatter } : { edit: roundTwo }));
+    const run = await fogged(stream.filter((entry) => entry.tick <= 150 || entry.tick >= 600));
+    run.show(150);
+    while (run.session.scene.frame.state.match!.round !== 2) {
+      run.on(1);
+      if (run.session.scene.frame.state.tick > 660) throw new Error('round 2 was never shown');
+    }
+    expectAtSpawns(run);
+  });
+
+  it('still blends within the countdown', async () => {
+    const run = await fogged(
+      script(60, (tick) => ({
+        phase: 'warmup',
+        edit: (s) => void (s.champions[1]!.facing = tick < 30 ? 0 : 1),
+      })),
+    );
+    run.show(30);
+    const frame = run.session.scene.frame;
+    const out = createPoses(frame.state.champions.length);
+    interpolatePoses(frame.previous, frame.state.champions, { alpha: 0.5 }, out);
+    expect(out[1]!.facing).toBeCloseTo(0.5, 9);
+  });
+
   it('an enemy who comes into view does not slide', async () => {
     const run = await fogged(
       script(60, (tick) => (tick < 30 ? { unseen: [2] } : { edit: (s) => moveTo(s, 2, 8, 3) })),
