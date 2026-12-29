@@ -60,14 +60,14 @@
 <rect x="842.2" y="679.2" width="21.6" height="108" fill="#17233B" stroke="#17233B" stroke-width="1.5"/>
 <path d="M164.5 220.2V333.6" stroke="#9A5A33" stroke-width="4"/>
 <text x="164.5" y="212.1" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >Shooting line</text>
-<path d="M299.5 306.6V325.5" stroke="#9A5A33" stroke-width="3"/>
-<text x="299.5" y="336.3" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >5 m</text>
-<path d="M434.5 306.6V325.5" stroke="#9A5A33" stroke-width="3"/>
-<text x="434.5" y="336.3" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >10 m</text>
-<path d="M569.5 306.6V325.5" stroke="#9A5A33" stroke-width="3"/>
-<text x="569.5" y="336.3" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >15 m</text>
-<path d="M704.5 306.6V325.5" stroke="#9A5A33" stroke-width="3"/>
-<text x="704.5" y="336.3" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >20 m</text>
+<path d="M299.5 301.2V314.7" stroke="#9A5A33" stroke-width="3"/>
+<text x="299.5" y="332.2" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >5 m</text>
+<path d="M434.5 301.2V314.7" stroke="#9A5A33" stroke-width="3"/>
+<text x="434.5" y="332.2" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >10 m</text>
+<path d="M569.5 301.2V314.7" stroke="#9A5A33" stroke-width="3"/>
+<text x="569.5" y="332.2" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >15 m</text>
+<path d="M704.5 301.2V314.7" stroke="#9A5A33" stroke-width="3"/>
+<text x="704.5" y="332.2" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >20 m</text>
 <path d="M299.5 268.26L316.24 285L299.5 301.74L282.76 285Z" fill="#F7F1E4" stroke="#B4451C" stroke-width="3"/>
 <text x="299.5" y="289.5" font-size="12.5" font-weight="700" fill="#B4451C" text-anchor="middle" >T1</text>
 <path d="M434.5 268.26L451.24 285L434.5 301.74L417.76 285Z" fill="#F7F1E4" stroke="#B4451C" stroke-width="3"/>
