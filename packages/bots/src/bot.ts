@@ -76,6 +76,19 @@ export const AIM_ERROR_HOLD = 15;
  */
 type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search' | 'explore';
 
+/**
+ * What an engaging or kiting bot does with its think: `stand`, `walkTowards` or `seekShot` (see `move`). The flag is
+ * the step's own: `toSpawn` of a walk, `requireRange` of a shot.
+ */
+type Step = (
+  state: GameState,
+  g: NavGrid,
+  me: ChampionState,
+  target: ChampionState,
+  profile: BotProfile,
+  flag: boolean,
+) => void;
+
 interface Decision {
   intent: Intent;
   targetId: number;
@@ -411,7 +424,32 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     return follow('sight', g, me, goalPoint);
   }
 
-  /** The move of the acted intent, written into `command`. */
+  /**
+   * The walk to the target, or to the own spawn with `toSpawn`. One call of `follow` for both, so that the
+   * walk of a cornered kite, a rare one, is no call of its own.
+   */
+  function walkTowards(
+    _state: GameState,
+    g: NavGrid,
+    me: ChampionState,
+    target: ChampionState,
+    _profile: BotProfile,
+    toSpawn: boolean,
+  ): void {
+    follow(toSpawn ? 'spawn' : 'target', g, me, toSpawn ? spawnPoint : target);
+  }
+
+  /**
+   * The move of the acted intent, written into `command`.
+   *
+   * An engage and a kite pick their step, and one call at the end takes it (#472, bots.md). With a call for
+   * each, V8 compiled `move` before the rare ones had run (the walk of a cornered kite, the shot a kite
+   * seeks), and the first to run dropped it to baseline code. The steps are closures, one of each a bot, so
+   * a call that one bot alone had reached was no better: it expected that bot's closure, and the second bot
+   * dropped it too. The one call has seen a stand and a walk from the first engage, which are two functions,
+   * and from then on it expects none. For the same reason the spawn is looked up, and the move read for
+   * `escaping`, on every think that gets there and not behind the corner.
+   */
   function move(
     state: GameState,
     me: ChampionState,
@@ -424,27 +462,28 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     distanceInto(dist, me, target);
     const d = dist.metres;
     const g = navGrid(state);
+    const hasSpawn = ownSpawnInto(spawnPoint, state, me);
+    let take: Step = stand;
+    let cornered = false;
     switch (acted.intent) {
       case 'engage':
-        if (d <= profile.standReach && standShot(state, me, target)) {
-          return stand();
-        }
+        if (d <= profile.standReach && standShot(state, me, target)) break;
         // The wait of a champion for its opener to come off cooldown (Skerrow's Lunge).
-        if (waitsFor(kitCache, me, dist) && standShot(state, me, target)) return stand();
-        return follow('target', g, me, target);
-      case 'kite': {
+        if (waitsFor(kitCache, me, dist) && standShot(state, me, target)) break;
+        take = walkTowards;
+        break;
+      case 'kite':
         if (d < profile.rangeMin) {
           if (!wasEscaping && kiteStepInto(command, kiteScratch, g, me, target, dist)) return;
           // Cornered: leave along the path to the own spawn. The escape counts only while the
           // path gives a move: at the spawn, or with no path, the bot stands for this think and
           // tries the kite steps again on the next.
-          if (!ownSpawnInto(spawnPoint, state, me)) return stand();
-          follow('spawn', g, me, spawnPoint);
-          escaping = command.moveX !== 0 || command.moveY !== 0;
-          return;
+          cornered = true;
+          if (hasSpawn) take = walkTowards;
+        } else {
+          take = seekShot;
         }
-        return seekShot(state, g, me, target, profile, false);
-      }
+        break;
       case 'retreat': {
         // The deadlock rule: a retreating bot advances on its target when no enemy is in its reach
         // and its team is not ahead. Without it every champion of a match at low health walks to
@@ -479,10 +518,14 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
           distanceInto(dist, me, target);
           return seekShot(state, g, me, target, profile, true);
         }
-        if (!ownSpawnInto(spawnPoint, state, me)) return stand();
+        if (!hasSpawn) return stand();
         return follow('spawn', g, me, spawnPoint);
       }
     }
+    // A walk goes to the spawn when the bot is cornered; a kite that seeks its shot is not, so its flag is false.
+    take(state, g, me, target, profile, cornered);
+    const moves = command.moveX !== 0 || command.moveY !== 0;
+    escaping = cornered && moves;
   }
 
   /**

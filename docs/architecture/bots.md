@@ -2861,6 +2861,145 @@ reach the same cold branch. The online room's bots and C0, C1, C2 and C4 were no
 - hargrim hard: `kiteDirectionInto @213` (persistent); `think* @818` (S 21.3).
 - C3 and C5: none.
 
+### The movement and path rows, fixed (#472)
+
+#472 takes the movement and path rows with the decision fix of the section above. Each one is the first run of an operation
+that V8 had compiled without type feedback, or the first call of a closure of another bot, and each is now warm before the
+first compile, as in #346 and #351. What a bot decides is unchanged (below).
+
+**The cause of each row.** The offsets are those of Chromium 153.0.8010.12, read from its bytecode (`--print-bytecode`):
+
+| Row of #505 | The operation at the offset | Why it was cold |
+|---|---|---|
+| `kiteDirectionInto @213` | `-away.x`, the fifth direction (-90 degrees) | it runs only when the four directions before it fail |
+| `explorePointInto @451` | `-Math.SQRT1_2`, the turn of team B | only a bot of team A had explored |
+| `plan @185` | `nearestFreeCell(grid, position)` | no bot had planned from a blocked cell |
+| `move @324` | `ownSpawnInto(...)` of the cornered kite | no bot had been cornered |
+| `move @353` | `follow('spawn', ...)` of the cornered kite | one bot alone had been cornered |
+| `move @419` | `seekShot(..., false)` of the kite | one bot alone had sought a shot while kiting |
+
+`move @353` and `@419` are "wrong call target": `follow` and `seekShot` are closures that `createBot` makes for each bot, and V8
+shares the feedback of `move` between all bots. A call that one bot alone has reached expects that bot's closure, and the second
+bot drops the function. A second closure of the same function makes the call expect the function, whichever bot it belongs to;
+two different functions make it expect none.
+
+**What changed.**
+
+- `kiteDirectionInto` (`kite.ts`): both negations run on every call, before the direction is picked.
+- `explorePointInto` (`memory.ts`): the sine of team B is negated on every call, before the team picks one.
+- `plan` (`follow.ts`): both ends go through `openCell`, which runs `nearestFreeCell` for a free cell too, with a radius of 0
+  (one cell, one segment test) and the answer unused. A free start and a blocked one then run the same calls: the path starts at the
+  centre of the start cell, which `findPath` reads as that cell only. A plan allocates as many points as before (the start's in place
+  of the goal's).
+- `move` (`bot.ts`): an engage and a kite pick their step (`stand`, `walkTowards` or `seekShot`), and one call at the end takes it.
+  That call has seen two functions after the first engage. `ownSpawnInto` and the read of the move for `escaping` run on every think
+  that gets there. The retreat keeps its own calls: `move @703`, its `seekShot`, is a row of #471.
+
+Two drafts were traced and dropped. With only the start of `plan` warmed, brimwick dropped `plan` at `@79`, the same call for a
+blocked goal, from 5729 to the match end, so both ends are warm. With the champion itself passed to the search, `pointBlocked` was
+marked at 209 (`dependent field type constness changed`) in 9 of 9 runs against 0 of 9 on main: the search now runs in the first
+plans, before a champion has moved, and the code of the grid build took the champion's position for a constant. So the search reads a
+copy of the point, and the mark is in none of the 18 runs below.
+
+**The pins.** They are in `packages/bots/test/cold-branch-feedback.test.ts`, each run alone (`-t`) on Node 26.7.0 with Maglev as the top
+tier. On main's source each one is red, at the operation of its row (the offsets of Node 26.7.0 differ from Chromium's):
+
+| Describe block | On main's source | With the change |
+|---|---|---|
+| `kiteDirectionInto, the fifth direction` | drops at `@217`, not optimized after the call | optimized |
+| `explorePointInto, the first bot of team B` | drops at `@452`, not optimized after the call | optimized |
+| `plan, the first end in a blocked cell` (2 tests) | drops at `@200` (blocked start) and `@89` (blocked goal), 64 B more a plan | under 8 B |
+| `move, the first cornered kite` | drops at `@349`, 32 B a think | under 8 B |
+| `move, the first cornered kite of a second bot` | drops at `@378`, 32 B a think | under 8 B |
+| `move, the first shot a second bot seeks` | drops at `@446`, 32 B a think | under 8 B |
+
+**What was run.** Commit 162d6e07ec10b686fbb7b419ba2278a6a28a86de, Chromium 153.0.8010.12 (Playwright's, headless), fog on, in an
+arm64 Linux container on a Mac with 18 cores. One run at a time, 3 hook-free runs of each configuration:
+`npm run trace -- --champion <kit> --teamsize <n> --arena <id> --difficulty <tier>`. The rounds, the warm-up ends and the match ends are
+those of #505. Each load cell gives the 1-minute load average at the start of the run, of the Mac and of the container's machine; other
+work ran on the Mac during the hook-free runs.
+
+| Config | Warm-up end | Match end | Run 1 | Run 2 | Run 3 | Instrumented run |
+|---|---|---|---|---|---|---|
+| brimwick 2v2 arena02, normal | 5429 | 8789 | 73.25 / 4.70 | 94.82 / 9.62 | 60.68 / 9.79 | 18.13 / 8.73 |
+| durnhal 3v3 arena01, normal | 2699 | 10 109 | 55.64 / 7.33 | 78.52 / 8.29 | 87.10 / 10.44 | 11.27 / 8.59 |
+| wrenna 3v3 arena03, normal | 5429 | 13 349 | 47.73 / 8.80 | 60.70 / 10.28 | 81.17 / 9.80 | 7.02 / 10.12 |
+| ysmeer 2v2 arena01, normal | 2279 | 7619 | 23.19 / 10.12 | 41.17 / 11.44 | 48.50 / 11.21 | 6.44 / 10.31 |
+| hargrim 2v2 arena01, easy | 3899 | 7619 | 44.51 / 10.21 | 27.18 / 10.25 | 35.81 / 10.38 | 6.37 / 10.20 |
+| hargrim 2v2 arena01, hard | 3569 | 9569 | 84.11 / 9.77 | 17.67 / 8.66 | 31.77 / 9.08 | 6.51 / 8.30 |
+
+The instrumented runs (one of each configuration, more where the text says so) give E and S as in #505. 13 inlining runs, with the
+flags of #505, also read V8's `%GetOptimizationStatus` of `explorePointInto` and `segmentClear` at the end of each window.
+
+**The rows of #472.**
+
+| Row of #472 | Result |
+|---|---|
+| brimwick `move @419` | fixed: no run has the drop at or after the warm-up end, or open across it |
+| brimwick `chooseEscape @229` (was joint with `move @419`) | no source fix: `move` no longer drops there, so the row stands alone, and it is accepted (3). 6149, 270 ticks, 3 of 3 runs, E 1.3 (1.5), S 0.6 (0.7). Nothing was tried in `chooseEscape` |
+| durnhal `move @353` | fixed: no run has it |
+| easy `move @324` | fixed: no run has it |
+| wrenna, easy and hard `kiteDirectionInto @213` | fixed: no run has it, and `kiteDirectionInto` has no drop at all in the 18 runs |
+| durnhal `plan @185` | fixed: no run has it, and `plan` has no drop at all in the 18 runs |
+| ysmeer `explorePointInto @451` | fixed: no run has it. The drop at `@801` below is another operation |
+
+`move` and `walkTowards` still drop in the warm-up, as `move` did on main; each of these stints ends before the warm-up end (2).
+
+**The rows that are left.** Each stint of a bots function that is open at the warm-up end, crosses it or begins at or after it. E and S
+are against the reference and, in brackets, against zero. Easy has none.
+
+| Cfg | Row | Drop tick | Runs | T | S (B) | Decision |
+|---|---|---|---|---|---|---|
+| brimwick | `chooseCast @2` and `hasStatus* @27` | 5669 | 3 of 3 | 30 | 0.1 | accepted (3) |
+| brimwick | `splitPath @133` | 5759 | 3 of 3 | 120 | 0.0 | accepted (3) |
+| brimwick | `chooseCast @237` | 6149 | 3 of 3 | 30 | 0.0 (0.1) | accepted (3) |
+| brimwick | `chooseEscape @229` | 6149 | 3 of 3 | 270 | 0.6 (0.7) | accepted (3) |
+| brimwick | `seekShot @35` | 6209 | 3 of 3 | open, 2580 | - | fix: persistent (#471) |
+| brimwick | `chooseCast @251` | 6659 | 3 of 3 | 30 | 0.1 (1.2) | accepted (3) |
+| durnhal | `decide @152` | 2339 | 3 of 3 | 390; 30 after | 0.1 | accepted (3) |
+| durnhal | `seekShot @107` | 2519 | 3 of 3 | 3000; 2820 after | - | fix: persistent (#471) |
+| durnhal | `splitPath @34` | 3389 | 3 of 3 | 690 | 10.1 | **fix, new** (below) |
+| durnhal | `chooseEscape @229` | 5399 | 3 of 3 | 510 | 1.5 | accepted (3) |
+| durnhal | `think* @795` | 6599 | 3 of 3 | 270 | 0.7 | accepted (3) |
+| durnhal | `splitPath @133` | 7619 | 3 of 3 | 210 | -0.1 (0.2) | accepted (3) |
+| durnhal | `nearerThanEnemies @165` | 8639 | 3 of 3 | 30 | 6.7 | accepted (3); one-run E |
+| wrenna | `chooseEscape @229` | 5669 | 3 of 3 | 510 | 0.3 (0.5) | accepted (3) |
+| wrenna | `decide @396` | 6089 | 3 of 3 | 60 | 0.1 | accepted (3) |
+| ysmeer | `exFor @35` | 389 | 2 of 3 | 3030 and 3510; 1140 and 1620 after | - | fix: persistent (#471) |
+| ysmeer | `splitPath @34` | 689 | 3 of 3 | 1620; 30 after | 0.0 | accepted (3) |
+| ysmeer | `abilityFor @15` | 1229 | 3 of 3 | 2700; 1650 after | - | fix: persistent (#471) |
+| ysmeer | `decide @152` | 1589 | 3 of 3 | 690; 0 after | - | accepted (2) |
+| ysmeer | `seekShot @107` | 2099 | 3 of 3 | open, 5520; 5340 after | - | fix: persistent (#471) |
+| ysmeer | `aim* @429` | 2459 | 3 of 3 | 360 | 27.9 (28.8) | fix (#471) |
+| ysmeer | `chooseCast @261` | 2819 | 3 of 3 | 60 | 4.3 | accepted (3); one-run E |
+| hard | `splitPath @133` | 2399 | 1 of 3 | 1200; 30 after | 0.0 | accepted (3); one-run E |
+| hard | `think* @818` | 8549 | 3 of 3 | 600 | 21.6 | fix (#471) |
+| brimwick, ysmeer | `explorePointInto @801` | 2219, 1649 | 1 of 3 each | reported open | - | accepted: not a stint (below) |
+| all but easy | `insideShrunkBoundary @0` | 29 | 2, 2, 3, 3 and 3 of 3 | reported open | - | accepted: inlined, not a stint (below) |
+
+**`explorePointInto @801` is not a stint.** The offset is the test after the scan loop. The drop is of Maglev's on-stack-replacement
+code, which was compiled inside the loop and ends there; the function's own TurboFan compile had completed just before. The trace runner
+does not count an on-stack-replacement compile as a recompile and a drop always starts a stint, so it reports the function as open. In
+the two inlining runs with the same report (brimwick and ysmeer, 1 of 5 each) the status is "optimized, TurboFan" in every window from
+the drop to the match end (220 and 200 windows). Main has the same drop, at `@797` (#505).
+
+**`insideShrunkBoundary @0`** is accepted for the reason of #505. It is new in brimwick and ysmeer; there too, as in durnhal, wrenna and
+hard, TurboFan inlines it into `segmentClear`, which is in TurboFan code from 749 or earlier to the match end.
+
+**New rows with the decision fix.** One, and it is not of this change:
+
+- durnhal `splitPath @34` (type feedback, binary operation; 3389, 690 ticks, 3 of 3 runs): S 10.1, 10.0 and 10.1 in three instrumented
+  runs of the head and 10.1 in each of three of main (52dcffe), for bot 3. #505 read 7.9 for the same stint and accepted it. The higher
+  measurement decides (the rule of E), so the row is a fix. The reading is 24 or 48 B on thinks that plan no path, so a fix of
+  `splitPath` alone may not remove it.
+
+**A bot decides the same.** The per-step checksums of PR #417's script are equal on main and on the head, with the full state and with the
+team's sight: 96 matches and 548 750 steps, digest `61d964bc...a052f5`; 96 matches and 615 328 steps, digest `7acc2b1f...d35b63`. The
+heap tests pass with their limits unchanged, on Node 26.7.0 and on Node 24.
+
+**Limits.** E is from one instrumented run where no other number is given. The matches are those of #505; another match can reach another
+cold branch, and `splitPath` and the retreat of `move` still have theirs. The online room's bots were not traced.
+
 ### The default tiers on the runner
 
 On the first attempt of PR #132 (run 39014736086, job 117344361894: the checks
