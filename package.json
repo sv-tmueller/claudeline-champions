@@ -17,6 +17,7 @@
     "fixtures:search": "node --experimental-strip-types --import ./tools/fixtures/register.ts tools/fixtures/run.ts",
     "server": "node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/main.ts",
     "online": "npm run --silent build -w @claudeline/client -- --logLevel error && node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/host-main.ts",
+    "invite": "node --experimental-strip-types --import ./tools/balance/register.ts packages/server/src/invite-main.ts",
     "trace": "node --experimental-strip-types tools/trace/run.ts",
     "bench:realistic": "node tools/realistic-benchmark.mjs",
     "pictures": "node tools/menu-pictures.mjs",
