@@ -195,7 +195,7 @@ Lessons are chosen freely. The order in the list is the recommended one. Each le
 
 | Lesson | Champion | Exercises | Fastest (script) | Plan |
 | --- | --- | --- | --- | --- |
-| 1 First Steps | Quillon | 6 | 44 s | 3.7 min |
+| 1 First Steps | Quillon | 6 | 43 s | 3.5 min |
 | 2 Close Combat | Hargrim | 5 | 16 s | 2.8 min |
 | 3 Staying Alive | Quillon | 3 | 33 s | 2.2 min |
 | 4 Energy and Power | Quillon | 4 | 7 s | 2.0 min |
@@ -203,9 +203,9 @@ Lessons are chosen freely. The order in the list is the recommended one. Each le
 | 6 Keep Them Alive | Lumeth | 5 | 8 s | 2.4 min |
 | 7 Use the Arena | Quillon | 5 | 11 s | 2.5 min |
 | 8 Fight for Control | Quillon | 3 | 48 s | 2.6 min |
-| 9 Fight Together | Lumeth | 4 | 67 s | 3.8 min |
+| 9 Fight Together | Lumeth | 4 | 46 s | 3.4 min |
 
-The plan counts, per exercise, 12 s to arrive and read, one demonstration, and for each needed success the script's time plus 5 s, times 1.6 for misses. It is an estimate. Sheet 4 shows it rounded up. The limits of the issue (3 to 5 minutes for the first lesson, 2 to 4 for the others) are checked in the playtest; if a lesson misses them, the number of successes changes, not the mechanic.
+The plan counts, per exercise, 12 s to arrive and read, one demonstration, and for each needed success the script's time plus 5 s, times 1.6 for misses. The last fight counts with the longest one measured. It is an estimate. Sheet 4 shows it rounded up. The limits of the issue (3 to 5 minutes for the first lesson, 2 to 4 for the others) are checked in the playtest; if a lesson misses them, the number of successes changes, not the mechanic.
 
 ### The lessons
 
@@ -244,7 +244,7 @@ A dodge here is a step. There is no dodge key in this game, and the text never s
 | --- | --- | --- | --- | --- | --- |
 | 1 `circles` | Ysmeer 7 m away casts Falling Star every 2.5 s | "Leave the circle before it lands" | 3 in a row | A hit; the count starts again | "The circle comes first, the star later." "Any way out is good. Take the shortest." |
 | 2 `ward` | Quillon opposite casts Lance every 4 s. Hush Ward is ready again before each one | "Let the ward take the Lance" `R` | 2 Lances absorbed in full | Health lost to a Lance | "The ward holds for three seconds." "Press `R` when the opponent starts to charge." |
-| 3 `endure` | 100 health. Quillon opposite casts Bind Shot, Lance and Snare Orb in a fixed order, every 6 s | "Stay alive for 20 seconds" | Alive after 20 s | Death | "Keep the ward for the Lance." "Step aside for the small shots, ward the big one, Skip when you are held in a corner." |
+| 3 `endure` | 100 health. Quillon opposite casts Bind Shot, Lance and Snare Orb in a fixed order, every 6 s | "Stay alive for 20 seconds" | Alive after 20 s | Death | "Keep the ward for the Lance." "Step aside for the small shots, ward the big one, Skip when there is no room." |
 
 Whoever stands still in 3 is dead after 11 s. The order of the three shots never changes, so it can be learned.
 
@@ -257,13 +257,13 @@ The chalk frame marks the energy bar and its two lines from the start.
 | 1 `earn` | No energy, target at 10 m | "Hit until the bar reaches the first line" | 25 energy | None | "Every hit fills the bar." "Bind Shot and Lance give more than a bolt." |
 | 2 `ex` | 25 energy, targets at 5 and 10 m in one line | "Lance through both" `Shift` + `E` | One EX Lance hits both, ×2 | A normal Lance, or only one hit | "With `Shift` the Lance goes through." "Stand so that both are in one line." |
 | 3 `save` | 80 energy, target at 10 m | "Fill the bar and do not spend it" | 100 energy | An EX ability; the exercise starts again | "Shift spends 25." "Hit without `Shift`." |
-| 4 `ultimate` | 100 energy, targets at 5, 10 and 15 m | "Sunspear through all three" `F` | One Sunspear hits three, ×2 | Fewer than three | "It takes a moment and shows its line." "Line up all three before you press `F`." |
+| 4 `ultimate` | 100 energy, targets at 5, 10 and 15 m | "Sunspear through all three" `F` | One Sunspear hits three, ×2 | Fewer than three | "It takes a moment to charge." "Line up all three before you press `F`." |
 
 #### 5 Control the Fight: Hargrim, courtyard
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
-| 1 `interrupt` | 25 energy. Brimwick 6.5 m away starts Grand Finale | "Stop the cast" `Shift` + `Space` | EX Rush stuns Brimwick before the cast fires, ×3 | Grand Finale fires | "Only a stun stops a cast. A pull does not." "Rush as soon as Brimwick lifts the arms." |
+| 1 `interrupt` | 25 energy. Brimwick 6.5 m away starts Grand Finale | "Stop the cast" `Shift` + `Space` | EX Rush stuns Brimwick before the cast fires, ×3 | Grand Finale fires | "Only a stun stops a cast. A pull does not." "Rush as soon as Brimwick starts to cast." |
 | 2 `chain` | Quillon walks to and fro 7 m away | "Hook, then slam" `E` then `M2` | Ground Slam hits within 1.5 s after the hook, ×3 | The hook misses, or the slam is late | "The hook needs time to arrive. Aim ahead." "Slam at once. Your maul needs a moment." |
 | 3 `timing` | 100 energy, two targets close together | "Stun both, then hook one" `F` then `E` | Quarry Break stuns both, and the hook lands while they are stunned, ×2 | Only one stunned, or the stun is over | "Aim between the two." "The stun lasts one second. Hook right after the blow." |
 
@@ -322,7 +322,7 @@ The guide in 4 is light: the plate shows one line at a time ("Heal Hargrim", "Ge
 ### One thing at a time
 
 - **T40.** The plate shows the lesson, the number of the exercise, **one** task, the keys for it, and how often it is done. Never two tasks, never a list.
-- **T41.** A task has at most 7 words, a hint at most 90 characters. Texts say what to do, not what was wrong.
+- **T41.** A task has at most 8 words, a hint at most 90 characters. Texts say what to do, not what was wrong.
 - **T42.** Keys are drawn as key caps and come from the player's current bindings. If the player changes a key in the settings, the open plate changes at once. Fixed inputs are `M1`, `M2` and `Shift`. An action without a key says "no key" and names the settings.
 - **T43.** While a menu is open, the plate and all chalk rest with the game.
 
@@ -344,7 +344,7 @@ The guide in 4 is light: the plate shows one line at a time ("Heal Hargrim", "Ge
 
 ### Demonstrations
 
-- **T46.** `Show me` plays the exercise from its start with the player's champion. The plate says "Watch" and shows each key at the moment it is pressed. It takes at most 8 s; only the ring (8.3) and the two matches (1.6, 9.4) show a shortened scene.
+- **T46.** `Show me` plays the exercise from its start with the player's champion. The plate says "Watch" and shows each key at the moment it is pressed. It takes at most 8 s; the long ones (1.6, 3.3, 8.3, 9.4) show a shortened scene.
 - **T47.** Any key ends it, and the player's turn starts from the beginning. A demonstration never counts as a success.
 
 ### Success and mistakes
@@ -361,7 +361,7 @@ The guide in 4 is light: the plate shows one line at a time ("Heal Hargrim", "Ge
 
 - **T51.** A success takes the hint away. The count of misses starts again with each needed success. In 1.6 and 9.4 only lost rounds count as misses, and the times are three times as long.
 - **T52.** `Try again` starts the exercise at once and keeps the hint. After a miss that ends the attempt, the exercise restarts by itself.
-- **T53.** From the third level on, the pause menu's "Skip this exercise" also stands on the plate. It is always there in the pause menu.
+- **T53.** Nobody gets stuck: "Skip this exercise" is always in the pause menu.
 
 ### Guidance is not danger
 
@@ -482,7 +482,7 @@ A choice counts at once, under the panel. The statistics are in their own place 
 | Per second | Damage of the last 5 s, divided by 5 |
 | Best | The highest "Per second" since the start |
 | Healing | Health you gave back to friends and yourself. Healing into a full bar counts nothing |
-| Hits | "18 of 23, 78%": casts that hit, of casts that could hit. The scoreboard's rule for the hit rate |
+| Hits | "18 of 23, 78%": casts that reached at least one target, of all casts that can. The rule of the scoreboard's hit rate, so a healing shot that reaches a friend is a hit |
 
 - **T74.** They start with the first hit or heal, not with the first second, and stand still while the panel is open.
 - **T75.** Every change in the panel and every reset starts them again. So one set of numbers always belongs to one set of rules. There is no extra button to clear them.
@@ -500,12 +500,12 @@ A choice counts at once, under the panel. The statistics are in their own place 
 | --- | --- | --- | --- |
 | Top left | Empty | The plate | Statistics |
 | Top centre | Score, clock | Score and clock if the exercise has them, else empty | "Practice Range" and the badges |
-| Top right | Kill feed | Kill feed in 1.6, 8 and 9.4 | Empty |
+| Top right | Kill feed | Kill feed in 1.6, lesson 8 and 9.4 | Empty |
 | Bottom left | Empty | Empty | The two keys |
 | Bottom centre | Abilities, health, energy | The same | The same |
 | Right | Empty | Empty | The panel, only when open |
 
-- **T78.** The combat HUD does not move, shrink or change. Training only uses places that are empty in a match.
+- **T78.** The combat HUD does not move, shrink or change. Training only uses places that are empty in a match. Tab shows the scoreboard only in 1.6 and 9.4, the two real matches.
 
 ### Sizes
 
@@ -559,17 +559,17 @@ With "less motion" set in the system, the chalk arrows stand still, the tick is 
 
 ```mermaid
 flowchart LR
-  data[data/training/academy.json] --> training
-  sim[sim: step, sight, tally, new: training] --> training[packages/training: scenes, actors, goals, lessons, range]
-  bots --> training
-  training --> start[client: training-start.ts]
-  scene[client: match-scene.ts, HUD, settings] --> start
-  menus[client: menus] --> start
+  data["data/training/academy.json"] --> training["packages/training: scenes, actors, goals, lessons, range"]
+  sim["sim: step, sight, tally, and new: training"] --> training
+  bots["bots"] --> training
+  training --> start["client: training-start.ts"]
+  scene["client: match-scene.ts, HUD, settings"] --> start
+  menus["client: menus"] --> start
 ```
 
 | Part | New or changed | What it does |
 | --- | --- | --- |
-| `data/training/academy.json` | New | The yard as an arena definition plus the named places, the lanes and the orb point. Not in `data/arenas`, because every file there is offered, balanced, served and exported |
+| `data/training/academy.json` | New | The yard as an arena definition plus the named places, the lanes and the orb point. Not in `data/arenas`, because the matches, the server, the balance run and the arena tests read that folder |
 | `packages/sim/src/training.ts` | New | The few things that need the sim's inside, exported as `training`, like today's `debug` export: build a state with any champions, place, park and revive them, set health, light part, energy and clock |
 | `packages/training` | New package | Scenes, actors, goals, lessons, range rules, statistics. Imports `sim` and `bots` only |
 | `packages/client/src/training-start.ts` | New | Third start beside `local-start.ts` and `online-start.ts`: owns the loop, feeds the match scene, draws chalk and plate |
@@ -666,11 +666,11 @@ An actor may not touch the state. The one exception is data: a scene can say "th
 
 | What | How |
 | --- | --- |
-| Every exercise can be passed | Headless: the demonstration plays it and must pass within 45 s |
+| Every exercise can be passed | Headless: the script of the demonstration plays the whole exercise and must pass within 45 s. For 9.4 bots play 40 fights and must win at least half |
 | No exercise passes by itself | Headless: a player who does nothing must not pass |
 | Dodges and shields are fair | Headless: the latest moment for the right answer is at least 0.5 s after the attack starts |
 | Lesson progress | Unit: pass, miss, skip, continue, done, stored text old, broken, newer, no storage |
-| Texts | Unit: every key token has an action, every task has at most 7 words, every hint at most 90 characters |
+| Texts | Unit: every key token has an action, every task has at most 8 words, every hint at most 90 characters |
 | Retry and reset | Unit: the state after a reset has the checksum of a fresh one |
 | Range rules | Unit: each override alone and together, over 60 s; statistics against a counted script |
 | Isolation | Unit: checksums of the replay fixtures do not change. Lint: each forbidden import fires in `lint-boundaries.test.ts`. Unit: `offeredArenas`, the server and the balance run do not know the yard |
@@ -712,7 +712,7 @@ Three things the check changed in the design:
 
 - The exercises first said "press `Space` to dodge". Skip too early does not dodge, so the first lesson teaches the step and leaves Skip as a bonus.
 - Four goals could be passed by standing still. They now need three in a row, or being in a certain place.
-- "No cooldowns" first meant zero. With zero, a held `Space` casts 600 times in 10 s; with half a second, 20 times.
+- "No cooldowns" first meant zero. With zero, `Space` and `R` held for 10 s cast 600 times (Ysmeer); with half a second, 40 times.
 
 ## My calls
 
