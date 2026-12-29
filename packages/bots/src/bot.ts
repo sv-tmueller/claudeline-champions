@@ -1,8 +1,7 @@
 import { SLOTS } from '@claudeline/sim';
-import type { ChampionState, GameState, KitDef, PlayerInput, TeamSight } from '@claudeline/sim';
-import { AREA_LEAD_CAP_FRACTION, NOMINAL_PROJECTILE_SPEED } from './aim';
+import type { ChampionState, GameState, PlayerInput, TeamSight } from '@claudeline/sim';
+import { NOMINAL_PROJECTILE_SPEED } from './aim';
 import {
-  abilityFor,
   buttonsOf,
   chooseCast,
   computeCues,
@@ -19,6 +18,7 @@ import type { Difficulty } from './difficulty';
 import { clearDodgeMemo, createDodgeScratch, dodgeInto } from './dodge';
 import { chooseEscape, createEscapeScratch } from './escape';
 import { createFollower, followPathInto } from './follow';
+import type { PathFollower } from './follow';
 import { buildNavGrid, cellCenterInto } from './grid';
 import type { NavGrid, Vec2 } from './grid';
 import { createMeasure, distanceInto } from './hypot';
@@ -76,9 +76,19 @@ export const AIM_ERROR_HOLD = 15;
  */
 type FollowGoal = 'target' | 'spawn' | 'sight' | 'orb' | 'search' | 'explore';
 
+/** The path a bot walks, and the kind of goal it led to on the previous think and leads to on this one. */
+interface Walk {
+  follower: PathFollower;
+  /**
+   * Null after a think that did not call `follow`, so a follower never carries a plan across a gap.
+   */
+  previousGoal: FollowGoal | null;
+  currentGoal: FollowGoal | null;
+}
+
 /**
- * What an engaging or kiting bot does with its think: `stand`, `walkTowards` or `seekShot` (see `move`). The flag is
- * the step's own: `toSpawn` of a walk, `requireRange` of a shot.
+ * What a bot with a target does with its think: `stand`, `walkTowards` or `seekShot` (see `move`). `toSpawn` is of
+ * a walk: it leads to the bot's own spawn and not to the target.
  */
 type Step = (
   state: GameState,
@@ -86,8 +96,25 @@ type Step = (
   me: ChampionState,
   target: ChampionState,
   profile: BotProfile,
-  flag: boolean,
+  toSpawn: boolean,
 ) => void;
+
+/**
+ * Where the move of a think comes from: `move` for a bot with a target, `contest` the orb, `hold`, `search` and
+ * `explore` for one that sees no enemy, or `rest`. It writes the move into the bot's command and returns null, or
+ * returns the one that takes over because it has none. See `think`.
+ */
+interface Mover {
+  (
+    state: GameState,
+    g: NavGrid,
+    me: ChampionState,
+    target: ChampionState | undefined,
+    profile: BotProfile,
+    view: TeamSight | undefined,
+    hasSpawn: boolean,
+  ): Mover | null;
+}
 
 interface Decision {
   intent: Intent;
@@ -142,6 +169,10 @@ function chooseTarget(
 /**
  * The nearest alive enemy within `rangeMax` with a clear shot whose health fraction is at most
  * `health`, the bot's own; a tie in distance goes to the lower id. Undefined when there is none.
+ *
+ * Every enemy the bot may read is measured and tested for a shot, and the results are combined after
+ * the tests. Behind the health and the reach the later tests had no type feedback until the first weak
+ * enemy came into reach, which dropped the function to baseline code (#471, bots.md).
  */
 function finisher(
   state: GameState,
@@ -156,11 +187,14 @@ function finisher(
   let bestDistance = Infinity;
   for (let i = 0; i < state.champions.length; i++) {
     const c = state.champions[i] as ChampionState;
-    if (c.team === me.team || !seesChampion(view, c) || !c.alive || c.health / c.maxHealth > health) continue;
+    if (c.team === me.team || !seesChampion(view, c) || !c.alive) continue;
+    const weak = c.health / c.maxHealth <= health;
     distanceInto(dist, me, c);
     const d = dist.metres;
-    if (d > profile.rangeMax || d >= bestDistance) continue;
-    if (!clearShot(state, me, c, SIGHT_CLEARANCE, sight)) continue;
+    const inReach = d <= profile.rangeMax;
+    const nearer = d < bestDistance;
+    const shot = clearShot(state, me, c, SIGHT_CLEARANCE, sight);
+    if (!(weak && inReach && nearer && shot)) continue;
     best = c;
     bestDistance = d;
   }
@@ -252,6 +286,33 @@ function ownSpawnInto(out: Vec2, state: GameState, me: ChampionState): boolean {
   return true;
 }
 
+/**
+ * Whether a stand has a clear shot: of `sight.standClearance`, a champion's 0.5 m unless the bot
+ * could press a wider ultimate on this think (see computeCues in casting.ts).
+ *
+ * This and `follow` are functions of the module and not of a bot. A function made inside `createBot` is
+ * another one for each bot, and a call that one bot alone had reached was compiled for that bot's: the
+ * second bot to reach it dropped the caller to baseline code (`seekShot`, #471, bots.md).
+ */
+function standShot(state: GameState, me: ChampionState, target: ChampionState, sight: SightScratch): boolean {
+  sight.clearance = sight.standClearance;
+  return clearShotWith(state, me, target, sight);
+}
+
+/** Path following with a fresh follower when the goal kind differs from the previous think's. */
+function follow(
+  walk: Walk,
+  command: MoveCommand,
+  kind: FollowGoal,
+  g: NavGrid,
+  me: ChampionState,
+  goal: Vec2,
+): void {
+  if (kind !== walk.previousGoal) walk.follower = createFollower();
+  walk.currentGoal = kind;
+  followPathInto(command, g, walk.follower, me, goal);
+}
+
 export function createBot(playerId: number, difficulty: Difficulty, seed: number): Bot {
   if (!Number.isInteger(playerId) || playerId < 0) fail('playerId must be a non-negative integer');
   if (typeof difficulty !== 'string' || !Object.hasOwn(TIERS, difficulty)) {
@@ -295,11 +356,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
   const cues = createCastCues(kiteScratch);
   const escapeScratch = createEscapeScratch(kiteScratch);
   const dist = createMeasure();
-  let follower = createFollower();
-  // The kind of goal the follower served on the previous think and on this one. Null after a
-  // think that did not call followPath, so a follower never carries a plan across a gap.
-  let previousGoal: FollowGoal | null = null;
-  let currentGoal: FollowGoal | null = null;
+  const walk: Walk = { follower: createFollower(), previousGoal: null, currentGoal: null };
   // True when the previous think was a cornered kiter's escape, and on this one. The escape
   // goes on while the bot is closer than rangeMin: without it, one step along the wall frees a
   // kite candidate, the step back into the corner blocks all five again, and the bot dithers.
@@ -329,7 +386,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     if (grid === undefined || gridArena !== state.arena) {
       grid = buildNavGrid(state.arena);
       gridArena = state.arena;
-      follower = createFollower();
+      walk.follower = createFollower();
     }
     return grid;
   }
@@ -376,34 +433,20 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     decided.targetId = targetId;
   }
 
-  /**
-   * Whether a stand has a clear shot: of `sight.standClearance`, a champion's 0.5 m unless the bot
-   * could press a wider ultimate on this think (see computeCues in casting.ts).
-   */
-  function standShot(state: GameState, me: ChampionState, target: ChampionState): boolean {
-    sight.clearance = sight.standClearance;
-    return clearShotWith(state, me, target, sight);
-  }
-
-  /** Path following with a fresh follower when the goal kind differs from the previous think's. */
-  function follow(kind: FollowGoal, g: NavGrid, me: ChampionState, goal: Vec2): void {
-    if (kind !== previousGoal) follower = createFollower();
-    currentGoal = kind;
-    followPathInto(command, g, follower, me, goal);
-  }
-
   function stand(): void {
     command.moveX = 0;
     command.moveY = 0;
   }
 
   /**
-   * The sight logic of a bot that wants a shot at its target, the one a kite uses beyond rangeMin:
-   * stand while the target has a clear shot (and, with `requireRange`, is within the deadlock reach,
-   * `latchReach`), else walk to the nearest cell that has one at a distance in [rangeMin, rangeMax],
-   * else along the path to the target, which ends in line of sight. Reads the distance to the target
-   * from `dist`. Only the latched deadlock advance passes `requireRange` (#222): its stand reads the
-   * deadlock reach, the sight cell search below keeps the kit's `rangeMax` (#213).
+   * The walk of a bot that wants a shot at its target and has none (`move` tests the shot): to the
+   * nearest cell that has one at a distance in [rangeMin, rangeMax], else along the path to the target,
+   * which ends in line of sight. The latched deadlock advance walks it from outside the deadlock reach
+   * too (#222); the cell search keeps the kit's `rangeMax` (#213).
+   *
+   * Every call runs on every think that gets here. With a call of `follow` for each of the two goals,
+   * the first search that found no cell dropped the function to baseline code (#471, bots.md). The
+   * centre of cell 0 stands in for a cell that was not found, and nothing reads it.
    */
   function seekShot(
     state: GameState,
@@ -411,17 +454,13 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     me: ChampionState,
     target: ChampionState,
     profile: BotProfile,
-    requireRange: boolean,
   ): void {
-    if ((!requireRange || dist.metres <= profile.latchReach) && standShot(state, me, target)) {
-      return stand();
-    }
     sight.rangeMin = profile.rangeMin;
     sight.rangeMax = profile.rangeMax;
     const cell = nearestSightCellIn(g, state, me, target, SIGHT_RADIUS, sight);
-    if (cell < 0) return follow('target', g, me, target);
-    cellCenterInto(goalPoint, g, cell);
-    return follow('sight', g, me, goalPoint);
+    const found = cell >= 0;
+    cellCenterInto(goalPoint, g, found ? cell : 0);
+    follow(walk, command, found ? 'sight' : 'target', g, me, found ? goalPoint : target);
   }
 
   /**
@@ -436,51 +475,55 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     _profile: BotProfile,
     toSpawn: boolean,
   ): void {
-    follow(toSpawn ? 'spawn' : 'target', g, me, toSpawn ? spawnPoint : target);
+    follow(walk, command, toSpawn ? 'spawn' : 'target', g, me, toSpawn ? spawnPoint : target);
   }
 
   /**
    * The move of the acted intent, written into `command`.
    *
-   * An engage and a kite pick their step, and one call at the end takes it (#472, bots.md). With a call for
-   * each, V8 compiled `move` before the rare ones had run (the walk of a cornered kite, the shot a kite
-   * seeks), and the first to run dropped it to baseline code. The steps are closures, one of each a bot, so
-   * a call that one bot alone had reached was no better: it expected that bot's closure, and the second bot
-   * dropped it too. The one call has seen a stand and a walk from the first engage, which are two functions,
-   * and from then on it expects none. For the same reason the spawn is looked up, and the move read for
-   * `escaping`, on every think that gets there and not behind the corner.
+   * Each intent picks its step, and one call at the end takes it (#472, bots.md; the retreat since #471).
+   * With a call for each, V8 compiled `move` before the rare ones had run (the walk of a cornered kite, the
+   * shot a kite seeks), and the first to run dropped it to baseline code. The steps are closures, one of
+   * each a bot, so a call that one bot alone had reached was no better: it expected that bot's closure, and
+   * the second bot dropped it too. The one call has seen a stand and a walk from the first engage, which are
+   * two functions, and from then on it expects none. For the same reason the shot of a stand is tested, and
+   * the move read for `escaping`, on every think that gets there and not behind the intent or the corner.
    */
   function move(
     state: GameState,
+    g: NavGrid,
     me: ChampionState,
+    target: ChampionState | undefined,
     profile: BotProfile,
     view: TeamSight | undefined,
-  ): void {
+    hasSpawn: boolean,
+  ): Mover | null {
+    if (target === undefined) return rest;
     if (acted.intent !== 'retreat') advancing = false;
-    const target = enemyAlive(state, me, acted.targetId, view);
-    if (acted.intent === 'idle' || target === undefined) return stand();
     distanceInto(dist, me, target);
     const d = dist.metres;
-    const g = navGrid(state);
-    const hasSpawn = ownSpawnInto(spawnPoint, state, me);
+    const shot = standShot(state, me, target, sight);
     let take: Step = stand;
     let cornered = false;
+    let toSpawn = false;
     switch (acted.intent) {
       case 'engage':
-        if (d <= profile.standReach && standShot(state, me, target)) break;
+        if (d <= profile.standReach && shot) break;
         // The wait of a champion for its opener to come off cooldown (Skerrow's Lunge).
-        if (waitsFor(kitCache, me, dist) && standShot(state, me, target)) break;
+        if (waitsFor(kitCache, me, dist) && shot) break;
         take = walkTowards;
         break;
       case 'kite':
         if (d < profile.rangeMin) {
-          if (!wasEscaping && kiteStepInto(command, kiteScratch, g, me, target, dist)) return;
+          if (!wasEscaping && kiteStepInto(command, kiteScratch, g, me, target, dist)) return null;
           // Cornered: leave along the path to the own spawn. The escape counts only while the
           // path gives a move: at the spawn, or with no path, the bot stands for this think and
           // tries the kite steps again on the next.
           cornered = true;
+          toSpawn = true;
           if (hasSpawn) take = walkTowards;
-        } else {
+        } else if (!shot) {
+          // Beyond rangeMin a kiting bot stands while it has a shot.
           take = seekShot;
         }
         break;
@@ -514,18 +557,90 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
           advanceTargetId = acted.targetId;
         }
         if (advancing) {
-          // enemyInReach measured other enemies: measure the target again.
-          distanceInto(dist, me, target);
-          return seekShot(state, g, me, target, profile, true);
+          // The stand of a latched advance is within the deadlock reach (#222).
+          if (!(d <= profile.latchReach && shot)) take = seekShot;
+        } else if (hasSpawn) {
+          take = walkTowards;
+          toSpawn = true;
         }
-        if (!hasSpawn) return stand();
-        return follow('spawn', g, me, spawnPoint);
+        break;
       }
     }
-    // A walk goes to the spawn when the bot is cornered; a kite that seeks its shot is not, so its flag is false.
-    take(state, g, me, target, profile, cornered);
+    take(state, g, me, target, profile, toSpawn);
     const moves = command.moveX !== 0 || command.moveY !== 0;
     escaping = cornered && moves;
+    return null;
+  }
+
+  /** A bot with nothing to walk to stands. */
+  function rest(): Mover | null {
+    advancing = false;
+    command.moveX = 0;
+    command.moveY = 0;
+    return null;
+  }
+
+  /** The walk to the energy orb. The intent stands, and so does a latched advance. */
+  function contest(_state: GameState, g: NavGrid, me: ChampionState): Mover | null {
+    follow(walk, command, 'orb', g, me, orbPoint);
+    return null;
+  }
+
+  // The three walks of a bot that sees no enemy. Each dodges the bolts the bot sees, as an acting bot does
+  // (see `think`); one that rests does not. The coin is a draw of the bot's own generator, which an idle
+  // think has not drawn from, and the follower stands as it was.
+
+  /** The retreat hold (see `think`): on to the own spawn. */
+  function hold(
+    state: GameState,
+    g: NavGrid,
+    me: ChampionState,
+    _target: ChampionState | undefined,
+    _profile: BotProfile,
+    view: TeamSight | undefined,
+  ): Mover | null {
+    retreatHold--;
+    advancing = false;
+    follow(walk, command, 'spawn', g, me, spawnPoint);
+    dodgeInto(command, dodgeScratch, rngState, state, me, g, sight, view);
+    return null;
+  }
+
+  /** The search: to the place the bot last saw an enemy. */
+  function search(
+    state: GameState,
+    g: NavGrid,
+    me: ChampionState,
+    _target: ChampionState | undefined,
+    _profile: BotProfile,
+    view: TeamSight | undefined,
+  ): Mover | null {
+    // The last place it remembers is seen empty. An enemy it remembered is one it does not see: it explores.
+    if (!searchPointInto(searchPoint, memory, state, me, g, sight)) return explore;
+    advancing = false;
+    follow(walk, command, 'search', g, me, searchPoint);
+    dodgeInto(command, dodgeScratch, rngState, state, me, g, sight, view);
+    return null;
+  }
+
+  /**
+   * The exploration (#460): the memory holds no place that is not seen empty, an enemy is unseen, and the
+   * bot walks round the centre of the arena, team A one way and team B the other (memory.ts,
+   * explorePointInto). Two bots that an obstacle of the end circle hides from each other come head on.
+   */
+  function explore(
+    state: GameState,
+    g: NavGrid,
+    me: ChampionState,
+    _target: ChampionState | undefined,
+    _profile: BotProfile,
+    view: TeamSight | undefined,
+  ): Mover | null {
+    if (!explorePointInto(searchPoint, state, me, g, sight)) return rest;
+    advancing = false;
+    follow(walk, command, 'explore', g, me, searchPoint);
+    dodgeInto(command, dodgeScratch, rngState, state, me, g, sight, view);
+    return null;
   }
 
   /**
@@ -536,19 +651,14 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
    * the two bit for bit): a call with a double argument that V8 does not inline boxes it, and the
    * aim made a dozen of them. A one-hit aim-placed area caps the lead offset at
    * `AREA_LEAD_CAP_FRACTION` of its radius, from the subject's position; a lingering area, or one
-   * placed `self` or `ahead`, is uncapped (`Infinity`), so the nominal lead stands for it. The
-   * finite tests are `x - x === 0`, true for a finite x only: in the Chromium of
+   * placed `self` or `ahead`, is uncapped (`Infinity`), so the nominal lead stands for it (`leadOf`
+   * of aim.ts, kept per slot in the kit cache). The finite tests are `x - x === 0`, true for a finite x only: in the Chromium of
    * Playwright 1.63 and in V8 14.6 (Node 26) the Maglev tier calls `Number.isFinite` with its
    * argument boxed, one allocation a think; Node 22's V8 12.4 does not reproduce that. The
    * `bots-heap-maglev` project of vitest.heap.config.ts checks it (allocation.test.ts; see
    * bots.md, Allocation, In the browser).
    */
-  function aim(
-    me: ChampionState,
-    subject: ChampionState,
-    kit: KitDef | undefined,
-    pressed: boolean,
-  ): void {
+  function aim(me: ChampionState, subject: ChampionState, pressed: boolean): void {
     if (aimAge === 0) {
       // The draw of createRng(seed).next() of rng.ts, operation for operation (a test compares
       // the two over thousands of thinks): `next` runs once in 15 thinks, so V8 never optimised
@@ -564,48 +674,19 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
     const u = aimError.aimU;
     aimAge = (aimAge + 1) % AIM_ERROR_HOLD;
 
-    // The speed the aim leads with: the first projectile of the ability winding up, or else of
-    // the one pressed on this think, or else the nominal speed. The same spec, once it has no
-    // projectile, gives the cap of a one-hit aim-placed area (#187): its first `area` effect that
-    // is `placement.type === 'aim'` and `durationTicks <= intervalTicks`, capped at
-    // `AREA_LEAD_CAP_FRACTION` of its radius. Infinity when there is none, and for a `self` or
-    // `ahead` area, which does not follow the aim point (so capping it would move the recorded
-    // aim for no gain; see aim.ts, `leadCapOf`).
-    let speed = NOMINAL_PROJECTILE_SPEED;
-    let leadCap = Number.POSITIVE_INFINITY;
-    if (kit !== undefined) {
-      const spec =
-        me.cast !== null
-          ? abilityFor(kit, me.cast.slot, me.cast.ex)
-          : pressed
-            ? abilityFor(kit, choice.slot, choice.ex)
-            : undefined;
-      if (spec !== undefined) {
-        let hasProjectile = false;
-        for (let i = 0; i < spec.effects.length; i++) {
-          const effect = spec.effects[i];
-          if (effect !== undefined && effect.type === 'projectile') {
-            speed = effect.speed;
-            hasProjectile = true;
-            break;
-          }
-        }
-        if (!hasProjectile) {
-          for (let i = 0; i < spec.effects.length; i++) {
-            const effect = spec.effects[i];
-            if (
-              effect !== undefined &&
-              effect.type === 'area' &&
-              effect.placement.type === 'aim' &&
-              effect.durationTicks <= effect.intervalTicks
-            ) {
-              leadCap = effect.radius * AREA_LEAD_CAP_FRACTION;
-              break;
-            }
-          }
-        }
-      }
-    }
+    // The speed the aim leads with and the cap on its lead: those of the ability winding up, or else of
+    // the one pressed on this think, or else the nominal speed and no cap. They are numbers of the kit
+    // cache, read on every think, and not the effects of the ability: see `KitCache.baseLeadSpeed`.
+    const cast = me.cast;
+    const index = SLOTS.indexOf(cast !== null ? cast.slot : choice.slot);
+    const ex = cast !== null ? cast.ex : choice.ex;
+    const casts = cast !== null || pressed;
+    const baseSpeed = kitCache.baseLeadSpeed[index] as number;
+    const exSpeed = kitCache.exLeadSpeed[index] as number;
+    const baseCap = kitCache.baseLeadCap[index] as number;
+    const exCap = kitCache.exLeadCap[index] as number;
+    const speed = !casts ? NOMINAL_PROJECTILE_SPEED : ex ? exSpeed : baseSpeed;
+    const leadCap = !casts ? Number.POSITIVE_INFINITY : ex ? exCap : baseCap;
 
     // leadPoint: the time a projectile of this speed needs to meet the target.
     const dx = subject.x - me.x;
@@ -664,8 +745,8 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
 
   return {
     think(state: GameState, view?: TeamSight): PlayerInput {
-      previousGoal = currentGoal;
-      currentGoal = null;
+      walk.previousGoal = walk.currentGoal;
+      walk.currentGoal = null;
       wasEscaping = escaping;
       escaping = false;
       const me = state.champions[playerId];
@@ -713,7 +794,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         acted.targetId = -1;
       }
       if (acted.intent !== lastActed.intent || acted.targetId !== lastActed.targetId) {
-        follower = createFollower();
+        walk.follower = createFollower();
       }
       if (acted.targetId !== lastActed.targetId) {
         runs.fill(0);
@@ -722,8 +803,8 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       lastActed.intent = acted.intent;
       lastActed.targetId = acted.targetId;
 
+      const g = navGrid(state);
       if (kit !== undefined && target !== undefined && acted.intent !== 'idle') {
-        const g = navGrid(state);
         computeCues(cues, kitCache, profile, acted.intent, state, me, target, sight, dist, g);
       } else {
         cues.reserve = false;
@@ -748,47 +829,24 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       // retreated a step, lost the other, searched or explored a step back and saw it again, for the budget.
       // A think that remembers no enemy (each one seen dead) clears the hold: a sighting of another enemy,
       // shorter than the reaction delay, would otherwise resume it and send the bot to its spawn.
-      let searching = false;
+      //
+      // One call takes the mover, whichever it is, as in `move` (#472). With a call for each, V8 compiled
+      // `think` before the rare ones had run, and the first hold, search or exploration of a match dropped it
+      // to baseline code (#471, bots.md). The call has seen `rest` and `move` from the first thinks of every
+      // bot, which wait for the reaction delay, so it expects no function. What picks the mover is worked out
+      // on every think, for the same reason. The loop turns again only when a mover hands over.
+      const fog = view !== undefined && view.fog;
+      const remembers = fog && remembersEnemy(memory, state, me.team);
+      const unseen = fog && enemyUnseen(state, me, view);
+      const hasSpawn = ownSpawnInto(spawnPoint, state, me);
       if (target !== undefined) retreatHold = acted.intent === 'retreat' ? RETREAT_HOLD_TICKS : 0;
-      else if (view === undefined || !view.fog || !remembersEnemy(memory, state, me.team)) retreatHold = 0;
-      if (acted.orb && orbUpInto(orbPoint, state)) {
-        follow('orb', navGrid(state), me, orbPoint);
-      } else if (
-        retreatHold > 0 &&
-        decided.intent === 'idle' &&
-        view !== undefined &&
-        view.fog &&
-        ownSpawnInto(spawnPoint, state, me)
-      ) {
-        retreatHold--;
-        advancing = false;
-        searching = true;
-        follow('spawn', navGrid(state), me, spawnPoint);
-      } else if (
-        decided.intent === 'idle' &&
-        view !== undefined &&
-        view.fog &&
-        searchPointInto(searchPoint, memory, state, me, navGrid(state), sight)
-      ) {
-        advancing = false;
-        searching = true;
-        follow('search', navGrid(state), me, searchPoint);
-      } else if (
-        decided.intent === 'idle' &&
-        view !== undefined &&
-        view.fog &&
-        enemyUnseen(state, me, view) &&
-        explorePointInto(searchPoint, state, me, navGrid(state), sight)
-      ) {
-        // The exploration (#460): the memory holds no place that is not seen empty, an enemy is unseen, and
-        // the bot walks round the centre of the arena, team A one way and team B the other (memory.ts,
-        // explorePointInto). Two bots that an obstacle of the end circle hides from each other come head on.
-        advancing = false;
-        searching = true;
-        follow('explore', navGrid(state), me, searchPoint);
-      } else {
-        move(state, me, profile, view);
-      }
+      else if (!remembers) retreatHold = 0;
+      const holds = retreatHold > 0 && hasSpawn;
+      let mover: Mover | null = target === undefined ? rest : move;
+      if (acted.orb && orbUpInto(orbPoint, state)) mover = contest;
+      else if (decided.intent === 'idle' && fog) mover = holds ? hold : remembers ? search : unseen ? explore : rest;
+      do mover = mover(state, g, me, target, profile, view, hasSpawn);
+      while (mover !== null);
       input.moveX = command.moveX;
       input.moveY = command.moveY;
       if (acted.intent === 'idle' || target === undefined) {
@@ -796,17 +854,6 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
         input.aimX = me.aimX;
         input.aimY = me.aimY;
         input.buttons = 0;
-        // A searching bot dodges the bolts it sees, as an acting one does (below); a bot that stands,
-        // with no record or with nothing to search for, does not. The coin is a draw of the bot's own
-        // generator, which the idle path has not drawn from, and the follower stands as it was. The move
-        // is copied on every searching think, whatever `dodgeInto` returns (it writes `command` only when
-        // it returns true, so a false leaves the move as it was): the two stores then have feedback from
-        // the first search think, and not from the first sidestep, long after `think` is compiled (#346).
-        if (searching) {
-          dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight, view);
-          input.moveX = command.moveX;
-          input.moveY = command.moveY;
-        }
         return input;
       }
       let pressed = false;
@@ -828,7 +875,7 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
             me,
             target,
             state,
-            navGrid(state),
+            g,
             sight,
             dist,
           );
@@ -871,11 +918,11 @@ export function createBot(playerId: number, difficulty: Difficulty, seed: number
       // aim() runs on every think, an escape press included, so the draw cadence of the aim error
       // does not change; a teleport or dash press (an escape with a landing) then overwrites the aim
       // with its landing, with no error, whatever ally the aim was held on.
-      aim(me, subject, kit, pressed);
+      aim(me, subject, pressed);
       // The dodge, after the aim draw: a coin is one more draw of the same generator (dodge.ts). It
       // rewrites the move alone, so the intent, the target, the follower, the casts and the aim
       // stand as decided; a step the bot cannot take leaves the move of the intent.
-      if (dodgeInto(command, dodgeScratch, rngState, state, me, navGrid(state), sight, view)) {
+      if (dodgeInto(command, dodgeScratch, rngState, state, me, g, sight, view)) {
         input.moveX = command.moveX;
         input.moveY = command.moveY;
       }

@@ -43,6 +43,18 @@ export function leadCapOf(spec: AbilitySpec | undefined): number {
 }
 
 /**
+ * How the aim leads an ability: with the speed of its first projectile, uncapped; with none, at the
+ * nominal speed and with the cap of `leadCapOf`. An undefined ability (a champion without a kit) leads as
+ * one with no projectile and no area. Allocates: a bot works it out per slot when it builds its kit cache.
+ */
+export function leadOf(spec: AbilitySpec | undefined): { speed: number; cap: number } {
+  for (const effect of spec?.effects ?? []) {
+    if (effect.type === 'projectile') return { speed: effect.speed, cap: Number.POSITIVE_INFINITY };
+  }
+  return { speed: NOMINAL_PROJECTILE_SPEED, cap: leadCapOf(spec) };
+}
+
+/**
  * `at` pulled toward `of` when their offset is farther than `cap`, the offset measured from `of`.
  * The clamp `aim` writes out over locals mirrors this, operation for operation: `sqrt` only on the
  * capped path, and no `Math.hypot` (it allocates in V8 by design).
