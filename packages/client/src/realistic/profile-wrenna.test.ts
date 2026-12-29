@@ -234,6 +234,55 @@ describe('the arrow', () => {
     }
   }, 60_000);
 
+  it('is on the string from tick 2 of a Longbow that starts as another shot fires', () => {
+    const letGo = FREE['Longbow']![0];
+    for (const speed of [0, SPEED]) {
+      for (const hz of [TPS, 144]) {
+        for (const [clip, [from]] of shots.filter(([name]) => name !== 'Longbow')) {
+          const animator = ready(speed);
+          animator.play(clip);
+          for (let i = 0; i < Math.ceil((from * hz) / TPS - 1e-9); i++) animator.update(1 / hz);
+          expect(scale(animator)).toBeLessThan(0.0011);
+          animator.play('Longbow');
+          for (let i = 0; i < Math.round((12 * hz) / TPS); i++) {
+            animator.update(1 / hz);
+            const tick = animator.t * TPS;
+            const where = `Longbow after ${clip} at ${speed} m/s, ${hz} Hz, tick ${tick.toFixed(3)}`;
+            if (tick < 2 - 1e-4) {
+              expect(scale(animator), where).toBeLessThan(0.0011);
+              continue;
+            }
+            // The clip makes the arrow smaller from the tick the hand lets go, and hides it at tick 6.
+            const own = rig.sample('Longbow', animator.t, rig.pose()).s[3 * rig.index['arrow']!]!;
+            expect(scale(animator), where).toBeCloseTo(own, 5);
+            if (tick < letGo - 1e-4) {
+              expect(scale(animator), where).toBeCloseTo(1, 5);
+              expect(at(animator.out, 'pinch_R').distanceTo(at(animator.out, 'nock')), where).toBeLessThan(0.005);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('shows from the first tick of a single Longbow and of one after a Tumble', () => {
+    for (const speed of [0, SPEED]) {
+      for (const hz of [TPS, 144]) {
+        // 0 is the single one: no Tumble before it.
+        for (let tumbled = 0; tumbled <= manifest.clips['Tumble']!.duration_ticks; tumbled++) {
+          const animator = ready(speed);
+          if (tumbled > 0) animator.play('Tumble');
+          play(animator, tumbled, hz);
+          animator.play('Longbow');
+          for (let i = 1; (i * TPS) / hz < FREE['Longbow']![0]; i++) {
+            animator.update(1 / hz);
+            expect(scale(animator), `after ${tumbled} ticks of Tumble at ${speed} m/s, ${hz} Hz, frame ${i}`).toBeCloseTo(1, 5);
+          }
+        }
+      }
+    }
+  });
+
   it('is back at once after a round reset', () => {
     for (const [clip, [from, to]] of shots) {
       for (let tick = from; tick <= to; tick++) {
