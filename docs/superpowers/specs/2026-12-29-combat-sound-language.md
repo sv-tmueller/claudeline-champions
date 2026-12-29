@@ -1,6 +1,6 @@
 # Combat Sound Language
 
-Design for #516. It is the sound partner of the Combat Visual Language (#514, [PR #515](https://github.com/sv-tmueller/claudeline-champions/pull/515), not merged yet). Nothing is built.
+Design for #516. It is the sound partner of the [Combat Visual Language](2026-12-28-combat-visual-language.md) (#514). Nothing is built.
 
 **Result for players:** you hear who acts, whether it hurts or helps, how strong it is and how much it concerns you. In a full fight, your own actions and the threats to you stay clear.
 
@@ -29,13 +29,15 @@ The [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md) lists every event
 
 **What they are not:** game assets. Nobody has listened to them yet. They were checked with measurements only, so whether they sound good is open. If a sample and a rule disagree, the rule counts.
 
-## Three decisions for Thomas
+## Three decisions
 
-| # | Question | Recommendation | Until then |
-| --- | --- | --- | --- |
-| D1 | May an enemy's windup sound tell **which** ability is coming? Realistic already shows it, with a movement for each ability. Classic, and so every online match, shows one cast movement for all but the basic attack. There the sound would tell more than the picture, which #514 leaves to Thomas | Yes. Both looks then tell the same, and you can answer what you hear. The 3v3 sample does it | No: one windup sound for each enemy champion, the same for all their abilities |
-| D2 | May the game have sound files? Today's rule says no | Yes, see [The rule changes](#the-rule-changes) | No files |
-| D3 | May sound get its own small limit in the allocation test? Starting a recorded sound costs about 16 bytes, and that test has about 100 bytes of room | Yes, if the first champion shows that it needs one | The current limits count |
+Thomas said yes to all three on 29 December 2026.
+
+| # | Decision | Why it was a question |
+| --- | --- | --- |
+| D1 | An enemy's windup sound tells **which** ability is coming, in Classic and in Realistic. You can answer what you hear. The 3v3 sample does it | Realistic already shows it, with a movement for each ability. Classic, and so every online match, shows one cast movement for all but the basic attack. There the sound tells more than the picture. This is for sound only: the picture stays as #514 has it |
+| D2 | The game may have sound files, see [The rule changes](#the-rule-changes) | Today's rule says no. It changes with the first built sound |
+| D3 | Sound may get its own small limit in the allocation test, **if the first champion shows that it needs one**. Until then the current limits count | Starting a recorded sound costs about 16 bytes, and that test has about 100 bytes of room |
 
 ## Art direction
 
@@ -122,7 +124,7 @@ A sound has up to four layers:
 - **S15. The attack makes the swing, the victim makes the hit.** So a miss is a swing alone and needs no sound of its own.
 - **S16. A circle never tells whether it hit somebody.** It sounds the same with and without a victim. The victims say it themselves, if you may know of them.
 - **S17. Loops follow the state, not the events.** A flight, a fuse or a lasting circle sounds as long as your team sees it. It starts in the middle if you see it late.
-- **S18. An EX windup sounds like the regular one.** The EX line starts with the release. An EX with a shorter windup simply releases earlier.
+- **S18. A windup tells which ability comes (D1), but not that it is an EX.** An EX windup sounds like the regular one. The EX line starts with the release. An EX with a shorter windup simply releases earlier.
 
 ### Feedback for what happens
 
@@ -192,7 +194,7 @@ The levels are in dB, on top of the four levels of strength.
 - **S33. Which events count?** The rule of #495: the event is `delivered`, **and** the actor is an ally or your team sees the point it starts from. `delivered` alone is not enough, because it passes the swing of a hidden enemy that hits an ally.
 - **S34. Hit by something hidden.** If it hits you, you hear only your own body, in the middle, without champion and direction. If it hits an ally, you hear a neutral hit at the ally.
 - **S35. Never read** `targetIds`, `damage.sourceId` or `projectileHit.targetId` for a champion your team does not see. In a match against bots they name hidden enemies. Use only the `damage`, `shieldAbsorbed` and `heal` that are delivered for the victim.
-- **S36. Out of sight.** A windup, flight, fuse or loop fades within 3 ticks when your team loses sight. It is always the same fade. It says nothing about whether the cast fired or broke. A hit that already sounded may ring out, at the place where it was.
+- **S36. Out of sight.** A windup, flight, fuse or loop fades within 3 ticks when your team loses sight. For a shot or a circle that is the game's own sight mark (`projectileMarks`, `areaMarks`), as in V48 of #514. It is always the same fade. It says nothing about whether the cast fired or broke. A hit that already sounded may ring out, at the place where it was.
 - **S37. Into sight.** A windup or fuse starts at its real position in time, without an edge. A flight starts with a soft 3 ticks. No sound says "I was here all along".
 - **S38. Both ends.** An enemy's teleport sounds only if your team sees both ends, as `delivered` says. One end alone would point to the other.
 - **S39.** A sound that is not played for a hidden reason leaves no trace: no ducking, no fatigue, no new version, no lost voice.
@@ -201,7 +203,7 @@ In the 3v3 sample, Skerrow swings three times behind a pillar between 10.4 and 1
 
 ## A crowded 3v3
 
-What concerns you stays. What decorates goes. This is the same sentence as in #514.
+What concerns you stays. What decorates goes. #514 has the same idea for the picture.
 
 A basic sound counts as 1 voice, a regular one as 2, an EX or ultimate as 3. The extra ones are the room and the line or echo.
 
@@ -241,7 +243,7 @@ It was calm 85%, busy 13% and crowded 1.5% of the time. Of 489,000 sounds, 0.8% 
 | A mark lies on the floor for up to 3 s | Silence. A mark is over, so it makes no sound |
 | Ally effects go first when it is full | The same order |
 
-- **S44.** Sound never adds a fact that the game hides. In Classic, D1 would be the one exception.
+- **S44.** Sound never adds a fact that the game hides. In Classic, D1 is the one exception.
 - **S45.** Sound is never the only sign of a danger. A player without sound loses comfort, not information that the screen could give.
 
 ## Technical direction
@@ -293,7 +295,7 @@ sim events + state
 
 ### The rule changes
 
-These change with the first built sound, not with this design. Both rules are `[tuned]`, so Thomas's yes to D2 is enough.
+These change with the first built sound, not with this design. Both rules are `[tuned]`, so Thomas's yes (D2) is enough.
 
 | Where | Today | Then |
 | --- | --- | --- |
@@ -354,7 +356,7 @@ Online, some things that a sound needs are missing:
 | Work in the audio thread | At most 5% of one core with 32 voices | 24 voices took 0.8% to 3.2% |
 | Frame time | At most 0.2 ms more at p95 | The effects of #514 already ask for 1 ms |
 
-**The garbage budget is the tight one.** The allocation test has about 100 bytes of room in 30 frames. By our count that is enough in the middle (6 sounds, 90 bytes) and not enough in a full fight (22 sounds, 360 bytes). So the first champion must be measured with the real test. If it fails, D3 decides. The other way is to mix in an `AudioWorklet`, which starts sounds without new nodes but is much more work.
+**The garbage budget is the tight one.** The allocation test has about 100 bytes of room in 30 frames. By our count that is enough in the middle (6 sounds, 90 bytes) and not enough in a full fight (22 sounds, 360 bytes). So the first champion must be measured with the real test. If it fails, sound gets its own small limit (D3). The other way is to mix in an `AudioWorklet`, which starts sounds without new nodes but is much more work.
 
 **Verified.** On 29 December 2026, on an Apple M5 Pro with macOS 26.6.2, in Playwright's Chromium 153 and in Chrome 159, in a test page outside the repo. It proves nothing about other computers or browsers.
 

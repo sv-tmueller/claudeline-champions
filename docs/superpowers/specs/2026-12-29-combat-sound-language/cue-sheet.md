@@ -58,7 +58,6 @@ Staged by hand, so that all this fits into 22 seconds:
 Everything after that came from the sim: every hit, heal, stun, shield and death, and when it happened.
 
 Where the mix differs from the rules:
-- It has windup sounds for each ability of the enemies, as recommended in D1.
 - Every sound has four versions. S20 asks for fewer in the game, to save memory.
 - One bass sound does not push down the one before it (S14).
 - The room is computed for each sound. In the game it would be a layer of the file.
