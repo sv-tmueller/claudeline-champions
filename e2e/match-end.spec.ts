@@ -78,7 +78,11 @@ const TEST_TIMEOUT_MS = 60_000;
 // passes its budget. Each row logs its wall time, and a row over 40 s gets its own
 // test.setTimeout. None does: the 3v3 rows ran in 0.7 s here (the runner's frame costs
 // about ten times more, so about 7 s), under the 60 s default.
+// The 1v1 row (#535) is a mirror match on an offered arena. The same setup ended headless at tick 3 817, its longest
+// round 1244 ticks, so with the same formula: 3 817 + 2 * 1300 + 7000 = 13 417, so 14 000 ticks; frames =
+// ceil(14 000 / 96) + 25 = 171. The page ended at tick 4224.
 const ROWS = [
+  { id: 'quarry', size: 1, query: 'champion=quillon&arena=quarry&teamsize=1&opponent=quillon&', budgetTicks: 14_000, budgetFrames: 171 },
   { id: 'arena01', size: 2, query: 'arena=arena01&', budgetTicks: MATCH_BUDGET_TICKS, budgetFrames: MATCH_BUDGET_FRAMES },
   { id: 'arena02', size: 2, query: 'arena=arena02&', budgetTicks: 15_000, budgetFrames: 182 },
   { id: 'arena01', size: 3, query: 'arena=arena01&teamsize=3&', budgetTicks: 24_000, budgetFrames: 275, expected: 'Defeat 0 : 3 at about tick 7 557' },
@@ -246,8 +250,8 @@ async function runUntil(
 
 for (const arena of ROWS) {
   const title =
-    arena.size === 2
-      ? `plays the default match on ${arena.id} to the result screen and plays it again`
+    arena.size !== 3
+      ? `plays the ${arena.size === 1 ? '1v1 mirror' : 'default'} match on ${arena.id} to the result screen and plays it again`
       : `plays the 3v3 match on ${arena.id} to the result screen and changes the champion there`;
   test(title, async ({ page }, testInfo) => {
     test.setTimeout(TEST_TIMEOUT_MS);
@@ -288,9 +292,14 @@ for (const arena of ROWS) {
       // it shows the final tally. Every death counts for its victim, so the deaths column is the
       // canvas's own count of deaths, and a ring death credits no kill, so the kills column is at
       // most that. (The scoreboard's rows are hud.spec.ts's.) Tab up hides it again.
-      if (arena.id === 'arena01' && arena.size === 2) {
+      if (arena.id === 'quarry' || (arena.id === 'arena01' && arena.size === 2)) {
         await page.keyboard.down('Tab');
         const held = await readTotals(page);
+        if (arena.size === 1) {
+          const row = (team: string) => page.locator(`[data-hud="scoreboard"] [data-team="${team}"]`);
+          for (const team of ['ally', 'enemy']) await expect(row(team).locator('[data-part="name"]')).toHaveText(['Quillon']);
+          expect(held.deaths, 'each death decided a round for the other one').toEqual([other, local]);
+        }
         expect(held.visible, 'the scoreboard at the match end').toBe('true');
         expect(held.deaths).toHaveLength(2 * arena.size);
         expect(held.deaths.reduce((sum, count) => sum + count, 0), 'the deaths column sums to data-deaths').toBe(held.hook);
@@ -338,7 +347,7 @@ for (const arena of ROWS) {
         expect(fresh.resultVisible).toBe('false');
         expect(fresh.phase).not.toBe('matchEnd');
       };
-      if (arena.size === 2) {
+      if (arena.size !== 3) {
         // "Play again" is one click to the same setup.
         await clickAt('again');
         await orFail(page.waitForFunction(() => (window as unknown as { __old?: true }).__old !== true), failed);

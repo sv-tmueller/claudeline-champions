@@ -18,7 +18,8 @@ This document defines how a match plays and how it is controlled. The sim, the c
   champion screen offers the three tiers as "Ally bots" and as "Enemy bots",
   both normal by default, and the address picks them (`?difficulty=` for the
   enemy bots, `?allydifficulty=` for the ally bots, which play the enemy tier
-  without it) `[tuned]`. A room has one tier for all its bots.
+  without it) `[tuned]`. In a 1v1 (section 9) there are no ally bots, so "Ally
+  bots" is greyed. A room has one tier for all its bots.
 
 ## 1. Match and round flow
 
@@ -390,7 +391,8 @@ Default controls `[spec]`:
     included: they show "–" until the first round has ended, and then the totals up to the end of the last round.
 - In local matches the menu pauses the sim `[tuned]`. It opens in every phase
   and has these actions: Resume (Escape again does the same), Restart the
-  match with the same champion, difficulty, arena and team size, change
+  match with the same champion, difficulty, arena, team size and, in a 1v1,
+  opponent, change
   champion or arena, settings and leave the match `[tuned]`. Online play never
   pauses: Escape opens the menu over the running match, and the menu offers
   Leave the room in place of Restart
@@ -435,18 +437,30 @@ The floor the local team does not see is darkened (amended 2026-12-14 by #412): 
 
 Every champion also carries a world-space health bar above its model. It is green for allies and red for enemies `[tuned]`. A champion whose kit declares an on-hit counter (section 2.6) shows that counter as a row of pips under the same bar, one slot per point of the cap, the first `count` filled. The row follows the bar: it shows while the champion is alive and hides, with the bar, when the champion dies. The HUD health bar is the detailed view of the local champion only.
 
-## 9. 2v2 and 3v3
+## 9. 1v1, 2v2 and 3v3
 
-`MatchConfig` sets the team size to 2 or 3 `[spec]`. Both teams always have the same size `[tuned]`.
+`MatchConfig` sets the team size to 1, 2 or 3 `[spec]` (1 added 2026-12-29 by #535). Both teams always have the same size `[tuned]`.
 
-| Aspect | 2v2 | 3v3 |
-|--------|-----|-----|
-| Champions per team | 2 | 3 |
-| Spawn points used | The first two of the team's spawn points | All three of the team's spawn points |
-| Spawn assignment | Players take spawn points in team order | Players take spawn points in team order |
-| Everything else | Same | Same |
+| Aspect | 1v1 | 2v2 | 3v3 |
+|--------|-----|-----|-----|
+| Champions per team | 1 | 2 | 3 |
+| Spawn points used | The first of the team's spawn points | The first two of the team's spawn points | All three of the team's spawn points |
+| Spawn assignment | The one player takes it | Players take spawn points in team order | Players take spawn points in team order |
+| Where it is offered | Local matches only | Local matches and rooms | Local matches and rooms |
+| Everything else | Same | Same | Same |
 
-- Arena definitions list up to three spawn points per team, and a 2v2 uses the first two `[spec]`.
-- The round and ring timings, energy values, health values and status rules are the same in both modes.
-- The scoreboard shows more entries in 3v3. The kill feed keeps its five lines and the HUD layout is the same `[tuned]`.
-- Local matches offer both sizes on the champion screen and in the address (`?teamsize=`), and the default is 2v2 `[tuned]`. A 3v3 is the human with two ally bots against three enemy bots, so five bots play. An arena with two spawn points per team plays 2v2, and its 3v3 choice is greyed `[tuned]`.
+- Arena definitions list up to three spawn points per team; a 2v2 uses the first two `[spec]` and a 1v1 the first `[tuned]`.
+- The round and ring timings, the win conditions and draws, the energy orb, the fog of war, energy values, health values and status rules are the same in all three.
+- The scoreboard shows one entry per champion. The kill feed keeps its five lines and the HUD layout is the same `[tuned]`.
+- Local matches offer the three sizes on the champion screen and in the address (`?teamsize=`), and the default is 2v2 `[tuned]`. A 3v3 is the human with two ally bots against three enemy bots, so five bots play. An arena with two spawn points per team plays 2v2, and its 3v3 choice is greyed `[tuned]`.
+
+### 9.1 Local 1v1 `[tuned]`
+
+A 1v1 is the human against one bot. It differs from the larger sizes in this only:
+
+- The player picks both champions, each from the whole roster, so both may play the same one. In a 2v2 and a 3v3 the game picks the bots' champions.
+- "Enemy bots" sets the opponent's tier. "Ally bots" has no effect and is greyed.
+- The address names the opponent too: `?teamsize=1&opponent=<champion>`. Without a known one it is Hargrim. The larger sizes ignore `opponent`.
+- The first death ends the round, since it eliminates a team. If both die on the same tick, the round is a draw (section 1.3).
+- Nobody else gives a team sight, so each champion sees only what she sees herself (section 1.4).
+- An ability that needs an ally keeps its rules and finds none: an effect on allies reaches the caster only where its own rule includes her, as in the self-cast rule (section 2.5), and healing yourself gives no energy (section 3.1).
