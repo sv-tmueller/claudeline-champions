@@ -636,7 +636,7 @@ Reading comes after the rules so that what the player sees is what was counted. 
 
 | | Scripted actor | Standard bot |
 | --- | --- | --- |
-| Used for | Everything that has to happen the same way each time: lessons 1 to 8, the Range's Stands, Moves, Attacks, all demonstrations | 9.4 and the Range's Full AI |
+| Used for | Everything that has to happen the same way each time: every exercise except 9.4, the Range's Stands, Moves and Attacks, all demonstrations | 9.4 and the Range's Full AI |
 | Gives | Only a `PlayerInput` | Only a `PlayerInput` |
 | Chance | None | Its own seeded one |
 | Aim | At where the target is now, never ahead, so that a step aside is always an answer | As in a match |
