@@ -8,6 +8,7 @@ import {
   TEAM_FULL,
   codeProblem,
   endSentence,
+  isHosted,
   nameProblem,
   roomSentence,
   seatState,
@@ -43,6 +44,25 @@ describe('the sentences of the online screen', () => {
     ['a code a create cannot get', refused('matchRunning'), CREATE, OTHER],
   ])('%s', (_name, end, entry, sentence) => {
     expect(endSentence(end, entry)).toBe(sentence);
+  });
+
+  it.each<[string, SessionEnd, Entry, string]>([
+    [
+      'unreachable',
+      { why: 'unreachable' },
+      CREATE,
+      'The game server does not answer. It may be starting: try again in a few seconds, or reload the page.',
+    ],
+    [
+      'roomFull joining',
+      refused('roomFull'),
+      JOIN,
+      'Room KQ7RM is full. Ask the host to make a place free, or try again later.',
+    ],
+    ['roomFull creating', refused('roomFull'), CREATE, 'The game server has no space for another room. Try again later.'],
+  ])('of a hosted server: %s', (_name, end, entry, sentence) => {
+    expect(['wss://a.example', 'ws://192.168.1.20:8787'].map(isHosted)).toEqual([true, false]);
+    expect(endSentence(end, entry, false, true)).toBe(sentence);
   });
 
   it.each([

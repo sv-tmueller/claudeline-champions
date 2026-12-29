@@ -12,6 +12,7 @@
     "tests/**/*.ts",
     "e2e/**/*.ts",
     "tools/trace/**/*.ts",
+    "tools/hosted/**/*.ts",
     "tools/*.test.ts",
     "*.config.ts",
     "packages/*/*.config.ts"

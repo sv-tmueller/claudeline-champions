@@ -13,6 +13,7 @@ import {
   backToRoom,
   codeProblem,
   endSentence,
+  isHosted,
   nameProblem,
   tokenRoom,
 } from './online-words';
@@ -151,7 +152,7 @@ export function createOnlineFlow(options: OnlineFlowOptions): OnlineFlow {
           if (end.why === 'refused' && (end.code === 'badToken' || end.code === 'roomNotFound')) {
             options.seats.forget();
           }
-          outside(endSentence(end, known, token !== null));
+          outside(endSentence(end, known, token !== null, isHosted(url)));
         },
       },
       options.now(),

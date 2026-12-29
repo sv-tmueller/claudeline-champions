@@ -53,9 +53,16 @@ export function tokenRoom(token: string): string {
   return token.slice(0, ROOM_CODE_LENGTH);
 }
 
-/** `welcomed`: the server had given this session its seat when it ended. */
-export function endSentence(end: SessionEnd, entry: Entry, welcomed = false): string {
+/** A server on the internet (docs/hosting.md), not one a player runs: a browser reaches those over HTTPS only. */
+export const isHosted = (server: string): boolean => server.startsWith('wss:');
+
+/** `welcomed`: the server had given this session its seat when it ended. `hosted`: `isHosted` of the server. */
+export function endSentence(end: SessionEnd, entry: Entry, welcomed = false, hosted = false): string {
   if (end.why === 'unreachable') {
+    // It sleeps while nobody plays, and it does not say so when an invitation has ended: the page does, loaded again.
+    if (hosted) {
+      return 'The game server does not answer. It may be starting: try again in a few seconds, or reload the page.';
+    }
     return 'The game server does not answer. Check that it is running and that you are in the same network, then try again.';
   }
   const code = entry.kind === 'join' ? entry.roomCode : entry.kind === 'return' ? tokenRoom(entry.token) : null;
@@ -72,6 +79,8 @@ export function endSentence(end: SessionEnd, entry: Entry, welcomed = false): st
   if (code !== null) {
     if (end.code === 'roomNotFound') return `There is no room ${code}. Check the code, or ask for a new link.`;
     if (end.code === 'roomFull') {
+      // A hosted server has this one room.
+      if (hosted) return `Room ${code} is full. Ask the host to make a place free, or try again later.`;
       return `Room ${code} is full. Ask the host to make a place free, or create your own room.`;
     }
     if (end.code === 'matchRunning') return `Room ${code} is in the middle of a match. Join when it is over.`;

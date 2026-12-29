@@ -280,6 +280,29 @@ it open:
 - **Test.** `host.test.ts` sends raw request lines over `node:net`; `host-default.test.ts` checks what
   `startHost` would listen on with a router that is a fake, and what the command prints.
 
+## Hosting on the internet
+
+`packages/server/src/hosted-main.ts` is the command of the Docker image (#521): `startHost` with one room, a rate for
+messages and a gate. The owner's side is in the [guide](../hosting.md). `npm run online` and `npm run server` have no gate.
+
+- **The gate (`gate.ts`).** It stands before the page's files and the upgrade. `HostOptions.gate` hands it every request
+  first; what it does not answer goes to the files. Without a valid cookie `/` is the form (`gate-page.ts`, 401) and
+  everything else an empty 401. `/addresses.json` is 404 behind a gate.
+- **Invitations (`invites.ts`).** `INVITE_<NAME>` holds a random salt and the HMAC of the code under it. The cookie is a second
+  HMAC under the same salt, so it cannot be computed from a guessed code, and the server keeps no list of sessions: the
+  cookie outlives a restart and a sleep, and ends with its variable. A damaged value lets nobody in and does not stop the start,
+  because a host keeps the old deployment when the new one fails, and with it a code that was just taken back.
+- **The code's way.** `POST /` with a form, from the page's own `Origin` only. The answer is a 303 to the same query, so a
+  room's link stays whole. The cookie is `__Host-`, `Secure`, `HttpOnly` and `SameSite=Lax`: Strict would drop it when a
+  friend opens a link from a chat.
+- **The address.** `PUBLIC_ORIGIN`, or `https://` and `RAILWAY_PUBLIC_DOMAIN`. Another `Host` gets 421, and the upgrade needs
+  exactly this `Origin`, scheme included. `/health` answers any host, for the provider's check. TLS ends at the provider's proxy.
+- **Limits.** Failed codes for each `X-Real-IP` and for everyone (`token-bucket.ts`), sockets for each invitation and in all,
+  and `RouterOptions.messageRate`: a socket over it is cut off, its seat held as after any lost connection. A page sends 60 inputs
+  a second, and after a stall at most the 6 s before the idle cut at once.
+- **Test.** `hosted.test.ts` has the access, the revocation, the limits, the return to a match and all that the process
+  prints; `e2e/hosted.spec.ts` the form, the cookie and the link of a room in a browser.
+
 ## The online screen
 
 From "Play with friends" on the start screen, or from an address with `?server=`, `?room=` or `?online=`, the page
