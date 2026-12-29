@@ -58,6 +58,12 @@
 <rect x="1028.5" y="591.45" width="135" height="13.5" fill="url(#h)" stroke="#8A6B45" stroke-width="1.5"/>
 <rect x="920.5" y="690.0" width="162" height="21.6" fill="#17233B" stroke="#17233B" stroke-width="1.5"/>
 <rect x="842.2" y="679.2" width="21.6" height="108" fill="#17233B" stroke="#17233B" stroke-width="1.5"/>
+<rect x="70.0" y="170.25" width="24.3" height="124.19999999999999" fill="url(#h)" stroke="#8A6B45" stroke-width="1.5"/>
+<circle cx="688.3" cy="258" r="13.5" fill="#17233B" stroke="#17233B" stroke-width="1.5"/>
+<rect x="70.0" y="495.6" width="40.5" height="97.2" fill="url(#h)" stroke="#8A6B45" stroke-width="1.5"/>
+<rect x="299.5" y="827.7" width="113.4" height="24.3" fill="url(#h)" stroke="#8A6B45" stroke-width="1.5"/>
+<circle cx="1193.2" cy="771" r="10.8" fill="#17233B" stroke="#17233B" stroke-width="1.5"/>
+<rect x="854.35" y="372.75" width="51.3" height="18.9" fill="url(#h)" stroke="#8A6B45" stroke-width="1.5"/>
 <path d="M164.5 220.2V333.6" stroke="#9A5A33" stroke-width="4"/>
 <text x="164.5" y="212.1" font-size="13" font-weight="700" fill="#9A5A33" text-anchor="middle" >Shooting line</text>
 <path d="M299.5 301.2V314.7" stroke="#9A5A33" stroke-width="3"/>
@@ -98,7 +104,7 @@
 <path d="M661.3 347.1L661.3 306.6" stroke="#9A5A33" stroke-width="2.5" fill="none" marker-end="url(#a)"  />
 <path d="M715.3 374.1L817.9 252.60000000000002" stroke="#9A5A33" stroke-width="2.5" fill="none" marker-end="url(#a)"  />
 <text x="437.2" y="214.8" font-size="19" font-weight="700" fill="#17233B" text-anchor="middle" >1 Archery range</text>
-<text x="253.6" y="825.0" font-size="19" font-weight="700" fill="#17233B" text-anchor="middle" >2 Sparring courtyard</text>
+<text x="191.5" y="825.0" font-size="19" font-weight="700" fill="#17233B" text-anchor="middle" >2 Sparring courtyard</text>
 <text x="1074.4" y="825.0" font-size="19" font-weight="700" fill="#17233B" text-anchor="middle" >3 Obstacle course</text>
 <text x="1009.6" y="131.1" font-size="19" font-weight="700" fill="#17233B" text-anchor="middle" >4 Healing station</text>
 <text x="637.0" y="380.9" font-size="19" font-weight="700" fill="#17233B" text-anchor="middle" >5 Central circle</text>
@@ -112,18 +118,18 @@
 <text x="977.2" y="553.6" font-size="13" font-weight="400" fill="#4A5568" text-anchor="middle" >slalom posts</text>
 <circle cx="97" cy="187.8" r="11" fill="#9A5A33"/>
 <text x="97.0" y="192.8" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >A</text>
-<circle cx="680.2" cy="258" r="11" fill="#9A5A33"/>
-<text x="680.2" y="263.0" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >B</text>
-<circle cx="105.10000000000002" cy="501" r="11" fill="#9A5A33"/>
-<text x="105.1" y="506.0" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >C</text>
+<circle cx="716.65" cy="239.10000000000002" r="11" fill="#9A5A33"/>
+<text x="716.6" y="244.1" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >B</text>
+<circle cx="126.70000000000005" cy="544.2" r="11" fill="#9A5A33"/>
+<text x="126.7" y="549.2" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >C</text>
 <circle cx="388.6" cy="803.4" r="11" fill="#9A5A33"/>
 <text x="388.6" y="808.4" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >D</text>
 <circle cx="1166.2" cy="760.2" r="11" fill="#9A5A33"/>
 <text x="1166.2" y="765.2" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >E</text>
 <circle cx="1166.2" cy="220.2" r="11" fill="#9A5A33"/>
 <text x="1166.2" y="225.2" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >F</text>
-<circle cx="888.1" cy="349.8" r="11" fill="#9A5A33"/>
-<text x="888.1" y="354.8" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >G</text>
+<circle cx="880" cy="357.9" r="11" fill="#9A5A33"/>
+<text x="880.0" y="362.9" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >G</text>
 <circle cx="637" cy="152.7" r="11" fill="#9A5A33"/>
 <text x="637.0" y="157.7" font-size="14" font-weight="700" fill="#F7F1E4" text-anchor="middle" >H</text>
 <circle cx="705.85" cy="548.25" r="11" fill="#9A5A33"/>

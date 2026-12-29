@@ -36,7 +36,7 @@ If a sheet and a rule disagree, the rule counts.
 
 ## What was checked, and how
 
-Every exercise in this document was played by a script against the real sim, the nine current kits and the layout of sheet 1. The script passes every exercise. A player who does nothing passes none. The scripts were throwaway probes and are not in the repo; the [cross-check](#cross-check-against-kits-and-rules) lists what they measured.
+Every exercise in this document was played by a script against the real sim, the nine current kits and the layout of sheet 1. The script passes every exercise; in the last fight (9.4) bots played 40 times and won 36. A player who does nothing passes none. The scripts were throwaway probes and are not in the repo; the [cross-check](#cross-check-against-kits-and-rules) lists what they measured.
 
 What nobody has checked: whether a person understands the exercises, how long a person needs, and whether it is fun. That needs a playtest (build order, step 8).
 
@@ -79,11 +79,11 @@ A player from before this change sees the question once as well. That is on purp
 | Training screen | Start lesson, Continue, Play again | The lesson |
 | Training screen | Enter the range | The Practice Range |
 | Training screen | Back, Escape | Start |
-| Lesson | Escape | Pause: Resume, Start the lesson again, Skip this exercise, Settings, Leave the lesson |
+| Lesson | Escape | Pause: Resume, Show me, Try again, Start the lesson again, Skip this exercise, Settings, Leave the lesson |
 | Lesson | Last exercise passed | Lesson done |
 | Lesson done | Next lesson (filled), Play against bots, Practice Range, Play this lesson again, All lessons | As named |
 | Practice Range | The training key | The controls |
-| Practice Range | Escape | Pause: Resume, Change training, Settings, Leave the range |
+| Practice Range | Escape | Pause: Resume, Change training, Reset, Settings, Leave the range |
 | Leave the lesson, Leave the range | | Training screen, on the lesson last played |
 
 - **T10.** Leaving never asks "are you sure". Nothing is lost: each passed exercise is stored at once.
@@ -113,7 +113,7 @@ One entry in the browser, `claudeline-champions.training`, apart from the settin
 
 ## 2. The training grounds: the Whetstone Yard
 
-An old fighting school above the tree line. In the middle of the yard lies a grindstone nine metres across, set flat into the floor. Generations have sharpened their blades on it; its axle hole is where the energy orb comes up. Everybody who is anybody in the roster once stood here and left something behind.
+An old fighting school above the tree line. In the middle of the yard lies a grindstone nine metres across, set flat into the floor. Generations have sharpened their blades on it; its axle hole is where the energy orb comes up. Every champion of the roster once trained here and left something behind.
 
 ![The layout](2026-12-29-training-academy/01-layout.svg)
 
@@ -133,8 +133,9 @@ Origin in the centre, x to the east, y to the north, in metres. High obstacles (
 | 4 Healing station | x 7.3 to 20.6, y 3 to 13.6 | Friends at (16, 11), (12, 9.5) and, on the ember grate, (17, 7.5). A low well, radius 1.2 m, at (14, 4.8). Two high columns at (6.5, 10.5) and (6.5, 6) |
 | 5 Central circle | radius 4.5 m around (0, 0) | The orb at (0, 0). The end of the ring, radius 3 m, is cut into the stone |
 | Gate | (0, −9.5) | Where everybody starts. Two high gate posts at (±3.8, −11) |
+| Keepsakes | At the edges | High: the burnt target (1.9, 8), Skerrow's post (20.6, −11). Low: the rods along the west wall at y 6.7 to 11.3, the stone blocks at the west wall at y −4.4 to −0.8, the practice gate at the south wall at x −12.5 to −8.3, the trough (9, 3.4) |
 
-Paths: the way between the archery fences and the courtyard is 2.8 m wide, the openings in the fences 2 and 2.5 m. The narrowest gap is wider than 1.5 m, as in the arenas. From the gate it takes 1.7 s to the circle, 2.3 s to the courtyard, 2.5 s to the obstacle course, 3.8 s to the healing station and 4.4 s to the shooting line.
+Paths: the way between the archery fences and the courtyard is 2.8 m wide, the openings in the fences 2 and 2.5 m. No gap is narrower than 1.5 m, as in the arenas; four keepsakes touch the wall and leave no gap at all. Every free spot can be reached. From the gate it takes 1.7 s to the circle, 2.3 s to the courtyard, 2.5 s to the obstacle course, 3.8 s to the healing station and 4.4 s to the shooting line.
 
 The shots of the stations do not meet: archers shoot along the north wall, the courtyard lies behind fences on the other side, and the friends stand behind two columns.
 
@@ -150,7 +151,7 @@ The yard follows the direction of the [realistic arenas](2026-12-24-realistic-ar
 
 Each station has its own floor, so a player knows where they are without a sign: **boards** (archery), **raked sand** (courtyard), **grey slabs** (obstacles), **mossy tiles** (healing), the **grindstone** (circle).
 
-Nine small things at the edges tell who trained here. None of them is explained anywhere, none can be walked into, and none is bright:
+Nine small things at the edges tell who trained here. None of them is explained anywhere, and none is bright:
 
 | Who | What they left |
 | --- | --- |
@@ -170,12 +171,12 @@ Nine small things at the edges tell who trained here. None of them is explained 
 ### Readable first
 
 - **T26.** Nothing in the yard uses the team colours, chalk white on the floor, or a closed bright ring. The floors stay in the brightness range of the courts' floors.
-- **T27.** Every prop above 0.5 m stands outside the playing field or is one of the obstacles of the plan. Nothing hides a champion.
+- **T27.** Everything that stands on the floor is an obstacle in the file too, so nobody walks through it. The lamps and the arrows hang on the wall, the star marks and the grate lie flat. Nothing hides a champion.
 - **T28.** Distance numbers are burnt into the boards, dark on wood. They are part of the place and always there; chalk comes and goes.
 
 **Light:** late morning, one sun from the same side as in the courts, soft shadows, no other lamp. Lumeth's lamps glow but light nothing. In the fog exercises the usual dark of the fog lies over it.
 
-**Sound:** quiet. Single sounds of the place, seldom: a rope against the flagpole, wood that settles, a whetstone far away. No music and no steady hum under a lesson. They stop while an exercise with an attack to hear is running.
+**Sound:** quiet. Single sounds of the place, seldom: a rope that taps on wood, wood that settles, a whetstone far away. No music and no steady hum under a lesson. They stop while an exercise with an attack to hear is running.
 
 ## 3. The interactive tutorial
 
@@ -184,7 +185,7 @@ Nine small things at the edges tell who trained here. None of them is explained 
 - **T29.** An exercise is always: **read** one sentence, **do** it, get the tick. The chalk shows where. Whoever wants can watch it first with "Show me".
 - **T30.** The player performs every mechanic that a lesson names. Watching or reading never passes an exercise.
 - **T31.** When a task has to be done several times, the chalk is there for the first success and gone for the last.
-- **T32.** An exercise starts with full health, full cooldowns and the energy it needs, whatever happened before.
+- **T32.** An exercise starts with every ability ready, full health and no energy, unless the table says otherwise. What happened before does not count.
 - **T33.** Nobody can lose. If the player dies or the task fails, the exercise starts again after one second. There are no lives, and no counter shows failures.
 - **T34.** Damage, ranges, cooldowns and timings are the ones of the game. Where an exercise helps out (a cooldown given back, a clock set forward), the table says so.
 - **T35.** Movement and all abilities stay usable all the time. An exercise never blocks a key; it only does not count what is not the task.
@@ -203,7 +204,7 @@ Lessons are chosen freely. The order in the list is the recommended one. Each le
 | 6 Keep Them Alive | Lumeth | 5 | 8 s | 2.4 min |
 | 7 Use the Arena | Quillon | 5 | 11 s | 2.5 min |
 | 8 Fight for Control | Quillon | 3 | 48 s | 2.6 min |
-| 9 Fight Together | Lumeth | 4 | 46 s | 3.4 min |
+| 9 Fight Together | Lumeth | 4 | 44 s | 3.3 min |
 
 The plan counts, per exercise, 12 s to arrive and read, one demonstration, and for each needed success the script's time plus 5 s, times 1.6 for misses. The last fight counts with the longest one measured. It is an estimate. Sheet 4 shows it rounded up. The limits of the issue (3 to 5 minutes for the first lesson, 2 to 4 for the others) are checked in the playtest; if a lesson misses them, the number of successes changes, not the mechanic.
 
@@ -219,7 +220,7 @@ Texts are the proposal for the game. Champions are named; nobody is "he" or "she
 | --- | --- | --- | --- | --- | --- |
 | 1 `walk` | At the gate, nobody else | "Walk to the footprints" `W` `A` `S` `D` | Stand on three marks: before the circle, between the fences, on the shooting line | None | "Follow the arrows on the floor." "Hold `W` to go up the screen." |
 | 2 `still` | On the line, target at 5 m | "Hit the target" `M1`, aim with the mouse | 3 hits with Rod Bolt | A bolt that flies past | "The bolt flies to the mouse." "Put the mouse on the target and hold `M1`." |
-| 3 `walking` | At (−10, 6.5), target walks its lane | "Hit the target that walks" `M1` | 2 hits | A bolt that flies past | "Bolts need time to arrive." "Aim a little ahead of the target." |
+| 3 `walking` | At (−12, 6.5), target walks its lane | "Hit the target that walks" `M1` | 2 hits | A bolt that flies past | "Bolts need time to arrive." "Aim a little ahead of the target." |
 | 4 `far` | On the line, target at 15 m | "Reach the far target" `E` | 1 hit with Lance | A bolt or a Lance that falls short or past | "Your bolt ends before 15 metres." "Lance reaches it. It needs a moment to charge." |
 | 5 `dodge` | Courtyard, Quillon opposite at 9 m casts Bind Shot every 2.5 s | "Let the shot pass you" `W` `S` to step aside | 3 shots in a row do not hit | A hit; the count starts again | "Watch the opponent's hands. The shot follows." "The shot follows you until it leaves. Wait for it to leave, then step." |
 | 6 `win` | Courtyard, a real match with two in it: 3 s countdown, first to 2 rounds. The opponent walks up and down and casts Bind Shot every 2.5 s | "Win two rounds" | Win the match | A lost match; it starts again | "A round ends when one side is down." "Shoot between the opponent's shots." |
@@ -275,7 +276,7 @@ The chalk frame marks the energy bar and its two lines from the start.
 | 2 `band` | Hargrim with 60 health and 40 light green | "Heal Hargrim until no light part is left" `M1` `M2` | The light part is empty | None | "Light green can come back." "Use both. Dark stays dark for this round." |
 | 3 `past` | A straw enemy stands between you and Hargrim | "Heal past the enemy" `M2` | Soothing Surge reaches Hargrim, ×2 | A bolt stopped by the enemy | "Your bolt stops at the first one it meets." "Soothing Surge flies past enemies." |
 | 4 `self` | 72 of 120 health, 48 light green | "Heal yourself" hold `C`, then `M1`, then `M2` | One self-heal with each | A cast without `C` | "`C` turns your aim on yourself." "Hold `C` until the cast has left. You get 60 percent." |
-| 5 `shield` | Hargrim 3 m away. Quillon far off casts Lance at Hargrim | "Shield Hargrim before the Lance lands" `R` | Aegis Veil takes the whole Lance, ×2 | Hargrim is hit | "Aegis Veil reaches five metres around you." "Press `R` when Quillon starts to charge." |
+| 5 `shield` | Hargrim 4 m away. Quillon, 9 m from Hargrim, between the two columns, casts Lance at Hargrim | "Shield Hargrim before the Lance lands" `R` | Aegis Veil takes the whole Lance, ×2 | Hargrim is hit | "Aegis Veil reaches five metres around you." "Press `R` when Quillon starts to charge." |
 
 In 2 Hargrim stops at 100 of 160. This is the moment that teaches recoverable health: a broken chalk tag beside the bar says "Light green can be healed", and at the end "The dark part is gone until the next round".
 
@@ -285,7 +286,7 @@ The fog of war is on in the whole lesson.
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
-| 1 `cover` | East of the high wall; Quillon on the other side casts Bind Shot every 1.5 s | "Let the wall take the shots" | 3 shots in a row end at the wall while the opponent cannot see you | A hit, or in sight again | "High walls stop shots." "Go right behind the wall, not beside it." |
+| 1 `cover` | In the open east of the high wall; Quillon on its north side casts Bind Shot every 1.5 s | "Let the wall take the shots" | 3 shots in a row end at the wall while the opponent cannot see you | A hit, or in sight again | "High walls stop shots." "Go right behind the wall, not beside it." |
 | 2 `over` | Low wall between you and a target | "Shoot over the low wall" `M1` | 2 hits | None | "Low walls stop feet, not shots." "Aim at the target as if the wall were not there." |
 | 3 `cross` | The same place | "Get to the other side" `Space` | Skip over the low wall, ×2 | Skip along the wall | "Skip goes to the mouse." "It crosses low walls only." |
 | 4 `hide` | South-east corner; a patrol walks behind the high wall | "See the patrol, then get out of sight" | Seen once, then 2 s unseen | In sight again; the time starts again | "What you see can see you." "Go back behind the high wall and wait." |
@@ -297,7 +298,7 @@ The fog of war is on in the whole lesson.
 | --- | --- | --- | --- | --- | --- |
 | 1 `orb` | South of the circle, the round clock at 1:15 | "Take the energy orb" | Take it: 25 energy | None | "The ring in the middle says where. The orb comes three seconds later." "Walk through it." |
 | 2 `contest` | You and Hargrim, equally far from the orb, both start when it is nearly there | "Hold Hargrim, then take the orb" `Q` | Root Hargrim and take the orb, ×2 | Hargrim takes it | "Without help Hargrim is faster." "Aim Snare Orb ahead of Hargrim, then walk." |
-| 3 `ring` | South, at (0, −10). Sudden death starts after 5 s | "Stay inside the ring" | Alive inside when the ring stops at 3 m | Death outside | "The ring stops in the middle, on the line in the stone." "Damage from the ring cannot be healed." |
+| 3 `ring` | South, at (0, −8). Sudden death starts after 5 s | "Stay inside the ring" | Alive inside when the ring stops at 3 m | Death outside | "The ring stops in the middle, on the line in the stone." "Damage from the ring cannot be healed." |
 
 #### 9 Fight Together: Lumeth, the whole yard
 
@@ -385,7 +386,7 @@ The [Combat Visual Language](2026-12-28-combat-visual-language.md) gives blue an
 ### Readable at every zoom
 
 - **T58.** Marks lie on the floor and shrink with it. Their lines never get thinner than 2.5 screen pixels at 1280×720. Key caps, tags and the plate keep their size.
-- **T59.** The task lies north of the player or beside them. The ability row hides the floor from 2.4 m south of the player at the closest zoom and from 1.4 to 3.8 m at the zoom a round starts with, so a mark there would be under the HUD.
+- **T59.** At the start of an exercise and at the start zoom, everything it needs is in the picture and not under the plate, the clock or the ability row. So the task lies north of the player or beside them: the ability row hides the floor from 1.4 to 3.8 m south of the player. This was checked at 1280×720 for 26 starting scenes.
 - **T60.** If the thing to look at is outside the picture, an arrow of the same chalk stands at the edge of the screen. No exercise needs it at the start zoom; it is for players who zoomed in.
 - **T61.** The player keeps the zoom. No lesson changes it, and no lesson moves the camera away from the player.
 
@@ -427,7 +428,7 @@ Healing needs recoverable health: only the light part of a bar can be healed. So
 
 | Setting | What the three friends have | What a healer can do |
 | --- | --- | --- |
-| Healthy | Full health | Shields, and healing after the opponent's area attacks |
+| Healthy | Full health | Practise shields, aim and distance. A heal lands but restores nothing, as in a match |
 | Wounded | 60 percent health and a full light part of 40 percent | Heal back to full. 3 s after a friend is full, it is wounded again |
 | Taking damage | 4 damage every half second, from the ember grate and embers beside the other two | Keep them up. That is 8 per second; Lumeth can just hold one friend with Mend Bolt and Soothing Surge |
 
@@ -530,7 +531,7 @@ Two new actions in the settings, each in a group "Training":
 | Training help | `T` | Show me | Change training (opens and closes the panel) |
 | Try again | `G` | Try again | Reset |
 
-- **T79.** They follow the rule of the preview key: if a stored set already uses `T` or `G` for something else, the new action has no key until the player gives it one, and nobody loses a key. Every action of both keys is also in the pause menu.
+- **T79.** They follow the rule of the preview key: if a stored set already uses `T` or `G` for something else, the new action has no key until the player gives it one, and nobody loses a key. What both keys do is also in the pause menu.
 - **T80.** Outside training they do nothing.
 
 ### Keyboard, focus and Escape
@@ -601,7 +602,8 @@ interface StepDef {
 interface LessonDef { id: LessonId; champion: string; minutes: number; roster: string[]; steps: StepDef[] }
 ```
 
-- `build(scene)` makes a fresh `GameState`. Start, retry, next exercise, demonstration, reset and champion change all go through it. Nothing is ever repaired in place, so nothing can be left over.
+- `build(scene)` makes a fresh `GameState`. Start, retry, next exercise, demonstration, reset and a change of the player's champion all go through it, so nothing can be left over.
+- Only the Range changes a running state: a change of the opponent or the friends, a respawn and a mending target replace that one champion with a fresh one and take away its shots and areas. This is one function, used by all of them.
 - All exercises of a lesson share one roster, because the views are built once from the champions. Who is not needed is **parked**: not alive and not drawn. In the probe this worked with the fog and with match flow.
 - **A scene with match flow needs one living champion on each team.** Otherwise the sim ends the round on the first tick. The builder refuses such a scene.
 - When the roster changes (another champion in the Range, another lesson), the match scene is disposed and built again in the page, with the loaded models kept.
@@ -674,7 +676,7 @@ An actor may not touch the state. The one exception is data: a scene can say "th
 | Retry and reset | Unit: the state after a reset has the checksum of a fresh one |
 | Range rules | Unit: each override alone and together, over 60 s; statistics against a counted script |
 | Isolation | Unit: checksums of the replay fixtures do not change. Lint: each forbidden import fires in `lint-boundaries.test.ts`. Unit: `offeredArenas`, the server and the balance run do not know the yard |
-| The yard | The arena tests for gaps, heights, extent and connected floor. The two rules on cover share and cover distance do not apply, on purpose |
+| The yard | The arena tests for spawns, heights, extent, cover share and gaps (a thing that touches the wall has no gap there), and a connected floor. The rule that cover is at most 8 m away does not apply, on purpose: here it is up to 16.7 m, because an archery range is open |
 | Interface | Playwright: first launch both ways, a lesson from start to done with keys only, rebinding while a plate is open, the panel with the keyboard, Escape at every screen. Pictures at 1280×720 and 1920×1080 |
 | People | The playtest of step 8 |
 
@@ -699,13 +701,13 @@ Measured with the kits and rules of commit `d985bfc`. The kits will change with 
 | Heals fill only the light part (6.2) | Hargrim stops at 100 of 160 |
 | Mend Bolt is stopped by an enemy, Soothing Surge is not (6.3) | Yes, from the same place |
 | Self-cast gives 60 percent (6.4) | 6 of 10 and 8.4 of 14 |
-| Aegis Veil takes a whole Lance (6.5, 9.2) | 28 of 28, up to 1.18 s after the cast starts |
+| Aegis Veil takes a whole Lance (6.5, 9.2) | 28 of 28, up to 0.92 s after the cast starts from 9 m away |
 | Skip crosses low walls, not high ones (7.3) | Yes, and no |
 | An ambush is possible (7.5) | Snare Orb lands 0.67 s after the patrol comes into sight |
 | The rival is faster without the root (8.2) | The rival takes the orb at 3.4 s; with the root the player does at 3.8 s |
 | The ring can be outwalked (8.3) | No damage; the whole exercise takes 35 s |
 | The attacker can be stopped in time (9.3) | Root at tick 93; without it the first swing lands at tick 117 |
-| The last fight can be won, but not by watching (9.4) | 40 fights: an easy bot in the player's place wins 32, an idle player none. Half are over after 29 s, the longest after 44 s |
+| The last fight can be won, but not by watching (9.4) | 40 fights: an easy bot in the player's place wins 36, an idle player none. Half are over after 26 s, the longest after 40 s. Against normal bots the same player wins 4, so the enemies are easy ones |
 | The Range is cheap | 9 champions: one minute of play takes 16 ms |
 
 Three things the check changed in the design:
