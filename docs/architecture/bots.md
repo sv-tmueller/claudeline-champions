@@ -3000,6 +3000,132 @@ heap tests pass with their limits unchanged, on Node 26.7.0 and on Node 24.
 **Limits.** E is from one instrumented run where no other number is given. The matches are those of #505; another match can reach another
 cold branch, and `splitPath` and the retreat of `move` still have theirs. The online room's bots were not traced.
 
+### The targeting and casting rows, fixed (#471)
+
+#471 takes the targeting and casting rows with the decision fix of the section of #505. As in the section above, each one is the
+first run of an operation that V8 had compiled without type feedback, or the first call of a closure of another bot, and each is now
+warm before the first compile. What a bot decides is unchanged (below).
+
+**The cause of each row.** The offsets are those of Chromium 153.0.8010.12 on main (dbdcc73). A probe of the branches found the first
+run of each operation inside the tick window of its drop:
+
+| Row of #505 | The operation | Why it was cold |
+|---|---|---|
+| brimwick `seekShot @35` | the call of `standShot` | a closure of each bot, and one bot alone had tested a shot there |
+| durnhal, ysmeer `seekShot @107` | `follow('target', ...)` | every search had found a sight cell |
+| ondrel, skerrow `finisher @121` | `d >= bestDistance`, then the shot test | no enemy as weak as the bot had been within `rangeMax` |
+| ondrel `move @703` (`@606` since #472) | `seekShot(..., true)` of the retreat | a closure of each bot, and one bot alone had advanced |
+| hard `think* @818` | the retreat hold; the search and the exploration in the ticks after it | no bot had lost sight of every enemy |
+| ysmeer `aim* @429` | `effect.type` of the ability in the windup | the first cast that starts with a dash: an effect of another shape |
+| ysmeer `exFor @35` | the read of `cache.spendBase` | it was behind the energy test, and a match starts with no energy |
+| ysmeer `abilityFor @15` | the read of `base.ex` | it was behind `ex`, and no EX variant had been cast |
+
+**What changed.**
+
+- `exFor` (`casting.ts`): every test runs on every call, and the results are combined after them.
+- `abilityFor` (`casting.ts`): the variant is read on every call.
+- `aim` (`bot.ts`): the speed and the cap of the lead are numbers per slot in the kit cache, for the base ability and its EX variant,
+  worked out when the cache is built (`leadOf` in `aim.ts`). `aim` reads them on every think and no longer walks the effects of the cast.
+- `finisher` (`bot.ts`): every living enemy the bot may read is measured and tested for a shot, and the results are combined after it.
+- `standShot` and `follow` (`bot.ts`) are functions of the module and not closures of a bot, so a call of one expects the same function
+  for every bot.
+- `move` (`bot.ts`): the shot of a stand is tested on every think that gets there, and the retreat picks its step like the engage and the
+  kite, for the one call at the end.
+- `seekShot` (`bot.ts`) only walks: to the sight cell, or to the target when there is none, with one call of `follow`.
+- `think` (`bot.ts`): one call takes the mover of the think: `move`, or `contest` (the orb), `hold`, `search`, `explore` or `rest`. It has
+  seen `rest` and `move` after the first thinks of a match, so it expects no function. What picks the mover is worked out on every think.
+
+**The pins.** They are in `packages/bots/test/cold-branch-feedback.test.ts`, each run alone (`-t`) on Node 26.7.0 with Maglev as the top
+tier. On main's source each one is red, at the operation of its row (the offsets of Node 26.7.0 differ from Chromium's):
+
+| Describe block | On main's source | With the change |
+|---|---|---|
+| `seekShot, the first shot a second bot tests` | drops at `@36`, 32 B a think | under 8 B |
+| `seekShot, the first search with no sight cell` | drops at `@118`, 32 B a think | under 8 B |
+| `move, the first advance of a second bot` | drops at `@663`, 16 B a think | under 8 B |
+| `finisher, the first weak enemy in reach` | drops at `@132`, 128 B a think | under 8 B |
+| `think, the first think without an enemy in sight` (3 tests) | drops at `@973` (hold) and `@1086` (search, exploration), not optimized after it | optimized |
+| `aim, the first cast that starts with a dash` | drops at `@451`, 1056 B a think | under 8 B |
+| `exFor, the first EX variant a champion can pay for` | drops at `@41`, not optimized after the call | optimized |
+| `abilityFor, the first EX variant` | drops at `@15`, not optimized after the call | optimized |
+
+**What was run.** Commit 4a5864b05d1c074eea9ee6416c8794c00eec89a7, Chromium 153.0.8010.12 (Playwright's, headless), fog on, in an
+arm64 Linux container on a Mac with 18 cores. 3 hook-free runs of each configuration, all 18 one after the other:
+`npm run trace -- --champion <kit> --teamsize <n> --arena <id> --difficulty <tier>`. The rounds, the warm-up ends and the match ends are
+those of #505. Each load cell gives the 1-minute load average at the start of the run, of the Mac and of the container's machine.
+
+| Config | Warm-up end | Match end | Run 1 | Run 2 | Run 3 | Instrumented run |
+|---|---|---|---|---|---|---|
+| brimwick 2v2 arena02, normal | 5429 | 8789 | 19.97 / 0.08 | 6.37 / 7.78 | 6.87 / 9.00 | 7.08 |
+| durnhal 3v3 arena01, normal | 2699 | 10 109 | 12.82 / 4.78 | 6.64 / 8.01 | 6.94 / 9.40 | 7.08 |
+| ondrel 2v2 arena03, normal | 2969 | 3989 | 9.20 / 7.08 | 6.56 / 9.42 | 7.45 / 9.45 | 7.08 |
+| skerrow 3v3 arena02, normal | 4139 | 5789 | 7.38 / 6.97 | 6.05 / 8.72 | 6.19 / 8.14 | 13.88 |
+| ysmeer 2v2 arena01, normal | 2279 | 7619 | 6.85 / 8.14 | 6.39 / 8.21 | 5.69 / 7.88 | 13.88 |
+| hargrim 2v2 arena01, hard | 3569 | 9569 | 6.25 / 8.06 | 6.76 / 7.93 | 5.58 / 8.12 | 13.88 |
+
+The instrumented runs (one of each configuration, three of durnhal) give E and S as in #505. They ran up to three at a time, and their
+load is that of the container's machine. The runs before the change are those of the section above (brimwick, durnhal, ysmeer and hard,
+on 162d6e0) and three of ondrel and three of skerrow on main (dbdcc73, the same bots).
+
+**The rows of #471.** "No run" is no hook-free run of the 3 of its configuration, at or after the warm-up end or open across it.
+
+| Row of #471 | On main | Result |
+|---|---|---|
+| brimwick `seekShot @35` | 6209, open, 3 of 3 | fixed: no run has it |
+| durnhal `seekShot @107` | 2519, 3000 ticks, 3 of 3 | fixed: no run has it |
+| ysmeer `seekShot @107` | 2099, open, 3 of 3 | fixed: no run has it |
+| ondrel `finisher @121` | 2609, 900 ticks, 3 of 3 | fixed: no run has it. Its joint row `move @703` is gone too: since #472 it was `@606`, from 2129 to 2819 and so before the warm-up end, and with the change `move` has no drop after 1169 in any run |
+| skerrow `finisher @121` | 4979, 630 ticks, 3 of 3 | fixed: no run has it |
+| hard `think* @818` | 8549, 600 ticks, 3 of 3 | fixed: no run has it |
+| ysmeer `aim* @429` | 2459, 360 ticks, 3 of 3 | fixed: no run has it, and the pin is red on main's source. E and S are not used as proof |
+| ysmeer `exFor @35` | 389, 3030 and 3510 ticks, 2 of 3 | fixed: no run has it |
+| ysmeer `abilityFor @15` | 1229, 2700 ticks, 3 of 3 | fixed: no run has it |
+
+`seekShot`, `finisher` and `abilityFor` have no drop at all in the 18 runs. `move`, `think*`, `aim*` and `exFor` still drop in the warm-up,
+as they did on main; the last of these stints ends at 3089, before the warm-up end of its configuration (2).
+
+**The rows that are left.** Each stint of a bots function that is open at the warm-up end, crosses it or begins at or after it. S is the
+higher of the values against the reference and against zero.
+
+| Cfg | Row | Drop tick | Runs | T | S (B) | Decision |
+|---|---|---|---|---|---|---|
+| brimwick | `chooseCast @2` and `hasStatus* @27` | 5669 | 3 of 3 | 30 | 0.1 | accepted (3) |
+| brimwick | `splitPath @133` | 5759 | 3 of 3 | 120 | 0.5 | accepted (3) |
+| brimwick | `chooseCast @237` | 6149 | 3 of 3 | 30 | 0.6 | accepted (3) |
+| brimwick | `chooseEscape @229` | 6149 | 3 of 3 | 270 | 0.7 | accepted (3) |
+| brimwick | `chooseCast @251` | 6659 | 3 of 3 | 30 | 0.1 | accepted (3) |
+| brimwick | `buildNavGrid @294` | 29 | 1 of 3 | open, 8760 | - | **fix, new**: persistent (below) |
+| durnhal | `decide @152` | 2339 | 3 of 3 | 390; 30 after | 0.1 | accepted (3) |
+| durnhal | `splitPath @34` | 3389 | 3 of 3 | 690 | 0.5 | accepted (3), was a fix (below) |
+| durnhal | `chooseEscape @229` | 5399 | 3 of 3 | 510 | 0.3 | accepted (3) |
+| durnhal | `splitPath @133` | 7619 | 3 of 3 | 210 | 0.2 | accepted (3) |
+| durnhal | `nearerThanEnemies @165` | 8639 | 3 of 3 | 30 | 6.7 | accepted (3) |
+| skerrow | `decide @326` | 4979 | 3 of 3 | 60 | 0.1 | accepted (3) |
+| ysmeer | `splitPath @34` | 689 | 3 of 3 | 1620; 30 after | 0.0 | accepted (3) |
+| ysmeer | `decide @152` | 1589 | 3 of 3 | 690; 0 after | - | accepted (2) |
+| ysmeer | `chooseCast @261` | 2819 | 3 of 3 | 60; 150 in run 1 | 1.4 | accepted (3) |
+| hard | `splitPath @133` | 2399 | 1 of 3 | 1200; 30 after | 0.0 | accepted (3) |
+| hard | `explorePointInto @801` | 8609 | 1 of 3 | reported open | - | accepted: not a stint, as in the section of #472 |
+| all | `insideShrunkBoundary @0` | 29 | 2, 3, 1, 3, 2 and 3 of 3 | reported open | - | accepted: inlined, not a stint, as in #505 |
+
+durnhal `splitPath @34` was the new fix row of the section of #472, with S 10.1. In three instrumented runs with this change it is 0.5. Its
+690 ticks were inside the stint of `seekShot @107` (2519 to 5519), so the bytes read there were those of `seekShot`. durnhal
+`think* @795`, a wrong call target that #472 accepted, is gone in the three runs as well.
+
+**New rows with the decision fix.** One:
+
+- brimwick `buildNavGrid @294` (type feedback, named access; 29, 1 of 3 runs): open to the match end, so step 3 of the rule makes it a
+  fix. It costs nothing after the first ticks: a bot builds the grid once for its arena, on its first think, and nothing else calls the
+  function. The drop itself is not new: it is at 59 in one run of #472 (easy) and, at `@313`, at 29 in one of the
+  runs of skerrow on main, both back in the same window, and #352 had `@313` open in one run of ondrel. Whether a compile in flight ends after the drop decides if it is open.
+
+**A bot decides the same.** The per-step checksums of PR #417's script are equal on main (0b2dd1d) and on the head, with the full state
+and with the team's sight: 96 matches and 548 750 steps, digest `61d964bc...a052f5`; 96 matches and 615 328 steps, digest
+`7acc2b1f...d35b63`. The heap tests pass with their limits unchanged, on Node 26.7.0 and on Node 24.
+
+**Limits.** E is from one instrumented run where no other number is given. The matches are those of #505; another match can reach another
+cold branch. The pins and the runs are of the local match: the online room's bots were not traced.
+
 ### The default tiers on the runner
 
 On the first attempt of PR #132 (run 39014736086, job 117344361894: the checks
