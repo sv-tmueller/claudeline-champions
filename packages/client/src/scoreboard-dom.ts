@@ -1,8 +1,9 @@
 import type { TeamId } from '@claudeline/sim';
+import { NO_NUMBER } from './hook-text';
 import type { HudElement } from './hud';
 import { make } from './hud-dom';
 import { championName } from './roster';
-import type { Scoreboard, ScoreboardHandles } from './scoreboard';
+import type { Scoreboard, ScoreboardHandles, ScoreboardRow } from './scoreboard';
 
 /** One row of the scoreboard, before it is built. */
 export interface ScoreboardEntry {
@@ -32,8 +33,9 @@ export function scoreboardEntries(
  * rules.md section 8, `data-hud="scoreboard"` with `data-visible`. A header row (`data-row="header"`)
  * and one row per champion, `data-row=<id>`, the local team first and each team in id order. A row
  * carries `data-team` (`ally` or `enemy`, coloured by the HUD's team rules) and `data-alive`. Its
- * cells are `data-part` `team` (Ally or Enemy), `name`, `state` (Alive or Dead), `kills` and
- * `deaths`. Nothing but those states is written again. The handles are indexed by champion id,
+ * cells are `data-part` `team` (Ally or Enemy), `name`, `state` (Alive or Dead), `kills`,
+ * `deaths`, `damage`, `healing` and `hit-rate`: the three numbers of an enemy, and every hit rate,
+ * start as a dash. Nothing but those states is written again. The handles are indexed by champion id,
  * whatever the order of the rows on the page.
  */
 export function buildScoreboard(
@@ -48,8 +50,11 @@ export function buildScoreboard(
   make(header, 'span', { 'data-part': 'state' });
   make(header, 'span', { 'data-part': 'kills' }, 'K');
   make(header, 'span', { 'data-part': 'deaths' }, 'D');
+  make(header, 'span', { 'data-part': 'damage' }, 'Damage');
+  make(header, 'span', { 'data-part': 'healing' }, 'Healing');
+  make(header, 'span', { 'data-part': 'hit-rate' }, 'Hit rate');
 
-  const rows: ScoreboardHandles['rows'][number][] = [];
+  const rows: ScoreboardRow[] = [];
   for (const { id, side, championId } of scoreboardEntries(champions, localTeam)) {
     const ally = side === 'ally';
     const row = make(board, 'div', {
@@ -59,10 +64,17 @@ export function buildScoreboard(
     });
     make(row, 'span', { 'data-part': 'team' }, ally ? 'Ally' : 'Enemy');
     make(row, 'span', { 'data-part': 'name' }, championName(championId));
-    const state = make(row, 'span', { 'data-part': 'state' }, 'Alive');
-    const kills = make(row, 'span', { 'data-part': 'kills' }, '0');
-    const deaths = make(row, 'span', { 'data-part': 'deaths' }, '0');
-    rows[id] = { row: row as HudElement, state: state as HudElement, kills: kills as HudElement, deaths: deaths as HudElement };
+    const cell = (part: string, text: string) => make(row, 'span', { 'data-part': part }, text) as HudElement;
+    const total = ally ? '0' : NO_NUMBER;
+    rows[id] = {
+      row: row as HudElement,
+      state: cell('state', 'Alive'),
+      kills: cell('kills', '0'),
+      deaths: cell('deaths', '0'),
+      damage: cell('damage', total),
+      healing: cell('healing', total),
+      hitRate: cell('hit-rate', NO_NUMBER),
+    };
   }
   return { root: board as HudElement, rows };
 }

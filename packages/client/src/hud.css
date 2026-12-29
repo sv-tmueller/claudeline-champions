@@ -473,7 +473,7 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  min-width: calc(var(--hud-u) * 36);
+  min-width: calc(var(--hud-u) * 59);
   padding: calc(var(--hud-u) * 1);
   display: flex;
   flex-direction: column;
@@ -486,7 +486,9 @@
 
 #hud [data-hud='scoreboard'] [data-row] {
   display: grid;
-  grid-template-columns: calc(var(--hud-u) * 5) 1fr calc(var(--hud-u) * 5) calc(var(--hud-u) * 3) calc(var(--hud-u) * 3);
+  grid-template-columns:
+    calc(var(--hud-u) * 7) 1fr calc(var(--hud-u) * 5) calc(var(--hud-u) * 3) calc(var(--hud-u) * 3)
+    calc(var(--hud-u) * 6) calc(var(--hud-u) * 6) calc(var(--hud-u) * 6);
   column-gap: calc(var(--hud-u) * 1);
   font-size: calc(var(--hud-u) * 1.8);
 }
@@ -501,7 +503,10 @@
 }
 
 #hud [data-hud='scoreboard'] [data-part='kills'],
-#hud [data-hud='scoreboard'] [data-part='deaths'] {
+#hud [data-hud='scoreboard'] [data-part='deaths'],
+#hud [data-hud='scoreboard'] [data-part='damage'],
+#hud [data-hud='scoreboard'] [data-part='healing'],
+#hud [data-hud='scoreboard'] [data-part='hit-rate'] {
   text-align: right;
 }
 

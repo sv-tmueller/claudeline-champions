@@ -1273,13 +1273,14 @@ It has nine elements, named by `data-hud` after
 ### Scoreboard
 
 The ninth element, `data-hud="scoreboard"` (rules.md section 6, Tab), shows
-every champion with its state, kills and deaths while Tab is held.
+every champion with its state, kills, deaths, damage, healing and hit rate while Tab is held.
 `buildScoreboard` (`scoreboard-dom.ts`) builds it hidden (`data-visible`): a
-header row (`data-row="header"`, Champion, K, D) and one row per champion, the
+header row (`data-row="header"`, Champion, K, D, Damage, Healing, Hit rate) and one row per champion, the
 local team first and each team in id order. A row is `data-row=<id>` with
 `data-team` (`ally` or `enemy`, coloured by the HUD's team rules) and
 `data-alive`, and its cells are `data-part` `team` (Ally or Enemy), `name`,
-`state` (Alive or Dead), `kills` and `deaths`. The local team is a parameter
+`state` (Alive or Dead), `kills`, `deaths`, `damage`, `healing` and
+`hit-rate`. The local team is a parameter
 of `buildScoreboard`, not the human's id.
 
 The counts come from the sim's events. `CombatFeedback` keeps `killCounts`
@@ -1292,6 +1293,15 @@ never reset: a page is one match, and Restart reloads it. The constructor of
 (a feedback built without one, as most tests do, writes the feed and skips the
 view) and an optional seventh, a round-start hook that it calls once a round
 (#344: `match-scene.ts` sets the camera's start zoom in it, see Camera).
+
+Damage, healing, hits and attempts are not counted from what the page routes, because the fog
+leaves events out of it. The sim's `MatchTally` (`packages/sim/src/tally.ts`, outside the `GameState`, so
+no checksum has it) reads the whole events after every `step`, and `writeNumbersFor` writes what one team
+may know of it into a `MatchNumbers`: its own totals as they are, the enemies' as they were at the last
+`roundEnded`, and -1 before the first. In a bot match `local-numbers.ts` counts in the page; online the room
+counts and every snapshot carries the numbers ([online](online.md)), and the page shows those of the newer
+snapshot of the pair. Both reach the scoreboard as `DrawFrame.numbers`. `tests/scoreboard-numbers.test.ts`
+holds the two counts against each other.
 
 **Getting ready for a round.** A round's countdown (the sim's `warmup`) stands
 everyone at their spawns, so the page gets ready at its start and not at
@@ -1309,7 +1319,9 @@ A new page stands ready for round 1.
 once per stepping frame after `Hud.update`, and once at startup. It writes
 only on a change: `data-alive` and the state text when a champion's `alive`
 flipped, and the kills and deaths cells that changed while `tallyChanges`
-moved (the count loop is skipped otherwise). It writes while hidden too, so
+moved (the count loop is skipped otherwise). The numbers are compared as
+integers per row, and the percent of the hit rate is computed only when its hits or attempts changed. -1 and
+"no attempt yet" show as "–". It writes while hidden too, so
 showing the board needs no catch-up, and the DOM is built with the start
 values, so the first update writes nothing. `show` and `hide` write
 `data-visible` once per change.

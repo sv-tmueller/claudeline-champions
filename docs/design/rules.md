@@ -368,13 +368,26 @@ Default controls `[spec]`:
   bindings and the mute when the slider is released `[tuned]`. The mute is a
   separate switch: a muted sound is silent at any volume, and unmuting
   returns to the slider's volume `[tuned]`.
-- Tab shows the scoreboard while it is held `[tuned]`. The scoreboard lists every champion with its team, its champion, alive or dead, kills and deaths.
+- Tab shows the scoreboard while it is held `[tuned]`. The scoreboard lists every champion with its team, its champion, alive or dead, kills, deaths, damage, healing and hit rate.
   The kills and deaths are totals of the match, not of the round `[tuned]`. A
   death always counts for the champion that died; a kill counts for the
   champion that dealt the last damage, so a death by the sudden death ring
   counts a death and no kill `[tuned]`. It shows in every phase, over the
   result screen too, where the final tally is the useful one `[tuned]`, and
   not under any other screen (Tab then moves focus there) `[tuned]`.
+- The damage, healing and hit rate of the scoreboard are totals of the match too (#508) `[tuned]`:
+  - **Damage** is the health the champion took from enemies, damage over time included. Damage that a shield
+    absorbs does not count, and the damage of the sudden death ring counts for nobody.
+  - **Healing** is the health it gave back to allies and to itself, healing over time included. Healing that
+    restores no health does not count.
+  - **Hit rate** is hits of attempts in whole percent, "–" before the first attempt. An attempt is a cast that
+    takes effect, of an ability that deals damage (a projectile, a melee swing or an area, also at the end of a
+    dash) or that fires a healing shot; the basic attack and the EX variants count. It is a hit when it reaches at
+    least one enemy, or for a healing shot one ally, and one hit at most, however many it pierces or pulses on. A
+    hit that a shield absorbs, or that an invulnerable enemy takes, is a hit. An interrupted windup, a self-cast and an
+    ability with no damage and no healing shot are no attempts.
+  - The numbers of the local team run live. Those of the enemy team change only when a round ends, a draw
+    included: they show "–" until the first round has ended, and then the totals up to the end of the last round.
 - In local matches the menu pauses the sim `[tuned]`. It opens in every phase
   and has these actions: Resume (Escape again does the same), Restart the
   match with the same champion, difficulty, arena and team size, change
@@ -416,7 +429,7 @@ The HUD is an HTML and CSS overlay `[spec]`. It has these elements:
 | Kill feed | A line per death, showing the killer (or "ring") and the victim, and a line per orb pickup, showing the taker and "Energy orb" (amended 2026-11-02 by #224). Shows up to 5 lines. Each line stays for 5 s `[tuned]`. |
 | Debug overlay | Draws collision circles, obstacles, projectiles and line of sight `[spec]`. Off by default. |
 
-The fog of war (section 1.4, amended 2026-12-14 by #410) applies to what the HUD draws in the world, in the `round` phase only `[spec]`. An enemy champion that the local team does not see is not drawn, with its world-space bar and its counter pips, its shield and status marks and its hit flash; an enemy projectile or area is not drawn while its centre is unseen, and an area is also drawn when a living teammate stands in reach of it; a hit ring or a hit flash at an unseen place or on an unseen enemy does not start; and an enemy hit that the team is not told of makes no sound `[spec]`. A view that comes into sight is drawn at once and one that leaves it is cut at once, with no fade `[tuned]`. The death, the round start and end and the orb warning sounds stay global, and the kill feed, the scoreboard, the round score and timer, the ring, the orb and its warning are never hidden `[spec]`. The debug overlay draws the collision circle of a champion only while that champion is drawn, so it cannot be used to see through the fog; its outlines of the arena and the obstacles are public and stay `[spec]`.
+The fog of war (section 1.4, amended 2026-12-14 by #410) applies to what the HUD draws in the world, in the `round` phase only `[spec]`. An enemy champion that the local team does not see is not drawn, with its world-space bar and its counter pips, its shield and status marks and its hit flash; an enemy projectile or area is not drawn while its centre is unseen, and an area is also drawn when a living teammate stands in reach of it; a hit ring or a hit flash at an unseen place or on an unseen enemy does not start; and an enemy hit that the team is not told of makes no sound `[spec]`. A view that comes into sight is drawn at once and one that leaves it is cut at once, with no fade `[tuned]`. The death, the round start and end and the orb warning sounds stay global, and the kill feed, the round score and timer, the ring, the orb and its warning are never hidden `[spec]`. The scoreboard is not hidden either, but the damage, healing and hit rate of the enemy team wait for the end of the round (section 6, #508) `[tuned]`. The debug overlay draws the collision circle of a champion only while that champion is drawn, so it cannot be used to see through the fog; its outlines of the arena and the obstacles are public and stay `[spec]`.
 
 The floor the local team does not see is darkened (amended 2026-12-14 by #412): the floor is divided into cells of 0.5 m, the bots' grid, and a cell is dark when no living champion of the team has a line of sight (section 1.4) to its centre, so the dark floor is the shadow of the blockers from the team's living champions, and a dead local champion's team sees through her living allies `[spec]`. The darkening is a texture with a soft edge about a cell wide, refreshed 20 times a second `[tuned]`; it only paints, and what is drawn is decided by the exact test of section 1.4, so a champion may be hidden a hair inside a lit area `[spec]`. An enemy that leaves the team's sight alive leaves a ghost marker, a ring at the place it was last seen, that fades out over 2 s and is gone at once when the enemy is seen again or dies `[tuned]`. The marker is where the champion was and not where it is, it has no bar and no model, and an enemy that was never seen in the round, or a corpse, leaves none `[spec]`. Neither the floor nor the marker is drawn outside the `round` phase or with the fog off `[spec]`.
 

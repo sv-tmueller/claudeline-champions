@@ -4,6 +4,7 @@ import type { DevLaunch } from './dev-launch';
 import { Fog } from './fog';
 import { capturePoses, spawnCount } from './interpolate';
 import type { Launch } from './launch';
+import { createLocalNumbers } from './local-numbers';
 import { createFixedStepClock, STEP_MS } from './loop';
 import { LOCAL_SEED, createLocalMatch } from './match-setup';
 import { createMatchScene } from './match-scene';
@@ -62,6 +63,8 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
   const scene = createMatchScene(page, { state, localId: HUMAN_ID, arena, roundsToWin, fog, online: false, alpha: clock });
   const canvas = renderer.domElement;
   const frameRecord = scene.frame;
+  // Of the whole state, whatever the fog hides: what the team may know of it is what the count writes.
+  const numbers = createLocalNumbers(state, human.team, frameRecord.numbers);
 
   // The inputs array the sim reads. Champion 0 is the human, the bots write their own entries
   // before every step, and an entry nobody writes is a missing input.
@@ -84,6 +87,7 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
       bots.think(state, inputs, botSights);
       const spawned = spawnCount(state.match);
       step(state, inputs);
+      numbers.count(state);
       // A countdown that began put everyone back at the spawns in this step: nothing is left to blend from.
       if (spawnCount(state.match) !== spawned) capturePoses(state.champions, scene.previousPoses);
       // Every step: what the local team sees of the state after it (a dead local champion adds none, her living

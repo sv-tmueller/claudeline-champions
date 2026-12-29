@@ -4,7 +4,7 @@ import hargrimJson from '../../../data/kits/hargrim.json';
 import lumethJson from '../../../data/kits/lumeth.json';
 import quillonJson from '../../../data/kits/quillon.json';
 import { Button, checksum, createMatch, debug, orbPointFor, parseArenaDef, step } from '@claudeline/sim';
-import type { GameState, KitDef, MatchConfig, MoveAxis, PlayerInput } from '@claudeline/sim';
+import type { GameState, KitDef, MatchConfig, MatchNumbers, MoveAxis, PlayerInput } from '@claudeline/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   decodeServerMessage,
@@ -33,6 +33,8 @@ const config: MatchConfig = {
   ],
 };
 const SEED = 7;
+const column = [3, 0, 1, -1, -1, -1];
+const numbers: MatchNumbers = { damage: column, healing: column, hits: column, attempts: column };
 const TICKS = 1800;
 const SLOT_BITS = [Button.M1, Button.M2, Button.SPACE, Button.Q, Button.E, Button.R, Button.F];
 
@@ -159,12 +161,13 @@ function play(
     if (live.tick % 3 !== 0 && !ended) continue;
 
     const ack = live.tick - 1;
-    const spliced = encodeSnapshot(live.tick, ack, snapshotStateJson(live), pending);
+    const spliced = encodeSnapshot(live.tick, ack, snapshotStateJson(live), numbers, pending);
     const full = encodeServerMessage({
       t: 'snapshot',
       tick: live.tick,
       ack,
       state: withoutDataKeys(live),
+      numbers,
       events: pending,
     });
     expect(spliced).toBe(full);
@@ -174,6 +177,7 @@ function play(
     const msg = decoded.message;
     expect(msg.tick).toBe(live.tick);
     expect(msg.ack).toBe(ack);
+    expect(msg.numbers).toEqual(numbers);
     for (const batch of msg.events) {
       cover.batchesSeen.push(batch.tick);
       if (batch.events.some((e) => e.type === 'orbSpawn')) cover.orbSpawn = true;
