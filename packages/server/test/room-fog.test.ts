@@ -401,3 +401,122 @@ describe('a return and a stand-in under the fog', () => {
     expect(differFull).toBeGreaterThan(0);
   });
 });
+
+// The scoreboard's numbers: a team may have its own up to now, and the enemies' only up to the end of the
+// last round. The oracle reads the whole events the server stepped, and what the other team was sent.
+
+const COLUMNS = ['damage', 'healing', 'hits', 'attempts'] as const;
+
+/** By tick, by champion id: the health it took from the other team, and gave to its own, up to that tick. */
+function healthMoved({ observed }: Harness): { damage: number[]; healing: number[] }[] {
+  const players = observed.config?.players ?? [];
+  const sum = { damage: players.map(() => 0), healing: players.map(() => 0) };
+  const out: (typeof sum)[] = [structuredClone(sum)];
+  for (let tick = 1; tick <= observed.steps; tick++) {
+    for (const e of observed.events.get(tick) ?? []) {
+      if (e.type !== 'damage' && e.type !== 'heal') continue;
+      const source = players[e.sourceId];
+      const enemy = source?.team !== players[e.targetId]?.team;
+      if (source === undefined || enemy !== (e.type === 'damage')) continue;
+      const column = e.type === 'damage' ? sum.damage : sum.healing;
+      column[e.sourceId] = (column[e.sourceId] ?? 0) + e.amount;
+    }
+    out.push({ damage: sum.damage.map(Math.round), healing: sum.healing.map(Math.round) });
+  }
+  return out;
+}
+
+/**
+ * What the messages of `client` say about the numbers and may not, or say wrong. `others` are the
+ * clients of the other team. `held` counts the snapshots that kept back an enemy's newer damage.
+ */
+function auditNumbers(harness: Harness, client: TestClient, others: readonly TestClient[], texts: readonly string[] = client.texts) {
+  const out = { findings: [] as string[], held: 0 };
+  const { observed } = harness;
+  const ends = [...observed.events].filter(([, events]) => events.some((e) => e.type === 'roundEnded')).map(([tick]) => tick);
+  const theirs = others.flatMap((other) => other.of('snapshot'));
+  const moved = healthMoved(harness);
+  for (const text of texts) {
+    const message = JSON.parse(text) as ServerMessage;
+    const note = (what: string) => out.findings.push(`${message.t}${message.t === 'snapshot' ? ` at tick ${message.tick}` : ''}: ${what}`);
+    if (message.t !== 'snapshot') {
+      if (/"(numbers|damage|healing|hits|attempts)":/.test(JSON.stringify({ ...message, kits: [] }))) note('numbers');
+      continue;
+    }
+    for (const key of Object.keys(message)) {
+      if (!['t', 'tick', 'ack', 'state', 'numbers', 'events'].includes(key)) note(`the key ${key}`);
+    }
+    const end = ends.filter((tick) => tick <= message.tick).at(-1);
+    // Nothing is counted between the end of a round and the next one, so any snapshot of that pause will do.
+    const settled = end === undefined ? undefined : theirs.find((s) => s.tick >= end && s.tick < end + 6);
+    const now = moved[message.tick];
+    observed.config?.players.forEach((player, id) => {
+      const sent = COLUMNS.map((column) => message.numbers[column][id]);
+      if (player.team === client.team) {
+        if (sent[0] !== now?.damage[id] || sent[1] !== now?.healing[id]) note(`champion ${id} of the team has ${sent.join(' ')}`);
+        return;
+      }
+      if (end === undefined) {
+        if (sent.some((n) => n !== -1)) note(`enemy ${id} has numbers before a round has ended`);
+        return;
+      }
+      const allowed = settled === undefined ? [] : COLUMNS.map((column) => settled.numbers[column][id]);
+      if (sent.join(' ') !== allowed.join(' ')) note(`enemy ${id} has ${sent.join(' ')}, not ${allowed.join(' ')}`);
+      if ((now?.damage[id] ?? 0) > (sent[0] ?? 0)) out.held++;
+    });
+  }
+  return out;
+}
+
+describe("the scoreboard's numbers under the fog", () => {
+  it('no message has the enemy numbers of the running round, also not after a return', { timeout: 60_000 }, () => {
+    const played = setUp(5);
+    const { harness, host } = played;
+    const clients = { A: [host], B: [played.guest] };
+    const frames = (until: () => boolean): void => {
+      for (let i = 0; !until(); i++) {
+        if (i > 30_000) throw new Error('the match did not get there');
+        harness.playFrame([host, played.guest]);
+      }
+    };
+    /** The guest comes back on a new socket once round `round` has run for ten seconds. */
+    const returnIn = (round: number): TestClient => {
+      frames(() => harness.observed.live?.match?.round === round && (harness.observed.live.match.phaseTicks ?? 0) >= 600);
+      expect(harness.observed.live?.match?.phase).toBe('round');
+      const old = played.guest;
+      old.disconnect();
+      harness.flush();
+      const again = harness.client();
+      again.reconnect(old.welcome?.token ?? '');
+      harness.flush();
+      played.guest = again;
+      clients.B.push(again);
+      expect(again.of('snapshot')).toHaveLength(1);
+      return again;
+    };
+    const first = returnIn(1).of('snapshot')[0]?.numbers;
+    expect(first?.damage.slice(0, 3)).toEqual([-1, -1, -1]);
+    const second = returnIn(2).of('snapshot')[0]?.numbers;
+    expect(second?.attempts.every((n) => n > 0)).toBe(true);
+    frames(() => harness.room.phase === 'lobby');
+
+    let held = 0;
+    for (const [client, others] of [[host, clients.B], ...clients.B.map((c) => [c, clients.A] as const)] as const) {
+      const result = auditNumbers(harness, client, others);
+      expect(result.findings.slice(0, 5)).toEqual([]);
+      held += result.held;
+    }
+    expect(held).toBeGreaterThan(500);
+    // Both teams end on the same totals of all six.
+    expect(host.of('snapshot').at(-1)?.numbers).toEqual(played.guest.of('snapshot').at(-1)?.numbers);
+
+    // The oracle finds a leak: the enemies' live numbers in the snapshots of the host.
+    const theirs = new Map(clients.B.flatMap((c) => c.of('snapshot')).map((s) => [s.tick, s.numbers]));
+    const leaked = altered(host, (message) => {
+      const live = theirs.get(message.tick);
+      if (live === undefined) return;
+      for (const column of COLUMNS) for (const id of [3, 4, 5]) message.numbers[column][id] = live[column][id] ?? 0;
+    });
+    expect(auditNumbers(harness, host, clients.B, leaked).findings.length).toBeGreaterThan(100);
+  });
+});

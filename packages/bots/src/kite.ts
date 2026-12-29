@@ -40,9 +40,15 @@ export function awayFromInto(away: Vec2, me: Vec2, from: Vec2, dist: Measure): v
  * The k-th of the five directions a kite tries, in order: straight away, then 45, -45, 90 and -90
  * degrees from `away`; written into `dir`. The 45 degree turns use exact constants, no
  * trigonometry. `k` is 0 to 4.
+ *
+ * Both negations run on every call. Behind their own `k` they ran only when the directions before had
+ * failed, so V8 compiled the function before the last one ever ran; an operation that has not run has no
+ * type feedback, and the first -90 degree step dropped the function to baseline code (#472, bots.md).
  */
 export function kiteDirectionInto(dir: Vec2, away: Vec2, k: number): void {
   const c = Math.SQRT1_2;
+  const minusX = -away.x;
+  const minusY = -away.y;
   if (k === 0) {
     dir.x = away.x;
     dir.y = away.y;
@@ -54,11 +60,11 @@ export function kiteDirectionInto(dir: Vec2, away: Vec2, k: number): void {
     dir.x = away.x * c - away.y * s;
     dir.y = away.x * s + away.y * c;
   } else if (k === 3) {
-    dir.x = -away.y;
+    dir.x = minusY;
     dir.y = away.x;
   } else {
     dir.x = away.y;
-    dir.y = -away.x;
+    dir.y = minusX;
   }
 }
 

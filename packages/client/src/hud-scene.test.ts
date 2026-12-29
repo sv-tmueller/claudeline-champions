@@ -1,4 +1,4 @@
-import { Button, SLOTS, createMatch, debug, parseArenaDef, step, type GameState, type PlayerInput } from '@claudeline/sim';
+import { Button, SLOTS, createMatch, createMatchNumbers, debug, parseArenaDef, step, type GameState, type PlayerInput } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
 import arena01Json from '../../../data/test-arenas/arena01.json';
 import { createAnims } from './champion-anim';
@@ -7,7 +7,7 @@ import { Hud, type HudHandles } from './hud';
 import { createImpactRings } from './impact-rings';
 import { KILL_FEED_LINES, createKillFeed } from './kill-feed';
 import { Scoreboard } from './scoreboard';
-import { fake, type Fake } from './test-fake';
+import { fake, fakeRow, type Fake, type FakeRow } from './test-fake';
 import { HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT } from './test-kits';
 
 // The scripted scene of the shield, the silence and the scoreboard, headless: the real sim, the
@@ -30,7 +30,7 @@ interface Scene {
   band: { root: Fake; fill: Fake };
   slots: { icon: Fake; seconds: Fake; key: Fake }[];
   boardRoot: Fake;
-  rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
+  rows: FakeRow[];
   /** One sim tick with the buttons of champions 0 and 3, then the event pass and both writers. */
   tick(buttons0?: number, buttons3?: number): void;
 }
@@ -75,10 +75,11 @@ function scene(): Scene {
   const hud = new Hud(handles, state.champions, HUMAN, feed, 3);
   const feedback = new CombatFeedback(state.champions, 'A', createImpactRings(), feed, createAnims(4));
   const boardRoot = fake();
-  const rows = state.champions.map(() => ({ row: fake(), state: fake(), kills: fake(), deaths: fake() }));
-  const board = new Scoreboard({ root: boardRoot, rows }, feedback);
+  const rows = state.champions.map(() => fakeRow());
+  const numbers = createMatchNumbers(state.champions, 'A');
+  const board = new Scoreboard({ root: boardRoot, rows }, feedback, numbers);
   hud.update(state);
-  board.update(state);
+  board.update(state, numbers);
   const inputs: PlayerInput[] = state.champions.map(() => ({ moveX: 0, moveY: 0, aimX: 0, aimY: 0, buttons: 0 }));
   return {
     state,
@@ -100,7 +101,7 @@ function scene(): Scene {
       step(state, inputs);
       routeEvents(state, feedback);
       hud.update(state);
-      board.update(state);
+      board.update(state, numbers);
     },
   };
 }

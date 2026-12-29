@@ -32,6 +32,7 @@ describe('the golden copies', () => {
     expect(GOLDEN_SNAPSHOT).toBe(
       '{"t":"snapshot","tick":51,"ack":-1,' +
         '"state":{"tick":51,"rng":4294967295,"champions":[],"projectiles":[]},' +
+        '"numbers":{"damage":[120,0,-1,-1],"healing":[0,45,-1,-1],"hits":[7,2,-1,-1],"attempts":[9,2,-1,-1]},' +
         '"events":[{"tick":49,"events":[{"type":"roundStarted","round":1}]},{"tick":51,"events":[]}]}',
     );
   });

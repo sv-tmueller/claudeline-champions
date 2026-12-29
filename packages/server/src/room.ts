@@ -18,15 +18,19 @@ import type {
   SessionMessage,
 } from '@claudeline/protocol';
 import {
+  countStep,
   createMatch,
+  createMatchNumbers,
+  createMatchTally,
   createTeamSight,
   DEFAULT_ROUNDS_TO_WIN,
   filterEventsFor,
   redactFor,
   step,
   teamSight,
+  writeNumbersFor,
 } from '@claudeline/sim';
-import type { GameState, MatchConfig, PlayerInput, TeamId, TeamSight } from '@claudeline/sim';
+import type { GameState, MatchConfig, MatchNumbers, MatchTally, PlayerInput, TeamId, TeamSight } from '@claudeline/sim';
 import type { RoomData } from './data';
 import { InputQueue } from './input-queue';
 import {
@@ -133,6 +137,8 @@ interface MatchRun {
   /** By champion id: the totals of the `death` events so far, for a player who returns. */
   kills: number[];
   deaths: number[];
+  /** The scoreboard's numbers of everyone. It leaves the room through `numbersFor` only. */
+  tally: MatchTally;
   /** Since when no human is connected, on the room's clock; null while one is. */
   aloneSince: number | null;
 }
@@ -153,6 +159,13 @@ function teamOf(run: MatchRun, id: number): TeamId {
 /** The one way a state leaves the room: as a team may have it (fog design section 6.1). */
 function stateJsonFor(run: MatchRun, team: TeamId): string {
   return snapshotStateJson(redactFor(run.state, team, run.sights[team]));
+}
+
+/** The scoreboard's numbers as a team may have them: the enemies' stop at the end of the last round. */
+function numbersFor(run: MatchRun, team: TeamId): MatchNumbers {
+  const numbers = createMatchNumbers(run.state.champions, team);
+  writeNumbersFor(run.tally, run.state, team, numbers);
+  return numbers;
 }
 
 function seedOf(bytes: Uint8Array): number {
@@ -372,7 +385,8 @@ export class Room {
     // The new page counts its inputs from 0 again, and what happened before it is in the state.
     this.drop(run, index);
     this.matchStart(run, conn, id);
-    this.o.send(conn, encodeSnapshot(run.state.tick, -1, stateJsonFor(run, teamOf(run, id)), []));
+    const team = teamOf(run, id);
+    this.o.send(conn, encodeSnapshot(run.state.tick, -1, stateJsonFor(run, team), numbersFor(run, team), []));
     run.sentTick[index] = run.state.tick;
   }
 
@@ -493,6 +507,7 @@ export class Room {
       inputs: [],
       kills: order.map(() => 0),
       deaths: order.map(() => 0),
+      tally: createMatchTally(state),
       aloneSince: null,
     };
     order.forEach((seat, id) => {
@@ -561,6 +576,7 @@ export class Room {
     }
     step(state, inputs);
     see(run);
+    countStep(run.tally, state);
     this.o.observer?.stepped?.(state, inputs);
     // By the rule of the client's scoreboard: a death counts for its victim, a kill only for another.
     for (const e of state.events) {
@@ -615,7 +631,7 @@ export class Room {
       const ack = run.queues[seat]?.ack ?? -1;
       const team = teamOf(run, run.idOfSeat[seat] ?? -1);
       const json = (stateJson[team] ??= stateJsonFor(run, team));
-      this.o.send(conn, encodeSnapshot(run.state.tick, ack, json, run.pending[seat] ?? []));
+      this.o.send(conn, encodeSnapshot(run.state.tick, ack, json, numbersFor(run, team), run.pending[seat] ?? []));
       run.pending[seat] = [];
       run.sentTick[seat] = run.state.tick;
     }

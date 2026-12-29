@@ -473,6 +473,9 @@ test('shows the kit of the local champion from the pause, and Escape goes back t
     await runFrames(page, 20);
     expect((await readHooks(page)).tick).toBe(paused.tick);
     await page.setViewportSize(SCREENSHOT_VIEWPORT);
+    await page.evaluate(() => document.fonts.ready);
+    // Wait for the menu to scale back from the probe viewport before measuring the glyphs.
+    await expectUncut(page);
 
     // Every line shows the rows of `abilityStats` for her kit file, and nothing is cut.
     const read = await readKitPanel(page, NUMBERS);
@@ -522,8 +525,6 @@ test('shows the kit of the local champion from the pause, and Escape goes back t
       expect(line.inside, `${line.slot} glyph is inside the panel`).toBe(true);
       expect(line.pointerEvents, `${line.slot} glyph takes no pointer`).toBe('none');
     }
-    await page.evaluate(() => document.fonts.ready);
-    await expectUncut(page);
     await page.screenshot({ path: testInfo.outputPath('menu-kit.png') });
 
     // Escape goes back to the pause; the next one resumes.

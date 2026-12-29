@@ -1,4 +1,5 @@
 import type { HudElement } from './hud';
+import type { ScoreboardRow } from './scoreboard';
 
 // A stand-in for an element that logs every write, so a test can say how often
 // and with what the HUD or the result screen touched the DOM. No jsdom: the
@@ -34,3 +35,10 @@ export function fake(): Fake {
   };
 }
 
+
+/** A row of the scoreboard, of counting fakes. */
+export type FakeRow = Record<keyof ScoreboardRow, Fake>;
+
+export function fakeRow(): FakeRow {
+  return { row: fake(), state: fake(), kills: fake(), deaths: fake(), damage: fake(), healing: fake(), hitRate: fake() };
+}

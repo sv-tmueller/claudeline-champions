@@ -154,6 +154,49 @@ async function readTotals(page: Page): Promise<{ visible: string | null; kills: 
   });
 }
 
+/**
+ * The scoreboard of a match that is over, with Tab held: the numbers of all six champions, and it fits at both
+ * sizes with no cut text, also with the widest texts a long match could bring. Leaves the smaller viewport.
+ */
+async function expectBoardFits(page: Page, shot: string, largeShot: string): Promise<void> {
+  const cells = (part: string) => page.locator(`[data-hud="scoreboard"] [data-row]:not([data-row="header"]) [data-part="${part}"]`);
+  expect((await cells('damage').allTextContents()).every((text) => /^\d+$/.test(text)), 'every damage is told').toBe(true);
+  expect((await cells('healing').allTextContents()).every((text) => /^\d+$/.test(text)), 'every healing is told').toBe(true);
+  expect((await cells('hit-rate').allTextContents()).join(' ')).toMatch(/\d+%/);
+  /** The cells that are cut, wrapped or off the screen. */
+  const misfits = () =>
+    page.evaluate(() => {
+      const board = document.querySelector('[data-hud="scoreboard"]') as HTMLElement;
+      const outer = board.getBoundingClientRect();
+      const out: string[] = [];
+      if (outer.left < 0 || outer.top < 0 || outer.right > innerWidth || outer.bottom > innerHeight) out.push('the board');
+      for (const cell of board.querySelectorAll('[data-row] > *')) {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const box = cell.getBoundingClientRect();
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        const text = range.getBoundingClientRect();
+        if (lines > 1 || text.width > box.width + 0.5) out.push(`${cell.parentElement?.getAttribute('data-row')} ${cell.getAttribute('data-part')}`);
+      }
+      return out;
+    });
+  for (const [viewport, path] of [[LARGE_VIEWPORT, largeShot], [SCREENSHOT_VIEWPORT, shot]] as const) {
+    await page.setViewportSize(viewport);
+    expect(await misfits(), `at ${viewport.width}`).toEqual([]);
+    await page.screenshot({ path });
+  }
+  await page.evaluate(() => {
+    const widest = { name: 'Brimwick', state: 'Alive', kills: '88', deaths: '88', damage: '88888', healing: '88888', 'hit-rate': '100%' };
+    for (const row of document.querySelectorAll('[data-hud="scoreboard"] [data-row]:not([data-row="header"])')) {
+      for (const [part, text] of Object.entries(widest)) (row.querySelector(`[data-part="${part}"]`) as Element).textContent = text;
+    }
+  });
+  for (const viewport of [LARGE_VIEWPORT, SCREENSHOT_VIEWPORT]) {
+    await page.setViewportSize(viewport);
+    expect(await misfits(), `the widest texts at ${viewport.width}`).toEqual([]);
+  }
+}
+
 async function runFrames(page: Page, frames: number): Promise<void> {
   await page.clock.runFor(frames * FRAME_MS);
 }
@@ -312,6 +355,7 @@ for (const arena of ROWS) {
         await page.keyboard.down('Tab');
         expect((await readTotals(page)).visible).toBe('true');
         await expect(button('change')).toBeFocused();
+        await expectBoardFits(page, testInfo.outputPath('scoreboard-3v3.png'), testInfo.outputPath('scoreboard-3v3-1080.png'));
         await page.keyboard.up('Tab');
         await button('change').click();
         const focused = await champions.locator(':focus').getAttribute('data-champion');

@@ -164,7 +164,7 @@ test('shows the shield, the scoreboard on Tab and the silence flag', async ({ pa
     let board = await readBoard(page);
     expect(board.visible).toBe('false');
     expect(await page.locator('[data-hud="scoreboard"]').isVisible()).toBe(false);
-    expect(board.headerCells).toEqual(['', 'Champion', '', 'K', 'D']);
+    expect(board.headerCells).toEqual(['', 'Champion', '', 'K', 'D', 'Damage', 'Healing', 'Hit rate']);
     expect(board.rows.map((row) => [row.id, row.name, row.team, row.teamCell])).toEqual(
       ROSTER.map((entry, id) => [String(id), entry.name, entry.team, entry.team === 'ally' ? 'Ally' : 'Enemy']),
     );

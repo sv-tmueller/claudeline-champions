@@ -52,6 +52,22 @@ export function percentText(percent: number): string {
   return PERCENT_TEXT[percent + 1] ?? String(percent);
 }
 
+/** What a cell of the scoreboard shows for a number there is not, or that the team may not know. */
+export const NO_NUMBER = '–';
+
+/** The text of a total on the scoreboard; any negative number is one the team may not know. */
+export function totalText(total: number): string {
+  return total < 0 ? NO_NUMBER : intText(total);
+}
+
+const RATE_TEXT: string[] = [];
+for (let percent = 0; percent <= 100; percent++) RATE_TEXT.push(`${percent}%`);
+
+/** The text of a hit rate in whole percent; any negative rate is one there is not. */
+export function rateText(percent: number): string {
+  return RATE_TEXT[percent] ?? NO_NUMBER;
+}
+
 /** The decimetre table covers 0 to this minus 1: a ring or a distance up to 99.9 m. */
 export const DM_TEXT_COUNT = 1000;
 const DM_TEXT: string[] = [];

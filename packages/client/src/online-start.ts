@@ -207,6 +207,7 @@ export async function startOnline(
     // The state shown is B's, the newer of the pair.
     fillState(shownState, b.state);
     frameRecord.state = shownState;
+    frameRecord.numbers = b.numbers;
     // A hidden champion's record is zeroed: nothing may slide from it, so it starts where B has it.
     const hiddenA = hiddenMask(a.state);
     const champions = b.state.champions;

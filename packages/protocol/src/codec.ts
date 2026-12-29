@@ -3,6 +3,7 @@ import type {
   GameState,
   KitDef,
   MatchConfig,
+  MatchNumbers,
   MoveAxis,
   PlayerInput,
   SimEvent,
@@ -329,6 +330,19 @@ function counts(v: unknown, path: string, length: number): number[] {
   return list.map((n, i) => nat(n, `${path}[${i}]`));
 }
 
+/** Four lists of one length, an entry per champion: a whole number from 0, or -1 for one not told. */
+function readNumbers(v: unknown, path: string): MatchNumbers {
+  const o = record(v, path);
+  const damage = array(get(o, 'damage'), at(path, 'damage'));
+  if (damage.length > MAX_SEATS) return bad(at(path, 'damage'), `at most ${MAX_SEATS} entries`);
+  const column = (key: string): number[] => {
+    const list = array(get(o, key), at(path, key));
+    if (list.length !== damage.length) return bad(at(path, key), 'as many entries as damage');
+    return list.map((n, i) => int(n, `${at(path, key)}[${i}]`, -1, MAX_SAFE));
+  };
+  return { damage: column('damage'), healing: column('healing'), hits: column('hits'), attempts: column('attempts') };
+}
+
 function buildFirst(o: Obj): FirstMessage {
   checkVersion(o);
   const t = typeOf(o);
@@ -419,6 +433,7 @@ function buildServer(o: Obj): ServerMessage {
         tick: nat(get(o, 'tick'), 'tick'),
         ack: int(get(o, 'ack'), 'ack', -1, MAX_SAFE),
         state: record(get(o, 'state'), 'state') as unknown as SnapshotState,
+        numbers: readNumbers(get(o, 'numbers'), 'numbers'),
         events: array(get(o, 'events'), 'events').map((b, i) => readBatch(b, `events[${i}]`)),
       };
     case 'matchEnd':
@@ -466,6 +481,10 @@ function settingsOf(s: RoomSettings): RoomSettings {
 
 function batchesOf(events: readonly EventBatch[]): EventBatch[] {
   return events.map((b) => ({ tick: b.tick, events: b.events }));
+}
+
+function numbersOf(n: MatchNumbers): MatchNumbers {
+  return { damage: n.damage, healing: n.healing, hits: n.hits, attempts: n.attempts };
 }
 
 export function encodeClientMessage(m: ClientMessage): string {
@@ -555,7 +574,7 @@ export function encodeServerMessage(m: ServerMessage): string {
     }
     case 'snapshot':
       // The key order of a snapshot is written once, in encodeSnapshot.
-      return encodeSnapshot(m.tick, m.ack, JSON.stringify(m.state), m.events);
+      return encodeSnapshot(m.tick, m.ack, JSON.stringify(m.state), m.numbers, m.events);
     case 'matchEnd':
       return JSON.stringify({ t: m.t, winner: m.winner, scoreA: m.scoreA, scoreB: m.scoreB });
     case 'error':
@@ -593,7 +612,8 @@ export function encodeSnapshot(
   tick: number,
   ack: number,
   stateJson: string,
+  numbers: MatchNumbers,
   events: readonly EventBatch[],
 ): string {
-  return `{"t":"snapshot","tick":${JSON.stringify(tick)},"ack":${JSON.stringify(ack)},"state":${stateJson},"events":${JSON.stringify(batchesOf(events))}}`;
+  return `{"t":"snapshot","tick":${JSON.stringify(tick)},"ack":${JSON.stringify(ack)},"state":${stateJson},"numbers":${JSON.stringify(numbersOf(numbers))},"events":${JSON.stringify(batchesOf(events))}}`;
 }

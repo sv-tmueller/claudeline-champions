@@ -233,7 +233,14 @@ describe('buildScoreboard', () => {
       ['state', 'Alive'],
       ['kills', '0'],
       ['deaths', '0'],
+      ['damage', '–'],
+      ['healing', '–'],
+      ['hit-rate', '–'],
     ]);
+    const quillon = board.children[2] as BuiltElement;
+    expect(quillon.children.slice(5).map((cell) => cell.textContent)).toEqual(['0', '0', '–']);
+    const header = board.children[0] as BuiltElement;
+    expect(header.children.map((cell) => cell.textContent)).toEqual([null, 'Champion', null, 'K', 'D', 'Damage', 'Healing', 'Hit rate']);
     expect(handles.rows[2]?.row).toBe(lumeth);
   });
 
