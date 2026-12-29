@@ -15,6 +15,7 @@ import type {
   Slot,
   StatusType,
 } from '@claudeline/sim';
+import { leadOf } from './aim';
 import type { NavGrid } from './grid';
 import { distanceInto } from './hypot';
 import type { Measure } from './hypot';
@@ -138,6 +139,17 @@ export interface KitCache {
    * the champion holds stacks (`counter.count` above 0) its EX variant is not cast (see `exFor`).
    */
   spendBase: Uint8Array;
+  /**
+   * How the aim leads a cast of the slot (`leadOf` of aim.ts): the speed and the cap on the lead offset of the
+   * base ability, and the same two of its EX variant, which are the base ability's for a slot with none
+   * (`abilityFor`). In arrays because `aim` read them off the effects of the cast itself: each type of effect
+   * is another shape of object, and the first cast with a new one dropped `aim` from optimized code
+   * (#471, bots.md).
+   */
+  baseLeadSpeed: Float64Array;
+  baseLeadCap: Float64Array;
+  exLeadSpeed: Float64Array;
+  exLeadCap: Float64Array;
   /** The slots of the escape rule in priority order, as indices into SLOTS, ended by -1. */
   escapeOrder: Int8Array;
   /** 1 when the slot is in `escapeOrder`. */
@@ -280,6 +292,10 @@ export function createKitCache(): KitCache {
     baseMelee: new Uint8Array(SLOTS.length),
     exMelee: new Uint8Array(SLOTS.length),
     spendBase: new Uint8Array(SLOTS.length),
+    baseLeadSpeed: new Float64Array(SLOTS.length),
+    baseLeadCap: new Float64Array(SLOTS.length),
+    exLeadSpeed: new Float64Array(SLOTS.length),
+    exLeadCap: new Float64Array(SLOTS.length),
     escapeOrder: new Int8Array(SLOTS.length).fill(-1),
     isEscape: new Uint8Array(SLOTS.length),
     escapeRange: new Float64Array(SLOTS.length),
@@ -341,8 +357,14 @@ export function refreshKitCache(
     cache.allyNeed[i] = 0;
     cache.allyBand[i] = 0;
     cache.allyClearance[i] = 0;
-    if (kit === undefined) continue;
     const slot = SLOTS[i] as Slot;
+    const baseLead = leadOf(kit === undefined ? undefined : abilityFor(kit, slot, false));
+    cache.baseLeadSpeed[i] = baseLead.speed;
+    cache.baseLeadCap[i] = baseLead.cap;
+    const exLead = leadOf(kit === undefined ? undefined : abilityFor(kit, slot, true));
+    cache.exLeadSpeed[i] = exLead.speed;
+    cache.exLeadCap[i] = exLead.cap;
+    if (kit === undefined) continue;
     const spec = kit.slots[slot];
     const base = abilityReach(spec);
     if (base !== null) {
@@ -646,13 +668,22 @@ const STAND_CLEARANCE = SIGHT_CLEARANCE;
  * not one that spends a built counter on its base ability while the champion holds stacks
  * (`KitCache.spendBase`: Wrenna's Heartseeker). F never has an EX variant. The one EX rule: the
  * walk of `chooseCast` and the escape choice of `chooseEscape` both read it, so an escape press is
- * the EX variant exactly when the walk would have pressed it as one. The energy test is the first
- * clause (the cost of an EX press, `EX_ENERGY_COST`).
+ * the EX variant exactly when the walk would have pressed it as one. The energy test is against the
+ * cost of an EX press, `EX_ENERGY_COST`.
+ *
+ * Every test runs on every call, and the results are combined after them, as in `computeCues`. A
+ * match starts with no energy, so behind the energy test the others had no type feedback when V8
+ * compiled the function, and the first champion with 25 energy dropped it to baseline code, for
+ * thousands of ticks (#471, bots.md). The reads are pure, so the answer is the same.
  */
 export function exFor(cache: KitCache, index: number, me: ChampionState, cues: CastCues): boolean {
-  if (cache.hasEx[index] !== 1 || me.energy < EX_ENERGY_COST) return false;
-  if (cache.spendBase[index] === 1 && me.counter !== undefined && me.counter.count > 0) return false;
-  return !cues.reserve;
+  const variant = cache.hasEx[index] === 1;
+  const funded = me.energy >= EX_ENERGY_COST;
+  const spends = cache.spendBase[index] === 1;
+  const counter = me.counter;
+  const stacked = counter !== undefined && counter.count > 0;
+  const reserve = cues.reserve;
+  return variant && funded && !(spends && stacked) && !reserve;
 }
 
 /**
@@ -897,8 +928,13 @@ export function buttonsOf(choice: CastChoice): number {
   return Button[choice.slot] | (choice.ex ? Button.SHIFT : 0);
 }
 
-/** The ability a slot casts, with its EX variant when `ex` and the slot has one. */
+/**
+ * The ability a slot casts, with its EX variant when `ex` and the slot has one. The variant is read on
+ * every call: behind `ex` the read had no type feedback until the first EX press, which dropped the
+ * function from optimized code (#471, bots.md).
+ */
 export function abilityFor(kit: KitDef, slot: Slot, ex: boolean): AbilitySpec {
   const base = kit.slots[slot];
-  return ex && base.ex !== undefined ? base.ex : base;
+  const variant = base.ex;
+  return ex && variant !== undefined ? variant : base;
 }

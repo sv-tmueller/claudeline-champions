@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch } from '@claudeline/sim';
-import type { ArenaDef, ChampionState, GameState, MatchConfig } from '@claudeline/sim';
+import { SLOTS, createMatch, createTeamSight, teamSight } from '@claudeline/sim';
+import type { ArenaDef, ChampionState, GameState, KitDef, MatchConfig, Slot, TeamSight } from '@claudeline/sim';
 import { createBot } from '../src/bot';
 import type { Bot } from '../src/bot';
+import { abilityFor, createCastCues, createKitCache, exFor, refreshKitCache } from '../src/casting';
 import { createFollower, followPathInto } from '../src/follow';
 import { buildNavGrid, cellCenter, cellIndexAt } from '../src/grid';
 import type { NavGrid, Vec2 } from '../src/grid';
-import { kiteDirectionInto } from '../src/kite';
-import { explorePointInto } from '../src/memory';
+import type { Intent } from '../src/intent';
+import { createKiteScratch, kiteDirectionInto } from '../src/kite';
+import { createMemory, explorePointInto, observe, searchPointInto } from '../src/memory';
 import { findPath } from '../src/path';
 import { createSightScratch } from '../src/sight';
 import { arena01, arena02, configMirror, nineKits } from './helpers';
@@ -37,6 +39,16 @@ import { arena01, arena02, configMirror, nineKits } from './helpers';
  *   `move @324`, `@353` and `@419`: the first cornered kite, and the first cornered kite and the first
  *     shot sought by a second bot. `follow` and `seekShot` are closures, one of each a bot, so a call that
  *     one bot alone has reached speculates on that bot's closure ("wrong call target").
+ *
+ * And of #471, the targeting and casting rows of the same table:
+ *
+ *   `seekShot @35`: the first shot test of a second bot. `standShot` was a closure, one of each a bot.
+ *   `seekShot @107`: the first search that finds no sight cell, and so walks to the target.
+ *   `move @703` (`@606` since #472): the first advance of a second retreating bot, a closure again.
+ *   `finisher @121`: the first enemy in reach that is as weak as the bot.
+ *   `think @818`: the first think without an enemy in sight: the retreat hold, the search and the exploration.
+ *   `aim @429`: the first cast of an ability whose first effect is of another type (a dash).
+ *   `exFor @35` and `abilityFor @15`: the first EX variant a champion can pay for, and the first one cast.
  *
  * Each pin is in a describe block of its own, red alone (`-t`) against the code before the change.
  * It is a file of its own for the reason `dodge-feedback.test.ts` is: V8 keeps the feedback of a
@@ -351,7 +363,16 @@ interface Fight {
   bot: Bot;
 }
 
-type Place = 'walk' | 'stand' | 'flee' | 'kite step' | 'kite shot' | 'cornered';
+type Place =
+  | 'walk'
+  | 'stand'
+  | 'flee'
+  | 'advance'
+  | 'kite step'
+  | 'kite shot'
+  | 'kite search'
+  | 'kite no cell'
+  | 'cornered';
 
 function createFight(): Fight {
   const state = createMatch(configMirror(), arena01, 1, nineKits());
@@ -372,8 +393,13 @@ const PLACES: Record<Place, readonly [number, number, number, number]> = {
   walk: [-12, 2, 12, 2],
   stand: [-4, -3, 4, -3],
   flee: [-6, -3, 1, -3],
+  // No enemy within the deadlock reach (13 m), so the bot advances on its target instead of fleeing.
+  advance: [-12, 2, 12, 2],
   'kite step': [-3.5, -4, -1.5, -4],
   'kite shot': [-4, -3, 3, -3],
+  // The pillar is between the two: a cell 4 m around the bot has a shot. In the second place none has.
+  'kite search': [-3.5, 0, 3.5, 0],
+  'kite no cell': [4.4, 2.25, -1.1, -1.95],
   cornered: [14.4, 9.4, 12.4, 7.4],
 };
 
@@ -384,7 +410,7 @@ function place({ state }: Fight, at: Place): void {
   me.y = y;
   enemy.x = enemyX;
   enemy.y = enemyY;
-  me.health = at === 'flee' ? 0.2 * me.maxHealth : me.maxHealth;
+  me.health = at === 'flee' || at === 'advance' ? 0.2 * me.maxHealth : me.maxHealth;
 }
 
 /**
@@ -406,7 +432,7 @@ function visit(fight: Fight, places: readonly Place[]): void {
 }
 
 /** The median bytes a think of the `WINDOW` thinks after the fight is moved to `at`, less the empty pair. */
-function windowAt(fight: Fight, at: Place): { figure: number; moves: number } {
+function windowAt(fight: Fight, at: Place, intent: Intent = 'kite'): { figure: number; moves: number } {
   place(fight, at);
   let moves = 0;
   for (let i = 0; i < WINDOW; i++) {
@@ -417,7 +443,7 @@ function windowAt(fight: Fight, at: Place): { figure: number; moves: number } {
     deltas[i] = heap() - before;
     if (input.moveX !== 0 || input.moveY !== 0) moves++;
   }
-  expect(fight.bot.inspect().intent, 'the bot kites in the window').toBe('kite');
+  expect(fight.bot.inspect().intent, 'the intent of the bot in the window').toBe(intent);
   const figure = median(deltas) - median(bases);
   console.log(`cold branch feedback, ${at}: ${Math.round(figure)} B per think, ${moves} of ${WINDOW} thinks move`);
   return { figure, moves };
@@ -462,5 +488,241 @@ describe('move, the first shot a second bot seeks', () => {
     const { figure, moves } = windowAt(second, 'kite shot');
     expect(moves, 'the bot has its shot and stands').toBe(0);
     expect(figure, 'median bytes per think in the window').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+});
+
+describe('seekShot, the first shot a second bot tests', () => {
+  // One bot alone has kited beyond `rangeMin`, with a shot and without; then a second one does, with none.
+  it.runIf(MAGLEV)('keeps seekShot optimised when a second bot tests its shot', () => {
+    const [first, second] = [createFight(), createFight()];
+    for (const fight of [first, second]) visit(fight, ['walk', 'stand', 'flee', 'kite step']);
+    visit(first, ['kite search', 'kite shot', 'kite search']);
+    const { figure, moves } = windowAt(second, 'kite search');
+    expect(moves, 'the bot walks to a sight cell').toBe(WINDOW);
+    expect(figure, 'median bytes per think in the window').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+});
+
+describe('seekShot, the first search with no sight cell', () => {
+  // Every search of the bot has found a cell, so it never walked to the target from there.
+  it.runIf(MAGLEV)('keeps seekShot optimised at the first search with no sight cell', () => {
+    const fight = createFight();
+    visit(fight, ['walk', 'stand', 'flee', 'kite step', 'kite shot', 'kite search']);
+    const { figure, moves } = windowAt(fight, 'kite no cell');
+    expect(moves, 'the bot walks to its target').toBe(WINDOW);
+    expect(figure, 'median bytes per think in the window').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+});
+
+describe('move, the first advance of a second bot', () => {
+  // One retreating bot alone has advanced on its target (the deadlock rule); then a second one does.
+  it.runIf(MAGLEV)('keeps move optimised when a second bot advances', () => {
+    const [first, second] = [createFight(), createFight()];
+    for (const fight of [first, second]) visit(fight, ['walk', 'stand', 'kite step', 'kite no cell', 'flee']);
+    visit(first, ['advance']);
+    visit(second, ['flee']);
+    const { figure, moves } = windowAt(second, 'advance', 'retreat');
+    expect(moves, 'the bot walks to its target').toBe(WINDOW);
+    expect(figure, 'median bytes per think in the window').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+});
+
+describe('finisher, the first weak enemy in reach', () => {
+  // Quillon flees from the healthy champion 2 at 20 percent health. Champion 3, at 10 percent, was only ever
+  // beyond `rangeMax`; then it stands within it, behind the pillar, so it is measured and tested for a shot
+  // and is no target: the bot goes on as it did. It stood there in the warm-up too, healthy, so the place is
+  // no first for any other function.
+  it.runIf(MAGLEV)('keeps finisher optimised at the first weak enemy in reach', () => {
+    const fight = createFight();
+    const third = ch(fight.state, 3);
+    third.alive = true;
+    const stand = (x: number, y: number, share: number): void => {
+      third.x = x;
+      third.y = y;
+      third.health = share * third.maxHealth;
+    };
+    stand(4, 2, 0.95);
+    visit(fight, ['flee']);
+    stand(9.5, -6, 0.1);
+    visit(fight, ['flee']);
+    stand(4, 2, 0.1);
+    const { figure, moves } = windowAt(fight, 'flee', 'retreat');
+    expect(fight.bot.inspect().targetId, 'the weak enemy is no target').toBe(2);
+    expect(moves, 'the bot walks to its spawn').toBe(WINDOW);
+    expect(figure, 'median bytes per think in the window').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+});
+
+describe('think, the first think without an enemy in sight', () => {
+  /** The thinks without an enemy: fewer than the 60 of the retreat hold. */
+  const UNSEEN = 20;
+
+  interface Hunt extends Fight {
+    record: TeamSight;
+  }
+
+  /** `createFight` in the round phase, thinking on the record of its team, with champion 2 marked or not. */
+  function createHunt(): Hunt {
+    const fight = createFight();
+    const state = createMatch({ ...configMirror(), roundsToWin: 3 }, arena01, 1, nineKits());
+    if (state.match === undefined) throw new Error('the scene needs the match flow');
+    state.match.phase = 'round';
+    state.match.round = 1;
+    for (const dead of [0, 3]) ch(state, dead).alive = false;
+    ch(state, 1).cooldowns.fill(100);
+    for (const c of state.champions) {
+      c.x = 0.5;
+      c.y = 0.5;
+      // The aim of a champion that stands is copied into its input: two doubles, whole numbers or not.
+      c.aimX = 100.5;
+      c.aimY = 100.5;
+    }
+    return { state, bot: fight.bot, record: createTeamSight() };
+  }
+
+  function think({ state, bot, record }: Hunt, seen: boolean): ReturnType<Bot['think']> {
+    record.champions[2] = seen ? 1 : 0;
+    return bot.think(state, record);
+  }
+
+  /** The search and the exploration have functions of their own, warm here so that `think` alone meets a first. */
+  function warmSearch({ state, record }: Hunt): void {
+    const [me, enemy] = [ch(state, 1), ch(state, 2)];
+    const grid = buildNavGrid(arena01);
+    const sight = createSightScratch();
+    const memory = createMemory();
+    const out: Vec2 = { x: 0.5, y: 0.5 };
+    enemy.x = 3.5;
+    enemy.y = 0.1;
+    me.x = -3.5;
+    me.y = 0.1;
+    record.champions[2] = 1;
+    observe(memory, state, me, record);
+    for (let i = 0; i < 2 * STAY; i++) {
+      searchPointInto(out, memory, state, me, grid, sight);
+      if (i % 10 === 0) explorePointInto(out, state, me, grid, sight);
+    }
+  }
+
+  /** The places in order; the bot is in the last one when it loses sight of its enemy. */
+  function warm(hunt: Hunt, places: readonly Place[]): void {
+    teamSight(hunt.state, 'A', hunt.record);
+    warmSearch(hunt);
+    // The end of a round, which every match has had before a search this late: no enemy lives and the fog is
+    // off, so the bot has no target and rests.
+    const enemy = ch(hunt.state, 2);
+    enemy.alive = false;
+    hunt.record.fog = false;
+    for (let i = 0; i < STAY; i++) think(hunt, false);
+    enemy.alive = true;
+    hunt.record.fog = true;
+    for (const at of places) {
+      place(hunt, at);
+      for (let i = 0; i < STAY; i++) think(hunt, true);
+    }
+  }
+
+  /** `think` is a method of the bot, so V8 tells its tier: no bytes to read it from. */
+  function expectOptimisedUnseen(hunt: Hunt): void {
+    expect(isOptimised(hunt.bot.think), 'think is optimised before the change').toBe(true);
+    for (let i = 0; i < UNSEEN; i++) {
+      const input = think(hunt, false);
+      expect(input.moveX !== 0 || input.moveY !== 0, 'the bot walks').toBe(true);
+    }
+    expect(hunt.bot.inspect().intent, 'the bot has no enemy').toBe('idle');
+    expect(isOptimised(hunt.bot.think), 'think is still optimised after it').toBe(true);
+  }
+
+  it.runIf(MAGLEV)('keeps think optimised at the first retreat hold', () => {
+    const hunt = createHunt();
+    warm(hunt, ['walk', 'stand', 'flee']);
+    expectOptimisedUnseen(hunt);
+  });
+
+  it.runIf(MAGLEV)('keeps think optimised at the first search', () => {
+    const hunt = createHunt();
+    warm(hunt, ['walk', 'stand', 'kite search']);
+    expectOptimisedUnseen(hunt);
+  });
+
+  it.runIf(MAGLEV)('keeps think optimised at the first exploration', () => {
+    const hunt = createHunt();
+    warm(hunt, ['walk', 'stand', 'kite search']);
+    // The memory of the enemy runs out, so there is nothing to search for.
+    hunt.state.tick += 400;
+    expectOptimisedUnseen(hunt);
+  });
+});
+
+describe('aim, the first cast that starts with a dash', () => {
+  // Hargrim winds up a projectile, an area, a melee arc and a shield with a status, as in a match before his
+  // first Charge; then he winds up the Charge, whose effect is of a type `aim` has not met.
+  it.runIf(MAGLEV)('keeps aim optimised at the first cast of another type', () => {
+    const state = createMatch(configMirror(), arena01, 1, nineKits());
+    for (const dead of [1, 3]) ch(state, dead).alive = false;
+    const [me, enemy] = [ch(state, 0), ch(state, 2)];
+    me.x = -4.5;
+    me.y = -3.1;
+    enemy.x = 4.5;
+    enemy.y = -3.1;
+    expect(me.championId).toBe('hargrim');
+    const bot = createBot(0, 'normal', SEED);
+    madeBots.push(bot);
+    const cast = (slot: Slot): void => {
+      me.cast = { castId: 1, slot, ex: false, windupTicks: 30, windupLeft: 10 };
+    };
+    for (const slot of ['E', 'M2', 'M1', 'R', 'E', 'M2', 'M1', 'R'] as const) {
+      cast(slot);
+      for (let i = 0; i < STAY; i++) bot.think(state);
+    }
+    cast('SPACE');
+    for (let i = 0; i < WINDOW; i++) {
+      const emptyBefore = heap();
+      bases[i] = heap() - emptyBefore;
+      const before = heap();
+      bot.think(state);
+      deltas[i] = heap() - before;
+    }
+    const figure = median(deltas) - median(bases);
+    console.log(`cold branch feedback, the first dash: ${Math.round(figure)} B per think`);
+    expect(bot.inspect().intent, 'the bot aims at its target').toBe('engage');
+    expect(figure, 'median bytes per think in the window').toBeLessThan(THINK_MAGLEV_LIMIT_BYTES);
+  });
+});
+
+/** `warm`, never optimised: V8 inlines a function as small as `abilityFor` into the code that calls it, and then it gets none of its own. */
+function apart(warm: (call: number) => void): (call: number) => void {
+  (new Function('f', '%NeverOptimizeFunction(f)') as (f: unknown) => void)(warm);
+  return warm;
+}
+
+/** The Quillon of the shipped kits: her M2 and E have an EX variant. */
+function quillonOf(state: GameState): { kit: KitDef; me: ChampionState } {
+  const kit = state.kits.find((k) => k.id === 'quillon');
+  if (kit === undefined) throw new Error('no quillon');
+  return { kit, me: ch(state, 1) };
+}
+
+describe('exFor, the first EX variant a champion can pay for', () => {
+  it.runIf(MAGLEV)('keeps exFor optimised at the first energy for one', () => {
+    const { kit, me } = quillonOf(createMatch(configMirror(), arena01, 1, nineKits()));
+    const cache = createKitCache();
+    refreshKitCache(cache, kit, 'quillon');
+    const cues = createCastCues(createKiteScratch());
+    me.energy = 100;
+    me.energy = 0;
+    warmUntilOptimised(exFor, apart((call) => void exFor(cache, call % SLOTS.length, me, cues)));
+    me.energy = 25;
+    expect(exFor(cache, SLOTS.indexOf('M2'), me, cues), 'the slot casts its EX variant').toBe(true);
+    expect(isOptimised(exFor), 'exFor is still optimised after it').toBe(true);
+  });
+});
+
+describe('abilityFor, the first EX variant', () => {
+  it.runIf(MAGLEV)('keeps abilityFor optimised at the first EX variant', () => {
+    const { kit } = quillonOf(createMatch(configMirror(), arena01, 1, nineKits()));
+    warmUntilOptimised(abilityFor, apart((call) => void abilityFor(kit, SLOTS[call % SLOTS.length] as Slot, false)));
+    expect(abilityFor(kit, 'M2', true), 'the variant').toBe(kit.slots.M2.ex);
+    expect(isOptimised(abilityFor), 'abilityFor is still optimised after it').toBe(true);
   });
 });
