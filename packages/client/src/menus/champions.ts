@@ -3,7 +3,7 @@
 import type { ArenaDef, KitDef } from '@claudeline/sim';
 import type { Bindings } from '../bindings';
 import { make } from '../hud-dom';
-import { DIFFICULTIES, DIFFICULTY_LABELS, relaunch, type Launch } from '../launch';
+import { DIFFICULTIES, DIFFICULTY_LABELS, readTeamSize, relaunch, type Launch } from '../launch';
 import { playableTeamSize } from '../match-setup';
 import { ROSTER_IDS, championName } from '../roster';
 import { LIST_TOP, RING, addAbilities, reading } from './abilities';
@@ -35,6 +35,8 @@ interface RoomPlace {
   back?(): void;
 }
 
+type Side = 'you' | 'opponent';
+
 /** Where the column of texts at the right starts. The line from the ring ends before it. */
 const COLUMN = 918;
 
@@ -43,6 +45,10 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
   const { kits, bindings } = options;
   const playable = new Set(kits.map((kit) => kit.id));
   let champion = 'launch' in options ? options.launch.champion : options.champion;
+  /** The bot's champion in a 1v1. The other team sizes and a room keep it and never read it. */
+  let opponent = 'launch' in options ? options.launch.opponent : options.champion;
+  /** Whose champion the screen shows and the gallery picks. Only a 1v1 has the choice. */
+  let side: Side = 'you';
   /** True once a match loads: nothing changes any more. */
   let resting = false;
 
@@ -74,7 +80,7 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
 
   const head = make(stage, 'header', { class: 'abs head' });
   addButton(head, 'back', 'Back', 'quiet').addEventListener('click', back);
-  make(head, 'h1', {}, 'Choose your champion');
+  const heading = make(head, 'h1', {});
 
   const champions = addChoices(stage, {
     label: 'Champion',
@@ -87,7 +93,27 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
       make(button, 'span', { class: 'n' }, entry.label);
     },
     pick(picked) {
-      champion = picked;
+      if (side === 'you') champion = picked;
+      else opponent = picked;
+      show();
+    },
+  });
+
+  const names = {} as Record<Side, HTMLElement>;
+  const sides = make(stage, 'div', { class: 'abs sides' });
+  sides.hidden = true;
+  const whose = addChoices(sides, {
+    label: 'Choose for',
+    mark: 'data-side',
+    look: 'scale',
+    entries: [{ value: 'you', label: 'You:' }, { value: 'opponent', label: 'Opponent:' }],
+    fill(button, entry) {
+      make(button, 'span', {}, entry.label);
+      button.append(' ');
+      names[entry.value as Side] = make(button, 'b', {});
+    },
+    pick(value) {
+      side = value as Side;
       show();
     },
   });
@@ -111,7 +137,7 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
       line.style.width = `${COLUMN - 12 - x - 8}px`;
     },
     numbers() {
-      numbers.update(champion, bindings);
+      numbers.update(shown(), bindings);
       numbers.screen.open();
     },
   });
@@ -123,6 +149,7 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
   function addMatch(match: MatchSetup) {
     const { arenas } = match;
     let launch = match.launch;
+    const setup = (): Launch => ({ ...launch, champion, opponent });
     const pick = (change: Partial<Launch>) => {
       launch = { ...launch, ...change };
       show();
@@ -138,9 +165,10 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
       },
       pick: (arena) => pick({ arena }),
     });
-    const teams = addSetting(foot, 'Teams', 'data-team-size', [{ value: '2', label: '2v2' }, { value: '3', label: '3v3' }], (size) =>
-      pick({ teamSize: size === '3' ? 3 : 2 }),
-    );
+    const teams = addSetting(foot, 'Teams', 'data-team-size', [1, 2, 3].map((size) => ({ value: String(size), label: `${size}v${size}` })), (size) => {
+      if (size !== '1') side = 'you';
+      pick({ teamSize: readTeamSize(size) });
+    });
     const tiers = DIFFICULTIES.map((tier) => ({ value: tier, label: DIFFICULTY_LABELS[tier] }));
     const allyBots = addSetting(foot, 'Ally bots', 'data-ally-difficulty', tiers, (tier) =>
       pick({ allyDifficulty: tier as Launch['allyDifficulty'] }),
@@ -171,22 +199,24 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
       resting = true;
       // The board rests, and the screen around it goes on catching every click.
       stage.inert = true;
-      match.start({ ...launch, champion });
+      match.start(setup());
     });
 
     return {
-      back: () => match.back?.({ ...launch, champion }),
+      back: () => match.back?.(setup()),
       show(): void {
         const { teamSize } = launch;
         const arena = arenas.find((candidate) => candidate.id === launch.arena);
         if (!arena) throw new Error(`the arena "${launch.arena}" is not loaded`);
         maps.update(arena.id);
         // The size asked for is kept, so it comes back with an arena that can play it.
-        teams.update(String(playableTeamSize(teamSize, arena)), (size) => String(playableTeamSize(size === '3' ? 3 : 2, arena)) === size);
-        allyBots.update(launch.allyDifficulty);
+        teams.update(String(playableTeamSize(teamSize, arena)), (size) => String(playableTeamSize(readTeamSize(size), arena)) === size);
+        sides.hidden = teamSize !== 1;
+        // Nobody is on the player's side in a 1v1. Its tier is kept, so it comes back with a larger team.
+        allyBots.update(launch.allyDifficulty, () => teamSize !== 1);
         enemyBots.update(launch.difficulty);
         graphics.update(launch.graphics ?? 'classic');
-        start.setAttribute('href', relaunch({ ...launch, champion }));
+        start.setAttribute('href', relaunch(setup()));
       },
     };
   }
@@ -204,16 +234,25 @@ export function openChampions(screens: Screens, options: ChampionScreenOptions):
     };
   }
 
+  function shown(): string {
+    return side === 'you' ? champion : opponent;
+  }
+
   function show(): void {
-    champions.update(champion, (id) => playable.has(id));
-    for (const [id, figure] of figures) figure.hidden = id !== champion;
-    const about = CHAMPION_TEXTS[champion];
-    name.textContent = championName(champion);
+    const id = shown();
+    heading.textContent = side === 'you' ? 'Choose your champion' : 'Choose your opponent';
+    whose.update(side);
+    names.you.textContent = championName(champion);
+    names.opponent.textContent = championName(opponent);
+    champions.update(id, (other) => playable.has(other));
+    for (const [other, figure] of figures) figure.hidden = other !== id;
+    const about = CHAMPION_TEXTS[id];
+    name.textContent = championName(id);
     title.textContent = about?.title ?? '';
     roleName.textContent = about?.role ?? '';
-    health.textContent = `${kits.find((kit) => kit.id === champion)?.maxHealth ?? ''} health`;
+    health.textContent = `${kits.find((kit) => kit.id === id)?.maxHealth ?? ''} health`;
     plays.textContent = about?.plays ?? '';
-    list.update(champion, bindings);
+    list.update(id, bindings);
     below.show();
   }
 
