@@ -1088,3 +1088,66 @@ describe('free play', () => {
     expect(state.events).toEqual([]);
   });
 });
+
+// One champion a team (rules.md section 9). The flow is the one above: a death is an elimination here.
+describe('a 1v1 match', () => {
+  it('plays a won round, a draw and a sudden death round, and ends at three round wins', () => {
+    const state = createMatch(
+      {
+        teamSize: 1,
+        roundsToWin: 3,
+        players: [{ championId: 'k0', team: 'A' }, { championId: 'k0', team: 'B' }],
+        energyOrb: { x: 0, y: 0 },
+      },
+      openArena(),
+      1,
+      kits(),
+    );
+    /** The countdown from its first step on, both champions whole at their team's first spawn and the orb up. */
+    const startRound = (round: number): void => {
+      expect(state.champions.map((c) => [c.x, c.y, c.health, c.alive])).toEqual([[-12, 2, 160, true], [12, 2, 160, true]]);
+      expect(state.match?.orb).toEqual({ x: 0, y: 0, taken: false });
+      playCountdown(state, HOLD_ALL.slice(0, 2));
+      expect(state.events).toEqual([{ type: 'roundStarted', round }]);
+    };
+    /** The step after the last one decided the round, and the pause to its end. */
+    const expectDecided = (round: number, winner: 'A' | 'B' | null, scoreA: number, scoreB: number): void => {
+      expect(ofType(state, 'roundEnded')).toEqual([{ type: 'roundEnded', round, winner, scoreA, scoreB }]);
+      expect(state.match).toMatchObject({ phase: 'roundEnd', score: { A: scoreA, B: scoreB } });
+      for (let i = 0; i < 179; i++) step(state, []);
+    };
+
+    startRound(1);
+    kill(state, 1);
+    step(state, []);
+    expectDecided(1, 'A', 1, 0);
+
+    startRound(2);
+    lethalAt(state, 0, 1);
+    lethalAt(state, 1, 0);
+    step(state, []);
+    expectDecided(2, null, 1, 0);
+
+    startRound(3);
+    place(state, 0, 14.5, 9.5);
+    place(state, 1, 0, 2);
+    champion(state, 0).health = 0.1;
+    let suddenDeaths = 0;
+    while (state.match?.phase === 'round') {
+      step(state, []);
+      suddenDeaths += ofType(state, 'suddenDeathStarted').length;
+    }
+    expect(suddenDeaths).toBe(1);
+    expect(ofType(state, 'death')).toEqual([{ type: 'death', targetId: 0, sourceId: -1 }]);
+    expectDecided(3, 'B', 1, 1);
+
+    for (const [round, scoreA] of [[4, 2], [5, 3]] as const) {
+      startRound(round);
+      kill(state, 1);
+      step(state, []);
+      expectDecided(round, 'A', scoreA, 1);
+    }
+    expect(ofType(state, 'matchEnded')).toEqual([{ type: 'matchEnded', winner: 'A', scoreA: 3, scoreB: 1 }]);
+    expect(state.match?.phase).toBe('matchEnd');
+  });
+});
