@@ -206,7 +206,7 @@ tick    0          12              30              48
 
 ### How everybody gets the same rule
 
-- **B14. One function in the sim decides,** for the game, the server and the bots. Today's `teamSight` gets B3. A new `personalSight(state, viewer, teamRecord, out)` copies the team's record and cuts it. The result can only hold less than the team's record, never more. The question "does this team, or this viewer, see this point?" becomes one exported function, and the five places named above use it.
+- **B14. One function in the sim decides,** for the game, the server and the bots. Today's `teamSight` gets B3. A new `personalSight(state, viewer, teamRecord, out)` copies the team's record and cuts it. The result can only hold less than the team's record, never more. The question "does this team, or this viewer, see this point?" becomes one exported function, and the places named above use it. The bots keep their own copy of the sight test, because it allocates nothing. It gets the same rule, and a test compares the two.
 - **B15. Offline.** The whole state is in the page. The client uses the viewer's record in place of the team's for drawing, sounds, floor, markers and events. An enemy that is not in the record is not drawn, not heard and not named.
 - **B16. Online.** The server writes one more record, state and event list for each blinded human. Everybody else keeps the shared one of the team. Hidden enemies are emptied exactly as for the fog, so a modified client finds nothing. The event list is chosen for each tick, not for each snapshot, because Blind can start between two snapshots.
 - **B17. Bots.** A blinded bot gets its own record in `think(state, sight)`. Its memory keeps the last seen places, like the marker of a human. The test "this place is empty" also uses the 3 m, otherwise the bot would know through its team that an enemy has left.
@@ -322,7 +322,7 @@ Win rates are those of the bots in the committed balance block. They are a hint,
 | Effect | 10 damage, stun 0.75 s (45 ticks) | 10 damage, **Blind 1.5 s (90 ticks)** |
 | Shot, windup, cooldown | 24 m/s, 10 m, 6 ticks, 11 s | The same |
 
-- **The choice.** Today the stun is good against anybody. Blind asks for whom sight matters: the Quillon in the back who is about to fire, or the Skerrow in front of you. For her it only helps together with Flare Step: 6 m away you are gone.
+- **The choice.** Today the stun is good against anybody. Blind asks for whom sight matters: the Quillon in the back who is about to fire, or the Skerrow in front of you. Against Skerrow it only helps together with Flare Step: 6 m away, you are gone.
 - **Counterplay.** Dodge the shot. Blinded: go to a teammate, keep moving, attack what is close. Skerrow and Hargrim fight on within 3 m almost as before.
 - **Risks.** Brimwick loses her only quick stop. The bots' numbers say where that hurts: in 2v2 on arena01 she wins 90 to 95% against Hargrim, Durnhal and Skerrow, and 18 to 28% against Quillon, Wrenna and Ysmeer. The change takes from the first group and gives to the second, which is the right direction. Overall she stands at 50.9%. Being blinded can feel worse than it is, so watch in playtests how often it lasts to the end.
 - **Second choice:** Smoke Pot (R), Blind in place of the slow. She keeps the stun and disappears in her own smoke. Weaker choice, because it is nearly always used the same way.
@@ -440,7 +440,7 @@ Each row is one issue for the plan session, if Thomas approves the mechanic. Mec
 
 | | Package | Needs | Why here |
 | --- | --- | --- | --- |
-| 1 | **Stored uses:** sim, HUD, bots, test kit | Nothing | Smallest. No new input, no network change |
+| 1 | **Stored uses:** sim, HUD, bots, test kit | Nothing | Smallest. No new input and nothing that depends on the delay online. Only the protocol version goes up (X20) |
 | 2 | **Foundation for holds:** X3, X6, X12 to X14, the bots' held slot | Nothing | Both holds need it. The gap must be solved before the first hold is online |
 | 3 | **Charged casts** | 2, the decision on the visible level | No new way to end a cast by moving |
 | 4 | **Bots leave circles** (X28) | Nothing | Changes balance on its own, so it needs its own numbers |
