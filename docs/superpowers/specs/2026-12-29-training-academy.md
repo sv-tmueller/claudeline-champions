@@ -36,7 +36,7 @@ If a sheet and a rule disagree, the rule counts.
 
 ## What was checked, and how
 
-Every exercise in this document was played by a script against the real sim, the nine current kits and the layout of sheet 1. The script passes every exercise; in the last fight (9.4) bots played 40 times and won 36. A player who does nothing passes none. The scripts were throwaway probes and are not in the repo; the [cross-check](#cross-check-against-kits-and-rules) lists what they measured.
+Before review, every exercise was played by a script against the real sim, the nine current kits and the layout of sheet 1. The original script passed every exercise it ran. In the last fight (9.4) bots played 40 times and won 36. A player who does nothing passes none. The review checked the corrected setups separately. The scripts were throwaway probes and are not in the repo, and the [cross-check](#cross-check-against-kits-and-rules) lists what they measured.
 
 What nobody has checked: whether a person understands the exercises, how long a person needs, and whether it is fun. That needs a playtest (build order, step 8).
 
@@ -65,7 +65,7 @@ The issue decides what training contains. Open was how to build it.
 ### The first launch
 
 - **T6.** On the first launch the start screen asks once: "New here?", with **Start First Steps** (filled, focused) and **Not now**. Escape means "Not now".
-- **T7.** Either answer is stored, and the question never comes again. Starting any lesson or the Range from the menu also counts as an answer.
+- **T7.** Store the first choice as `start` or `skip` and never ask again. Entering training from the menu before answering stores `start` for First Steps or `skip` otherwise. Keep the original answer on later visits.
 - **T8.** The question appears only over the plain start screen. An address that names a match, a room, a server or a lesson never shows it.
 - **T9.** If the browser cannot store anything, the question does not appear, because it would come back on every visit. Training still works; the ticks then last until the page closes.
 
@@ -80,7 +80,7 @@ A player from before this change sees the question once as well. That is on purp
 | Training screen | Enter the range | The Practice Range |
 | Training screen | Back, Escape | Start |
 | Lesson | Escape | Pause: Resume, Show me, Try again, Start the lesson again, Skip this exercise, Settings, Leave the lesson |
-| Lesson | Last exercise passed | Lesson done |
+| Lesson | Last exercise passed with all exercises complete | Lesson done |
 | Lesson done | Next lesson (filled), Play against bots, Practice Range, Play this lesson again, All lessons | As named |
 | Practice Range | The training key | The controls |
 | Practice Range | Escape | Pause: Resume, Change training, Reset, Settings, Leave the range |
@@ -90,7 +90,7 @@ A player from before this change sees the question once as well. That is on purp
 - **T11.** **Restart** exists at two sizes: "Try again" restarts the exercise (one key, less than a second), "Start the lesson again" goes to exercise 1.
 - **T12.** **Replay:** a done lesson can be played again at any time and starts at exercise 1. Its tick stays.
 - **T13.** A half-done lesson says "3 of 6" under its name and its button says **Continue**. It goes on at the first exercise not passed. A quiet button "From the start" stands beside it.
-- **T14.** Skipping an exercise moves on without a tick for it. A lesson is done when every exercise is passed, so a skipped one is where "Continue" goes next.
+- **T14.** Skipping an exercise moves on without a tick for it. A lesson is done when every exercise is passed, so a skipped one is where "Continue" goes next. At the last exercise, skipping it or finishing with gaps returns to the Training screen with that lesson selected. On replay keep the saved tick (T12) and show Lesson done only for a complete run.
 
 ### Addresses
 
@@ -103,7 +103,7 @@ Lesson names in addresses and in storage: `first-steps`, `close-combat`, `stayin
 One entry in the browser, `claudeline-champions.training`, apart from the settings:
 
 ```json
-{ "version": 1, "welcome": "answered", "last": "close-combat",
+{ "version": 1, "welcome": "start", "last": "close-combat",
   "lessons": { "first-steps": { "done": true, "passed": ["walk", "still", "walking", "far", "dodge", "win"] } } }
 ```
 
@@ -186,8 +186,8 @@ Nine small things at the edges tell who trained here. None of them is explained 
 - **T30.** The player performs every mechanic that a lesson names. Watching or reading never passes an exercise.
 - **T31.** When a task has to be done several times, the chalk is there for the first success and gone for the last.
 - **T32.** An exercise starts with every ability ready, full health and no energy, unless the table says otherwise. What happened before does not count.
-- **T33.** Nobody can lose. If the player dies or the task fails, the exercise starts again after one second. There are no lives, and no counter shows failures.
-- **T34.** Damage, ranges, cooldowns and timings are the ones of the game. Where an exercise helps out (a cooldown given back, a clock set forward), the table says so.
+- **T33.** Nobody can lose. If the player dies or the task fails, the exercise starts again after one second. In 1.6 and 9.4 match flow takes precedence. Death lets the round play out, even if only a teammate survives. Retry on a lost match in 1.6 or a lost round in 9.4. There are no lives, and no counter shows failures.
+- **T34.** Damage, ranges, cooldowns and timings are the ones of the game. Where an exercise helps out (a cooldown given back, a clock set forward), the table says so. “Scripted cooldown” means the driver clears only the named opponent slot just before each scheduled attempt. A stun or interruption still works.
 - **T35.** Movement and all abilities stay usable all the time. An exercise never blocks a key; it only does not count what is not the task.
 
 Lessons are chosen freely. The order in the list is the recommended one. Each lesson stands alone: it names the keys it needs and assumes only First Steps.
@@ -222,8 +222,8 @@ Texts are the proposal for the game. Champions are named; nobody is "he" or "she
 | 2 `still` | On the line, target at 5 m | "Hit the target" `M1`, aim with the mouse | 3 hits with Rod Bolt | A bolt that flies past | "The bolt flies to the mouse." "Put the mouse on the target and hold `M1`." |
 | 3 `walking` | At (−12, 6.5), target walks its lane | "Hit the target that walks" `M1` | 2 hits | A bolt that flies past | "Bolts need time to arrive." "Aim a little ahead of the target." |
 | 4 `far` | On the line, target at 15 m | "Reach the far target" `E` | 1 hit with Lance | A bolt or a Lance that falls short or past | "Your bolt ends before 15 metres." "Lance reaches it. It needs a moment to charge." |
-| 5 `dodge` | Courtyard, Quillon opposite at 9 m casts Bind Shot every 2.5 s | "Let the shot pass you" `W` `S` to step aside | 3 shots in a row do not hit | A hit; the count starts again | "Watch the opponent's hands. The shot follows." "The shot follows you until it leaves. Wait for it to leave, then step." |
-| 6 `win` | Courtyard, a real match with two in it: 3 s countdown, first to 2 rounds. The opponent walks up and down and casts Bind Shot every 2.5 s | "Win two rounds" | Win the match | A lost match; it starts again | "A round ends when one side is down." "Shoot between the opponent's shots." |
+| 5 `dodge` | Courtyard, Quillon opposite at 9 m casts Bind Shot every 2.5 s (scripted cooldown) | "Let the shot pass you" `W` `S` to step aside | 3 shots in a row do not hit | A hit; the count starts again | "Watch the opponent's hands. The shot follows." "The shot follows you until it leaves. Wait for it to leave, then step." |
+| 6 `win` | Courtyard, a real match with two in it: 3 s countdown, first to 2 rounds. The opponent walks up and down and tries Bind Shot every 2.5 s (normal cooldown, so every third attempt can fire) | "Win two rounds" | Win the match | A lost match; it starts again | "A round ends when one side is down." "Shoot between the opponent's shots." |
 
 The HUD is taught in passing. A broken chalk frame marks one part of it when it first matters: the slot of `M1` in 2, the target's health bar in 2, the slot of `E` with its cooldown in 4, the player's own health in 5, the round score and the clock in 6. The energy bar waits for lesson 4.
 
@@ -237,15 +237,15 @@ A dodge here is a step. There is no dodge key in this game, and the text never s
 | 2 `hook` | Quillon 7.5 m away, stands | "Pull Quillon in, then hit" `E` then `M1` | A swing hits within 1.5 s after the hook, ×2 | The hook misses, or the swing is late | "Hook first. Swing when Quillon lands beside you." "Keep the mouse on Quillon all the time." |
 | 3 `engage` | Quillon 7 m away, shoots once a second | "Rush in, then slam" `Space` then `M2` | Ground Slam hits after the Rush, ×2 | Rush in the wrong direction, slam in the air | "Rush goes to the mouse." "Rush, take one step, slam." |
 | 4 `stick` | Target walks to and fro over 7 m | "Stay close and keep hitting" `M1` | 4 s in reach in total, and 3 hits | None; the time only grows in reach | "Do not run after it. Walk to where it is going." "Stay inside the broken ring that moves with it." |
-| 5 `disengage` | Ysmeer 5 m away drops Falling Star on you every 3.5 s | "Hit Ysmeer, then leave the circle" `M1`, then walk | One hit and out before the star lands, ×2 | The star hits | "The circle shows where it will land." "One swing, then walk straight away from Ysmeer." |
+| 5 `disengage` | Ysmeer 5 m away drops Falling Star on you every 3.5 s (scripted cooldown) | "Hit Ysmeer, then leave the circle" `M1`, then walk | One hit and out before the star lands, ×2 | The star hits | "The circle shows where it will land." "One swing, then walk straight away from Ysmeer." |
 
 #### 3 Staying Alive: Quillon, courtyard
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
-| 1 `circles` | Ysmeer 7 m away casts Falling Star every 2.5 s | "Leave the circle before it lands" | 3 in a row | A hit; the count starts again | "The circle comes first, the star later." "Any way out is good. Take the shortest." |
-| 2 `ward` | Quillon opposite casts Lance every 4 s. Hush Ward is ready again before each one | "Let the ward take the Lance" `R` | 2 Lances absorbed in full | Health lost to a Lance | "The ward holds for three seconds." "Press `R` when the opponent starts to charge." |
-| 3 `endure` | 100 health. Quillon opposite casts Bind Shot, Lance and Snare Orb in a fixed order, every 6 s | "Stay alive for 20 seconds" | Alive after 20 s | Death | "Keep the ward for the Lance." "Step aside for the small shots, ward the big one, Skip when there is no room." |
+| 1 `circles` | Ysmeer 7 m away casts Falling Star every 2.5 s (scripted cooldown) | "Leave the circle before it lands" | 3 in a row | A hit; the count starts again | "The circle comes first, the star later." "Any way out is good. Take the shortest." |
+| 2 `ward` | Quillon opposite casts Lance every 4 s (scripted cooldown). Hush Ward is ready again before each one | "Let the ward take the Lance" `R` | 2 Lances absorbed in full | Health lost to a Lance | "The ward holds for three seconds." "Press `R` when the opponent starts to charge." |
+| 3 `endure` | 100 health. Quillon 9 m away casts Bind Shot, Lance and Snare Orb at ticks 0, 120 and 261 of each 6 s cycle (scripted cooldown for Lance and Snare Orb) | "Stay alive for 20 seconds" | Alive after 20 s | Death | "Keep the ward for the Lance." "Step aside for the small shots, ward the big one, Skip when there is no room." |
 
 Whoever stands still in 3 is dead after 11 s. The order of the three shots never changes, so it can be learned.
 
@@ -264,7 +264,7 @@ The chalk frame marks the energy bar and its two lines from the start.
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
-| 1 `interrupt` | 25 energy. Brimwick 6.5 m away starts Grand Finale | "Stop the cast" `Shift` + `Space` | EX Rush stuns Brimwick before the cast fires, ×3 | Grand Finale fires | "Only a stun stops a cast. A pull does not." "Rush as soon as Brimwick starts to cast." |
+| 1 `interrupt` | Hargrim has 25 energy. Brimwick has 100 energy and starts Grand Finale from 6.5 m away | "Stop the cast" `Shift` + `Space` | EX Rush stuns Brimwick before the cast fires, ×3 | Grand Finale fires | "Only a stun stops a cast. A pull does not." "Rush as soon as Brimwick starts to cast." |
 | 2 `chain` | Quillon walks to and fro 7 m away | "Hook, then slam" `E` then `M2` | Ground Slam hits within 1.5 s after the hook, ×3 | The hook misses, or the slam is late | "The hook needs time to arrive. Aim ahead." "Slam at once. Your maul needs a moment." |
 | 3 `timing` | 100 energy, two targets close together | "Stun both, then hook one" `F` then `E` | Quarry Break stuns both, and the hook lands while they are stunned, ×2 | Only one stunned, or the stun is over | "Aim between the two." "The stun lasts one second. Hook right after the blow." |
 
@@ -274,7 +274,7 @@ The chalk frame marks the energy bar and its two lines from the start.
 | --- | --- | --- | --- | --- | --- |
 | 1 `mend` | Hargrim 6 m away with 96 of 160 health, 64 of it light green | "Heal Hargrim" `M1` | 3 heals with Mend Bolt | A bolt that flies past | "The same bolt hurts enemies and heals friends." "Aim at Hargrim, not at the health bar." |
 | 2 `band` | Hargrim with 60 health and 40 light green | "Heal Hargrim until no light part is left" `M1` `M2` | The light part is empty | None | "Light green can come back." "Use both. Dark stays dark for this round." |
-| 3 `past` | A straw enemy stands between you and Hargrim | "Heal past the enemy" `M2` | Soothing Surge reaches Hargrim, ×2 | A bolt stopped by the enemy | "Your bolt stops at the first one it meets." "Soothing Surge flies past enemies." |
+| 3 `past` | A straw enemy stands halfway between you and wounded Hargrim (6 m away, 96 health, 64 light green) | "Heal past the enemy" `M2` | Soothing Surge restores health to Hargrim, ×2 | A bolt stopped by the enemy | "Your bolt stops at the first one it meets." "Soothing Surge flies past enemies." |
 | 4 `self` | 72 of 120 health, 48 light green | "Heal yourself" hold `C`, then `M1`, then `M2` | One self-heal with each | A cast without `C` | "`C` turns your aim on yourself." "Hold `C` until the cast has left. You get 60 percent." |
 | 5 `shield` | Hargrim 4 m away. Quillon, 9 m from Hargrim, between the two columns, casts Lance at Hargrim | "Shield Hargrim before the Lance lands" `R` | Aegis Veil takes the whole Lance, ×2 | Hargrim is hit | "Aegis Veil reaches five metres around you." "Press `R` when Quillon starts to charge." |
 
@@ -286,7 +286,7 @@ The fog of war is on in the whole lesson.
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
-| 1 `cover` | In the open east of the high wall; Quillon on its north side casts Bind Shot every 1.5 s | "Let the wall take the shots" | 3 shots in a row end at the wall while the opponent cannot see you | A hit, or in sight again | "High walls stop shots." "Go right behind the wall, not beside it." |
+| 1 `cover` | In the open east of the high wall; Quillon on its north side casts Bind Shot every 1.5 s (scripted cooldown) | "Let the wall take the shots" | 3 shots in a row end at the wall while the opponent cannot see you | A hit, or in sight again | "High walls stop shots." "Go right behind the wall, not beside it." |
 | 2 `over` | Low wall between you and a target | "Shoot over the low wall" `M1` | 2 hits | None | "Low walls stop feet, not shots." "Aim at the target as if the wall were not there." |
 | 3 `cross` | The same place | "Get to the other side" `Space` | Skip over the low wall, ×2 | Skip along the wall | "Skip goes to the mouse." "It crosses low walls only." |
 | 4 `hide` | South-east corner; a patrol walks behind the high wall | "See the patrol, then get out of sight" | Seen once, then 2 s unseen | In sight again; the time starts again | "What you see can see you." "Go back behind the high wall and wait." |
@@ -296,16 +296,18 @@ The fog of war is on in the whole lesson.
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
-| 1 `orb` | South of the circle, the round clock at 1:15 | "Take the energy orb" | Take it: 25 energy | None | "The ring in the middle says where. The orb comes three seconds later." "Walk through it." |
-| 2 `contest` | You and Hargrim, equally far from the orb, both start when it is nearly there | "Hold Hargrim, then take the orb" `Q` | Root Hargrim and take the orb, ×2 | Hargrim takes it | "Without help Hargrim is faster." "Aim Snare Orb ahead of Hargrim, then walk." |
-| 3 `ring` | South, at (0, −8). Sudden death starts after 5 s | "Stay inside the ring" | Alive inside when the ring stops at 3 m | Death outside | "The ring stops in the middle, on the line in the stone." "Damage from the ring cannot be healed." |
+| 1 `orb` | South of the circle, the round clock at 1:15. An idle opponent stands 4 m north of centre | "Take the energy orb" | Take it: 25 energy | None | "The ring in the middle says where. The orb comes three seconds later." "Walk through it." |
+| 2 `contest` | You 5.5 m south of the orb, Hargrim 5 m north. Clock at tick 1000. Cue Snare Orb at 1128. Hargrim walks straight in at 1152 | "Hold Hargrim, then take the orb" `Q` | Root Hargrim and take the orb, ×2 | Hargrim takes it | "Hargrim starts closer." "Aim Snare Orb ahead of Hargrim, then walk." |
+| 3 `ring` | South, at (0, −8). Idle Hargrim at (0, 2). Sudden death starts after 5 s | "Stay inside the ring" | Alive inside when the ring stops at 3 m | Death outside | "The ring stops in the middle, on the line in the stone." "Damage from the ring cannot be healed." |
+
+In 8.1 and 8.3 the idle opponent keeps the round alive. If a round ends before a goal is met in lessons 7 or 8, retry the exercise. In 8.2 taking the orb without a root also retries.
 
 #### 9 Fight Together: Lumeth, the whole yard
 
 | # | Start | The plate says | Passed | A miss | Hint 1, hint 2 |
 | --- | --- | --- | --- | --- | --- |
 | 1 `follow` | Hargrim, wounded, walks from the gate across the yard | "Stay in reach and heal on the way" `M1` `M2` | Hargrim arrives, you were never more than 10 m away for longer than 1 s, 2 heals | Too far away; Hargrim waits and the walk starts again | "Your bolts reach about ten metres." "Walk behind Hargrim, not beside." |
-| 2 `guard` | Courtyard. Hargrim walks, Quillon casts Lance at Hargrim every 4 s. Aegis Veil is ready again before each one | "Shield your friend" `R` | 2 Lances taken by the shield | Hargrim is hit | "Stay within five metres." "Watch Quillon, not Hargrim." |
+| 2 `guard` | Courtyard. Hargrim walks, Quillon casts Lance at Hargrim every 4 s (scripted cooldown). Aegis Veil is ready again before each one | "Shield your friend" `R` | 2 Lances taken by the shield | Hargrim is hit | "Stay within five metres." "Watch Quillon, not Hargrim." |
 | 3 `peel` | Courtyard. Your friend Quillon has 50 health; Hargrim runs at them | "Stop the attacker" `Q` | Binding Sigil roots Hargrim before the first swing, ×2 | Quillon is hit | "The attacker is coming for your friend." "Put the sigil in the attacker's way, not under the feet." |
 | 4 `encounter` | A real round, two against two: you and Hargrim (a normal bot) against Quillon and Hargrim (easy bots), with orb and ring | "Win the round with Hargrim" | Win the round | A lost round; it starts again | "Stay within ten metres of Hargrim." "Heal first, fight second." |
 
@@ -387,7 +389,7 @@ The [Combat Visual Language](2026-12-28-combat-visual-language.md) gives blue an
 
 - **T58.** Marks lie on the floor and shrink with it. Their lines never get thinner than 2.5 screen pixels at 1280×720. Key caps, tags and the plate keep their size.
 - **T59.** At the start of an exercise and at the start zoom, everything it needs is in the picture and not under the plate, the clock or the ability row. So the task lies north of the player or beside them: the ability row hides the floor from 1.4 to 3.8 m south of the player. This was checked at 1280×720 for 26 starting scenes.
-- **T60.** If the thing to look at is outside the picture, an arrow of the same chalk stands at the edge of the screen. No exercise needs it at the start zoom; it is for players who zoomed in.
+- **T60.** Fog takes priority over all coaching. Use the team’s current sight marks for enemy highlights, attack previews and arrows. Remove them immediately on loss of sight. Never point to a hidden patrol or attacker. If a visible target is outside the picture, an arrow of the same chalk stands at the edge of the screen. No exercise needs it at the start zoom; it is for players who zoomed in.
 - **T61.** The player keeps the zoom. No lesson changes it, and no lesson moves the camera away from the player.
 
 ## 5. Practice Range
@@ -458,7 +460,7 @@ A choice counts at once, under the panel. The statistics are in their own place 
 
 ### What the overrides do
 
-- **T69. Cooldowns: None.** Every ability except `M1` is ready again at most half a second after use. Half a second and not zero, because every `Space` and `R` in the roster has no wind-up: with zero, a held key casts 60 times a second. `M1` keeps its rhythm, and wind-ups stay.
+- **T69. Cooldowns: None.** Clear cooldowns on all seven slots when enabled and after each step. A fresh press can cast again immediately, subject to normal wind-ups, energy and status rules. For held inputs only, repeat `M1` at its kit rhythm and other slots at most twice a second. Release clears the repeat delay. This prevents a held instant cast firing 60 times per second.
 - **T70. Energy: Unlimited.** The bar is full again after every cast. EX and ultimate still take their cost, so the HUD shows them as in a match.
 - **T71. Health: Invulnerable.** Hits, slows, stuns and pushes land as always, only the health is full again in the same tick. So the player can learn what a hit does. The strongest single cast takes 55, the weakest champion has 120, so no hit can kill between two ticks.
 - **T72.** Overrides are for the player only. The opponent plays by the rules.
@@ -485,7 +487,7 @@ A choice counts at once, under the panel. The statistics are in their own place 
 | Healing | Health you gave back to friends and yourself. Healing into a full bar counts nothing |
 | Hits | "18 of 23, 78%": casts that reached at least one target, of all casts that can. The rule of the scoreboard's hit rate, so a healing shot that reaches a friend is a hit |
 
-- **T74.** They start with the first hit or heal, not with the first second, and stand still while the panel is open.
+- **T74.** Count attempts from the first eligible cast that fires, including misses before the first hit. Start a fresh tally and empty the five-second window on reset or a change. Surviving effects count damage and healing as they land, but their earlier casts contribute neither attempts nor hits to the new tally. Pause all counters and the window while the panel is open.
 - **T75.** Every change in the panel and every reset starts them again. So one set of numbers always belongs to one set of rules. There is no extra button to clear them.
 - **T76.** If a rule was changed, the readout says "With changed rules" in words.
 
@@ -604,7 +606,7 @@ interface LessonDef { id: LessonId; champion: string; minutes: number; roster: s
 
 - `build(scene)` makes a fresh `GameState`. Start, retry, next exercise, demonstration, reset and a change of the player's champion all go through it, so nothing can be left over.
 - Only the Range changes a running state: a change of the opponent or the friends, a respawn and a mending target replace that one champion with a fresh one and take away its shots and areas. This is one function, used by all of them.
-- All exercises of a lesson share one roster, because the views are built once from the champions. Who is not needed is **parked**: not alive and not drawn. In the probe this worked with the fog and with match flow.
+- All exercises of a lesson share one roster, because the views are built once from the champions. Who is not needed is **parked**: not alive and not drawn. For match flow supply a spawn for each seat, with the active seats at their exercise starts. The sim revives everyone on entry to warmup and at round start. Re-park unused seats after each reset before sight, goals or drawing, so 1.6 stays one against one.
 - **A scene with match flow needs one living champion on each team.** Otherwise the sim ends the round on the first tick. The builder refuses such a scene.
 - When the roster changes (another champion in the Range, another lesson), the match scene is disposed and built again in the page, with the loaded models kept.
 
@@ -616,7 +618,7 @@ interface LessonDef { id: LessonId; champion: string; minutes: number; roster: s
 
 1. The driver asks the actors for their inputs, and the client for the player's.
 2. `step(state, inputs)`, unchanged.
-3. Range rules: refill, floor of the cooldowns, mending, respawn, the practice orb.
+3. Range rules: refill, cooldown clearing, mending, respawn, the practice orb.
 4. The tally counts the events of the tick.
 5. The goal observes. A result is handed to the client, which draws it.
 
@@ -643,7 +645,7 @@ Reading comes after the rules so that what the player sees is what was counted. 
 
 The Full AI bot gets a hand-written `TeamSight` that marks only the player, and only inside the courtyard. When the player leaves, a script walks it home. The arrays of that record must be made as long as the champion list; a fresh one is empty, and the bot then sees nobody and does nothing.
 
-An actor may not touch the state. The one exception is data: a scene can say "this cooldown is given back before each cast" (3.2, 9.2), and the driver does it.
+Actors only supply inputs. Before step 2 the driver applies the scripted cooldowns in T34 and restores the player’s shield cooldown before each scheduled Lance in 3.2 and 9.2.
 
 ### Determinism and boundaries
 
@@ -694,7 +696,7 @@ Measured with the kits and rules of commit `d985bfc`. The kits will change with 
 | Maul Swing reaches 3 m, Chain Hook about 10 m (2) | 3.00 m and 9.9 m |
 | Falling Star at your feet can be left (2.5, 3.1) | Walking may start up to 0.68 s after the cast starts; the circle shows after 0.4 s |
 | Hush Ward takes a whole Lance (3.2) | 28 of 28, up to 0.93 s after the cast starts |
-| Staying alive needs answers (3.3) | 44 of 100 health left; standing still dies after 11.4 s |
+| Staying alive needs answers (3.3) | 20 of 100 health left after sidestepping Bind Shot and warding the first Lance. Standing still dies after 11.4 s |
 | EX Lance and Sunspear go through (4) | 2 and 3 targets with one cast; Sunspear gives 45 energy back from three hits |
 | A stun stops a cast, a pull does not (5.1) | EX Rush stops Grand Finale up to 0.78 s after it starts. Chain Hook lands and Grand Finale still fires |
 | There is time to follow a stun (5.3) | The hook lands 29 ticks into a stun of 60 |
@@ -704,7 +706,7 @@ Measured with the kits and rules of commit `d985bfc`. The kits will change with 
 | Aegis Veil takes a whole Lance (6.5, 9.2) | 28 of 28, up to 0.92 s after the cast starts from 9 m away |
 | Skip crosses low walls, not high ones (7.3) | Yes, and no |
 | An ambush is possible (7.5) | Snare Orb lands 0.67 s after the patrol comes into sight |
-| The rival is faster without the root (8.2) | The rival takes the orb at 3.4 s; with the root the player does at 3.8 s |
+| The closer rival wins without the root (8.2) | Both walk at 5.5 m/s from tick 1152. Hargrim takes the orb at tick 1200. With Snare Orb cast at 1128, Quillon takes it at tick 1201 |
 | The ring can be outwalked (8.3) | No damage; the whole exercise takes 35 s |
 | The attacker can be stopped in time (9.3) | Root at tick 93; without it the first swing lands at tick 117 |
 | The last fight can be won, but not by watching (9.4) | 40 fights: an easy bot in the player's place wins 36, an idle player none. Half are over after 26 s, the longest after 40 s. Against normal bots the same player wins 4, so the enemies are easy ones |
@@ -714,7 +716,7 @@ Three things the check changed in the design:
 
 - The exercises first said "press `Space` to dodge". Skip too early does not dodge, so the first lesson teaches the step and leaves Skip as a bonus.
 - Four goals could be passed by standing still. They now need three in a row, or being in a certain place.
-- "No cooldowns" first meant zero. With zero, `Space` and `R` held for 10 s cast 600 times (Ysmeer); with half a second, 40 times.
+- With zero cooldowns a held instant ability can fire every tick. T69 limits automatic repeats while keeping immediate recasts on new presses.
 
 ## My calls
 
