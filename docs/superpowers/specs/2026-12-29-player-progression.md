@@ -10,7 +10,7 @@ The rules have numbers (P1 to P80), so that later issues can name them. *Numbers
 
 | Word | Meaning |
 | --- | --- |
-| **Experience** | Points for playing matches. The only currency, and nothing can be bought with it |
+| **Experience** | Points for playing matches. Nothing can be bought with them |
 | **Level** | How much experience the account has |
 | **Mastery** | How much experience one champion of the account has |
 | **Title** | A few words under the name |
@@ -283,7 +283,7 @@ The other eight work the same: the same curve, the same four steps, two achievem
 | Last one standing | Rewards letting teammates fall |
 | Most damage, most takedowns | Sets teammates against each other |
 | Win five in a row | One defeat costs an evening, so people leave or search for easy games |
-| Hit two enemies with an ultimate | Happens in 0 to 2 of 100 matches, and teaches to hold it back |
+| Hit two enemies with an ultimate | Happens in 0 to 8 of 100 matches, and teaches to hold it back |
 | First Ranked match, a certain rating | Pushes people where they do not want to be |
 | Finish the lessons | Training has no rewards (T5) |
 
@@ -403,12 +403,12 @@ flowchart LR
 ```
 
 - **P58.** The start screen shows medal, name, title and level at the top right. That is the way to the profile. Signed out, it reads "Sign in to keep your progress" and leads to #523. Without a service it is missing, as "Find a match" is (M142).
-- **P59.** The five screens lie on each other like the other menus: Escape and Back go one back. The first focus is on Back's neighbour, the most likely choice: "All levels" on the profile, the worn title on sheet 6.
+- **P59.** The five screens lie on each other like the other menus: Escape and Back go one back. The first focus is on the most likely choice: "All levels" on the profile, the worn title on sheet 6.
 - **P60.** The medal on the profile shows the champion with the most mastery. In a room and before a match it is the champion you play.
 
 ### What comes next
 
-- **P61.** "Coming up" on the profile shows three rewards: the next of the level, the nearest mastery of any champion, the achievement with the highest share done. Each says what is missing, and for levels also about how many matches that is.
+- **P61.** "Coming up" on the profile shows three rewards: the next of the level, the next mastery of the champion you played last, the achievement with the highest share done. If that champion is at mastery 20, the one with the most mastery below 20 takes the place. Each says what is missing, and for levels also about how many matches that is.
 - **P62.** Sheets 3 to 6 show every reward with its way, also those far off. Not yet earned is dimmed, never hidden and never a question mark.
 - **P63.** Achievements are sorted by share done; done ones come last. Lists longer than their place scroll with the wheel and follow the focus.
 
@@ -612,7 +612,7 @@ A number in this table can change without a new design. Everything else in the r
 | Length of a title; border reach; sizes | 24; 1.38; 60 and 40 px | |
 | Cost of the counter | 2 % of a tick | |
 
-Caps for each match: Right on the Bell 3, Everybody Home 3, Joint Effort 12, The Long Arm 4, Hook and Hammer 5, Long Measure 6, Marked, Then Measured 4, Morning Rounds 2,000, Still Standing 3, Loose Thread 5, Not a Word 12, Against the Current 5, Wet Feet 10, Flash, Then Bang 3, Loud and Clear 8, The Gate Holds 100, Third Knock 6, Full Focus 6, Pinned Letter 3, Where You Will Be 25, The Well and the Star 3.
+Caps for each match: Right on the Bell 3; Everybody Home 3; Joint Effort 12; The Long Arm 4; Hook and Hammer 5; Long Measure 6; Marked, Then Measured 4; Morning Rounds 2,000; Still Standing 3; Loose Thread 5; Not a Word 12; Against the Current 5; Wet Feet 10; Flash, Then Bang 3; Loud and Clear 8; The Gate Holds 100; Third Knock 6; Full Focus 6; Pinned Letter 3; Where You Will Be 25; The Well and the Star 3.
 
 ## Dependencies
 
