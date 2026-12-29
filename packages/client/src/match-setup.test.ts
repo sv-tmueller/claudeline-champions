@@ -26,11 +26,11 @@ const arena02 = parseArenaDef(arena02Json);
 const MATCH_END_BUDGET_TICKS = 15_000;
 
 function launch(champion: string, scene: Launch['scene'] = 'match'): Launch {
-  return { scene, champion, difficulty: 'normal', arena: 'arena01', teamSize: 2 };
+  return { scene, champion, difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize: 2 };
 }
 
 function launch3(champion: string, arenaId = 'arena01'): Launch {
-  return { scene: 'match', champion, difficulty: 'normal', arena: arenaId, teamSize: 3 };
+  return { scene: 'match', champion, difficulty: 'normal', allyDifficulty: 'normal', arena: arenaId, teamSize: 3 };
 }
 
 // The kits of the 3v3 roster: Lumeth is in it, and `createMatch` accepts a champion with no kit, so a

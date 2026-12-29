@@ -36,8 +36,6 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
   // through the sim's own check, so a bad row is a page error; an arena without a row plays without the orb.
   // The sandbox scene ignores the point.
   const { state, botIds } = createLocalMatch(launch, arena, options.kits, undefined, options.orb);
-  // The bots think here, in the main thread, once per tick before `step`.
-  const bots = createBotDriver(botIds, launch.difficulty, LOCAL_SEED);
   const roundsToWin = state.match?.roundsToWin;
   if (roundsToWin === undefined) throw new Error('the local match has no match flow');
 
@@ -45,6 +43,13 @@ export async function startLocal(page: Page, options: LocalStartOptions): Promis
   if (!human) throw new Error('match has no human champion');
   // `human` narrows only where the guard runs, not inside the functions below.
   const localChampion = human;
+
+  // The bots think here, in the main thread, once per tick before `step`. Each team has its own difficulty.
+  const bots = createBotDriver(
+    botIds,
+    (id) => (state.champions[id]?.team === human.team ? launch.allyDifficulty : launch.difficulty),
+    LOCAL_SEED,
+  );
 
   // The dev time scale, in a dev build only (`devLaunch` is undefined in a build): a production page runs at 1.
   const clock = createFixedStepClock(devLaunch?.timeScale ?? 1);

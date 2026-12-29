@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 // local-start.ts reads `import.meta.env`, and tsconfig.tools.json, which typechecks the tests, has no Vite types.
+import { createBot } from '@claudeline/bots';
 import { countStep, createMatchTally, parseArenaDef, type GameState, type MatchTally } from '@claudeline/sim';
 import { Group } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,7 +47,36 @@ vi.mock('./local-numbers', async (importOriginal) => {
   };
 });
 
+// The real bots, whose making the test of the difficulties reads.
+vi.mock('@claudeline/bots', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@claudeline/bots')>();
+  return { ...actual, createBot: vi.fn(actual.createBot) };
+});
+
 const ANIM_HOOKS = ['data-anim0', 'data-anim1', 'data-anim2', 'data-anim3'];
+
+describe('the bots of a local match', () => {
+  it.each([
+    [2, ['hard', 'easy', 'easy']],
+    [3, ['hard', 'hard', 'easy', 'easy', 'easy']],
+  ] as const)('play with the difficulty of their team in a match of %i a team', async (teamSize, difficulties) => {
+    vi.mocked(createBot).mockClear();
+    const fake = fakePage();
+    fake.page.loadViews = (_arena, ids) =>
+      Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
+    await startLocal(fake.page, {
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'easy', allyDifficulty: 'hard', arena: quarryJson.id, teamSize },
+      arena: parseArenaDef(quarryJson),
+      kits: TEST_KITS,
+      orb: undefined,
+      devLaunch: undefined,
+    });
+    // The player is champion 0. The ids go on through the player's team, then through the other one.
+    expect(vi.mocked(createBot).mock.calls.map(([id, difficulty]) => [id, difficulty])).toEqual(
+      difficulties.map((difficulty, i) => [i + 1, difficulty]),
+    );
+  });
+});
 
 describe('the countdown of a local match', () => {
   it.each([
@@ -61,7 +91,7 @@ describe('the countdown of a local match', () => {
     fake.page.loadViews = (_arena, ids) =>
       Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: arenaJson.id, teamSize: 2 },
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arenaJson.id, teamSize: 2 },
       arena: parseArenaDef(arenaJson),
       kits: TEST_KITS,
       orb: undefined,
@@ -95,7 +125,7 @@ describe('the countdown of a local match', () => {
       Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
     const arena = parseArenaDef(quarryJson);
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: arena.id, teamSize: 2 },
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arena.id, teamSize: 2 },
       arena,
       kits: TEST_KITS,
       orb: undefined,
@@ -163,7 +193,7 @@ describe('the scoreboard of a local match', () => {
   it("changes the enemies' numbers only when a round ends, and ends on the totals of all", { timeout: 60_000 }, async () => {
     const fake = fakePage();
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', arena: arena01Json.id, teamSize: 2 },
+      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arena01Json.id, teamSize: 2 },
       arena: parseArenaDef(arena01Json),
       kits: TEST_KITS,
       orb: undefined,
