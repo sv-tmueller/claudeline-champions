@@ -27,6 +27,7 @@ export const GOLDEN_MATCH_START =
 export const GOLDEN_SNAPSHOT =
   '{"t":"snapshot","tick":51,"ack":-1,' +
   '"state":{"tick":51,"rng":4294967295,"champions":[],"projectiles":[]},' +
+  '"numbers":{"damage":[120,0,-1,-1],"healing":[0,45,-1,-1],"hits":[7,2,-1,-1],"attempts":[9,2,-1,-1]},' +
   '"events":[{"tick":49,"events":[{"type":"roundStarted","round":1}]},{"tick":51,"events":[]}]}';
 
 /** Every message goes through the decoder before a unit sees it. */
@@ -44,8 +45,8 @@ function goldenSnapshot(): SnapshotMessage {
 
 /** A snapshot text at `tick`: the golden's state with its tick changed, and the given batches. */
 export function snapshotText(tick: number, ack: number, batches: readonly EventBatch[]): string {
-  const state = { ...goldenSnapshot().state, tick };
-  return encodeSnapshot(tick, ack, JSON.stringify(state), batches);
+  const golden = goldenSnapshot();
+  return encodeSnapshot(tick, ack, JSON.stringify({ ...golden.state, tick }), golden.numbers, batches);
 }
 
 /** The snapshot a text decodes to. */

@@ -11,6 +11,7 @@ import {
   Button,
   WARMUP_TICKS,
   createMatch,
+  createMatchNumbers,
   createTeamSight,
   parseArenaDef,
   redactFor,
@@ -50,6 +51,8 @@ const CONFIG: MatchConfig = {
   roundsToWin: 3,
 };
 const KITS = [HARGRIM_KIT, QUILLON_KIT, SKERROW_KIT];
+/** What a match has at its start, for a script that counts nothing. */
+const NUMBERS = createMatchNumbers(CONFIG.players, 'A');
 const STEP_MS = 1000 / 60;
 const LATENCY_MS = 40;
 /** The tick of the scripted death that only the batch carries: a real match would not have one this early. */
@@ -116,7 +119,7 @@ function serverStream(
     }
     out.push({
       tick: state.tick,
-      text: encodeSnapshot(state.tick, -1, snapshotStateJson(sent), pending),
+      text: encodeSnapshot(state.tick, -1, snapshotStateJson(sent), NUMBERS, pending),
       xs: state.champions.map((champion) => champion.x),
       ys: state.champions.map((champion) => champion.y),
       facings: state.champions.map((champion) => champion.facing),
@@ -510,6 +513,27 @@ describe('a page that starts in the middle of a round', () => {
     expect(run.fake.canvas.attributes['data-orb']).toBe(mode);
   });
 
+  it('shows the damage, healing and hit rate of the first snapshot, and then of each one shown', async () => {
+    const told = (tick: number, damage: number): string =>
+      encodeSnapshot(
+        tick,
+        -1,
+        snapshotStateJson(createMatch(ORB_CONFIG, arena, 7, KITS)),
+        { damage: [90, 0, damage, 0], healing: [0, 0, 12, 0], hits: [2, 0, 5, 0], attempts: [4, 0, 8, 0] },
+        [],
+      );
+    const run = await begin(2, undefined, START);
+    run.play([], 100);
+    run.transport.deliver(told(600, 140));
+    run.play([], 400);
+    const cells = () => run.fake.dom.rows.map((row) => [row.damage, row.healing, row.hitRate].map((cell) => cell.log.at(-1)));
+    expect(cells()[2]).toEqual(['text=140', 'text=12', 'text=63%']);
+    expect(cells()[0]).toEqual(['text=90', 'text=0', 'text=50%']);
+    run.transport.deliver(told(603, 151));
+    run.play([], 1400);
+    expect(cells()[2]?.[0]).toBe('text=151');
+  });
+
   it('shows a fallen champion fallen, one in a dash running and one in a wind-up casting, without a word', async () => {
     const run = await join(
       from600((state) => {
@@ -534,7 +558,7 @@ describe('a page that starts in the middle of a round', () => {
   it('takes over the counts once, and counts the deaths after it on top', async () => {
     const run = await join(from600(() => undefined));
     run.transport.deliver(
-      encodeSnapshot(663, -1, snapshotStateJson(createMatch(ORB_CONFIG, arena, 7, KITS)), [
+      encodeSnapshot(663, -1, snapshotStateJson(createMatch(ORB_CONFIG, arena, 7, KITS)), NUMBERS, [
         { tick: 662, events: [{ type: 'death', targetId: 3, sourceId: 0 }] },
       ]),
     );
@@ -673,6 +697,7 @@ describe('the fog of an online match', () => {
         tick,
         -1,
         snapshotStateJson(redactFor(state, 'A', sight)),
+        NUMBERS,
         events.length > 0 ? [{ tick, events }] : [],
       );
       out.push({ tick, text, xs: [], ys: [], facings: [] });

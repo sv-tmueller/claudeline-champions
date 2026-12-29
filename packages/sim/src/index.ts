@@ -100,6 +100,8 @@ export { cloneState } from './state';
 export { eventClass, filterEventsFor, redactFor } from './redact';
 export type { EventClass } from './redact';
 export { step } from './step';
+export { countStep, createMatchNumbers, createMatchTally, writeNumbersFor } from './tally';
+export type { MatchNumbers, MatchTally } from './tally';
 export { hasLineOfSight } from './sight';
 export { createTeamSight, lineOfSight, teamSight } from './vision';
 export type { TeamSight } from './vision';

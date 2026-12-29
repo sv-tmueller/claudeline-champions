@@ -7,7 +7,7 @@ import { createInputCore } from './input';
 import type { Page, PageCanvas } from './page';
 import { PlayerSettings } from './player-settings';
 import { readSettings, type Platform } from './platform';
-import { fake, type Fake } from './test-fake';
+import { fake, fakeRow, type Fake, type FakeRow } from './test-fake';
 
 // A page for the unit tests (page.ts): the real three scene and camera and the real input core, with a
 // counting canvas, a renderer that only remembers its loop, a manual clock and fake DOM handles. The online
@@ -41,7 +41,7 @@ function fakeCanvas(): FakeCanvas {
 
 export interface FakeMatchDom {
   hud: HudDom & { score: Fake };
-  rows: { row: Fake; state: Fake; kills: Fake; deaths: Fake }[];
+  rows: FakeRow[];
   result: { title: Fake; score: Fake; show(won: boolean): void; hide(): void };
   /** The screen of the menu, as the screens of the menus would have it. */
   menu: { readonly isOpen: boolean; open(): void; close(): void };
@@ -182,7 +182,7 @@ export function fakePage(): FakePage {
       dom: {
         hud: () => dom.hud,
         scoreboard(champions: readonly ChampionState[]) {
-          dom.rows = champions.map(() => ({ row: fake(), state: fake(), kills: fake(), deaths: fake() }));
+          dom.rows = champions.map(() => fakeRow());
           return { root: fake(), rows: dom.rows };
         },
         result(_setup, online) {

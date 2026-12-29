@@ -1,5 +1,5 @@
 /** The one integer both sides must share. A server and a client that differ refuse each other. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** The error codes of online design section 6, in the order of its table. */
 export const ERROR_CODES = [
