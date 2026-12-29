@@ -13,7 +13,9 @@ export const WRENNA: RealisticProfile = {
   // Tumble holds the legs until it lands.
   legsFree: { Tumble: 15 },
   holdGait: true,
-  fadeIn: { Tumble: 2, FadeStep: 2 },
+  // The package asks for 6 ticks into Longbow from a hand off the string and 3 otherwise. Longbow fires at tick 6 and a
+  // hidden arrow stays hidden through a fade, so after another shot it would show no arrow and no draw.
+  fadeIn: { Tumble: 2, FadeStep: 2, Longbow: 2 },
   fadeLand: 3,
   // A hand that is off the string takes longer to get back to it.
   release: { ticks: 'string_free_ticks', in: 6, stop: 10 },
