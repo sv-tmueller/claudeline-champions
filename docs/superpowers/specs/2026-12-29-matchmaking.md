@@ -314,12 +314,12 @@ If people arrive at a rate of one every ten seconds, the 2v2 for four waits: 11 
 | Party of 3, party of 2, and 1 alone | 3v3 after 10 s, E 0.54 | 3v3 after 45 s |
 | Party of 3, and 3 alone | 3v3 after 25 s, E 0.58 | 3v3 after 120 s |
 | 1720, 1540, 1480, 1360 | 2v2 after 8 s: 1720 and 1360 against 1540 and 1480, E 0.54 | The same match after 101 s |
-| 1880, 1500, 1490, 1480 | After 30 s two of the similar ones with bots; the other two wait or join | Never: 1880 is 400 from 1480. The indicator says so |
+| 1880, 1500, 1490, 1480 | After 30 s two of the similar ones with bots; the other two wait or join | Never: even the best split gives E 0.74. The indicator says so |
 | One new player (RD 350), 1600, 1540, 1450 | 2v2 at once, E 0.49 | 2v2 at once |
 
 The other two splits of the fifth row would have E 0.70 and 0.76. The search finds the only fair one.
 
-**Whole evenings.** Everybody plays Quick Play all the time, half of them also look for Ranked:
+**Whole evenings.** Everybody plays alone and plays Quick Play all the time, half of them also look for Ranked:
 
 | Players online | Quick Play wait, median and 9 of 10 | Only people | 3v3 | Ranked wait, median and 9 of 10 | 3v3 |
 | --- | --- | --- | --- | --- | --- |
