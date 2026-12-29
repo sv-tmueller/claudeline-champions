@@ -1071,11 +1071,13 @@ count of Hargrims).
   ticks a clip has the hand off, `string_free_ticks`, and two fade lengths: a
   fade into a clip (`in`, 6 in place of 3) or after an interrupt (`stop`, 10 in
   place of 6) that starts with the hand off. A clip's own `fadeIn` and Death's
-  fade stay. The constraint is told whether the hand is held: the playing clip
-  has it on, and so had the frozen pose of a running fade. Held, `string-hand.ts`
-  turns `upperR` and `foreR` (the elbow's skinning joint takes half of the
-  forearm's extra bend) so that `pinch_R` meets `nock`, keeps the hand's turn,
-  and turns the arrow's +Y axis to `rest`. Else it changes nothing.
+  fade stay. Longbow has a `fadeIn` of 2, since it fires at tick 6 and a fade of
+  6 after another shot would hide its arrow until then. The constraint is told
+  whether the hand is held: the playing clip has it on, and so had the frozen
+  pose of a running fade. Held, `string-hand.ts` turns `upperR` and `foreR` (the
+  elbow's skinning joint takes half of the forearm's extra bend) so that
+  `pinch_R` meets `nock`, keeps the hand's turn, and turns the arrow's +Y axis
+  to `rest`. Else it changes nothing.
 - **A fade keeps its arc side.** Its first frame takes the shortest arc from the
   frozen pose, and later frames continue that side while the live target moves,
   the long way once it has passed 180 degrees. Otherwise a joint frozen half a
