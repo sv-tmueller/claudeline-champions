@@ -9,6 +9,10 @@ import type { MoveCommand } from './steer';
 // What the checks of the follower use instead of allocating: a distance, and a cell centre.
 const measure = createMeasure();
 const cell: Vec2 = { x: 0.5, y: 0.5 };
+/** The centre of the goal cell of a plan. `findPath` reads it and keeps no reference to it. */
+const goalPoint: Vec2 = { x: 0.5, y: 0.5 };
+/** The end of a plan that `openCell` searches from. */
+const endPoint: Vec2 = { x: 0.5, y: 0.5 };
 
 /** Ticks after which the follower plans again even when nothing changed. */
 export const REPLAN_INTERVAL = 30;
@@ -112,6 +116,29 @@ function splitPath(grid: NavGrid, path: readonly Vec2[], exit: Vec2 | undefined)
   return points;
 }
 
+/**
+ * The cell a path starts or ends in: `own`, the cell of p, or the nearest free one when it is blocked; -1 when
+ * there is none. The search runs for a free cell too, over that cell alone and with its answer unused. A
+ * blocked end is rare: behind a branch V8 compiled `plan` before one came, so the calls there had no type
+ * feedback, and the first one dropped it to baseline code, to the end of the match (#472, bots.md).
+ *
+ * The search reads a copy of p. p is mostly a champion, and the first plans run before any has moved: the
+ * code V8 compiles then for the grid build, which shares `insideShrunkBoundary` with the search, would take
+ * a champion's position for a constant and be thrown away at the first step.
+ */
+function openCell(grid: NavGrid, p: Vec2, own: number): number {
+  const free = grid.blocked[own] === false;
+  endPoint.x = p.x;
+  endPoint.y = p.y;
+  const nearest = nearestFreeCell(grid, endPoint, free ? 0 : FALLBACK_RADIUS);
+  return free ? own : nearest;
+}
+
+/**
+ * Plans from the bot's cell to the goal's (`openCell` of each). A bot in a blocked cell first walks to the
+ * centre of the free one, the `exit` of `splitPath`. Both kinds of start run the same calls: the path starts
+ * at a cell's centre, which `findPath` reads as that cell only.
+ */
 function plan(grid: NavGrid, follower: PathFollower, position: Vec2, goal: Vec2): void {
   follower.goal = { x: goal.x, y: goal.y };
   follower.points = [];
@@ -119,22 +146,15 @@ function plan(grid: NavGrid, follower: PathFollower, position: Vec2, goal: Vec2)
   follower.age = 0;
 
   const startCell = cellIndexAt(grid, position);
-  let goalCell = cellIndexAt(grid, goal);
+  const goalCell = cellIndexAt(grid, goal);
   if (startCell < 0 || goalCell < 0) return;
-  if (grid.blocked[goalCell] !== false) goalCell = nearestFreeCell(grid, goal);
-  if (goalCell < 0) return;
-  const goalPoint = cellCenter(grid, goalCell);
-
-  if (grid.blocked[startCell] === false) {
-    follower.points = splitPath(grid, findPath(grid, position, goalPoint), undefined);
-    return;
-  }
-  const exit = nearestFreeCell(grid, position);
-  if (exit < 0) return;
-  const exitPoint = cellCenter(grid, exit);
-  const route = findPath(grid, exitPoint, goalPoint);
-  if (route.length === 0) return;
-  follower.points = splitPath(grid, route, exitPoint);
+  const start = openCell(grid, position, startCell);
+  const end = openCell(grid, goal, goalCell);
+  if (start < 0 || end < 0) return;
+  const startPoint = cellCenter(grid, start);
+  cellCenterInto(goalPoint, grid, end);
+  const exit = start === startCell ? undefined : startPoint;
+  follower.points = splitPath(grid, findPath(grid, startPoint, goalPoint), exit);
 }
 
 /** Skips the points already reached; `scratch` takes the steering test of each. */
