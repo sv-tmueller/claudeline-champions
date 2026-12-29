@@ -27,8 +27,9 @@ with a trial: choose Free on the [plans page](https://railway.com/workspace/plan
 
 Each person gets a code of their own. It works as often as they like, on each of their devices, until you take it back.
 
-- **Invite:** `npm run invite -- anna` prints a code and a variable. Set the variable in Railway (Variables, or
-  `railway variable set INVITE_ANNA=…`) and deploy the change. Send the person the address and the code, in a private
+- **Invite:** `npm run invite -- anna` prints a code and a variable. Set the variable in Railway: in the
+  browser under Variables, where you then deploy the change, or with `railway variable set INVITE_ANNA=…`, which deploys by
+  itself (`--skip-deploys` before the first deployment). Send the person the address and the code, in a private
   message. The code is shown only this once. The variable holds a hash, from which nobody can read the code.
 - **Take back:** delete the variable `INVITE_ANNA` and deploy the change. The code, the browsers that used it and a running
   connection end with it.
