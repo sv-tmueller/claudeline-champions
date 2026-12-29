@@ -1,6 +1,8 @@
 """Writes the samples and the crowded 3v3 of the combat sound language (#516), and the tables of cue-sheet.md.
 
-    python3 mix.py <folder>      writes ten WAV files and tables.md there
+    python3 mix.py <folder> <recordings>      writes ten WAV files and tables.md to the first folder
+
+`<recordings>` holds the files of recordings.tsv, see recordings.py.
 
 `fight.json` is a scripted 3v3 played on the real sim (packages/sim, commit 52dcffe): its events with their ticks,
 places and what team A could see (the client's `delivered` and the sim's `lineOfSight`). This script only decides how
@@ -13,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-import synth as s
+import foley as s
 from synth import SR, TICK, db, secs
 
 HERE = Path(__file__).parent
@@ -22,7 +24,8 @@ OUT = Path(sys.argv[1])
 # --- The rules, as numbers. The specification explains each one.
 IMPACT = {'basic': -26, 'regular': -20, 'ex': -18, 'ultimate': -14}  # loudest 400 ms, LUFS, own action at volume 1
 RELATION = {'own': 0, 'threat': 0, 'enemy': -4, 'ally': -8, 'public': 0}
-REVERB = {'basic': -19, 'regular': -13, 'ex': -12, 'ultimate': -9}
+REVERB = {'basic': -19, 'regular': -12, 'ex': -11, 'ultimate': -11}
+ROOMS = {'basic': (.9, .55), 'regular': (1.4, .8), 'ex': (1.4, .8), 'ultimate': (2.6, .9)}  # seconds, share of the late part
 NEAR, PER_METRE, RANGE = 3.0, 0.7, 26.0
 PAN_WIDTH, PAN_MAX = 13.0, 0.7
 OWN_FLOOR = -6  # what is yours or threatens you never loses more than this by distance
@@ -34,10 +37,9 @@ _rooms = {}
 
 
 def room(level):
-    kind = 'long' if level == 'ultimate' else 'short'
-    if kind not in _rooms:
-        _rooms[kind] = s.court(np.random.default_rng(3), *((2.2, .9) if kind == 'long' else (.9, .55)))
-    return _rooms[kind]
+    if ROOMS[level] not in _rooms:
+        _rooms[ROOMS[level]] = s.court(np.random.default_rng(3), *ROOMS[level])
+    return _rooms[ROOMS[level]]
 
 
 def pan_of(dx):
@@ -49,15 +51,17 @@ def far(d):
 
 
 def stereo(x, pan, level, wet=True):
-    """Constant-power pan of a mono sound, and the answer of the court. `pan` is a number or one value a sample."""
+    """Places a sound and adds the answer of the court. `pan` is a number or one value a sample. A stereo sound gets
+    narrower the further it is to one side. The court hears each side with a little of the other."""
+    x = np.stack([x, x]) * .7071 if np.ndim(x) == 1 else x
     a = (np.asarray(pan) + 1) * np.pi / 4
-    n = len(x) + (secs(2.2 if level == 'ultimate' else .9) if wet else 0)
-    dry = np.pad(np.stack([x * np.cos(a), x * np.sin(a)]) * np.sqrt(2) * .7071, ((0, 0), (0, n - len(x))))
+    mid, side = (x[0] + x[1]) / 2, (x[0] - x[1]) / 2 * (1 - np.abs(pan))
+    x = np.stack([(mid + side) * np.cos(a), (mid - side) * np.sin(a)]) * np.sqrt(2)
     if not wet:
-        return dry
+        return x
     ir = room(level)
-    tail = np.stack([s.conv(np.pad(x, (0, n - len(x))), h) for h in ir])
-    return dry + tail * db(REVERB[level]) * 2
+    x = np.pad(x, ((0, 0), (0, secs(ROOMS[level][0]))))
+    return x + np.stack([s.conv(x[c] * .7 + x[1 - c] * .3, ir[c]) for c in (0, 1)]) * db(REVERB[level]) * 2
 
 
 def at_level(x, lufs):
@@ -66,6 +70,9 @@ def at_level(x, lufs):
 
 def write(name, st, note=''):
     st = np.asarray(st)
+    if not name.startswith('10'):
+        st, low = limit(st)
+        note += f'limiter {low:.1f} dB' if low < -.05 else ''
     peak = s.true_peak(st)
     assert peak <= -0.9, (name, peak)
     path = OUT / name
@@ -124,7 +131,7 @@ def samples():
     rng = np.random.default_rng
     lead = 12
     # 1. Six swings as fast as the kit allows, one every 36 ticks. The first one misses. Four hits, then the first again.
-    t = Track(4.6)
+    t = Track(4.8)
     hits = [s.maul_hit(rng(20 + i)) for i in range(4)]
     airs = [s.maul_swing(rng(40 + i)) for i in range(4)]
     for i in range(6):
@@ -136,12 +143,12 @@ def samples():
     # 2 and 3. The same slam, and its EX.
     for name, ex in (('02-hargrim-ground-slam.wav', False), ('03-hargrim-ground-slam-ex.wav', True)):
         lv = 'ex' if ex else 'regular'
-        t = Track(2.6 if ex else 2.2)
+        t = Track(3.8 if ex else 3.4)
         t.add(s.slam_windup(rng(5)), lead, IMPACT['regular'] - 8, 'basic')
-        t.add(s.slam(rng(8), ex), lead + 24, IMPACT[lv], lv)
+        t.add(s.slam(rng(8), ex, 0), lead + 24, IMPACT[lv], lv)
         write(name, t.y)
     # 4. Lance over 12 m to the right: 29 ticks at 25 m/s.
-    t = Track(2.6)
+    t = Track(3.4)
     t.add(s.lance_windup(rng(9)), lead, IMPACT['regular'] - 7, 'basic')
     t.add(s.lance_release(rng(10)), lead + 36, IMPACT['regular'] - 3, 'regular')
     way = np.linspace(0, 12, 29 * TICK)
@@ -149,12 +156,12 @@ def samples():
     t.add(s.lance_hit(rng(12)), lead + 65, IMPACT['regular'] + OWN_FLOOR, 'regular', pan_of(12))
     write('04-quillon-lance.wav', t.y)
     # 5. The same cast, stunned 20 ticks into its 36.
-    t = Track(1.6)
+    t = Track(1.8)
     t.add(broken_windup(s.lance_windup(rng(9)), 20), lead, IMPACT['regular'] - 7, 'basic')
     t.add(s.lance_broken(rng(13)), lead + 20, IMPACT['regular'] - 8, 'basic')
     write('05-quillon-lance-interrupted.wav', t.y)
     # 6. Soothing Surge from 8 m on the left: 30 ticks at 16 m/s, then the first two of six pulses.
-    t = Track(3.6)
+    t = Track(4.4)
     p0 = pan_of(-8)
     t.add(s.surge_windup(rng(14)), lead, IMPACT['regular'] - 8, 'basic', p0)
     t.add(s.surge_release(rng(15)), lead + 18, IMPACT['regular'] - 5, 'regular', p0)
@@ -164,28 +171,34 @@ def samples():
         t.add(s.heal_pulse(rng(18)), lead + 48 + 30 * k, -34, 'basic')
     write('06-lumeth-soothing-surge.wav', t.y)
     # 7. Vanish Step, 5 m from left to right. Both beats belong to one tick; the second is 90 ms late on purpose.
-    t = Track(1.7)
+    t = Track(2.2)
     t.add(s.vanish_leave(rng(19)), lead, IMPACT['regular'] - 5, 'regular', pan_of(-4))
     t.add(s.vanish_arrive(rng(20)), lead + .09 * 60, IMPACT['regular'] - 4, 'regular', pan_of(4))
     write('07-skerrow-vanish-step.wav', t.y)
     # 8. Firecracker.
-    t = Track(2.2)
+    t = Track(3.2)
     t.add(s.cracker_windup(rng(21)), lead, IMPACT['regular'] - 9, 'basic')
     t.add(s.cracker(rng(22)), lead + 24, IMPACT['regular'], 'regular')
     write('08-brimwick-firecracker.wav', t.y)
     # 9. Supernova: 24 ticks of windup, 90 of fuse, the landing and its echo.
-    t = Track(6.0)
-    t.add(s.nova_windup(rng(23)), lead, IMPACT['ultimate'] - 7, 'basic')
+    t = Track(7.6)
+    t.add(s.nova_windup(rng(23)), lead, IMPACT['ultimate'] - 5, 'basic')
     t.add(s.nova_fuse(rng(24)), lead + 24, IMPACT['ultimate'] - 6, 'regular')
     t.add(s.nova(rng(25)), lead + 114, IMPACT['ultimate'], 'ultimate')
     write('09-ysmeer-supernova.wav', t.y)
 
 
+def busy_for(x):
+    """Ticks until a sound has fallen 35 dB under its peak. What is left does not count as a voice."""
+    e = np.abs(x).max(0) if np.ndim(x) == 2 else np.abs(x)
+    return (np.nonzero(e > e.max() * db(-35))[0][-1] + 1) / TICK
+
+
 def broken_windup(x, ticks):
     """A windup that ends early: gone within one tick."""
-    y = x[: ticks * TICK].copy()
+    y = x[..., : ticks * TICK].copy()
     m = TICK
-    y[-m:] *= np.linspace(1, 0, m) ** 2
+    y[..., -m:] *= np.linspace(1, 0, m) ** 2
     return y
 
 
@@ -250,7 +263,7 @@ def fight():
                 x = WINDUP[key](variant(key + ('up',)))
                 if stop:
                     x = broken_windup(x, ticks)
-                base = IMPACT['ultimate'] - 7 if lv == 'ultimate' else IMPACT['regular'] - (6 if close else 8)
+                base = IMPACT['ultimate'] - 5 if lv == 'ultimate' else IMPACT['regular'] - (1 if close else 8)
                 cue(c, x, base, 'basic', f'{name}, windup', rel='threat' if close else None, note=f'cut off after {ticks} of {c["ticks"]} ticks' if stop else ('an EX windup sounds like the regular one' if ex else ''))
         elif ph == 'interrupt':
             if c['reason'] == 'stun' and key == ('quillon', 'E'):
@@ -264,7 +277,7 @@ def fight():
         elif ph == 'move' and key == ('skerrow', 'R'):
             me = poses[c['t'] - 1]['h']
             cue(c, s.vanish_leave(variant(key)), IMPACT['regular'] - 3, 'regular', f'{name}, leaves', pan=pan_of(c['from']['x'] - me[0]), d=float(np.hypot(c['from']['x'] - me[0], c['from']['y'] - me[1])), note='both ends were seen')
-            cue(c, np.concatenate([np.zeros(secs(.09)), s.vanish_arrive(variant(key))]), IMPACT['regular'] - 2, 'regular', f'{name}, arrives', note='second beat, 90 ms later')
+            cue(c, s.later(s.vanish_arrive(variant(key)), .09), IMPACT['regular'] - 2, 'regular', f'{name}, arrives', note='second beat, 90 ms later')
         elif ph == 'fuse':
             danger = c['d'] <= c['radius'] + 1.5
             cue(c, s.nova_fuse(variant(key)), IMPACT['ultimate'] - 6, 'regular', f'{name}, fuse', rel='threat' if danger else None, note='you stand inside: a threat')
@@ -276,7 +289,7 @@ def fight():
             if any(k['phase'] == 'impact' and k['rel'] == 'enemy' for k in now):
                 cue(c, s.hurt(variant('hurt')), IMPACT['basic'] + 1, 'basic', 'Your body takes it', prio=1, wet=False)
         elif ph == 'confirm' and not any(k['phase'] == 'impact' and k['rel'] == 'own' and k['slot'] == 'M1' for k in now):
-            cue(c, s.landed(variant('landed')), IMPACT['basic'] + 2, 'basic', 'You hit somebody', rel='own', prio=2, wet=False, note='only for a target you see; 5 ticks late, so that the slam does not cover it')
+            cue(c, s.landed(variant('landed')), IMPACT['basic'] + 5, 'basic', 'You hit somebody', rel='own', prio=2, wet=False, note='only for a target you see; 8 ticks late, so that the slam does not cover it')
         elif ph == 'absorb':
             cue(c, s.iron_absorb(variant('absorb')), IMPACT['basic'] + 1, 'basic', 'Your shield takes it', prio=1)
         elif ph == 'heal' and mine:
@@ -288,7 +301,7 @@ def fight():
             else:
                 cue(c, s.heal_pulse(variant('pulse')), -36, 'basic', 'Healing over time, pulse', prio=6, wet=False)
         elif ph == 'status' and mine and c['status'] == 'stun':
-            cue(c, s.stunned(variant('stun')), IMPACT['regular'] - 3, 'basic', 'You are stunned', prio=1, wet=False)
+            cue(c, s.later(s.stunned(variant('stun')), 4 / 60), IMPACT['regular'] + 1, 'basic', 'You are stunned', note='starts 4 ticks late, after the edge of the blow', prio=1, wet=False)
 
     # Shots that fly: heard only while the team sees them, from where they are.
     flights = {}
@@ -324,7 +337,7 @@ def fight():
         live = [v for v in live if v['until'] > q['t']]
         load = sum(v['voices'] for v in live)
         q['voices'] = {'basic': 1, 'regular': 2, 'ex': 3, 'ultimate': 3}[q['level']]
-        q['until'] = q['t'] + len(q['x']) / TICK
+        q['until'] = q['t'] + busy_for(q['x'])
         if q['prio'] >= 3 and load >= CROWDED and q['level'] == 'basic':
             continue
         if q['prio'] >= 3 and load >= BUSY and q['voices'] > 1:
@@ -357,7 +370,7 @@ def fight():
     for q in cues:
         x = q['x'] if q['lufs'] is None else at_level(q['x'], q['lufs'])
         if 'stopped' in q:
-            x = s.fade(x[: max(1, int((q['stopped'] - q['t']) * TICK))], .02)
+            x = s.fade(x[..., : max(1000, int((q['stopped'] - q['t']) * TICK))], .02)
         if q['rel'] == 'ally':
             x = s.lp(x, 6000)
         st = stereo(x, q['pan'], q['level'], q['wet'])

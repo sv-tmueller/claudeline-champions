@@ -25,9 +25,14 @@ The rules have numbers (S1 to S45), so that later issues can name them. A tick i
 
 The [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md) lists every event with its time and mixing decision, and says where the sounds come from and how they may be used.
 
-**What the samples are:** artistic references. A script computes them from sine waves and noise.
+**What the samples are:** artistic references. A script cuts, slows down and layers 70 real recordings, all free to use (CC0). Only the echo of the court and the three public cues are computed. The [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md#origin-and-permitted-use) lists every source.
 
-**What they are not:** game assets. Nobody has listened to them yet. They were checked with measurements only, so whether they sound good is open. If a sample and a rule disagree, the rule counts.
+**What Thomas chose by listening,** on 29 and 30 December 2026:
+- Recordings, not computed tones. A first set made of sine waves and noise sounded "like 1995".
+- The largest of three Ground Slams: deep, slow, with long rubble.
+- No bells. In an earlier set, every second sound of the 3v3 rang.
+
+**What they are not:** game assets. After the last listening, samples 6, 8, 9 and 10 changed a little, see the [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md#who-has-listened). If a sample and a rule disagree, the rule counts.
 
 ## Three decisions
 
@@ -41,7 +46,7 @@ Thomas said yes to all three on 29 December 2026.
 
 ## Art direction
 
-**Real materials, played by magic.** Stone breaks like stone and brass rings like brass. The magic is what the material does next: glass that sings, a shadow that whispers, a bell that falls from the sky.
+**Real materials, played by magic.** Stone breaks like stone and brass rings like brass. The magic is what the material does next: glass that charges, a shadow that whispers, a star that falls from the night sky.
 
 A sound has up to four layers:
 
@@ -54,8 +59,8 @@ A sound has up to four layers:
 
 - **S1.** Edge and body are enough to play. Weight and room add force, never information, because small speakers have no weight and a full fight has no room.
 - **S2.** A sound starts with its sim event. Nothing sounds before it, and harm is at full strength at once. One exception: a basic swing is one sound from the start of the cast and is loudest at the hit.
-- **S3.** Every sound has a real material in it. A pure synthesizer tone is only for the public cues.
-- **S4.** No champion borrows another one's material. A little stone dust from the floor is common to all.
+- **S3.** Every sound has a real material in it. A pure synthesizer tone is only for the public cues. **Ringing is rare:** bells, bowls and glasses that ring on pile up in a 3v3 until the whole fight sounds like bells. So a basic sound never rings on. Only Durnhal's brass, an EX line, an ultimate and your own stun may.
+- **S4.** No champion borrows another one's material. A little stone dust and a few sparks are common to all.
 
 ## Harm, help and sides
 
@@ -75,18 +80,18 @@ A sound has up to four layers:
 
 | Champion | Material | Signature | Harm | Help and shield | Movement |
 | --- | --- | --- | --- | --- | --- |
-| **Hargrim** | Limestone, heavy iron | A deep blow, then stone that breaks and settles | Ground Slam: iron on stone, a slab cracks | Iron Hide: iron plates close. Rally Cry: one iron bell note | Rush: a stone block dragged fast |
-| **Quillon** | Glass, crystal, brass rods | Exact clicks that build a chord | Lance: the chord fires in one line | Hush Ward: a glass bell closes | Skip: two clicks, two places |
-| **Lumeth** | Warm bowls, soft chimes | Notes that open upward | Binding Sigil: the same bowls, struck hard and stopped by hand | Soothing Surge: a rising chord, then soft pulses | Glide: a breath with one note |
+| **Hargrim** | Limestone, heavy iron | A deep blow, then stone that breaks and settles | Ground Slam: iron on stone, a slab cracks | Iron Hide: iron plates close. Rally Cry: one deep blow on iron | Rush: a stone block dragged fast |
+| **Quillon** | Glass, ice, crystal | Exact cracks that climb in even steps | Lance: the charge fires in one line | Hush Ward: a glass dome closes | Skip: two clicks, two places |
+| **Lumeth** | Breath, warm air, low wooden notes | Soft notes that open upward | Binding Sigil: the same notes, struck hard and stopped by hand | Soothing Surge: three warm steps up in a shimmer of breath, then soft pulses | Glide: a breath with one note |
 | **Skerrow** | Thin steel, cloth, whispers | Two beats close together, then nothing | Rend: two cuts, no weight | None | Vanish Step: a whisper leaves, a blade arrives |
 | **Ondrel** | Deep water, wet reeds | Slow swell from below | Undertow: a current that pulls. Reed Fence: reeds snap | Reed Screen: reeds weave together | Reed Step: a long step through water |
 | **Brimwick** | Fuse, paper, powder | A dry bang, then crackle | Firecracker: a pop and falling sparks | None. Smoke Pot, which slows: a cork and a soft puff | Flare Step: a match is struck, twice |
 | **Durnhal** | Brass gate, shield, hammer | A strike that rings on | Warhammer: hammer on brass | Aegis Line: the gate slams shut and hums | Bulwark Charge: the gate rolls on its rail |
 | **Wrenna** | Yew bow, string, feathers | Creak, snap, whistle | Longbow: a string and a short whistle. Arrow Storm: many whistles falling | Fade Step: feathers brush past | Tumble: leather and grass |
-| **Ysmeer** | Bell metal, sky, deep space | Bells that fall slowly, then a blow without an edge of stone | Supernova: the sky pulls in, then all bells at once | Eclipse: one low bell, damped | Drift: a held note that slides |
+| **Ysmeer** | The night sky: deep swells, thunder, falling sparks | A swell that falls, then a blow that rolls away like thunder | Supernova: the sky pulls in, then thunder and one great gong | Eclipse: one low swell, damped | Drift: a held note that slides |
 
 - **S9.** The signature must work in 0.3 s without bass. Test: a person hears one basic attack and names the champion.
-- **S10.** Hargrim, Durnhal and Ysmeer all have heavy blows. They differ after the blow: stone crumbles and stops, brass rings on one note, bells ring on several notes that drift.
+- **S10.** Hargrim, Durnhal and Ysmeer all have heavy blows. They differ after the blow: stone crumbles and settles, brass rings on one note, thunder rolls away.
 
 ## Four levels of strength
 
@@ -96,9 +101,11 @@ A sound has up to four layers:
 | Hit, loudest 0.4 s | -26 | -20 | -18 | -14 |
 | Built from | Edge, a little body | Edge, body, weight | The regular sound and one line on top | Everything, with a second beat |
 | Loud part over after | 0.2 s | 0.5 s. Crackle and healing 0.9 s | 0.8 s | 1.3 s |
-| Silent after, at most | 0.4 s | 1.1 s | 1.5 s | 3.0 s |
-| Bass over after | 0.2 s | 0.45 s | 0.7 s | 1.2 s |
-| Room | Nearly none | Short, 0.9 s | Short, 0.9 s | Long, 2.2 s |
+| Silent after, at most | 0.4 s | 1.2 s. Falling stone and crackle 2.0 s | 2.3 s | 3.0 s |
+| Bass over after | 0.2 s | 0.7 s | 0.7 s | 1.2 s |
+| Room | Nearly none | Short, 1.4 s | Short, 1.4 s | Long, 2.6 s |
+
+The hit is in LUFS. All times are without the room.
 
 - **S11.** The level comes from the slot and from EX, never from the damage. This is V19 of #514.
 - **S12. EX is the same sound plus one line** in the champion's material, high enough for small speakers. For Hargrim it is ringing iron. A player learns this once for all 18.
@@ -134,14 +141,14 @@ A sound has up to four layers:
 | Missed swing | `meleeArc` without a victim | The swing alone |
 | Shot hits an obstacle | `projectileExpired`, `obstacle` or `boundary` | A dull knock of the material on stone, no bass, no room, 6 dB under the hit |
 | Shot runs out | `projectileExpired`, `lifetime` | Silence. The flight fades |
-| You hit somebody | `damage` or `shieldAbsorbed` from you, on a target you see | Basic: the hit itself. Others: one small high knock, 5 ticks later, once for each cast |
+| You hit somebody | `damage` or `shieldAbsorbed` from you, on a target you see | Basic: the hit itself. Others: one small dry knock, 8 ticks later, once for each cast |
 | You are hit | `damage` on you | A short dull blow in the middle, under the hit of the ability |
-| A shield takes it | `shieldAbsorbed` | On you: iron and glass, clearly not flesh. On others: the hit loses its weight |
+| A shield takes it | `shieldAbsorbed` | On you: the material of the shield, clearly not flesh. On others: the hit loses its weight |
 | A shield breaks | `statusExpired`, `depleted` | On you only: the material of the shield cracks |
 | Healing | `heal` | A shot or circle that heals you: the full swell. Healing over time: a soft pulse. On others: quiet |
 | Damage over time | `damage` without a hit | On you only: a soft tick, at most one every 30 ticks |
 | Movement | `dashStarted`, `teleport` | See the table above. No footsteps, for anybody |
-| Stunned | `statusApplied` | On you: a low ringing that closes in. Everything else steps back |
+| Stunned | `statusApplied` | On you, 4 ticks after the blow: a ringing in the ears that closes in. Everything else steps back |
 | Silenced | `statusApplied` | On you: a lid closes |
 | Rooted | `statusApplied` | On you: something grips the floor |
 | Slowed | `statusApplied` | On you: a tone that sinks |
@@ -223,10 +230,10 @@ A basic sound counts as 1 voice, a regular one as 2, an EX or ultimate as 3. The
 
 | Voices at once | Median | 95% | 99% | Most |
 | --- | --- | --- | --- | --- |
-| Without the table | 5 | 20 | 28 | 52 |
-| With the table | 5 | 16 | 20 | 24 |
+| Without the table | 7 | 26 | 35 | 62 |
+| With the table | 6 | 18 | 22 | 24 |
 
-It was calm 85%, busy 13% and crowded 1.5% of the time. Of 489,000 sounds, 0.8% were not played and 0.7% stopped early. 251 of those were your own or a threat, so the full state still needs a look in the game. Players may crowd together more than bots do.
+This counts every regular hit with the full 2.0 s, so it is the hardest case. It was calm 77%, busy 20% and crowded 3.4% of the time. Of 489,000 sounds, 2.2% were not played and 1.4% stopped early. 574 of those were your own or a threat, so the full state still needs a look in the game. Players may crowd together more than bots do.
 
 ## How it fits #514
 
@@ -285,11 +292,11 @@ sim events + state
 
 | Source | Made | In the game |
 | --- | --- | --- |
-| Recorded | A microphone or a licensed library | A file |
-| Generated | A script, like the samples here | A file too, made before the build |
+| Recorded | A microphone or a library, then cut and layered by a script, like the samples here | A file |
+| Generated | A script, from nothing | A file too, made before the build |
 | Live | Oscillators, as today | Public cues and the fallback |
 
-**Layers:** a sound names up to three buffers that start in the same instant, for example iron hit, stone and room. Recorded and generated layers can be mixed. That gives variety without more files: 4 edges and 2 bodies are 8 hits.
+**Layers:** a sound names up to three buffers that start in the same instant, for example iron hit, stone and room. Recorded and generated layers can be mixed. That gives variety without more files: 4 edges and 2 bodies are 8 hits. The versions of a sound share its long tail, such as rubble.
 
 **File format:** Ogg Opus, one file for each champion, cut into its sounds after loading. It is half the size of M4A here and free to use. Safari plays it since 18.4 on macOS 15.4 and iOS 18.4 ([WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/)). An older Safari falls back to the live sounds.
 
@@ -305,7 +312,9 @@ These change with the first built sound, not with this design. Both rules are `[
 | [architecture README](../../architecture/README.md) | First-pass sound in code | The parts above |
 | `packages/server/src/page-files.ts` | No audio type | One line for `.ogg`. Without it, `npm run online` sends the files as `application/octet-stream` |
 
-**Allowed licences:** own work, CC0, or a bought licence that permits use in a game that is sold. No licence that needs a credit in the game, no "non-commercial", no voices of real people. A generated sound needs its script in the repo.
+**Allowed licences:** own work, CC0, or a bought licence that permits use in a game that is sold. No licence that needs a credit in the game, no "non-commercial", no voices of real people. **The licence must also allow the file to lie in a public repo,** because anybody can take it from there. Many sound libraries forbid that, even for changed sounds. CC0 allows it.
+
+**Sources:** a sound needs its script in the repo, and for each recording in it the page, the licence and a checksum, as in [`recordings.tsv`](2026-12-29-combat-sound-language/source/recordings.tsv). The raw recordings stay out of this repo: the 70 used here are 122 MB.
 
 ### Life of a sound
 
@@ -342,13 +351,13 @@ Online, some things that a sound needs are missing:
 
 ## Targets, budgets and facts
 
-**Artistic targets, not verified:** all sounds, the nine signatures, all levels and times, and that real people understand them.
+**Artistic targets.** Thomas accepted the direction of the samples by listening. Not verified: the signatures of the champions without a sample, all levels and times in the game, and that people understand them.
 
 **Proposed budgets.** Limits for building, measured with the first champion:
 
 | | Budget | Why |
 | --- | --- | --- |
-| Voices | 24 one-shots and 8 loops | In the bot matches it was crowded only 1.5% of the time. The most loops ever was 9 |
+| Voices | 24 one-shots and 8 loops | In the bot matches it was crowded only 3.4% of the time. The most loops ever was 9 |
 | Memory | 4 MB for a champion, 4 MB shared, 28 MB for a match with six different champions | 20 s of mono sound is 3.8 MB in memory |
 | Download | 250 KB for a champion, 2.5 MB for everything | The nine realistic champions are 34 MB today |
 | Delay, event to speaker | 60 ms on a wired output, of which at most one frame is ours | Later than that, a hit feels loose. Bluetooth adds more, and we cannot change it |
@@ -362,7 +371,7 @@ Online, some things that a sound needs are missing:
 
 | Checked | Result |
 | --- | --- |
-| WAV, FLAC, M4A and Ogg Opus | Both browsers decode all four, in 2 to 9 ms each for a 2.2 s stereo sound. The first sound comes at the same moment in all four |
+| WAV, FLAC, M4A and Ogg Opus | Both browsers decode all four, in 2 to 9 ms each for a 2.2 s stereo sound, the first, computed Ground Slam. The first sound comes at the same moment in all four |
 | Size of that sound | WAV 413 KB, FLAC 147, M4A 35, Opus 18. In memory always 825 KB |
 | Opus adds 648 samples of silence at the end | Loops need fixed loop points |
 | 24 voices, and 48 | Chrome 0.8% and 1.5% of one core. Chromium 3.2% and 6.3% |
@@ -370,7 +379,7 @@ Online, some things that a sound needs are missing:
 | Garbage for each sound | 16 bytes with reused level and place, 48 with three new nodes, 0 as today. Measured with the browser's own counter, not with the repo's test |
 | The browser's compressor as limiter | A mix with peaks of +7.3 dB comes out at -0.9 dB. No sample clips |
 | Delay the browser reports | 5 ms inside, 24 ms to the speakers |
-| The 3v3 sample | Peak -1.1 dB. In mono it loses 0.7 dB. See the [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md#measured) |
+| The 3v3 sample | Peak -1.1 dB. In mono it loses 0.6 dB. See the [cue sheet](2026-12-29-combat-sound-language/cue-sheet.md#measured) |
 | What the server and the page hold back | Run on the real sim: the landing of a fused circle and a hidden swing. The other rows of that table come from reading the code |
 
 **From documents, not tried:** Ogg Opus in Safari, `suspended` and `interrupted` after a lost device, one start for each source.

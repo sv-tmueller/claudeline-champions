@@ -4,14 +4,22 @@ For the samples of the [Combat Sound Language](../2026-12-29-combat-sound-langua
 
 **These are artistic references, not game assets.** They show the direction. Whether a sound is good enough for the game is decided later, in the game.
 
-**Nobody has listened to them yet.** They were made and checked with measurements only.
+## Who has listened
+
+Thomas has, on 29 and 30 December 2026, in several rounds. That is why the samples are made of recordings, why the Ground Slam is this large, and why there are no bells.
+
+After the last round some samples changed a little, and nobody has listened to that yet:
+- **6:** a low hum under the healing is gone.
+- **8, 9 and 10:** Brimwick's fuse, the start of Supernova and the knock for "you hit somebody" are easier to hear in a full fight.
 
 ## Origin and permitted use
 
-- **Origin:** every sound is computed by [`source/synth.py`](source/synth.py) from sine waves and noise. Claude Code wrote the script for this issue. It uses no recordings, no sample library, no other person's audio and no AI audio service.
-- **Permitted use:** the same as the rest of this repo, see the [README](../../../../README.md#license). The project may use, change and replace them freely. No third party has rights in them that we know of, and nobody has to be credited.
-- **Make them again:** `python3 source/mix.py <folder>` with Python 3 and numpy. It writes the ten files as WAV and the two tables below as `tables.md`. The M4A files here are those WAV files, encoded with `afconvert -f m4af -d aac -b 192000 -q 127 -s 0`.
-- **Format:** M4A (AAC, 192 kbit/s, 48 kHz, stereo). A common format that browsers, QuickTime and VLC play. Tried here in Chrome and Chromium.
+- **Origin:** 70 recordings from [BigSoundBank](https://bigsoundbank.com) and [OpenGameArt](https://opengameart.org). [`source/recordings.tsv`](source/recordings.tsv) lists each one with its page, licence and checksum. [`source/foley.py`](source/foley.py) cuts, slows down, filters and layers them. Claude Code wrote the scripts for this issue. Only the echo of the court and the three public cues (round start, orb, death) are computed. No AI audio service was used.
+- **Licence of the recordings:** CC0 1.0, all of them, as their pages said on 29 and 30 December 2026. CC0 allows any use, also in a game that is sold and in a public repo. Nobody has to be credited.
+- **No voices:** Lumeth's breath is a recording of somebody who blows on their hand. Skerrow's whisper is the cloth of a coat through filters.
+- **Permitted use of the samples:** the same as the rest of this repo, see the [README](../../../../README.md#license). The project may use, change and replace them freely.
+- **Make them again:** `python3 source/mix.py <folder> <recordings>` on macOS with Python 3 and numpy. The recordings are not in this repo (122 MB), see [`source/recordings.py`](source/recordings.py). The script writes the ten files as WAV and the two tables below as `tables.md`. The M4A files here are those WAV files, encoded with `afconvert -f m4af -d aac -b 192000 -q 127 -s 0`.
+- **Format:** M4A (AAC, 192 kbit/s, 48 kHz, stereo). A common format that browsers, QuickTime and VLC play.
 
 ## The nine single samples
 
@@ -19,15 +27,15 @@ You are the caster in all of them except 6, where you are healed. Times are in s
 
 | File | Length | What you hear, and when |
 | --- | --- | --- |
-| [01 Maul Swing](01-hargrim-maul-swing.m4a) | 4.6 | Six swings, one every 36 ticks, from 0.20. The first misses: only air. The other five hit 9 ticks after they start, at 0.95, 1.55, 2.15, 2.75 and 3.35. Four versions of the swing and four of the hit take turns, so no two in a row are the same |
-| [02 Ground Slam](02-hargrim-ground-slam.m4a) | 2.2 | Windup 0.20. Hit 0.60: iron on stone, the slab breaks, rubble settles |
-| [03 Ground Slam EX](03-hargrim-ground-slam-ex.m4a) | 2.6 | The same windup at 0.20. Hit 0.60: the same slam, with a ringing iron line and a longer fall of rubble |
-| [04 Lance](04-quillon-lance.m4a) | 2.6 | Buildup 0.20 over 36 ticks. Release 0.80. Flight over 12 m to the right for 29 ticks. Hit 1.28 |
-| [05 Lance, interrupted](05-quillon-lance-interrupted.m4a) | 1.6 | The same buildup at 0.20. A stun cuts it off at 0.53, after 20 of 36 ticks. The glass cracks and sinks. No release, no flight, no hit |
-| [06 Soothing Surge](06-lumeth-soothing-surge.m4a) | 3.6 | Lumeth stands 8 m to the left. Windup 0.20, release 0.50, flight to you, heal 1.00, then the first two of six soft pulses at 1.50 and 2.00 |
-| [07 Vanish Step](07-skerrow-vanish-step.m4a) | 1.7 | Gone on the left at 0.20, there on the right at 0.29. The sim moves Skerrow in one tick. The second beat comes 90 ms later on purpose, so that you hear a direction |
-| [08 Firecracker](08-brimwick-firecracker.m4a) | 2.2 | Fuse 0.20. Bang 0.60, then crackle |
-| [09 Supernova](09-ysmeer-supernova.m4a) | 6.0 | Windup 0.20. The fuse starts at 0.60 and rises for 90 ticks. Landing 2.10, its echo 0.37 later |
+| [01 Maul Swing](01-hargrim-maul-swing.m4a) | 4.8 | Six swings, one every 36 ticks, from 0.20. The first misses: only air. The other five hit 9 ticks after they start, at 0.95, 1.55, 2.15, 2.75 and 3.35. Four versions of the swing and four of the hit take turns, so no two in a row are the same |
+| [02 Ground Slam](02-hargrim-ground-slam.m4a) | 3.4 | Windup 0.20. Hit 0.60: iron on stone, the slab breaks, rubble settles for almost 2 s |
+| [03 Ground Slam EX](03-hargrim-ground-slam-ex.m4a) | 3.8 | The same windup at 0.20. Hit 0.60: the same slam, with a ringing iron line and a longer fall of rubble |
+| [04 Lance](04-quillon-lance.m4a) | 3.4 | Buildup 0.20 over 36 ticks, four cracks of ice, each higher. Release 0.80. Flight over 12 m to the right for 29 ticks. Hit 1.28 |
+| [05 Lance, interrupted](05-quillon-lance-interrupted.m4a) | 1.8 | The same buildup at 0.20. A stun cuts it off at 0.53, after 20 of 36 ticks. The glass cracks and sinks. No release, no flight, no hit |
+| [06 Soothing Surge](06-lumeth-soothing-surge.m4a) | 4.4 | Lumeth stands 8 m to the left. Windup 0.20, release 0.50, flight to you, heal 1.00, then the first two of six soft pulses at 1.50 and 2.00 |
+| [07 Vanish Step](07-skerrow-vanish-step.m4a) | 2.2 | Gone on the left at 0.20, there on the right at 0.29. The sim moves Skerrow in one tick. The second beat comes 90 ms later on purpose, so that you hear a direction |
+| [08 Firecracker](08-brimwick-firecracker.m4a) | 3.2 | Fuse 0.20. Bang 0.60, then crackle |
+| [09 Supernova](09-ysmeer-supernova.m4a) | 7.6 | Windup 0.20. The fuse starts at 0.60 and rises for 90 ticks, with six deep beats that count it down. Landing 2.10, its echo 0.37 later |
 
 ## The crowded 3v3
 
@@ -61,26 +69,28 @@ Where the mix differs from the rules:
 - Every sound has four versions. S20 asks for fewer in the game, to save memory.
 - One bass sound does not push down the one before it (S14).
 - The room is computed for each sound. In the game it would be a layer of the file.
+- The sounds are stereo. The memory budget counts mono sounds, which are a little narrower.
 
 ### Measured
 
 | | Stereo | Mono |
 | --- | --- | --- |
-| Loudest 0.4 s | -10.3 LUFS | -11.0 LUFS |
-| Whole file | -18.5 LUFS | -19.0 LUFS |
+| Loudest 0.4 s | -10.9 LUFS | -11.5 LUFS |
+| Whole file | -18.4 LUFS | -18.8 LUFS |
 
-- Highest peak: -1.1 dB, or -1.0 dB after encoding. Nothing clips. The limiter turned the mix down by at most 2.7 dB.
-- 147 sounds, and at most 14 voices at once.
+- Highest peak: -1.1 dB, or -0.2 dB after encoding. Nothing clips. The limiter turned the mix down by at most 4.2 dB.
+- 147 sounds, and at most 13 voices at once.
+- **Ringing:** a ringing note leads the sound in 17% of the time. With the bells of an earlier round it was 30%.
 - **Do the important sounds stand out?** For each one, a script compared it with everything else in the same 0.2 s, in the narrow band where it stands out most. It did so for headphones, for small speakers without anything under 300 Hz, and for mono. Basic attacks were not checked.
 
 | Sound | Louder than the rest by |
 | --- | --- |
-| All other sounds that were checked: windups and hits of bigger abilities, heals, shield, public sounds | About 7 dB or more |
-| Your stun, under the Supernova that causes it | 4 dB |
-| Supernova's windup, and the Firecracker windup at 14.93 | 0 dB. As loud as the rest, so just audible at best |
-| "You hit somebody" with Ground Slam | 4 dB |
-| "You hit somebody" with Ground Slam EX | -8 dB. Covered by the slam |
-| "Your body takes it" under a Firecracker or a Supernova | Covered by the bang, which says the same |
+| All other sounds that were checked: windups and hits of bigger abilities, heals, shield, public sounds | About 6 dB or more |
+| "You hit somebody" with Ground Slam, and with Ground Slam EX | 10 dB and 6 dB |
+| Supernova's windup, and the Firecracker windup at 14.93 | 3 to 6 dB, and 4 dB |
+| Your stun, under the Supernova that causes it | 3 dB |
+| "Your shield takes it" at 14.27, and at 13.25 | 4 dB, and 0 dB: as loud as the rest, so just audible at best |
+| "Your body takes it" | 4 dB or more, but not at 4.22, 4.87, 15.33, 15.63 and 15.97. There the blow that causes it covers it on small speakers, and says the same |
 
 This shows that a sound is there to be heard. It does not show that a person understands it.
 
@@ -118,7 +128,7 @@ This shows that a sound is there to be heard. It does not show that a person und
 | 3.67 | 196 | `castStarted` | Skerrow | Twin Cut, swing | Enemy, threat | -31 | R 13 | loudest when it lands |
 | 3.77 | 202 | `meleeArc, damage` | Skerrow | Twin Cut, hit | Enemy, threat | -26 | R 13 |  |
 | 3.77 | 202 | `damage` | Hargrim | Your body takes it | You | -25 | centre |  |
-| 3.82 | 205 | `castStarted` | Brimwick | Firecracker, windup | Enemy, threat | -29 | R 37 |  |
+| 3.82 | 205 | `castStarted` | Brimwick | Firecracker, windup | Enemy, threat | -24 | R 37 |  |
 | 3.92 | 211 | `castFired` | Quillon | Rod Bolt, release | Ally | -37 | L 14 |  |
 | 4.15 | 225 | `projectileHit` | Quillon | Rod Bolt, hit | Ally | -34 | R 10 |  |
 | 4.17 | 226 | `castStarted` | Hargrim | Maul Swing, swing | You | -33 | centre | loudest when it lands; repeated, so quieter |
@@ -137,7 +147,7 @@ This shows that a sound is there to be heard. It does not show that a person und
 | 5.57 | 310 | `projectileHit` | Brimwick | Flash Powder, hit | Enemy | -25 | L 9 |  |
 | 6.15 | 345 | `castStarted` | Hargrim | Ground Slam, windup | You | -28 | centre |  |
 | 6.55 | 369 | `areaTick` | Hargrim | Ground Slam, hit | You | -20 | R 13 |  |
-| 6.55 | 369 | `damage` | Skerrow | You hit somebody | You | -24 | R 13 | only for a target you see; 5 ticks late, so that the slam does not cover it |
+| 6.55 | 369 | `damage` | Skerrow | You hit somebody | You | -21 | R 13 | only for a target you see; 8 ticks late, so that the slam does not cover it |
 | 7.07 | 400 | `teleport` | Skerrow | Vanish Step, leaves | Enemy | -27 | R 13 | both ends were seen |
 | 7.07 | 400 | `teleport` | Skerrow | Vanish Step, arrives | Enemy | -29 | R 33 | second beat, 90 ms later |
 | 7.90 | 450 | `castStarted` | Lumeth | Soothing Surge, windup | Ally | -37 | L 24 |  |
@@ -145,7 +155,7 @@ This shows that a sound is there to be heard. It does not show that a person und
 | 8.20 | 468 | `projectile seen` | Lumeth | Soothing Surge, in flight | Ally | moves | moves | 14 ticks, moves with the shot |
 | 8.43 | 482 | `heal` | Hargrim | Soothing Surge, heals you | You | -22 | centre |  |
 | 8.93 | 512 | `heal` | Hargrim | Healing over time, pulse | You | -36 | centre |  |
-| 8.98 | 515 | `castStarted` | Brimwick | Firecracker, windup | Enemy, threat | -29 | R 37 |  |
+| 8.98 | 515 | `castStarted` | Brimwick | Firecracker, windup | Enemy, threat | -24 | R 37 |  |
 | 9.38 | 539 | `areaTick` | Brimwick | Firecracker, hit | Enemy | -25 | L 11 |  |
 | 9.43 | 542 | `heal` | Hargrim | Healing over time, pulse | You | -36 | centre |  |
 | 9.83 | 566 | `castFired` | Ysmeer | Starbolt, release | Enemy | -39 | R 67 |  |
@@ -169,7 +179,7 @@ This shows that a sound is there to be heard. It does not show that a person und
 | 13.38 | 779 | `meleeArc, damage` | Hargrim | Maul Swing, hit | You | -26 | centre |  |
 | 13.43 | 782 | `castStarted` | Quillon | Lance, windup | Ally | -37 | L 14 |  |
 | 13.65 | 795 | `castStarted` | Skerrow | Twin Cut, swing | Enemy, threat | -31 | L 3 | loudest when it lands |
-| 13.73 | 800 | `castStarted` | Ysmeer | Supernova, windup | Enemy, threat | -27 | R 67 |  |
+| 13.73 | 800 | `castStarted` | Ysmeer | Supernova, windup | Enemy, threat | -25 | R 67 |  |
 | 13.75 | 801 | `meleeArc, damage` | Skerrow | Twin Cut, hit | Enemy, threat | -26 | L 3 |  |
 | 13.75 | 801 | `shieldAbsorbed` | Hargrim | Your shield takes it | You | -25 | centre |  |
 | 13.83 | 806 | `castStarted` | Hargrim | Maul Swing, swing | You | -31 | centre | loudest when it lands |
@@ -188,9 +198,9 @@ This shows that a sound is there to be heard. It does not show that a person und
 | 14.67 | 856 | `castFired` | Quillon | Rod Bolt, release | Ally | -37 | L 14 |  |
 | 14.70 | 858 | `castStarted` | Lumeth | Soothing Surge, windup | Ally | -37 | L 24 |  |
 | 14.73 | 860 | `areaTick` | Hargrim | Ground Slam EX, hit | You | -18 | L 4 |  |
-| 14.73 | 860 | `damage` | Skerrow | You hit somebody | You | -24 | L 3 | only for a target you see; 5 ticks late, so that the slam does not cover it |
+| 14.73 | 860 | `damage` | Skerrow | You hit somebody | You | -21 | L 3 | only for a target you see; 8 ticks late, so that the slam does not cover it |
 | 14.88 | 869 | `projectileHit` | Quillon | Rod Bolt, hit | Ally | -34 | L 5 |  |
-| 14.93 | 872 | `castStarted` | Brimwick | Firecracker, windup | Enemy, threat | -29 | R 37 |  |
+| 14.93 | 872 | `castStarted` | Brimwick | Firecracker, windup | Enemy, threat | -24 | R 37 |  |
 | 15.00 | 876 | `castFired` | Lumeth | Soothing Surge, release | Ally | -33 | L 24 |  |
 | 15.00 | 876 | `projectile seen` | Lumeth | Soothing Surge, in flight | Ally | moves | moves | 14 ticks, moves with the shot |
 | 15.07 | 880 | `castStarted` | Hargrim | Maul Swing, swing | You | -32 | centre | loudest when it lands; repeated, so quieter |
@@ -199,11 +209,11 @@ This shows that a sound is there to be heard. It does not show that a person und
 | 15.23 | 890 | `castFired` | Quillon | Rod Bolt, release | Ally | -37 | L 14 |  |
 | 15.33 | 896 | `meleeArc, damage` | Skerrow | Twin Cut, hit | Enemy, threat | -26 | L 3 |  |
 | 15.33 | 896 | `damage` | Hargrim | Your body takes it | You | -25 | centre |  |
-| 15.33 | 896 | `areaTick` | Brimwick | Firecracker, hit | Enemy | -25 | L 11 | busy (13 voices), so without its tail |
+| 15.33 | 896 | `areaTick` | Brimwick | Firecracker, hit | Enemy | -25 | L 11 | busy (12 voices), so without its tail |
 | 15.45 | 903 | `projectileHit` | Quillon | Rod Bolt, hit | Ally | -34 | L 5 |  |
 | 15.63 | 914 | `areaTick` | Ysmeer | Supernova, hit | Enemy, threat | -14 | R 4 | pushes the rest down |
 | 15.63 | 914 | `damage` | Hargrim | Your body takes it | You | -25 | centre |  |
-| 15.63 | 914 | `statusApplied` | Hargrim | You are stunned | You | -23 | centre | pushes the rest down |
+| 15.63 | 914 | `statusApplied` | Hargrim | You are stunned | You | -19 | centre | starts 4 ticks late, after the edge of the blow; pushes the rest down |
 | 15.63 | 914 | `castFired` | Brimwick | Spark, release | Enemy | -35 | R 37 |  |
 | 15.73 | 920 | `heal` | Hargrim | Healing over time, pulse | You | -36 | centre |  |
 | 15.97 | 934 | `projectileHit` | Brimwick | Spark, hit | Enemy, threat | -26 | R 4 |  |
