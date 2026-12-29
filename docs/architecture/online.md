@@ -67,7 +67,8 @@ listed in
 - **No pause online.** Escape opens the menu over the running match, and the
   menu offers Leave where a local match offers Restart
   ([section 9](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering)).
-  Built in the online start (P4b, below).
+  Built in the online start (P4b, below). Ranked will be the exception: a
+  technical pause when a connection is lost ([Ladder](#ladder), not built).
 
 `sim` knows nothing about networking.
 
@@ -408,9 +409,30 @@ One line a layer
 
 ## Ladder
 
-- A separate matchmaking service owns accounts, queues and ratings. Casual and
-  ranked queues share one matchmaker. Only ranked updates the visible Glicko-2
-  rating; casual uses a hidden rating for fairness.
+Designed in the [matchmaking design](../superpowers/specs/2026-12-29-matchmaking.md)
+and [ADR-007](decisions/ADR-007-matchmaking-service.md). Nothing is built.
+
+- A separate matchmaking service owns accounts, queues and ratings. Casual
+  (Quick Play) and ranked queues share one matchmaker. Only ranked updates the
+  visible Glicko-2 rating; casual uses a hidden rating for fairness.
+- **Service, router, room.** The service searches and asks the players. The
+  router registers with it, reserves and opens managed rooms, and repeats each
+  result until it is confirmed. The room child runs the Ranked lobby and the
+  match, and alone decides the result
+  ([sections 2 and 11](../superpowers/specs/2026-12-29-matchmaking.md#2-parts-and-responsibilities)).
+- **Search.** Every second, around the player who waited longest. 3v3 before
+  2v2. Limits for skill, balance and latency widen with the waiting time up to
+  hard limits ([section 4](../superpowers/specs/2026-12-29-matchmaking.md#4-the-search)).
+- **Quick Play.** Champion first, no ready check, the same number of bots in
+  both teams after a wait, joining running matches at a round reset
+  ([section 5](../superpowers/specs/2026-12-29-matchmaking.md#5-quick-play)).
+- **Ranked.** People only. A ready check while other matches go on, held seats
+  for the way back, arena veto, blind champion selection
+  ([sections 6 and 7](../superpowers/specs/2026-12-29-matchmaking.md#6-ranked-from-the-search-to-the-lobby)).
+- **Integrity.** A technical pause of 60 s per team and match, abandonment,
+  cooldowns, surrender, void matches
+  ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#8-competitive-integrity)).
+- Private rooms and servers without a service do not change.
 
 ## Anti-cheat
 
@@ -424,6 +446,8 @@ deployment
 
 - [Online design](../superpowers/specs/2026-10-17-online-design.md) and
   [ADR-006](decisions/ADR-006-online-first-cut.md).
+- [Matchmaking design](../superpowers/specs/2026-12-29-matchmaking.md) and
+  [ADR-007](decisions/ADR-007-matchmaking-service.md).
 - [Simulation](simulation.md) for `PlayerInput`, `GameState` and the event
   table.
 - [Packages](packages.md) for where `server` and `protocol` sit.

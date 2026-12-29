@@ -64,7 +64,7 @@ The issue decides most of the rules. Open was how to build them.
 | --- | --- | --- |
 | Where does the search run? | In a service of its own that orders rooms from the router | **Inside the router:** less to run, but the router has the public game port, and every ladder change would restart running matches. **Inside each room:** a room knows only its own players |
 | How is a match put together? | A search every second around the player who waited longest, with limits that widen | **First come, first served** (as #524 plans for its first version): simple, but blind to skill and parties. **Fixed skill brackets:** split a group of eight people into groups of two. **One best solution for everybody:** better on paper, but nobody could explain why they wait |
-| 3v3 or 2v2? | 3v3 when six fit; 2v2 waits only while a 3v3 is likely soon | **Always 2v2 first:** nobody would ever see 3v3. **A fixed hold of 15 s:** only 13 of 100 matches were 3v3 even with 100 players |
+| 3v3 or 2v2? | 3v3 when six fit; 2v2 waits only while a 3v3 is likely soon | **Always 2v2 first:** nobody would ever see 3v3. **A fixed hold of 15 s:** in the prototype only 12 % of the Quick Play matches of 100 players were 3v3, against 44 % with this rule |
 | Where do veto and selection run? | In the managed room, the same process that then runs the match | **In the service:** it would need a second set of lobby rules, and players would change servers after the selection, when a failure hurts most |
 | How does a player keep a Quick Play match during a ready check? | Nothing moves until all have accepted; then a bot takes the seat and the seat is held | **Leave first, then check:** every failed check would cost six people their match |
 | What does a disconnect in Ranked do? | The match stops, up to a budget per team | **A bot takes over** (today, and in #524): rejected by the issue, no bots in Ranked. **A pause without limit:** one player could stop five others |
@@ -87,7 +87,7 @@ The issue decides most of the rules. Open was how to build them.
 | Leaving | Free once, then a short wait | A defeat, a rating loss and a cooldown |
 
 - **M1.** Both queues use one service, one search and one set of messages. They differ in data (limits, times, what is allowed) and not in code.
-- **M2.** Private rooms stay as they are: the same button, the same code and link, the same lobby, bots, pauses and results. Nothing there is rated. The three messages `createRoom`, `joinRoom` and `reconnect` do not change.
+- **M2.** Private rooms stay as they are: the same button, the same code and link, the same lobby, bots and results, and no pause. Nothing there is rated. The three messages `createRoom`, `joinRoom` and `reconnect` do not change.
 - **M3.** A server that runs without a service (`npm run server`, `npm run online`, the home network) shows no "Find a match". Everything else on the start screen works as today.
 
 ## 2. Parts and responsibilities
@@ -167,7 +167,7 @@ stateDiagram-v2
 
 ### Cancelling
 
-- **M14.** The search stops at once, without a question and without a penalty, from: the indicator on every menu screen, the queue screen, the Escape menu in a match. The connection that ends for more than *30 s* cancels too.
+- **M14.** The search stops at once, without a question and without a penalty, from: the indicator on every menu screen, the queue screen, the Escape menu in a match. A connection that is gone for more than *30 s* cancels too.
 - **M15.** After "all accepted" there is nothing to cancel any more. Leaving then is leaving the lobby (M94).
 - **M16.** A player who has not moved mouse or keys for *2 min* gets no ready check; the ticket keeps its place and says "away". After *20 min* the page asks "Still looking?" and the search ends after another minute. Otherwise a forgotten tab would keep a sleeping server awake (#521).
 
@@ -194,7 +194,7 @@ How a party is formed (invitations, friends list) belongs to #532. Until then th
 In this order. A later point never beats an earlier one.
 
 1. **Allowed:** the hard limits hold. They never widen, however long somebody waits.
-2. **The longest waiting ticket is in it.** Everybody else is chosen around it.
+2. **Whoever waited longest comes first.** The others are chosen around that ticket. Only if nothing is allowed for it, the next one gets its turn.
 3. **The larger full match:** 3v3 with six people, then 2v2 with four.
 4. **People before bots** (Quick Play only), and a fresh match before a place in a running one.
 5. **The lowest cost:** even teams, similar skill, equal parties, a short way to the server, long waiting players first.
