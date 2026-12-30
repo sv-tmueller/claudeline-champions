@@ -83,17 +83,17 @@ Not tried: bots, the client, pictures, sounds, a real network, the kit checks, a
 
 ### Controls
 
-- **X11.** No new button and no new bit in the input.
+- **X11.** No new control or bit in the client input.
   - **Self-cast (C)** works during a hold. Each pulse, or the shot, reads the aim of its own tick.
-  - **Preview (V)** normally hides the slot buttons from the game, which would end a hold. While the own champion holds, V does nothing.
+  - **Preview (V)** normally hides the slot buttons from the game, which would end a hold. Once the client has sent a hold button down, V cannot mask that button until its physical release, even after automatic fire (X3). This works before the server confirms the cast. Press V first to preview as usual.
   - **An open menu or a lost window** lets go of all buttons, as today. A channel ends and a charge fires. There is no way to cancel a charge.
 
 ### Late packets online
 
 - **X12.** The server takes one input per tick. When none is there, it repeats the last move and aim with all buttons up. For a hold that looks like letting go. New rule for such a gap:
-  - The button of a **running hold** stays down for up to 12 empty ticks in a row (0.2 s). No other button does. The 13th empty tick counts as letting go.
-  - For X3, only a real input without the button counts as "up". A missing input does not. In its repeats the server therefore also keeps the button of a slot that waits for X3.
-- **X13.** The sim knows nothing of this. It gets the finished inputs, and a replay records those. A real release arrives late at worst, because every input says which buttons are down. Only a release **and** a new press that both fall into inputs the full queue drops can get lost.
+  - Repeat only the **running hold** button, including its windup, if it was still down. Repeat it for up to 12 empty ticks in a row (0.2 s). From empty tick 13 send all buttons up. This ends the hold under N1 to N3 or G3 to G4, but leaves X3 locked.
+  - For X3, set the slot latch at cast start. Clear it only on a real input with that button up, including during cooldown or between rounds. Mark each gap input as synthetic, even after 30 empty ticks when motion stops. Missing input during disconnection also preserves the latch and immediately releases the hold. Never repeat a latched button just to preserve the latch.
+- **X13.** The server decides the timeout. Pass an optional per-seat synthetic flag alongside the resolved input to the sim and record both in the replay. Only latch clearing reads the flag. It defaults to false for ordinary inputs and never comes from the client. A full queue can drop a release alone. If the next sample is already down, X3 waits for another real release.
 - **X14.** When a bot takes over a seat, it takes over the running hold and ends it by its own rules.
 
 ## Channels
@@ -209,6 +209,8 @@ tick    0          12              30              48
 - **B14. One function in the sim decides,** for the game, the server and the bots. Today's `teamSight` gets B3. A new `personalSight(state, viewer, teamRecord, out)` copies the team's record and cuts it. The result can only hold less than the team's record, never more. The question "does this team, or this viewer, see this point?" becomes one exported function, and the places named above use it. The bots keep their own copy of the sight test, because it allocates nothing. It gets the same rule, and a test compares the two.
 - **B15. Offline.** The whole state is in the page. The client uses the viewer's record in place of the team's for drawing, sounds, floor, markers and events. An enemy that is not in the record is not drawn, not heard and not named.
 - **B16. Online.** The server writes one more record, state and event list for each blinded human. Everybody else keeps the shared one of the team. Hidden enemies are emptied exactly as for the fog, so a modified client finds nothing. The event list is chosen for each tick, not for each snapshot, because Blind can start between two snapshots.
+  - The personal record must set `sight.fog` even in free play. First compute team marks under B10, then apply B2. Otherwise the client and bots ignore the marks when fog is off.
+  - Apply B2 after the team rules, including their allied exceptions. In `redactFor` and offline drawing use the personal marks even for allied shots and circles. Filter place events before delivery, including `projectileExpired` and bursts from a previously seen fuse (V48). A hidden impact must leave no coordinates in the snapshot or event batch. Keep the public and teammate information in the table above.
 - **B17. Bots.** A blinded bot gets its own record in `think(state, sight)`. Its memory keeps the last seen places, like the marker of a human. The test "this place is empty" also uses the 3 m, otherwise the bot would know through its team that an enemy has left.
 - **B18.** What friends tell each other by voice is not prevented. That is teamwork.
 
@@ -281,17 +283,17 @@ The picture follows #514 (V1 to V52), the sound the draft of #516 (S1 to S45).
 | --- | --- | --- | --- |
 | **Blind** | The floor goes dark beyond 3 m within 6 ticks. No white flash (V31). A closed eye with the seconds left beside your health | A closed eye beside the health bar. If several apply, the first of: stun, incapacitate, silence, Blind | A dull lid that closes, on you only. Then no muffling: what you still hear is true. Everything beyond 3 m fades within 3 ticks (S36) |
 | **Channel** | A thin bar under your champion that empties, with a notch for each pulse | The windup pose, then a held pose with the champion's material moving at the hands. Each pulse shows its own circle or shot | A quiet loop that follows the state (S17), one accent for each pulse |
-| **Charged cast** | A thin bar that fills, with a notch for each level | The weapon carries one, two or three clear pieces of the champion's material: one for each level | A loop that steps up at each level. The steps are clear for you, quieter for others |
+| **Charged cast** | A thin bar that fills, with a notch for each level | The same held pose and material throughout | A steady loop for others. Only the caster hears each step up |
 | **Stored uses** | Two or three pips on the slot. The clock on the slot is the refill. The slot is grey only when empty | Nothing. Counting is the skill | A small click when a use comes back, for you only |
 
 - **X21. How a hold ends.** Released: the normal release. Interrupted: material and pose are gone within 12 ticks and it must not look like a shot (rule "Casting" in #514). The end by the player is quiet: the pose drops within 12 ticks.
-- **X22. The EX looks like the normal version until it fires,** as for every windup. Its levels may come faster, and a good player may notice.
-- **X23. Colour is never the only sign:** pieces are counted, notches are lines, the eye is a shape (V50).
+- **X22. The EX looks like the normal version until it fires,** as for every windup. The caster alone sees the level bar.
+- **X23. Colour is never the only sign:** notches are lines, the eye is a shape (V50).
 - **X24. Fog.** All of it belongs to the champion and vanishes with it (V48). Lost from sight in the middle of a charge, it fades like everything else and says nothing about the shot.
-- **X25. Crowded fights.** Held pieces count as basic air, at most 6 (V51, V52). The number of pieces for the level stays in every setting, because it is information.
+- **X25. Crowded fights.** Held pieces count as basic air, at most 6 (V51, V52). Keep the caster’s level notches in every setting. The pieces on the weapon never change with the level under #514.
 - **X26. The ten questions of #514** are answered for a candidate when its kit change is planned. Circles, shots and swings keep the signs of today: a pulse of Arrow Storm is a fused circle with teeth, a Lance stays the narrow dart at every level (V19, V22). Only the stun sign of Flash Powder goes. Pictures to check: Classic and Realistic, ally and enemy, calm and crowded, and Blind on all courts.
 
-**One deviation needs Thomas's decision.** #514 says about a windup: "It tells the enemy nothing the clip does not tell today." The pieces on the weapon show the enemy how far a charge is. **Recommended: allow it for charged casts only.** Without it nobody can tell a quick Lance from a full one, and the counterplay in this design is gone. The pieces do not show EX, aim or range. If the answer is no, the levels are visible only to the player and G1 to G11 stay as they are.
+**By default, opponents see a charge and hear its loop without learning its level**, following “Casting” in #514. Bots use the same cues. A possible exception for Thomas to decide later is to show one to three pieces on the weapon as levels are reached. That would warn opponents how strong a shot to expect, but different EX timings could give away the variant. Until approved, keep the pieces constant.
 
 S19 of the sound draft says that only a stun, a death and the end of the round interrupt a cast. With X6, silence joins them, for holds only.
 
@@ -305,8 +307,8 @@ New for all holds: a bot remembers "I am holding slot X until ..." and presses t
 | --- | --- | --- | --- |
 | **Blind** | At an enemy shooter who sees a teammate, or at an attacker right before the own escape. Not at somebody already blinded or stunned | The status on a seen enemy | **Blinded:** walk to the nearest living teammate, or away from the last seen enemy if there is none. Cast only at what it sees. Hard bots may fire once at a last seen place in the first 30 ticks. **Against a blinded enemy:** stay beyond 3 m if the own reach allows it |
 | **Channel** | If the target is seen and in reach, no seen enemy is within 5 m and no shot is about to hit. Aim ahead by the fuse of the pulse. Stop when the target has been out of sight for 15 ticks, an enemy is within 3 m, or the bot decides to dodge | `cast.channel` on a seen enemy | Prefer this target for a stun, silence or incapacitate. **Leave the circle by the shortest way** |
-| **Charged cast** | Choose the level at the start. Easy: always the first. Normal: the second. Hard: the last if the target is held in place or no enemy is within 6 m, otherwise the first. Let go when the level is reached and the line is clear, otherwise wait for the automatic shot | `cast.charge` and its level on a seen enemy | Interrupt it, like a channel. Otherwise the normal dodge when the shot flies |
-| **Stored uses** | Easy: whenever ready. Normal and hard: keep the last use, unless it can kill or the next one is back within 60 ticks | Not at all. A player cannot see it either | - |
+| **Charged cast** | Choose the level at the start. Easy: always the first. Normal: the second. Hard: the last if the target is held in place or no enemy is within 6 m, otherwise the first. Let go when the level is reached and the line is clear, otherwise wait for the automatic shot | The held pose of a seen enemy (`cast.charge` present). Ignore level, EX and release intent | Interrupt it, like a channel. Otherwise the normal dodge when the shot flies |
+| **Stored uses** | Easy: whenever ready. Normal and hard: keep the last use, unless it can kill or the next one is back within 60 ticks | From a known full store, count seen cast starts of the slot, normal and EX together. Estimate the first refill from the first spend (U3). Never read enemy stock | After seeing the full store spent before that refill, attack during the gap. If sight breaks or a cooldown cut could restore a use, assume one is ready until a full refill is certain |
 
 - **X27. Reaction.** Recognising takes a bot as long as its cast delay does today: 15, 8 or 3 ticks.
 - **X28. Leaving a circle is new.** Today no bot avoids any circle. Without it every pulse of Arrow Storm hits a bot, and the balance numbers say nothing. The chance is that of dodging a shot: 25%, 50% or 75%. It applies to circles with a fuse that the bot sees, so it also changes fights with Falling Star and Supernova. That is why it belongs in a package of its own, before the channel.
@@ -352,7 +354,7 @@ Win rates are those of the bots in the committed balance block. They are a hint,
 | Shot, cooldown | 25 m/s, 18 m, 8 s | The same |
 
 - **The choice.** A quick Lance as an answer, or a full one that needs a good moment and a safe place. Today every Lance is the same.
-- **Counterplay.** The weapon shows the level. Come close and force a weak one, break the line, or interrupt it. Standing locked for 0.8 s in the open is a real price.
+- **Counterplay.** React to the held pose. Come close and force a weak one, break the line, or interrupt it. Standing locked for 0.8 s in the open is a real price.
 - **Risks.** Quillon is already strong at 73.3%. That is why she stays locked, although a slowed walk would feel better, and why 36 ticks now give 22 and not 28. A quick Lance is close to a second Rod Bolt (11 damage). If it is used only that way, lower the first level. The training lessons of #530 use Lance with a fixed windup and 28 damage in several exercises and must be read again.
 - **Second choice:** Wrenna's Heartseeker (E). A bow that is drawn is the better picture, but Focus already grows its damage, and two things that build up are hard to read.
 
@@ -365,7 +367,7 @@ Win rates are those of the bots in the committed balance block. They are a hint,
 | Knife | 12 damage, slow 20% for 1 s, flies 10 m, windup 6 ticks | The same |
 
 - **The choice.** Two knives now for 24 damage in a third of a second, or one to get close and one for the enemy who runs away.
-- **Counterplay.** Count. After two knives Skerrow has none for 3.5 s and one for the next 3.5 s.
+- **Counterplay.** Count. With throws at ticks 0 and 18, the first refill is due at 210. That leaves 192 ticks (3.2 s) after the second throw. Waiting longer between throws shortens that opening.
 - **Risks.** More burst for a champion built on burst: with EX Rend, two knives may kill somebody who feels safe. Over a minute it is a little less than today (19 knives instead of 20). Skerrow stands at 15.4%, so there is room. The slow of the second knife replaces the first and does not add up.
 - **Second choice:** Hargrim's Rush (SPACE), which has an EX, so both draw from one store. Hargrim is the weakest at 12.9%, but two dashes in a row change what he is. The rule for the shared store does not depend on it: a test kit covers it.
 
@@ -386,6 +388,7 @@ Win rates are those of the bots in the committed balance block. They are a hint,
 | Free play without fog, a wall in between | A champion is blinded | An enemy at 2.5 m is seen through the wall, one at 8 m is not. In a round neither is | run |
 | Random fights with many Blinds | Every copy for a viewer is searched | No place of an enemy, shot or circle beyond the limit | run |
 | Online, Blind starts between two snapshots | The next snapshot | Its events are cut from the right tick on | |
+| An allied shot crosses 3 m and expires against a wall at 4 m | Inspect the local view, bot marks, online state and event batch | No distant shot, expiry point or sound for the viewer. The ally still sees the shot | |
 | Two states that differ only in what a blinded bot cannot see | `think` | The same input | |
 
 **Channel** (Arrow Storm)
@@ -417,6 +420,8 @@ Win rates are those of the bots in the committed balance block. They are a hint,
 | Silence in tick 47, and in tick 48 | - | Lost. Fired | run |
 | EX, Shift up in tick 5 | - | Still the EX, level 2 in tick 24 | run |
 | Let go in tick 35 during a gap from 32 to 40 | X12 is built | Fires in tick 40 with level 2, not earlier | run |
+| 13 empty ticks starting at 20, still no packet after 30 empty ticks | E returns down at 60 and stays down | Level 2 fires at 32. No restart at tick 480, also on replay | |
+| Automatic fire at 48, E still down | Tap V, or drop the only E-up sample from a full queue | Neither unlocks E. A delivered E-up tick does | |
 | The round ends during a charge, button held into the next round | - | Interrupted. No new charge until the button was up | run |
 
 **Stored uses** (Throwing Knife, and a test kit with an EX)
@@ -424,6 +429,8 @@ Win rates are those of the bots in the committed balance block. They are a hint,
 | Given | When | Then | |
 | --- | --- | --- | --- |
 | Button held for 700 ticks | - | Casts in ticks 0, 18, 210, 420, 630 | run |
+| Stun interrupts the first knife during windup at tick 3 | No further casts | No knife. One use left, refill at 210 | |
+| A bot sees both knife starts at 0 and 18 | No sight break or cooldown cut | After X27 it can attack the empty slot until tick 210. Hiding the second cast removes that inference | |
 | Taps in 0 and 100 | - | Uses back in 210 and 420 | run |
 | Pressed in tick 10, held to 18 | - | The second cast in tick 18 | run |
 | EX in tick 0, normal in 60, a press in 120 | Refill 300 | Two casts, the third press does nothing. Uses back in 300 and 600. 25 energy paid once | run |
@@ -442,7 +449,7 @@ Each row is one issue for the plan session, if Thomas approves the mechanic. Mec
 | --- | --- | --- | --- |
 | 1 | **Stored uses:** sim, HUD, bots, test kit | Nothing | Smallest. No new input and nothing that depends on the delay online. Only the protocol version goes up (X20) |
 | 2 | **Foundation for holds:** X3, X6, X12 to X14, the bots' held slot | Nothing | Both holds need it. The gap must be solved before the first hold is online |
-| 3 | **Charged casts** | 2, the decision on the visible level | No new way to end a cast by moving |
+| 3 | **Charged casts** | 2. Use #514 unless a visible level is approved | No new way to end a cast by moving |
 | 4 | **Bots leave circles** (X28) | Nothing | Changes balance on its own, so it needs its own numbers |
 | 5 | **Channels** | 2, 4 | |
 | 6 | **Blind** | Best after stealth (#539) | Touches the most: sim, filter, server, client, bots. Independent of 1 to 5. Both change `teamSight`, so not at the same time |
@@ -469,7 +476,7 @@ Each row is one issue for the plan session, if Thomas approves the mechanic. Mec
 | Replay | All old fixtures unchanged. One new scripted one with a test kit | Blind in it | A full, a released and an interrupted one | Every level | Normal and EX |
 | Online | A match over the loopback with late packets | The random search for leaks, on the server's real messages, also the events between snapshots | X12 with 1, 12 and 13 ticks | The same, and an overflowing queue | - |
 | Bots | No allocation, no slow first run, each tier uses it in a match | The metamorphic test with a blinded bot | Stops in danger | Every level occurs | Keeps the last use |
-| Client | Unit tests of the views, one e2e picture each | Nothing drawn or heard beyond 3 m, floor, markers, free play | Bar | Bar, pieces | Pips |
+| Client | Unit tests of the views, one e2e picture each | Nothing drawn or heard beyond 3 m, floor, markers, free play | Bar | Private bar and steps, unchanged enemy pose and loop at each level | Pips |
 | By hand | Thomas plays each candidate for ten rounds | Does it feel fair to be blinded? | Is one more pulse a real question? | Are all levels used? | Can an enemy count them? |
 
 ### Balance checks for each candidate
@@ -508,7 +515,7 @@ Decisions the issue left open. Thomas can overrule each of them.
 
 ## Open for Thomas
 
-1. **May an enemy see the level of a charge?** Recommended: yes, see above.
+1. **May an enemy see the level of a charge?** The default follows #514 and keeps it private.
 2. **May Brimwick lose the stun of Flash Powder?** If not, take Smoke Pot.
 3. **Which of the four mechanics go ahead,** and in this order?
 
