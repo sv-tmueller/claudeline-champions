@@ -6,7 +6,7 @@ Design for #536. Nothing is built.
 
 **In one line:** one number for how much you have played, one for each champion, and something small to wear for both.
 
-The rules have numbers (P1 to P80), so that later issues can name them. *Numbers in italics* are first guesses that may change after a playtest; they are collected under [Tuning values](#tuning-values). Rules of the matchmaking design (#525, draft [PR #543](https://github.com/sv-tmueller/claudeline-champions/pull/543)) are named with their M-numbers.
+The rules have numbers (P1 to P85), so that later issues can name them. P81 to P85 came with the review and stand where they belong, so the older numbers did not move. *Numbers in italics* are first guesses that may change after a playtest; they are collected under [Tuning values](#tuning-values). Rules of the matchmaking design (#525, draft [PR #543](https://github.com/sv-tmueller/claudeline-champions/pull/543)) are named with their M-numbers.
 
 | Word | Meaning |
 | --- | --- |
@@ -66,7 +66,9 @@ If a sheet and a rule disagree, the rule counts.
 - **Throwing a match** was measured too: in 120 matches one team only walked at the enemy. Such a match has about 26 s of fighting (median 27.8 s in 2v2, 25.0 s in 3v3), a normal one between bots 67 s and 85 s.
 - **What the measuring changed.** Achievements for ultimates were planned, such as "hit two enemies with Sunspear". They happened in 0 to 2 of 100 matches, up to 8 for Arrow Storm, so they are gone.
 
-The probe and the script were throwaway and are not in the repo.
+- **Counting and deleting** were played through on a throwaway PostgreSQL, with the rules of [section 8](#what-is-stored). In 3,640 matches the same result came twice while one of its two players was deleted: the other one always had exactly 150, and nothing of the deleted one was left. In 400 pairs of results that cross a level only together, the border came exactly once. A crash at each of the 18 statements of one counting lost and doubled nothing. In 40 careers whose results were thrown away on the way, the progress was the same as from the whole history. No database is chosen yet (#523), so package E repeats [these cases](#cases-that-must-hold) on the real one.
+
+The probes and the script were throwaway and are not in the repo.
 
 **What nobody has checked:** how long matches between people last, how often people do these deeds, whether the pace feels right, and whether anybody wants these titles. Bots end rounds quickly, so real rates will differ. Package I of the [build order](#build-order) measures them.
 
@@ -103,10 +105,10 @@ The probe and the script were throwaway and are not in the repo.
 | --- | --- |
 | Victory in Quick Play or Ranked | *100* + *50* |
 | Defeat in Quick Play or Ranked | *100*, or less if you fought for under *120 s* |
-| You moved from Quick Play to Ranked, or left when no other person was there (M59) | Like a defeat, for the time you were there |
+| You moved from Quick Play to Ranked (M60), and the match went on to a result | Like a defeat, for the time you were there |
 | Private room, people on both sides | Like a defeat, won or lost |
 | Private room, at least two people together against bots | Half of that |
-| Everything else: alone with bots, a match without a server, Training, a server without accounts | Nothing |
+| Everything else: alone with bots, a match without a result (P81) or without a server, Training, a server without accounts | Nothing |
 
 - **P8.** Quick Play and Ranked, 2v2 and 3v3, court and champion: all give the same. So experience never tells anybody what to play.
 - **P9.** Kills, damage, healing, hit rate and the MVP (#509) give nothing. You see them on the scoreboard, and that is their reward.
@@ -118,6 +120,7 @@ The probe and the script were throwaway and are not in the repo.
 - **P15.** A room with friends pays no extra for the victory. So nobody gains by arranging who wins. "People" are signed-in players who took part (P11). A friend without an account can play, but does not count as one of them.
 - **P16.** Without an account nothing is kept. The result says so in one quiet line, never in a window, and never before the match.
 - **P17.** An account has one seat that earns. Taking a second one makes the first a guest's seat, as the older connection closes in M130.
+- **P81.** No result, no experience. If the last person leaves a match, it ends without a result (M62), and nobody gets anything for it, those who moved to Ranked included. To leave **without a penalty** (M59) means only that: no cooldown, and no experience either. The last person may also play on and gets the result like everybody. No screen promises experience to somebody who leaves. After a move to Ranked it comes when the match left behind has ended with a result.
 
 ### When a match goes wrong
 
@@ -125,7 +128,8 @@ The probe and the script were throwaway and are not in the repo.
 | --- | --- |
 | You drop out and come back before the end | Your own time counts; the time away does not (P11 decides) |
 | You drop out and are not back at the end, or your place was given away (M57) | None |
-| You leave for good, or abandon a Ranked match | None. Never a minus |
+| You leave for good, also when it costs nothing (M59), or abandon a Ranked match | None. Never a minus |
+| The last person leaves, so there is no result (M62) | None for anybody, those who moved to Ranked before included (P81) |
 | You stand still | None, if it was more than half of the match |
 | Your team gives up (Ranked) | A normal defeat, a normal victory for the others |
 | A teammate leaves | Yours is not touched |
@@ -156,7 +160,7 @@ Giving up is the worst way to use an evening. The best case for a cheat is two a
 
 - **P18.** The level starts at 1. The step from level L to L + 1 costs *200 + 40 × (L − 1)* experience and at most *1,000*, which is reached at level 21.
 - **P19.** Levels have no end. Above level 21 every level costs the same, about eight matches. The rewards end at level 100, so a high level is a long story and nobody misses anything.
-- **P20.** The experience of the account is the sum of the experience of its champions. It is not stored a second time, so the two can never disagree.
+- **P20.** The experience of the account is the sum of the experience of its champions. It is not stored a second time, so the two can never disagree. P78 says how the sum stays right when two results arrive at once.
 
 | Level | Experience in all | About matches | Next step |
 | --- | --- | --- | --- |
@@ -266,7 +270,7 @@ The other eight work the same: the same curve, the same four steps, two achievem
 
 - **P29.** An achievement has one goal, one number and one reward. All are visible from the first day, with their reward. None is secret.
 - **P30.** Deeds, matches and victories count in Quick Play and Ranked, for a match that counts (P11), and only if you are there at the end. Rooms do not count, because friends could arrange everything there. Two achievements look at mastery, and rooms do fill mastery.
-- **P31.** Progress is kept for ever. There is no time limit, no "in a row" and no "in one match".
+- **P31.** Progress is kept for ever, in totals that need no old match (P82). There is no time limit, no "in a row" and no "in one match".
 - **P32.** Every deed has a *cap* per match. Above it nothing is counted. So neither a long match nor an easy opponent is worth looking for.
 - **P33.** Nothing appears during a match: no counter, no sound, no banner. Progress is shown on the result and on the profile.
 - **P34.** The goal is fixed when the achievement is published. A new champion or court gets new achievements and does not reopen old ones. If a change of a kit makes a condition impossible, the condition becomes the nearest possible one, the goal is never raised and the progress stays.
@@ -440,7 +444,7 @@ sequenceDiagram
   O->>S: result, again and again until confirmed
   S->>D: store result once (matchId)
   S-->>O: confirmed
-  S->>D: one transaction: marked as applied, experience, deeds, unlocks
+  S->>D: one transaction, one at a time for each account: marked as applied, experience, totals, unlocks
   S->>C: progress: before, after, lines, new rewards
   C->>S: equip: title, border
   S->>D: only if unlocked
@@ -466,6 +470,7 @@ Additions to `MatchResult` of #525. Names are proposals.
 interface MatchResult {
   // … as in the matchmaking design
   kind: 'quick' | 'ranked' | 'room';
+  teamSize: 2 | 3;         // of the match. Bots have no line below, so counting lines does not tell
   players: { // … account, team, champion, status, marked, …
     ownTicks: number;      // P10
     roundTicks: number;    // of all rounds since this player entered
@@ -476,6 +481,7 @@ interface MatchResult {
 ```
 
 - **P73.** The result carries raw numbers. Caps, goals and experience are applied in the service. So a goal can change without a new server version, and old results can be counted again for a check.
+- The status `joined` of #525 means here: came in while the match ran, and was there at the end. Whoever came in and left again is `left`.
 - **P74.** Private rooms report too, if their server has a key of the service. The router gives such a match its own `matchId`. Their three first messages do not change (M2). After `welcome` a signed-in client may send `identify` with a pass that the service signed for this account; the room then knows the account, the title and the border. Without it the seat is a guest.
 - **P75.** A server at home (`npm run online`) has no key. Matches there give nothing, and the profile entry is missing.
 
@@ -483,25 +489,45 @@ Two things to know for the counter, found by the probe. The event `shieldAbsorbe
 
 ### What is stored
 
-| Table | Key | Holds |
-| --- | --- | --- |
-| `champion_progress` | account, champion | Experience, matches, matches and victories in the queues |
-| `deed_total` | account, deed | Capped sum. Deeds of a champion have the champion in their id |
-| `achievement_done` | account, achievement | When, in which match |
-| `unlock` | account, reward | From what, when, seen or not |
-| `equipped` | account | Title, border |
-| `result` | match | From #525 |
-| `result_applied` | match, consumer | "Progression has counted this", "rating has counted this" |
+| Table | Key | Holds | Deleted with the account |
+| --- | --- | --- | --- |
+| `champion_progress` | account, champion | Experience, matches, matches and victories in the queues, time of the newest result | Yes |
+| `deed_total` | account, deed | Capped sum of each of the 21 deeds. Deeds of a champion have the champion in their id | Yes |
+| `match_total` | account, counter | From the queues: victories on each court, victories in 2v2, victories in 3v3, finished matches the player joined while they ran | Yes |
+| `achievement_done` | account, achievement | When, in which match | Yes |
+| `unlock` | account, reward | From what, when, seen or not | Yes |
+| `equipped` | account | Title, border | Yes |
+| `result` | match | From #525. One row for each match, with the contents of its result | **No**, only the person in it (P83) |
+| `result_applied` | match, consumer | "Progression has counted this", "rating has counted this" | **No**, it names nobody |
 
-Level, mastery and "coming up" are computed, never stored. Everything here belongs to the account and is deleted with it (#523). What others see is only the card (P44).
+Level, mastery and "coming up" are computed, never stored. What others see is only the card (P44).
+
+- **P82.** Level, mastery and all 33 achievements are computed from `champion_progress`, `deed_total` and `match_total` alone, never from old results. So the contents of a result can go once they are counted, and no progress goes with them. An achievement whose progress is in none of the three tables cannot be published.
+
+| Achievements | Their progress |
+| --- | --- |
+| Step onto the Stone, Regular Hours, The Long Day | `champion_progress`: matches in the queues, all champions together |
+| Well Begun, Settled Matter | The same with victories |
+| Nine Pairs of Boots, Nine Ways to Win | `champion_progress`: champions with at least one match, or one victory |
+| Three Trades, The Whole Workshop | `champion_progress`: mastery, from the experience |
+| Every Court | `match_total`: courts with at least one victory |
+| Twos and Threes | `match_total`: victories in 2v2, at most 20, and victories in 3v3, at most 20 |
+| Room for One More | `match_total`: joined matches |
+| Right on the Bell, Everybody Home, Joint Effort, and the two of each champion | `deed_total` |
+
+### When an account is deleted
+
+- **P83.** The rows of the account in the first six tables go. In every stored result the person goes and the line stays: it keeps team, status, own time, round time and number of casts, and loses everything else, the account first of all. The others need these five, because it matters for them whether a person was on the other side (P15). `result_applied` is not touched. A result that arrives after the deletion is stored in the same way: an account that no longer exists becomes a line without a person. Ids of accounts are never used again.
+- **P84.** The row of a match in `result` stays for ever, and so do its rows in `result_applied`. They name nobody. Only the contents of a result can be thrown away, which leaves the `matchId`, and only after every consumer has its row: progression, and for a Ranked match the rating too. So nobody's waiting experience is lost. If the router sends an old result again, the service knows the `matchId`, confirms it and stores nothing.
 
 ### Once, and only once
 
 - **P76.** The service counts a result in one database transaction: it writes the row in `result_applied` and all changes together. If the row is there already, nothing happens. If anything fails, everything is undone and tried again.
 - **P77.** Rating and progression each have their own row. If one fails, the other is not lost and not doubled.
-- **P78.** The sums do not depend on the order in which results arrive. Two results at the same moment are safe, because sums are added in the database and not computed from an old value.
-- **P79.** When the service starts, it counts all stored results that have no row yet. So a crash loses nothing, and results stored before progression was switched on can be counted later.
-- **P80.** When a goal or a curve becomes easier, one run gives everybody what they have earned by then. When it becomes harder, nobody loses anything (P7).
+- **P78.** The order in which results arrive changes nothing, and **each account is worked on by one transaction at a time**. Storing, counting and deleting first lock the accounts of the match, always in the order of their ids, and read results and totals only after that. Adding in the database alone is not enough, because a level comes from the sum of all champions (P20). An example: an account has 300 experience, and two defeats of 100 with two champions arrive at the same moment. Copper Edge needs 440. Without the lock each transaction sees 400 and gives nothing, and the account stands at 500 without its border. With it the second one sees 500 and gives the border.
+- **P85.** After adding, the service gives every reward and marks every achievement that the totals reach and the account does not have yet. It asks "is it reached?" and not "did this match cross the line?". The keys of `unlock` and `achievement_done` allow each only once.
+- **P79.** When the service starts, it counts all stored results that have no row yet. Their contents are still there (P84). So a crash loses nothing, and results stored before progression was switched on can be counted later.
+- **P80.** When a goal or a curve becomes easier, one run gives everybody what they have earned by then, account by account, with the lock of P78 and the question of P85. When it becomes harder, nobody loses anything (P7).
 
 ### Cheating
 
@@ -509,7 +535,7 @@ Level, mastery and "coming up" are computed, never stored. Everything here belon
 | --- | --- |
 | A changed client claims experience | No such message exists |
 | Wear something not earned | `equip` is checked against `unlock` |
-| Send a result twice, or an old one | `matchId` counts once |
+| Send a result twice, or an old one | `matchId` counts once, for ever (P84) |
 | A forged server | Results need the key of a region |
 | Somebody else's account in a room | The pass is signed, for one account, for a short time, and never written to a log |
 | Stand still, or hold a key down | P10 and P11 |
@@ -537,6 +563,7 @@ A client that does not know an id, because it is older, shows no title and the P
 | --- | --- | --- |
 | Service during a match | The match goes on. "Your experience follows" | The router repeats, the service counts once |
 | Service while counting | The same | The transaction is undone and tried again |
+| An account is deleted while a result waits, or before it is sent again | The others: nothing | The others get theirs once, the deleted account nothing (P83, P84) |
 | Room or router | "Does not count" (M126) | Nothing to repair |
 | Client closed before the result | Nothing | The profile has it |
 | `equip` fails | The old one stays on, one sentence says so | Try again |
@@ -545,10 +572,10 @@ A client that does not know an id, because it is older, shows no title and the P
 
 | Issue | Relationship |
 | --- | --- |
-| #523 Accounts | **Needed first.** Sign-in, name, session, deletion. Progression adds tables and no way to sign in. The account keeps the month it was made, for the profile |
-| #524 Ranked | Side by side. Same result, own consumer. "Ranked rewards" stay outside of #524, and no title here depends on a rating |
-| #525 Matchmaking | **Needed.** Gives the service, managed rooms and `MatchResult`. This design adds the fields above and the two ids in `MatchSpec` seats. The search never reads progression |
-| #526 Seasons | A season never resets level, mastery, achievements or rewards. It may later add a title or border as one more way to earn, `season`, that stays for ever |
+| #523 Accounts | **Needed first.** Sign-in, name, session, deletion. Progression adds tables and no way to sign in. Deleting an account does P83 in the same transaction. The account keeps the month it was made, for the profile |
+| #524 Ranked | Side by side. Same result, own consumer. If a player is deleted before the rating has counted a result, #524 decides what the others get; P83 only keeps the row. "Ranked rewards" stay outside of #524, and no title here depends on a rating |
+| #525 Matchmaking | **Needed.** Gives the service, managed rooms and `MatchResult`. This design adds the fields above and the two ids in `MatchSpec` seats. A match without a result (M62) stays without one and gives nothing (P81). The search never reads progression |
+| #526 Seasons | A season never resets level, mastery, achievements or rewards. #526 decides how long the contents of results are kept, within P84. It may later add a title or border as one more way to earn, `season`, that stays for ever |
 | #521 Hosting | Works without. As long as the hosted server has no service, nothing counts |
 | #509 MVP | An honour on the result, nothing more. Gives no experience (P9) |
 | #530 Training | No rewards, and nothing leaves the browser (T5, T17) |
@@ -627,7 +654,7 @@ Caps for each match: Right on the Bell 3; Everybody Home 3; Joint Effort 12; The
 
 1. **Do rooms count before the queues are live?** The design allows it: level and mastery would fill, achievements would wait. It needs a hosted server with a key.
 2. **May a player hide the card?** Here nobody can. If #523 brings a privacy setting, the card follows it.
-3. **When do results get thrown away?** #526 decides about the match history. Progression needs a result only until it is counted.
+3. **When do the contents of results get thrown away?** #526 decides about the match history. Progression needs them only until they are counted (P82, P84).
 
 ## My calls
 
@@ -637,6 +664,8 @@ Decisions the issue left open. Each can be turned around without breaking the re
 - The same points for level and mastery, and achievements give no points.
 - Quick Play and Ranked give the same. No bonus for playing in a party.
 - Rooms with friends count, without a bonus for the victory and without achievements. Playing with friends is why this game exists.
+- No result, no experience. If everybody moves to Ranked, the match they leave gives nothing. To pay for it, #525 would have to report a match that nobody finished (M62).
+- After an account is deleted, the `matchId` of its matches stays, without the person. It is what protects the others from being counted twice.
 - Matches alone against bots give nothing. They run in the browser, and nothing there can be trusted.
 - No end of the levels, an end of the rewards.
 - Titles and borders never show in the fight, and level and mastery never beside the name of somebody else.
@@ -667,15 +696,29 @@ flowchart LR
 
 | | Package | Boundary | Done when | Needs |
 | --- | --- | --- | --- | --- |
-| **A** | `packages/progression`: experience, curves, catalogue, `applyMatch` | Imports nothing; a lint block says so. No screen, no storage | Every table of sections 2 to 5 is a test; order and repetition change nothing in 10,000 random careers; ids are unique and titles short enough | |
+| **A** | `packages/progression`: experience, curves, catalogue, `applyMatch` | Imports nothing; a lint block says so. No screen, no storage | Every table of sections 2 to 5 is a test; order and repetition change nothing in 10,000 random careers; the progress of all 33 is the same when each result is forgotten after it was counted; ids are unique and titles short enough | |
 | **B** | Deeds and own time in `sim`, run by the room | `sim`, `server`. The state and the checksums do not change | Each of the 21 deeds has a scripted match that counts it and one that just misses it; the cost is within the budget | |
 | **C** | Borders: data and drawing around the medal | `client`. No screen uses them yet | All 30 at four sizes as sheet 13 and 14; the team's ring is whole; nothing in the fight changes | A |
-| **D** | Results with the new fields, `identify` in rooms, title and border in seats | `protocol`, `server`. The three first messages stay | A room match of two accounts reaches a test service once, also after its restart; a foreign or old pass is a guest; guests play as before | B, #523, #525 C |
-| **E** | Counting in the service: tables, transaction, `profile`, `equip`, `progress` | Service. Imports `progression`, never `sim` | One result sent 100 times counts once; a crash at any point loses and doubles nothing; an unearned border is refused; deletion leaves no row | A, D, #525 D |
+| **D** | Results with the new fields, `identify` in rooms, title and border in seats | `protocol`, `server`. The three first messages stay | A room match of two accounts reaches a test service once, also after its restart; a foreign or old pass is a guest; guests play as before; the team size is right with bots; a match that the last person left sends no result | B, #523, #525 C |
+| **E** | Counting in the service: tables, transaction, `profile`, `equip`, `progress` | Service. Imports `progression`, never `sim` | One result sent 100 times counts once; a crash at any point loses and doubles nothing; an unearned border is refused; all [cases](#cases-that-must-hold) hold on the chosen database, those with "at the same moment" with real connections in parallel | A, D, #525 D |
 | **F** | Profile, levels, mastery, achievements, title and border | `client`. The entry is missing without a service | Sheets 1 to 6 at both sizes; keyboard only works | C, E |
 | **G** | The two sides of the result | `client` | Sheets 7 to 9; lines add up in every case of the table; "Next match" has the focus at once | C, E |
 | **H** | What others see: room, lobby, both teams, card | `client` | Sheets 10 to 12; nothing in the ready check, about the other team before the reveal, or in the fight | C, E; the lobby also #525 I |
 | **I** | Measure and tune | Data and one report. No new rule | Every number of the tuning table has a measured one beside it | F, G, H, real players |
+
+### Cases that must hold
+
+| Case | Then |
+| --- | --- |
+| A victory of A and B is counted, the confirmation is lost, A is deleted, the router sends the result again | B has 150, not 300. Nothing in the database names A |
+| The same, but A is deleted before the counting, or before the result arrives | B has 150, at the latest after the next start of the service. Nothing names A |
+| The deletion of A, the counting and a second delivery at the same moment | The same |
+| Private room, A against B, A is deleted before the counting | B has the 100 of a room with people on both sides |
+| 300 experience, two defeats of 100 with two champions: one after the other in both orders, and at the same moment | 500 experience and exactly one Copper Edge |
+| The first victory with Quillon: once joined in 2v2 on Quarry Court, once from the start in 3v3 on The Lockworks. Then the contents of the result are thrown away | Every Court, Twos and Threes and Room for One More still know which one it was |
+| 3v3 in Quick Play with two people and four bots | Counts as 3v3, although the result has two lines |
+| Everybody leaves a Quick Play match, some of them to Ranked | No result, no experience for anybody, no penalty for those who moved |
+| Some move to Ranked, the others play to the end | Those who moved get the part for their time, when the match has ended |
 
 A, B and C can begin now, before accounts exist. The MVP is live when E, F, G and H are merged. It is best to have B and D in before the first account plays, because then nothing that anybody did is lost (P79).
 
