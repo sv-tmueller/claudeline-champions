@@ -20,7 +20,7 @@ import { TEST_KITS } from './test-kits';
 const arena = parseArenaDef(arena01Json);
 
 function setup(teamSize: 2 | 3 = 2) {
-  const { state, botIds } = createLocalMatch({ scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize }, arena, TEST_KITS);
+  const { state, botIds } = createLocalMatch({ scene: 'match', champion: 'hargrim', opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize }, arena, TEST_KITS);
   const inputs: (PlayerInput | undefined)[] = state.champions.map(() => undefined);
   return { state, botIds, inputs };
 }

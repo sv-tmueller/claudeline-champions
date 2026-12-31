@@ -4,6 +4,7 @@
 // main.ts never imports it, so it is not in the bundle.
 import type { KitDef } from '@claudeline/sim';
 import brimwickJson from '../../../data/kits/brimwick.json';
+import durnhalJson from '../../../data/kits/durnhal.json';
 import hargrimJson from '../../../data/kits/hargrim.json';
 import lumethJson from '../../../data/kits/lumeth.json';
 import ondrelJson from '../../../data/kits/ondrel.json';
@@ -28,6 +29,8 @@ export const SKERROW_KIT = skerrowJson as unknown as KitDef;
 export const ONDREL_KIT = ondrelJson as unknown as KitDef;
 // Not in TEST_KITS either: every area of Brimwick lasts one tick, so none ever reaches a view.
 export const BRIMWICK_KIT = brimwickJson as unknown as KitDef;
+// Not in TEST_KITS: no test but the 1v1 of match-setup.test.ts plays him.
+export const DURNHAL_KIT = durnhalJson as unknown as KitDef;
 // Not in TEST_KITS: the first champion with an on-hit counter (Longbow builds it, Heartseeker and Fade
 // Step spend it), so the first whose HUD shows pips. match-setup.test.ts plays her on every arena.
 export const WRENNA_KIT = wrennaJson as unknown as KitDef;

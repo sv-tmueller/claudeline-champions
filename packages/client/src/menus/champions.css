@@ -48,6 +48,18 @@
   outline-offset: 10px;
 }
 
+/* A 1v1: whose champion the gallery picks, with both picks by name. */
+#menus .sides {
+  left: 48px;
+  top: 566px;
+}
+#menus .sides span {
+  color: var(--quiet);
+}
+#menus .sides b {
+  font-weight: inherit;
+}
+
 #menus .needle {
   fill: var(--lit);
   transition: transform 0.25s cubic-bezier(0.3, 0, 0.2, 1);
@@ -117,7 +129,10 @@
 }
 /* Four scales beside the maps and "Start match" fill the row. */
 #menus [data-screen='champions'] .foot {
-  gap: 26px;
+  gap: 24px;
+}
+#menus [data-screen='champions'] .foot .scale {
+  gap: 16px;
 }
 #menus .foot .go {
   margin-left: auto;
