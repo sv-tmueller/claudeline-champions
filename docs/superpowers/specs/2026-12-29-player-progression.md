@@ -6,7 +6,7 @@ Design for #536. Nothing is built.
 
 **In one line:** one number for how much you have played, one for each champion, and something small to wear for both.
 
-The rules have numbers (P1 to P85), so that later issues can name them. P81 to P85 came with the review and stand where they belong, so the older numbers did not move. *Numbers in italics* are first guesses that may change after a playtest; they are collected under [Tuning values](#tuning-values). Rules of the matchmaking design (#525, draft [PR #543](https://github.com/sv-tmueller/claudeline-champions/pull/543)) are named with their M-numbers.
+The rules have numbers (P1 to P85), so that later issues can name them. P81 to P85 came with the review and stand where they belong, so the older numbers did not move. *Numbers in italics* are first guesses that may change after a playtest; they are collected under [Tuning values](#tuning-values). Rules of the matchmaking design (#525, draft [PR #543](https://github.com/sv-tmueller/claudeline-champions/pull/543)) are named with their M-numbers, as they stand in its commit `c760887` of 2026-12-31.
 
 | Word | Meaning |
 | --- | --- |
@@ -112,7 +112,7 @@ The probes and the script were throwaway and are not in the repo.
 
 - **P8.** Quick Play and Ranked, 2v2 and 3v3, court and champion: all give the same. So experience never tells anybody what to play.
 - **P9.** Kills, damage, healing, hit rate and the MVP (#509) give nothing. You see them on the scoreboard, and that is their reward.
-- **P10.** **Own time** is the time of running rounds in which you were connected and took part. Time as a fallen champion counts. A tick does not count if you were away, or if you were alive and your input had not changed for *15 s*.
+- **P10.** **Own time** is the time of running rounds in which you were connected and took part. Time as a fallen champion counts. A tick does not count if you were away, or if you were alive and your input had not changed for *15 s*. The time between rounds is no round time, the wait of a Ranked match (M100) included.
 - **P11.** A match counts for you if your own time is at least *half* of the round time since you entered, and you used at least one ability. Otherwise it gives nothing. Honest players do not notice: of 8,400 bots one went through a whole match without an ability.
 - **P12.** A victory gives the whole 150, however short it was. So no winner has a reason to play slowly.
 - **P13.** A defeat gives 100 × own time / *120 s*, at most 100, rounded. A real match reaches that almost always. Below two minutes, holding out pays the losing side, and holding out is what the team needs. Above two minutes, a longer match pays nobody.
@@ -126,14 +126,15 @@ The probes and the script were throwaway and are not in the repo.
 
 | What happens | Experience and deeds |
 | --- | --- |
-| You drop out and come back before the end | Your own time counts; the time away does not (P11 decides) |
-| You drop out and are not back at the end, or your place was given away (M57) | None |
-| You leave for good, also when it costs nothing (M59), or abandon a Ranked match | None. Never a minus |
+| You drop out and come back before the end, also after an abandonment (M108) | Your own time counts; the time away does not (P11 decides) |
+| Your connection is gone when the match ends, or your place was given away (M57) | None, also when it was no abandonment and the rating counts the match as usual |
+| You leave for good, also when it costs nothing (M59), or abandon a Ranked match and do not come back | None. Never a minus |
+| Somebody is missing at the start, and the Ranked lobby closes (M96) | None for anybody: no match was played |
 | The last person leaves, so there is no result (M62) | None for anybody, those who moved to Ranked before included (P81) |
 | You stand still | None, if it was more than half of the match |
 | Your team gives up (Ranked) | A normal defeat, a normal victory for the others |
 | A teammate leaves | Yours is not touched |
-| The server breaks, the match is void (M126) | None for anybody: there is no result that could be trusted. The screen says "Does not count" |
+| The server or its network breaks, the match is void (M126, M127) | None for anybody: there is no result that could be trusted. The screen says "Does not count" |
 | The service is away for a moment | "Your experience follows". The result is kept and counted later (P79) |
 
 Cooldowns and rating changes for leaving stay with #524 and #525. Progression adds no punishment of its own.
@@ -475,13 +476,14 @@ interface MatchResult {
     ownTicks: number;      // P10
     roundTicks: number;    // of all rounds since this player entered
     casts: number;
+    connectedAtEnd: boolean;  // at the last tick. The status does not tell, see below
     deeds: Partial<Record<DeedId, number>>;   // raw, not capped
   }[];
 }
 ```
 
 - **P73.** The result carries raw numbers. Caps, goals and experience are applied in the service. So a goal can change without a new server version, and old results can be counted again for a check.
-- The status `joined` of #525 means here: came in while the match ran, and was there at the end. Whoever came in and left again is `left`.
+- The status of #525 does not say who was **there at the end**: `finished` also stands for a connection that was gone, if that was no abandonment. So the room reports `connectedAtEnd`. There at the end means here: the status is `finished` or `joined`, and `connectedAtEnd` is true. `joined` is somebody who came in while the match ran; whoever came in and left again is `left`.
 - **P74.** Private rooms report too, if their server has a key of the service. The router gives such a match its own `matchId`. Their three first messages do not change (M2). After `welcome` a signed-in client may send `identify` with a pass that the service signed for this account; the room then knows the account, the title and the border. Without it the seat is a guest.
 - **P75.** A server at home (`npm run online`) has no key. Matches there give nothing, and the profile entry is missing.
 
@@ -665,6 +667,7 @@ Decisions the issue left open. Each can be turned around without breaking the re
 - Quick Play and Ranked give the same. No bonus for playing in a party.
 - Rooms with friends count, without a bonus for the victory and without achievements. Playing with friends is why this game exists.
 - No result, no experience. If everybody moves to Ranked, the match they leave gives nothing. To pay for it, #525 would have to report a match that nobody finished (M62).
+- Whoever is not connected at the end gets nothing, also in a Ranked match that the rating counts as usual. Otherwise closing the page at half-time would pay as much as playing on.
 - After an account is deleted, the `matchId` of its matches stays, without the person. It is what protects the others from being counted twice.
 - Matches alone against bots give nothing. They run in the browser, and nothing there can be trusted.
 - No end of the levels, an end of the rewards.
@@ -699,7 +702,7 @@ flowchart LR
 | **A** | `packages/progression`: experience, curves, catalogue, `applyMatch` | Imports nothing; a lint block says so. No screen, no storage | Every table of sections 2 to 5 is a test; order and repetition change nothing in 10,000 random careers; the progress of all 33 is the same when each result is forgotten after it was counted; ids are unique and titles short enough | |
 | **B** | Deeds and own time in `sim`, run by the room | `sim`, `server`. The state and the checksums do not change | Each of the 21 deeds has a scripted match that counts it and one that just misses it; the cost is within the budget | |
 | **C** | Borders: data and drawing around the medal | `client`. No screen uses them yet | All 30 at four sizes as sheet 13 and 14; the team's ring is whole; nothing in the fight changes | A |
-| **D** | Results with the new fields, `identify` in rooms, title and border in seats | `protocol`, `server`. The three first messages stay | A room match of two accounts reaches a test service once, also after its restart; a foreign or old pass is a guest; guests play as before; the team size is right with bots; a match that the last person left sends no result | B, #523, #525 C |
+| **D** | Results with the new fields, `identify` in rooms, title and border in seats | `protocol`, `server`. The three first messages stay | A room match of two accounts reaches a test service once, also after its restart; a foreign or old pass is a guest; guests play as before; the team size is right with bots; a match that the last person left sends no result; a connection that is gone at the last tick is reported, one that came back before is not | B, #523, #525 C |
 | **E** | Counting in the service: tables, transaction, `profile`, `equip`, `progress` | Service. Imports `progression`, never `sim` | One result sent 100 times counts once; a crash at any point loses and doubles nothing; an unearned border is refused; all [cases](#cases-that-must-hold) hold on the chosen database, those with "at the same moment" with real connections in parallel | A, D, #525 D |
 | **F** | Profile, levels, mastery, achievements, title and border | `client`. The entry is missing without a service | Sheets 1 to 6 at both sizes; keyboard only works | C, E |
 | **G** | The two sides of the result | `client` | Sheets 7 to 9; lines add up in every case of the table; "Next match" has the focus at once | C, E |
@@ -718,6 +721,8 @@ flowchart LR
 | The first victory with Quillon: once joined in 2v2 on Quarry Court, once from the start in 3v3 on The Lockworks. Then the contents of the result are thrown away | Every Court, Twos and Threes and Room for One More still know which one it was |
 | 3v3 in Quick Play with two people and four bots | Counts as 3v3, although the result has two lines |
 | Everybody leaves a Quick Play match, some of them to Ranked | No result, no experience for anybody, no penalty for those who moved |
+| A Ranked victory or a Quick Play match, and the connection of one player is gone at the last tick, without an abandonment | `finished` with `connectedAtEnd` false: no experience, no deeds, no match counted. The others get theirs |
+| The same, but the player is back one tick before the end | Own time decides (P11) |
 | Some move to Ranked, the others play to the end | Those who moved get the part for their time, when the match has ended |
 
 A, B and C can begin now, before accounts exist. The MVP is live when E, F, G and H are merged. It is best to have B and D in before the first account plays, because then nothing that anybody did is lost (P79).
