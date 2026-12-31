@@ -470,7 +470,7 @@ export interface OrbPoint {
 }
 
 export interface MatchConfig {
-  teamSize: 2 | 3;
+  teamSize: 1 | 2 | 3;
   /** players[i] becomes champion id i. */
   players: PlayerConfig[];
   /**
