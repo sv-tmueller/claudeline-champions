@@ -47,6 +47,11 @@ HOOP_HEIGHT = 0.06  # a barrel's hoop band height
 BARREL_HOOPS = 3  # a barrel's hoop bands, the first at the base, the last at the top
 CAP_HEIGHT = 0.1
 CAP_BEVEL = 0.05
+# The arenas with a marked high ground (issue #550), in the definition's axes.
+PLATEAUS = {
+    "highcourt": {"half_width": 7.75, "south": 7.25, "north": 14.0, "ramp_south": 12.0, "ramp_length": 2.0},
+}
+RAMP_STEPS = 4
 
 MATERIALS = {"floor", "trim", "wall", "blocking", "open"}
 TOLERANCE = 1e-4
@@ -289,6 +294,31 @@ class CommittedArenaTests(unittest.TestCase):
         trim = node_vertices(doc, bin_chunk, "Floor")["trim"]
         above = {round(v[UP], 4) for v in trim if v[UP] > TOLERANCE}
         self.assertEqual(above, {LINE_HEIGHT, DISC_HEIGHT})
+
+    @per_arena
+    def test_the_plateau_is_a_flat_trim_sheet_with_two_mirrored_ramps(self, arena, doc, bin_chunk):
+        floor = node_vertices(doc, bin_chunk, "Floor")
+        plateau = PLATEAUS.get(arena["id"])
+        if plateau is None:
+            self.assertEqual(set(floor), {"floor", "trim"}, "no plateau, so no dark band on the floor")
+            return
+        edge, north, step = plateau["half_width"], plateau["north"], plateau["ramp_length"] / RAMP_STEPS
+        tops = {key: {(round(v[X], 3), round(-v[Z], 3)) for v in at_height(floor[key], DISC_HEIGHT)} for key in ("trim", "wall")}
+        for corner in [(side * edge, y) for side in (-1, 1) for y in (plateau["south"], north)]:
+            self.assertIn(corner, tops["trim"], "a corner of the plateau")
+        # Every step is a dark band and then a trim one, and the trim gets wider towards the plateau.
+        dark = set()
+        for side in (-1, 1):
+            for k in range(RAMP_STEPS):
+                inner = edge + k * step
+                for x in (inner, inner + step * (k + 1) / (RAMP_STEPS + 1)):
+                    dark |= {(round(side * x, 3), y) for y in (plateau["ramp_south"], north)}
+            for y in (plateau["ramp_south"], north):
+                self.assertIn((side * (edge + plateau["ramp_length"]), y), tops["trim"], "the foot of a ramp")
+        self.assertEqual(tops["wall"], dark)
+        lo, hi = extent(floor["wall"], UP)
+        self.assertNear(lo, 0.0, "ramp base")
+        self.assertNear(hi, DISC_HEIGHT, "ramp top, no higher than a spawn disc")
 
     @per_arena
     def test_every_spawn_has_one_trim_disc_centred_on_it(self, arena, doc, bin_chunk):
