@@ -429,10 +429,16 @@ and [ADR-007](decisions/ADR-007-matchmaking-service.md). Nothing is built.
   ([section 5](../superpowers/specs/2026-12-29-matchmaking.md#5-quick-play)).
 - **Ranked.** People only. A ready check while other matches go on, held seats
   for the way back, a lobby only with two full teams, arena veto, blind champion
-  selection
+  selection. A server with one room carries the Ranked match in the room of the
+  Quick Play match that its people left
   ([sections 6 and 7](../superpowers/specs/2026-12-29-matchmaking.md#6-ranked-from-the-search-to-the-lobby)).
+- **Seats in managed rooms.** No token: every entry, also a reload, needs a
+  seat pass that the service signs for the account of the seat. A seat with a
+  living connection changes hands only after a yes on the new device
+  ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#coming-back-and-the-end-of-a-match)).
 - **Integrity.** A running round never pauses. Between rounds the match waits for
-  a missing player, up to 60 s per team and match. Abandonment, cooldowns,
+  a missing player, up to 60 s per team and match. A countdown that has begun
+  is never stopped. Abandonment, cooldowns,
   surrender, void matches
   ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#8-competitive-integrity)).
 - Private rooms and servers without a service do not change.

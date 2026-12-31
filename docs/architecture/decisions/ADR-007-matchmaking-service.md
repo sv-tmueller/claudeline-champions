@@ -25,7 +25,14 @@ running match while looking for Ranked, and what a lost connection does there.
   around it is `packages/service`.
 - A router dials the service and registers with it. The service reserves a
   room before it asks any player, then orders it. Such a managed room has no
-  code. Players enter with a signed seat pass that works once.
+  code and hands out no token.
+- **A seat in a managed room opens only for a seat pass.** The service signs
+  it for one seat and one account, it works once, and the service gives it
+  only to a session of that account (#523). A reload and a return need a new
+  one. A seat with a living connection changes hands only after the player
+  said yes on the new device, and in one step: the old connection keeps the
+  seat until the new one has it. One account has one seat that it gets passes
+  for.
 - Ranked veto, champion selection and match run in the same room child. The
   child alone decides the result; the router repeats it until the service has
   confirmed it; the service counts each `matchId` once.
@@ -34,10 +41,16 @@ running match while looking for Ranked, and what a lost connection does there.
 - Tickets live in memory. A signed copy at the client keeps the place in the
   queue over a restart of the service.
 - A player who moves from Quick Play to Ranked leaves a held seat that a bot
-  plays. It can be taken back until the Ranked match has started.
+  plays and nobody can enter. The service gives it back if the Ranked match
+  does not start, and only after the Ranked room is closed.
+- **A router never runs more rooms than it may.** If none is free and all
+  people of a Quick Play room move, the same room child carries the Ranked
+  lobby and match (change-over). A Quick Play match that all its people left
+  stands still until it is clear which of the two goes on.
 - **Ranked waits between rounds, never in one.** A lost connection stops no
   running round. Before the next countdown the match waits for the missing
-  player, up to 60 s per team and match. The rule "online play never pauses" of
+  player, up to 60 s per team and match. A countdown that has begun is never
+  stopped, and nothing waits before round 1. The rule "online play never pauses" of
   ADR-006 stays true for every running round. The room does not step the sim
   while it waits, so the sim knows nothing about it.
 - **A Ranked lobby is full or it does not exist.** It opens with two full teams
@@ -46,6 +59,10 @@ running match while looking for Ranked, and what a lost connection does there.
   the queue, the missing player gets a cooldown step.
 - The sim gets one new input at a round reset: a seat changes its champion or
   is out.
+- Each `matchId` has its consequences once: the service stores it in the same
+  database step as the rating change or the cooldown step, and confirms a
+  repeat without doing anything.
+- For Ranked only a delay that a router measured counts.
 - A server without a service offers no matchmaking and works as today.
 
 Alternatives rejected:
@@ -56,6 +73,11 @@ Alternatives rejected:
   and players would change servers after the selection.
 - Moving players out of their match before the ready check. Every failed check
   would cost people their match.
+- The room's own reconnect token as the key to a managed seat, as in private
+  rooms. Whoever holds a copy would have the seat, whatever their account.
+- A second room for the Ranked match on a server that may run one, or closing
+  the Quick Play match first. The first breaks the limit of #521, the second
+  leaves nothing to go back to.
 - Bots for missing players in Ranked. Excluded by #525.
 - A pause in the middle of a Ranked round, the first version of this design. One
   lost connection would freeze a fight for five others.
@@ -70,4 +92,7 @@ Alternatives rejected:
   router voids its matches.
 - Some rules of #524 are replaced later. The design lists them
   ([Where this differs from #524](../../superpowers/specs/2026-12-29-matchmaking.md#where-this-differs-from-524)).
-- The hosting of #521 with one room allows one match at a time.
+- The hosting of #521 with one room allows one match at a time. People who
+  play Quick Play on it reach Ranked by change-over.
+- While the service is away, nobody can come back into a managed match. That
+  time does not count against the player.

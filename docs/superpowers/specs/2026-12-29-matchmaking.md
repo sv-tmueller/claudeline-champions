@@ -6,7 +6,7 @@ Design for #525. Nothing is built.
 
 **In one line:** Quick Play finds you a match soon, Ranked finds you a fair one, and neither makes you sit and wait.
 
-The rules have numbers (M1 to M168), so that later issues can name them. Numbers in *italics* are proposed tuning values; all of them stand together in [Tuning values](#tuning-values). Everything else is a fixed decision.
+The rules have numbers (M1 to M176), so that later issues can name them. M169 to M176 were added after the first review. They stand where they belong, so the numbers are not in order there. Numbers in *italics* are proposed tuning values; all of them stand together in [Tuning values](#tuning-values). Everything else is a fixed decision.
 
 | Word | Meaning here |
 | --- | --- |
@@ -15,7 +15,8 @@ The rules have numbers (M1 to M168), so that later issues can name them. Numbers
 | **Service** | The matchmaking process. It knows accounts, tickets, ratings. It never runs a match |
 | **Router** | The process with the public port of the game server. It exists today and starts one child process per room |
 | **Managed room** | A room that the service ordered. It has no code that can be typed |
-| **Held seat** | A place in a Quick Play match that a bot plays while its player tries to move to Ranked |
+| **Held seat** | A place in a Quick Play match that a bot plays while its player tries to move to Ranked. Nobody can enter it while it is held |
+| **Seat pass** | A signed note from the service for one seat, one account and one use. The only way into a managed room |
 | **E** | The expected result of a team, from 0 to 1. 0.5 is an even match |
 | **RD** | Rating deviation: how unsure a Glicko-2 rating is. New players have 350, regular ones about 80 |
 
@@ -54,6 +55,8 @@ The search of section 4 was written as a throwaway prototype and run: small grou
 
 The scripts are not in the repo. They used invented players: ratings spread by 200 points around 1500, 15 to 80 ms to the server, 90 of 100 ready checks accepted.
 
+After the first review, the limit for the difference in skill counts inside a party too (M26, M27), and the delay is measured by the router (M136). The prototype was not run again. In every row of section 4 the players search alone or their parties have one rating, so both readings of the limit give the same matches.
+
 What nobody has checked: real waiting times, real latency, whether 400 points of difference still feel fair, and whether a player in a fight notices the plate and is not disturbed by it. Section [Build order](#build-order) names the package that checks each of these.
 
 ## Approaches
@@ -67,7 +70,9 @@ The issue decides most of the rules. Open was how to build them.
 | 3v3 or 2v2? | 3v3 when six fit; 2v2 waits only while a 3v3 is likely soon | **Always 2v2 first:** nobody would ever see 3v3. **A fixed hold of 15 s:** in the prototype only 12 % of the Quick Play matches of 100 players were 3v3, against 44 % with this rule |
 | Where do veto and selection run? | In the managed room, the same process that then runs the match | **In the service:** it would need a second set of lobby rules, and players would change servers after the selection, when a failure hurts most |
 | How does a player keep a Quick Play match during a ready check? | Nothing moves until all have accepted; then a bot takes the seat and the seat is held | **Leave first, then check:** every failed check would cost six people their match |
-| What does a disconnect in Ranked do? | The round goes on. Before the next round the match waits, up to a budget per team | **A bot takes over** (today, and in #524): rejected by the issue, no bots in Ranked. **The match stops in the middle of the round:** it freezes a fight for five others. **Never waiting:** a page that crashes late in a round would cost the next round as well |
+| What if the server has no second room for the Ranked match? | The Quick Play room whose people all move carries the Ranked match too, and its own match stands still until it is clear which of the two goes on | **Close the Quick Play match first:** if one player then misses the start, the others have nothing to go back to. **Open a second room anyway:** more than the host of #521 allows |
+| Who may enter a seat in a managed room? | Only a connection with a new pass from the service, which checks the account each time | **The room's own token, as in private rooms:** whoever holds a copy of it has the seat, whatever account they have (#523 excludes that) |
+| What does a disconnect in Ranked do? | The round goes on. Before the next round the match waits, up to a budget per team | **A bot takes over** (today, and in #524): rejected by the issue, no bots in Ranked. **The match stops in the middle of the round:** it freezes a fight for five others. **Never waiting:** a page that crashes late in a round would cost the next round as well. **Stopping a countdown for a late loss:** every restart costs time that no budget can limit |
 
 ## 1. The two queues
 
@@ -175,7 +180,7 @@ stateDiagram-v2
 ### Surviving trouble
 
 - **M17.** A reload of the page keeps the ticket: the service waits *30 s* for the account to come back.
-- **M18.** With each ticket the client gets a signed copy of it. If the service restarts, the client sends the copy back and has its old place again. The signature stops anybody from inventing a waiting time. Copies older than *10 min* since the last contact are refused.
+- **M18.** With each ticket the client gets a signed copy of it. If the service restarts, the client sends the copy back and has its old place again. The signature stops anybody from inventing a waiting time. Copies older than *10 min* since the last contact are refused. A copy that comes back is checked like a new search (M11): an account that got a cooldown meanwhile does not get its Ranked place back.
 - **M19.** Tickets, parties and ready checks live in memory only. The database holds what must survive: accounts, ratings, conduct records, results.
 
 ### Parties
@@ -184,7 +189,7 @@ stateDiagram-v2
 - **M21.** A party is one ticket and is never split: one team, one ready check, one way back. It uses the regions that all its members allow.
 - **M22.** The leader starts a search; every member can cancel it for all. Everybody sees who did. In Quick Play the members need different champions before the button works.
 - **M23.** If somebody joins or leaves the party, the search ends for all. They start again with the new party.
-- **M24.** Ranked asks more of a party: nobody has a cooldown, and the best and the worst member are no further apart than the hard limit for skill (M26). The screen names the reason, not the person's rating.
+- **M24.** A party can search only if its best and its worst member are no further apart than the hard limit of that queue (M26, M27). Ranked asks one thing more: nobody has a cooldown. The screen names the reason, not the person's rating.
 
 How a party is formed (invitations, friends list) belongs to #532. Until then this design works with solo tickets only.
 
@@ -212,8 +217,8 @@ In this order. A later point never beats an earlier one.
 | Party | Whole, in one team | Whole, in one team |
 
 - **M25.** No waiting time, no low population and no setting of a player moves a hard limit in Ranked. If a group cannot be fair, there is no match, and the indicator says why (M149).
-- **M26.** In Ranked the difference counts between all players of the match, members of the same party included. So a strong player cannot pull a weak friend into matches of the wrong level, or be carried by one.
-- **M27.** In Quick Play it counts only between players who did not choose each other. Friends of very different skill can play together; the balance of the teams accounts for it.
+- **M26.** The difference counts between **all** players of the match, in both queues: teammates, opponents and members of the same party alike. No match contains two people who are further apart than the limit. So a strong player cannot pull a weak friend into matches of the wrong level, or be carried by one.
+- **M27.** Quick Play has the wider limit (*700*), and it is the same kind of limit. A party whose best and worst member are further apart cannot search Quick Play together (M24). The screen names what has no such limit: a private room, or a match against bots.
 
 ### Soft limits
 
@@ -304,7 +309,7 @@ One pass costs less than 1 ms with 6 tickets, up to 9 ms with 20, 35 ms with 60 
 | 16 | Two 3v3 and one 2v2 at once | The same |
 | 20 | Three 3v3 at once, two get a 2v2 with bots after 30 s | Three 3v3 at once, two wait |
 
-If people arrive at a rate of one every ten seconds, the 2v2 for four waits: 11 s in Quick Play, 41 s in Ranked. That is the hold at work.
+**The hold at work.** The queue saw one new player every ten seconds in the last five minutes. Then four people enter at the same moment, and nobody comes after them. Two more players for a 3v3 would take about 20 s (M38). The 2v2 waits while those 20 s fit into what is left of the hold: until the four have waited 10 s of the 30 s in Quick Play, and 40 s of the 60 s in Ranked. With the next pass it starts: after 11 s in Quick Play, after 41 s in Ranked.
 
 **Parties and unequal skill** (rating 1500 where nothing else is said):
 
@@ -347,11 +352,11 @@ What this says:
 - **M42.** Each champion appears once per team. The other team may have the same one. The search never moves a player to another champion. If the champion is what keeps a ticket waiting for more than *20 s*, the indicator says that another one would be faster.
 - **M43.** When a match is found, the plate says so for *3 s* with a sound, then the page goes there. A match against bots ends, a lesson keeps every passed exercise. There is no ready check. Stopping the search in these three seconds still works.
 - **M44.** While a Ranked ready check runs for a player, Quick Play places them nowhere. The search goes on afterwards.
-- **M45.** The match starts when all pages have loaded, at the latest after *15 s*. Whoever is missing is played by a bot until they arrive.
+- **M45.** The match starts when all pages have loaded, at the latest after *15 s*. Whoever is late is played by a bot until they arrive. The seat stays theirs, and they still count as a person of that team (M46).
 
 ### Bots
 
-- **M46.** Both teams always start with the same number of people. Bots fill the rest. Two people never play together against two bots in this queue; "Play against bots" and private rooms are there for that.
+- **M46.** The search always puts the same number of people into both teams. Bots fill the rest. Two people are never placed together against two bots in this queue; "Play against bots" and private rooms are there for that. This is a rule for who is placed where. A bot that keeps the seat of a late page (M45) or of a lost connection (M57) changes nothing in it: that person is in the match.
 - **M47.** The bots' difficulty follows the mean hidden rating of the match: *under 1300* easy, *1300 to 1700* normal, *above 1700* hard. Bots take champions that nobody in their team has.
 - **M48.** A bot is named as a bot in the loading screen, on the scoreboard and in the result, as today.
 
@@ -380,12 +385,12 @@ sequenceDiagram
   R-->>P: next round, full health
 ```
 
-- **M50.** A free place is offered only if all of this is true: no fresh match was possible after *30 s*; the player allows it ("Join running matches", preset Yes); **neither team is one round from winning**; the champion is free in that team; hard limits for skill and RTT hold; the seat is played by a bot and not held for somebody.
-- **M51.** The place goes to the team with fewer people. After joining, one team has at most one person more than the other. Among several matches the one with the lowest cost wins.
+- **M50.** A free place is offered only if all of this is true: no fresh match was possible after *30 s*; the player allows it ("Join running matches", preset Yes); **neither team is one round from winning**; the champion is free in that team; the hard limits for skill and RTT hold, against every person in the match; the seat is played by a bot and not held for somebody; the match does not stand still (M170) and its room is not reserved for a change-over (M169).
+- **M51.** The place goes to the team with fewer people. If both have the same number, it can be either. So a joining player never makes the difference between the teams larger: equal teams are one apart afterwards, and a team that lost its people (M61) is filled first, one player after the other. Among several matches the one with the lowest cost wins.
 - **M52.** The room checks the score again when the player arrives. If a round ended meanwhile and a team is now one round from winning, the seat is refused and the search goes on with its old waiting time. So a joining player always gets at least one whole round.
 - **M53.** The player enters **as dead**: they see the arena with the sight of their living teammates, nothing more, exactly like a dead player today. The bot plays the round to its end with its own champion.
 - **M54.** At the next round reset the bot is gone and the player starts with their chosen champion, full health and no cooldowns. Kills, deaths and numbers of the seat continue in the scoreboard; the new player's own numbers start at 0.
-- **M55.** A party joins only if one team has enough bot seats for all of its members and the rule of one person more holds afterwards. In practice that is rare, so parties are mostly placed in fresh matches.
+- **M55.** A party joins only the team with fewer people or one of two equal teams, only if that team has enough bot seats for all of its members, and only if it has at most one person more than the other team afterwards. In practice that is rare, so parties are mostly placed in fresh matches.
 - **M56.** A match that had a bot or a joining player at any time does not change hidden ratings. Only matches that were full of people from start to end do.
 
 ### Leaving, dropping out, moving to Ranked
@@ -395,7 +400,7 @@ sequenceDiagram
 - **M59.** It costs nothing to leave for Ranked, after a server failure, or when no other person is left in the match.
 - **M60.** Players who move to Ranked are replaced by bots at the same moment, however many they are. Their seats are held (M77). The others read "Mika and Jonna moved to a Ranked match".
 - **M61.** If several leave, the match goes on with bots, even with unequal numbers of people. New players go to the smaller side first. Nobody is moved between teams.
-- **M62.** If the last person leaves, the match ends without a result and the room is free. If only one team still has people, they may go on, and leaving is free for them.
+- **M62.** If the last person leaves, the match ends without a result and the room is free. A held seat counts as a person here, because its player may still come back: a match whose people all moved to Ranked ends only when their Ranked match has started (M170). If only one team still has people, they may go on, and leaving is free for them.
 - **M63.** The result screen offers "Next match" (filled), which searches again with the same champion and settings, and "Change champion".
 
 ## 6. Ranked: from the search to the lobby
@@ -422,12 +427,13 @@ sequenceDiagram
   R->>L: start
   L-->>S: opened
   S->>Q: three players are moving, hold their seats
+  Q-->>S: held, their connections are closed
   Note over Q: bots play on
   S-->>P: seat pass
   P->>L: claimSeat
   L-->>P: lobby: remove one arena
   Note over L: veto, selection, both teams, loading
-  L-->>S: match started
+  L-->>S: started: the first countdown begins
   S->>Q: give the held seats free
   L-->>S: result
   S-->>P: rating before and after
@@ -437,7 +443,8 @@ sequenceDiagram
 
 - **M66.** The service reserves a room **before** anybody sees a ready check. If no server is free, there is no check; the indicator says "group found, waiting for a free server", and the group is searched again every second. A check that nobody could play after is worse than waiting.
 - **M67.** A reservation ends by itself after *45 s*. So a service that dies leaves no blocked room behind.
-- **M68.** A Quick Play room whose people all belong to the group counts as free, because it is free as soon as they move. Without this rule a server with a single room (#521) could never start a Ranked match for the people who play on it.
+- **M68.** A Quick Play room whose people all belong to the group counts as free, because nobody else plays in it. Without this rule a server with a single room (#521) could never start a Ranked match for the people who play on it. Such a room is not closed. It is **changed over** (M169).
+- **M169.** The service reserves a free room if the router has one. Only if it has none, it reserves a room of M68 by change-over: the Ranked lobby is prepared **in the same room child**, beside the Quick Play match, which goes on until its people move. No second room is started. So a router never runs more rooms than it may, and a server with one room stays a server with one room. While such a reservation lasts, nobody else is placed in that match (M50), so its people stay the people of the group.
 
 ### Ready check
 
@@ -460,17 +467,26 @@ sequenceDiagram
 
 ### Moving over
 
-- **M76.** When all have accepted, the service orders the room, waits until the room says "open", and then sends each player a **seat pass**: a signed note for one seat in one room, usable once, valid for *30 s*. The client leaves its room and enters the new one with it.
-- **M77.** A Quick Play seat left this way is **held**: a bot plays it at once, and only its player can take it back. The hold ends when the Ranked match has started, or after *90 s*. There is no penalty and no message that sounds like one.
+- **M76.** When all have accepted, the service does three things in this order and waits for the answer each time. It orders the room (`open`, answer `opened`). It has the Quick Play seats of the movers held (`moving`, answer `held`), which closes their connections there. Then it sends each player a **seat pass**: a signed note for one seat in one room and one account, usable once, valid for *30 s*. The client enters the new room with it. So no player ever has two seats that a connection can use (M174).
+- **M77.** A Quick Play seat left this way is **held**: a bot plays it at once, and nobody can enter it while it is held, also not its player and not with a valid pass. A hold ends in one of three ways:
+
+| What happened | The seat |
+| --- | --- |
+| The Ranked match has started | Is given free: a searching player can get it (M50) |
+| The Ranked match did not start (M81, M96) | Is given back by the service. From then on it is the normal seat of a player who is away (M57), and its player gets a pass for it (M83) |
+| The room heard nothing for *90 s* | The same as given back. A service that died takes nobody's seat |
+
+There is no penalty and no message that sounds like one.
+- **M170.** If **all** people of a Quick Play match have moved, the match **stands still**: the room does not step it. Bots would play for nobody, and the people should find the match as they left it. Nobody can join it meanwhile (M50). If the Ranked match starts, it ends without a result (M62). If not, it waits until those whom the service expects back have entered, at most *15 s*. That is everybody but the player who was missing. Then a countdown of 3 s runs over the field as it stood, and the match goes on from the same tick. This is the only case in which a Quick Play match stands still, and nobody is in it while it does.
 - **M78.** A lesson, the Practice Range or a match against bots stays paused behind the lobby until the Ranked match starts. Then it ends; passed exercises are stored.
 - **M79.** A Quick Play ticket of the same player rests during that time and ends when the match starts.
 - **M80.** Everybody has *15 s* to arrive. The lobby opens, and the veto starts, only when both teams are complete. Before that the page shows how many have arrived, and nothing to choose. So a player is either looking or in a full lobby, never in a half-full one.
 
 ### When it goes wrong
 
-- **M81.** If the room does not open, or somebody has not arrived after 15 s, there is no lobby and the room closes. Everybody goes back by themselves: into the held Quick Play seat if that match still runs, into the paused lesson, or to the screen where they were. All tickets go on with their old priority.
+- **M81.** If the room does not open, there is no lobby, and nobody has left anything. If somebody has not arrived after 15 s, there is no lobby either: the Ranked room closes, or, after a change-over, what was prepared is thrown away and the room child stays. Everybody goes back by themselves: into the Quick Play seat that was held, into the paused lesson, or to the screen where they were. All tickets go on with their old priority.
 - **M82.** Whoever accepted and did not arrive is treated like a missed check: their search ends, no penalty, and it counts for M75. If the room was at fault, it counts for nobody.
-- **M83.** Coming back into a Quick Play match uses today's `reconnect` with the held token. The champion is where the bot has it. If the match has ended, the player gets its result and stands on the queue screen, still looking for Ranked.
+- **M83.** The way back into a Quick Play match has a fixed order. The router tells the service that the Ranked room is closed (`closed`). Only then the service gives the held seats back (`restore`) and sends each player a new seat pass for the old seat. So the old seat is never open while the Ranked seat still exists (M174). The champion is where the bot has it, or where it stood (M170). If the match has ended, the player gets its result and stands on the queue screen, still looking for Ranked.
 
 ```mermaid
 sequenceDiagram
@@ -485,13 +501,31 @@ sequenceDiagram
   Note over P,Q: nobody has left their match yet
   S->>S: tickets go on, old priority
   rect rgba(128,128,128,0.15)
-    Note over P,Q: Or: the room opens, five of six arrive
-    S->>Q: hold the seats of three players
-    S-->>P: no lobby this time
-    P->>Q: reconnect with the held token
+    Note over P,Q: Or: the room opens, three seats are held, five of six arrive
+    R-->>S: closed, one player did not arrive
+    S->>Q: restore the three seats
+    S-->>P: no lobby this time, and a seat pass for the old seat
+    P->>Q: claimSeat
     Q-->>P: the match, the bot steps back
   end
 ```
+
+### With one room, and with a spare one
+
+Four people play a Quick Play 2v2 with each other and look for Ranked. All four accept. The left column is a server that has a second room. The right column is the server of #521, which has one.
+
+| Step | A spare room | One room |
+| --- | --- | --- |
+| Reserve (M66, M169) | The free room | The Quick Play room itself, by change-over |
+| `open` | A second room child starts and prepares the lobby | The same child prepares the lobby beside the running match |
+| `moving`, `held` | All four seats are held. Nobody is left, so the match stands still (M170) | The same |
+| Seat passes | Four new connections, to the new room | Four new connections, to the same room, for the Ranked seats |
+| **It works:** the first countdown begins | `started`. The holds end, the Quick Play match ends without a result, and its room is free | `started`. The Quick Play match ends without a result. The room runs one match, the Ranked one |
+| **It does not:** Dana is not connected at the start (M96) | The Ranked room closes. `closed`: Dana gets a cooldown step. `restore`, and a pass for the old seat for each of the four | The lobby is thrown away, the room child stays. `closed`, `restore`, and four passes for the old seats in the same room |
+| After that | Ada, Ben and Cem enter. 3, 2, 1, and the match goes on from the tick where it stood, with a bot in Dana's seat until Dana is back (M57). The three still look for Ranked with their old priority | The same |
+| Rooms in use at the most | 2 | 1 |
+
+If only some people of a Quick Play match move, nothing stands still: bots play the held seats, the others play on, and the Ranked match needs a free room. On a server with one room that group waits (M66), because their room is not free for them.
 
 ## 7. Ranked: the lobby
 
@@ -501,7 +535,8 @@ sequenceDiagram
 | The arena is shown | *3 s* | No |
 | Champion selection | 30 s | When all have locked in |
 | Both teams are shown, pages load | *5 s*, at most *20 s* | When all are connected and have loaded, not before 5 s |
-| Countdown of the match | 3 s, as in every match | No |
+
+The lobby ends here. What follows is the match: the countdown of 3 s, as in every match, belongs to round 1 (M96, M101).
 
 From the last "accept" to the countdown this takes about 30 s for a quick group and 78 s at most, arrival included. A held seat (90 s) outlasts it, so the way back is open until the match has started.
 
@@ -510,7 +545,7 @@ From the last "accept" to the countdown this takes about 30 s for a quick group 
 - **M84.** Three arenas that support the team size are offered, the same three for both teams, in the same order. Today there are exactly three. With more, three are drawn with the weights of M49. With two, the same rules apply to two; with one, the step is left out.
 - **M85.** Every player has one vote: the arena to **remove**. Teammates see each other's votes at once, with names. Everybody can move their vote until it is locked.
 - **M86.** Nothing about the other team's votes is sent to the client, not even that there are any. So no changed page can show them.
-- **M87.** If all connected players of a team vote for the same arena, that vote is locked at once. Otherwise the most votes count when the 10 s are over. If two arenas have the same number, one of them is drawn. A team without a vote removes nothing.
+- **M87.** If all connected players of a team vote for the same arena, that vote is locked at once. Otherwise the most votes count when the 10 s are over. If two or three arenas share the most votes (1 to 1, or 1 to 1 to 1 in a team of three), one of them is drawn with equal chances. A team without a vote removes nothing.
 - **M88.** What is left decides:
 
 | Votes | Left | The arena |
@@ -533,7 +568,7 @@ From the last "accept" to the countdown this takes about 30 s for a quick group 
 ### Lobby rules
 
 - **M95.** **The lobby offers no way to leave.** It has no such button, Escape opens only the settings, and the room ignores a `leave` that a changed page sends. A closed tab is a lost connection. It stops no clock, and the player can come back at any time (M130). Votes and the "unanimous" rule count only the connected; an unlocked champion follows M93.
-- **M96.** **The match starts with two full teams or not at all.** It should start when the last step of the table above ends. If a player is not connected at that moment, the lobby closes:
+- **M96.** **The match starts with two full teams or not at all.** There is one moment that counts: the end of the step "Both teams are shown", when the first countdown would begin. Until then the lobby rules count: no clock stops and nothing waits. From then on the match rules count, and the countdown is already part of round 1 (M101). If a player is not connected at that moment, the lobby closes:
 
 | Who | What happens |
 | --- | --- |
@@ -579,9 +614,9 @@ stateDiagram-v2
 
 - **M98.** **A running round is never paused.** When a connection is lost, the round goes on for everybody. The champion of the missing player gets no input: it stands still and can be hit. If the player is back while it is alive, they play on at once.
 - **M99.** Lost means: the connection closed, or no answer to the server's ping (every second) for *3 s*. A page in the background still answers; it is not lost.
-- **M100.** Each team has **60 s of waiting for the whole match**, used only between rounds. If somebody is missing when the next countdown should begin, the match waits by itself. The clock of a team runs only while the match waits and somebody of that team is missing. If both teams miss somebody, both clocks run. What is not used stays for later.
-- **M101.** The 3 s that show the end of a round are not charged. If somebody is lost **during** a countdown, also the first one of the match, the countdown stops, the match waits by the same rules, and the countdown begins again at three. The part of it that runs twice is charged to that team. So one team can never hold up a match for more than 60 s, however often it drops out.
-- **M102.** The wait ends when there is nobody left to wait for: each missing player is back, or has abandoned (M110), or belongs to a team without time. Then the **normal countdown of 3 s** runs, which costs no budget (but see M101).
+- **M100.** Each team has **60 s of waiting for the whole match**, used only between rounds. If somebody is missing when the next countdown should begin, the match waits by itself. The clock of a team runs only while the match waits and somebody of that team is missing. If both teams miss somebody, both clocks run. What is not used stays for later. A team without time left gets no wait at all.
+- **M101.** **A wait is decided at one moment, and a countdown is never stopped.** The moment is when the 3 s that show the end of a round are over and the next countdown would begin. Those 3 s are not charged. A countdown that has begun belongs to its round: it runs to its end, and the round starts. Whoever is lost during a countdown is lost in a running round (M98): the champion is there and stands still. This is true for the first countdown of the match as well, so nothing ever waits before round 1. A team's clock can therefore only run inside a wait, and a wait ends when the clock is at zero: no team can hold up a match for more than 60 s, however often it drops out.
+- **M102.** The wait ends when there is nobody left to wait for: each missing player is back, or has abandoned (M110), or belongs to a team without time. Then the **normal countdown of 3 s** runs. It costs no budget, whatever happens in it.
 - **M103.** While the match waits, everybody sees who is missing and both budgets, over the arena as the last round left it. Nobody can act. During a running round only the teammates are told that somebody is missing; the other team reads it when the round is over. Today's `room` message tells everybody which seat is connected; in a running Ranked round it must leave that out for the other team.
 - **M104.** Leaving on purpose causes no wait and ends a running one, if nobody else is missing. The same is true for an absence that has become abandonment, also when that player came back and is gone again.
 - **M105.** Whoever comes back into a running round starts from "nothing pressed". A key that was held when the connection broke does nothing until it is pressed again.
@@ -598,17 +633,17 @@ sequenceDiagram
   Note over L: Mika has been away for 23 s
   L-->>O: waiting for Mika, 60 s left
   Note over L: 19 s
-  M->>L: reconnect
+  M->>L: claimSeat with a new pass
   L-->>M: the match so far
   L-->>O: Mika is back. 3, 2, 1
   Note over L: next round. 41 s stay for this team
 ```
 
-**How the room does it:** it does not step the match. A normal wait stands at the last tick of the round's end, before the field is reset. A countdown that was broken off stands at its tick; afterwards the room lets the part that had already run pass again and then steps the rest, so everybody sees three full seconds. The sim knows nothing about it, and a wait cannot change an outcome.
+**How the room does it:** it does not step the match. A wait stands at the last tick of the round's end, before the field is reset, and nowhere else. The sim knows nothing about it, and a wait cannot change an outcome.
 
 ### Without a player
 
-- **M107.** In the round in which a player is lost or leaves, the champion stays and stands still. If a round starts without the player, the champion is **not there**: the team plays two against three, or one against two. No bot, ever.
+- **M107.** In the round in which a player is lost or leaves, the champion stays and stands still. If a player is still missing when a countdown begins, the champion is **not there** in that round: the team plays two against three, or one against two. No bot, ever. Who is back before that countdown ends is in the round after all (M168).
 - **M108.** The player may come back **until the match ends**, also after an abandonment, but not after leaving on purpose. While their champion of this round is alive, they play on at once. Otherwise they watch with the sight of their team and start with the next round.
 - **M109.** If nobody of a team is left (all abandoned or left), the match ends and the other team wins. If a whole team is missing at the start of a round but may still come back, it loses that round at once.
 
@@ -631,8 +666,8 @@ sequenceDiagram
 | 4 | *12 h* | *25* |
 | 5 and more | *24 h* | *30* |
 
-- **M115.** Every *3* completed Ranked matches take one step away. Completed means: there at the end, won or lost, a surrender included. Waiting alone takes nothing away.
-- **M116.** The time starts when the match ends, or at once for somebody who left on purpose or was missing at the start. It closes Ranked only. The indicator shows the time left.
+- **M115.** Every *3* completed Ranked matches take one step away. Completed means: **connected at the moment the match ended**, won or lost, a surrender included. The result says this for each player in a field of its own (`atEnd`, section 11). Somebody whose connection was gone at that moment has not completed the match, also when it was no abandonment and the rating counts it as usual. Somebody who was away for a while and is back at the end has completed it. Waiting alone takes nothing away.
+- **M116.** The time starts when the match ends, or at once for somebody who left on purpose or was missing at the start. It is counted from that moment also when the news reaches the service late (M176). It closes Ranked only. The indicator shows the time left.
 - **M117.** A party cannot look for Ranked while one member has a cooldown. The cooldown belongs to the one who left, never to the party.
 
 ### Rating
@@ -642,7 +677,7 @@ The formula belongs to #524. This design says which results go into it.
 | Player | Their team wins | Their team loses |
 | --- | --- | --- |
 | There at the end | Full gain | Full loss |
-| Connection gone at the end, but no abandonment | Full gain | Full loss |
+| Connection gone at the end, but no abandonment | Full gain | Full loss. Not a completed match for M115 |
 | Teammate of somebody who abandoned, not in their party | Full gain | **Half the loss** |
 | Teammate in the **same party** | Full gain | Full loss |
 | Abandoned and not there at the end, or left | Counts as a **defeat**, at least the loss of the step | The same |
@@ -667,14 +702,40 @@ An example with plain Glicko-2, all six players at 1500 with RD 80: a defeat cos
 
 - **M126.** If the room or the router breaks, the match is **void**: no rating, no cooldown, no step back either. Everybody reads "The server had a problem. This match does not count" and gets the old priority back when they look again within *5 min*.
 - **M127.** If at least half of all players, **with somebody from each team**, are lost within *3 s*, it is treated as a network failure. The round goes on as always, but from then on the absence does not count towards abandonment, and a wait before the next round uses no budget. The match is void if at least half are still missing after *60 s*, also in the middle of a round, or at the moment that would decide the match. If not, the normal rules go on. In the lobby nobody gets a step. A single team cannot cause this by pulling the plug together.
-- **M128.** If only the service breaks, matches go on. The router keeps each result and delivers it when the service is back, as often as needed; the service counts it once.
+- **M128.** If only the service breaks, matches go on. The router keeps each result and delivers it when the service is back, as often as needed; the service counts it once (M176). Who is lost in that time cannot come back before the service does (M175).
 - **M129.** If a router comes back and does not know a match any more, or is gone for *10 min*, its open matches are void.
 
 ### Coming back, and the end of a match
 
-- **M130.** While a managed match or its lobby runs, its player finds "Return to your match" as the first button on the start screen, whatever happened to the page. In the same tab the normal token is enough, as today. From another tab, browser or computer the service gives a new seat pass for the same seat, and the older connection closes. The offer ends with the match, or when the player left on purpose, or when a Quick Play seat was given away (M57).
+- **M130.** While a managed match or its lobby runs, its player finds "Return to your match" as the first button on the start screen, whatever happened to the page, on every device where the account is signed in: the service names the match after `hello`. A page that was in the match and only lost the connection or was reloaded returns by itself. If the seat is taken over from another tab, browser or computer, the older connection closes (M172, M173). The offer ends with the match, or when the player left on purpose, or when a Quick Play seat was given away (M57).
+- **M171.** **A seat in a managed room belongs to an account, and every entry proves it.** The first arrival, a reload, a return after a lost connection and a return from another device are the same thing: `claimSeat` with a new seat pass. The service gives a pass only to a connection whose session (#523) is the account of that seat. The router lets a pass in only if signature, match, seat and account fit, it is not too old and it was not used before. A managed room hands out no token and refuses `reconnect`: no link, no room code and no token opens a seat there. If #523 lets guests into Quick Play, the guest's session owns the seat in the same way. Private rooms keep their token (M2); what an account means there is decided in #523.
+- **M172.** **A seat with a living connection changes hands only after a yes.** The room is the judge of "living". A `claimSeat` with a normal pass for such a seat is refused with `seatInUse`, and nothing changes. The page then asks: "You are playing this match in another window or on another device. Play here instead? The other one loses control." "Not now" is the filled button and sends nothing, so the other connection never notices. After "Play here" the page asks the service for a pass that is marked **take over**, and claims the seat with it. A page that had the seat itself a moment before tries again for *5 s* before it asks: its old connection is then mostly one that the server has not yet counted as lost (M99).
+- **M173.** **The take-over is one step in the room.** First the new connection has the seat and the state of the match. Then the old one is told "This match is now played somewhere else" and is closed. If the pass is refused or too old, or the new connection breaks before that step, the old connection keeps the seat and nothing has changed. So a champion never stands without a player because of a take-over. Input starts from "nothing pressed" (M105). A take-over is no absence and costs nothing.
+- **M174.** **One account, one active seat.** For each account the service knows the one seat that it gives passes for. From the moment a Quick Play seat is held (M76), this is the Ranked seat. It is the old seat again only when the router has confirmed that the Ranked room is closed (M83). A held seat is not active: a bot has it, and the room lets nobody in (M77). So the two seats of a player who moves are never open at the same time, in either direction. After a restart the service learns from each router which seats and holds exist, before it gives any pass.
+- **M175.** **While the service is away, nobody can enter a managed room on a new connection**, because nobody can check whose seat it is. For a Ranked player who is lost in that time, the time until *10 s* after the service is back does not count towards abandonment (M110), and a wait before the next round uses no budget. Such a wait lasts *60 s* at most; then the round starts without the player. The router knows the time exactly, because it is its own connection to the service that is gone. This is a failure of ours: no step, no cooldown (M113).
+```mermaid
+sequenceDiagram
+  participant N as New device
+  participant S as Service
+  participant L as Room
+  participant O as Old device
+  N->>S: return to my match
+  Note over S: the session is the account of the seat
+  S-->>N: seat pass
+  N->>L: claimSeat
+  L-->>N: seatInUse, nothing changed
+  Note over N: Play here instead? Not now sends nothing
+  N->>S: return, take over
+  S-->>N: seat pass, marked take over
+  N->>L: claimSeat
+  L-->>N: welcome, the match so far
+  L-->>O: this match is now played somewhere else
+  Note over O: closed, back to the start screen
+```
+
 - **M131.** A managed room plays one match. Then it reports the result, shows everybody the result screen, and closes when all have gone or after *60 s*. It does not go back to a lobby like a private room.
 - **M132.** A match is complete when the room child has named a winner: three rounds won, a surrender, or nobody left in the other team. The router hands the result on, the service stores it once and the rating module changes the ratings of all players in the same step.
+- **M176.** **Each `matchId` has its consequences once.** A `result` or a `closed` is handled in one step of the database: the `matchId` is stored together with everything that follows from the message. For a `result` that is the result, the rating changes and the conduct record. For a `closed` it is the cooldown step of the player who was missing (M96). Only then the service confirms. A message whose `matchId` is already stored is confirmed again and changes nothing. So a lost confirmation, a router that repeats and a service that restarted in between all end the same way: one step, never two, never none. Both messages say how long ago it happened, so a cooldown that arrives late is not longer. If the router itself is lost before the confirmation, the step is not given (M129). In doubt the player is right.
 - **M133.** The result screen shows the rating before, after and the difference as soon as the service sends it, normally within a second. If that takes longer, it says "Your rating follows", and the queue screen shows it later.
 - **M134.** Ranked never searches again by itself. "Look again" starts a new ticket with a new waiting time.
 
@@ -685,7 +746,9 @@ An example with plain Glicko-2, all six players at 1500 with RD 80: a defeat cos
 | Declining until the opponents look easy | The check shows no names; three failed checks give a wait |
 | Closing the page in the lobby because of the arena or the teammates | No way to leave, and whoever is missing at the start gets a cooldown step |
 | Pulling the plug to stop a fight | Nothing stops. The champion stands still and can be hit |
-| Pulling the plug for a longer break between rounds, or to restart the countdown | 60 s per team and match with everything counted, shown with a name; the time away counts towards abandonment |
+| Pulling the plug for a longer break between rounds | 60 s per team and match, shown with a name; the time away counts towards abandonment |
+| Pulling the plug in a countdown to stop the round | A countdown that has begun is never stopped (M101) |
+| Pulling the plug while the service is away | The round goes on and the champion can be hit. The gain is one wait of 60 s at most (M175) |
 | Pulling the plug instead of losing | It stays a defeat. After 60 s away it is an abandonment with a minimum loss |
 | Losing players void the match together | Needs people of both teams (M127) |
 | One friend leaves to halve the loss of the others | No half loss inside a party |
@@ -693,19 +756,31 @@ An example with plain Glicko-2, all six players at 1500 with RD 80: a defeat cos
 | Standing still in a corner | Idle rule: warning, then abandonment |
 | Two tabs, two tickets | One ticket per account and queue |
 | Invented waiting time or seat | Tickets and passes are signed, passes work once |
-| Faking a short way to the server | The router measures again at the start; its value counts next time (M141) |
+| Taking a seat with a copied token, link or pass | A managed room knows no token. A pass names the account, works once and lasts 30 s, and the service gives it only to that account's session (M171) |
+| Playing two seats with one account | The service gives passes for one seat per account (M174) |
+| Throwing a friend out of their seat from another device | Needs that account's session, and the new device asks first (M172) |
+| Faking a short way to the server | The router asks and takes the time itself. Nobody can answer a question before it arrives (M136) |
+| Slowing the own connection to get a match voided | Delay voids nothing. It closes Ranked for that player for 30 min (M141) |
 | Agreed results between friends | #524 records match-ups and results for a later look. Nothing is punished by itself |
 | Moving to Ranked to escape a lost Quick Play match | Allowed: Quick Play has no visible rating, and a held seat never costs the others a person for long |
 
 ## 9. Regions and latency
 
 - **M135.** The first version has one region, and nothing in the screens or messages has to change for a second: a region is a router with a name, an address and a key. With one region the server line shows its delay and no choice.
-- **M136.** When a search starts, and every *10 min* while it runs, the client opens a short connection to each region and takes the middle value of *5* round trips. It never measures during a fight in a Ranked match.
+- **M136.** When a search starts, and every *10 min* while it runs, the client opens a short connection to each region, with a note from the service that names the account. **The router measures, not the client.** It sends *5* questions with random content, takes the time until each one comes back, and reports the middle value to the service. A page can answer late, but it cannot answer a question that it has not received. So nobody can look nearer than they are. Nothing is measured this way during a Ranked match; there the router has its ping every second (M99).
 - **M137.** Regions are chosen automatically: all that are within the limit of the queue and not excluded. The search takes the one that is best for the worst-placed player (M39).
 - **M138.** "Choose servers" lists the regions with their delay; each can be excluded. The last one cannot. The choice is stored in the browser and is one setting for both queues.
 - **M139.** Quick Play is patient: *80 ms* at first, *150 ms* after 30 s. A player who is further away from every region can press "Play anyway" and gets a personal limit of *250 ms*. Because the server decides everything, a long way hurts mostly the player who has it.
-- **M140.** Ranked has a hard limit of *100 ms*, for each player, without an exception. Who is above it reads the measured value and the limit instead of a search that cannot end.
-- **M141.** The router measures the same way from its side when the player arrives and during the match, and the result carries the median. If its value is more than *30 ms* above what the client reported, the router's value is used for the next *24 h*.
+- **M140.** Ranked has a hard limit of *100 ms*, for each player, without an exception. Only a value that a router measured counts for it. Who is above it reads the measured value and the limit instead of a search that cannot end.
+- **M141.** During a match the router goes on measuring, and the result carries the median and the worst value of each player. If the median of a player in a Ranked match was above the limit:
+
+| Question | Answer |
+| --- | --- |
+| Does the match count? | Yes, as it was played. A connection that got worse during a match is nobody's trick, and a match that delay could void would invite one |
+| Does anything end early? | No. Delay ends no lobby and no match |
+| What follows? | That median is the player's value for this region for the next *30 min*, whatever a new measurement says. A Ranked search in that time is refused with the value, the limit and the time left |
+
+The value of the last match counts in the same way against the limits of Quick Play.
 
 **Where 100 ms comes from.** Today an action reaches the screen after one round trip plus about 100 ms, since the page draws the past and predicts nothing. A person needs about 250 ms to react. The answer to an attack is then fair up to about 500 ms in total, which would allow 150 ms of round trip. 100 ms leaves room for a restless connection. This is reasoning, not a measurement.
 
@@ -769,20 +844,22 @@ One WebSocket. The first message is `hello`.
 | `hello` | version, session (#523), signed tickets | Who I am; my old place, if the service forgot it |
 | `enqueue` | queue, sizes, champion (Quick), backfill (Quick) | Start, or change a running search |
 | `cancel` | queue | Stop |
-| `latency` | region → RTT | Measured values |
+| `measure` | | Give me notes for measuring the regions (M136) |
+| `return` | matchId, take over yes or no | Give me a pass for my seat (M171, M172) |
 | `regions` | excluded | Preference |
 | `ready` | checkId, accept | Answer |
 | `active` | | Mouse or keys were used, at most every 30 s |
 
 | Service sends | With | Meaning |
 | --- | --- | --- |
-| `welcome` | name, ratings, cooldown, regions with address, a managed match that still runs | State after `hello` |
+| `welcome` | name, ratings, cooldown, regions with address and measured delay, a managed match that still runs | State after `hello` |
+| `notes` | region → note | For the short connections of M136. A note names the account and lasts *30 s* |
 | `queue` | per queue: waited, looking, state, signed ticket | Once a second at most, only if changed |
 | `readyCheck` | checkId, size, region, msLeft, accepted, of | New and at each change |
 | `readyResult` | checkId, outcome | All in, declined, missed, failed |
-| `seatPass` | address, pass, held seat yes or no | Go there now |
+| `seatPass` | address, pass, held seat yes or no | Go there now. Also the answer to `return` |
 | `rating` | before, after, step, cooldown | After the result |
-| `refused` | reason | Instead of a ticket |
+| `refused` | reason | Instead of a ticket or a pass: not your seat, the seat is held, no such match |
 
 ### Service and router
 
@@ -790,15 +867,19 @@ One WebSocket per router, opened by the router, with the region's key.
 
 | Message | From | With |
 | --- | --- | --- |
-| `register`, `load` | Router | Region, address, version, rooms free and used, matches it still runs, results not yet confirmed |
-| `reserve` → `reserved` or `full` | Service | reservationId, TTL, which room counts as free (M68) |
-| `open` → `opened` or `failed` | Service | reservationId, `MatchSpec` |
+| `register`, `load` | Router | Region, address, version, rooms free and used, the matches it still runs with their seats and holds, results not yet confirmed |
+| `reserve` → `reserved` or `full` | Service | reservationId, TTL, and the room to change over if none is free (M68, M169) |
+| `open` → `opened` or `failed` | Service | reservationId, `MatchSpec`. After a change-over the same room child answers |
+| `started` | Router | matchId: the first countdown has begun |
+| `measured` | Router | The note of M136 and the delay that the router measured |
 | `release` | Service | reservationId or matchId |
 | `backfill` → `seatFree` or `refused` | Service | matchId, seat, account, name, champion |
-| `moving`, `moved` | Service | matchId, accounts: hold their seats; give them free |
+| `moving` → `held` | Service | matchId, accounts: hold their seats and close their connections (M76) |
+| `restore` | Service | matchId, accounts, and who of them is expected at once: the Ranked match did not start, the seats are theirs again (M77, M83, M170) |
+| `moved` | Service | matchId, accounts: the Ranked match started, give the seats free |
 | `status` | Router | matchId: score, seats, who is away. For M50 and for coming back |
-| `closed` → `confirmed` | Router | A lobby that became no match (M81, M96): matchId, the reason, the accounts that were missing. Repeated until confirmed |
-| `result` → `confirmed` | Router | `MatchResult`, repeated until confirmed |
+| `closed` → `confirmed` | Router | A lobby that became no match (M81, M96): matchId, the reason, the accounts that were missing, how long ago. Repeated until confirmed, counted once (M176) |
+| `result` → `confirmed` | Router | `MatchResult` and how long ago. Repeated until confirmed, counted once (M176) |
 
 ```ts
 interface MatchSpec {
@@ -820,12 +901,13 @@ interface MatchResult {
   players: { account: string; team: 0 | 1; party?: number; champion: string;
              status: 'finished' | 'abandoned' | 'left' | 'moved' | 'joined';
                                  // finished: also with the connection gone at the end, if it was no abandonment
+             atEnd: boolean;     // connected at the moment the match ended. Alone decides "completed" (M115)
              marked: boolean;    // abandoned at some time, also if back at the end
              roundsMissed: number; awayMs: number; rtt: [median: number, worst: number] }[];
 }
 ```
 
-The rating module gets the `MatchResult` as it is and decides from `status`, `marked`, `roundsMissed` and `party` by the table in [Rating](#rating). `finished` with `marked` is "came back".
+The rating module gets the `MatchResult` as it is and decides from `status`, `marked`, `roundsMissed` and `party` by the table in [Rating](#rating). `finished` with `marked` is "came back". The conduct record reads `atEnd` and nothing else for M115: `awayMs` says how long somebody was away, not when. Two players with ten seconds away each can differ in the one thing that counts, whether they were there when it ended.
 
 ### Client and room
 
@@ -833,7 +915,9 @@ The existing protocol, with one more way to start and a few messages that only m
 
 | Message | Direction | With |
 | --- | --- | --- |
-| `claimSeat` | First message | version, pass. Answer: `welcome` with the normal token, so a reload and a reconnect work as today |
+| `claimSeat` | First message | version, pass. Answer: `welcome` without a token, or a refusal that changes nothing: `badPass` (wrong, old, used, or for another account, seat or match), `seatInUse` (M172), `held` (M77) |
+| `reconnect` | First message | Refused in a managed room (M171). In a private room as today |
+| `takenOver` | To client | To the older connection of a seat, before it is closed (M173) |
 | `lobby` | To client | step, msLeft, arenas, own team's votes and picks, number of locked enemies, later the reveal |
 | `vote`, `pick`, `loaded` | To server | arena or none; champion and lock; my models are loaded |
 | `lineup` | To client | From the next round: seats, champions, kits. For joining players and missing ones |
@@ -841,7 +925,7 @@ The existing protocol, with one more way to start and a few messages that only m
 | `surrender` | Both | state of the vote; yes or no |
 | `leave` | To server | As today. In a Ranked match it means "for good"; in its lobby it is ignored (M95) |
 
-- **M166.** A seat pass is signed by the service with the region's key and names match, seat and account. The router checks it without asking anybody. It works once and is never written to a log.
+- **M166.** A seat pass is signed by the service with the region's key. It names match, seat and account, and says whether it may take over a living seat. The router checks it without asking anybody, and the room compares its account with the account of the seat in the `MatchSpec`. It works once, lasts *30 s* and is never written to a log.
 - **M167.** Service, router and client name their versions first. A router of another version gets no matches but may finish its own. A client of another version is asked to reload.
 
 ### One change in the sim
@@ -855,13 +939,15 @@ The match fixes its champions when it is made. Two rules here need to change tha
 | Data | Where | How long |
 | --- | --- | --- |
 | Tickets, parties, checks, reservations | Memory of the service | Minutes |
-| Room, lobby, votes, budgets | Memory of the room | One match |
-| Results not yet confirmed | Memory of the router | Until confirmed |
+| Room, lobby, votes, budgets, a Quick Play match that stands still (M170) | Memory of the room | One match |
+| Results and closed lobbies not yet confirmed, used passes | Memory of the router | Until confirmed; a pass for its 30 s |
 | Conduct record: step, clean matches, closed until, last *10* events | Database, per account | With the account (#523) |
 | Hidden and visible ratings | Database (#524) | With the account |
 | Last two arenas | Database, per account | Overwritten |
 | Results | Database, for #524 and #526 | Decided there |
-| Team size, champion, backfilling, excluded regions, held token | Browser | Until changed; the token until the tab closes |
+| Each `matchId` that was handled, with what followed from it (M176) | Database | As long as its result or conduct event |
+| Team size, champion, backfilling, excluded regions | Browser | Until changed |
+| The managed match this tab is in: its `matchId`, which is a name and opens nothing (M130) | Browser tab | Until the tab closes |
 
 Measured delays are kept with the result as numbers. No IP address is stored.
 
@@ -876,17 +962,22 @@ Measured delays are kept with the result as numbers. No IP address is stored.
 | Room does not open in 5 s | "The lobby could not open. Our fault" | M81 |
 | All servers full | "Group found, waiting for a free server" | No ready check until one is free. Quick Play groups wait the same way |
 | Database away | Ranked button closed: "Ranked rests for the moment" | No new Ranked check. Results wait. Quick Play goes on without rating changes |
-| Player's page reloads | Nothing lost | Service: same ticket. Room: same seat |
+| Player's page reloads | Nothing lost | Service: same ticket. Room: same seat, with a new pass (M171) |
+| The player opens the match on a second device | A question there: "Play here instead?" | M172, M173. Without a yes nothing changes |
+| A player is lost while the service is away | "Reconnecting". No way back until the service answers | M175: the round goes on, the time does not count against the player |
+| No room is free, and the group is all the people of one Quick Play match | Nothing | That room is changed over (M169); their match stands still (M170) |
+| The room child breaks after a change-over | "The server had a problem" | The Ranked match is void (M126). The Quick Play match is gone with it, without a result |
 | Player's connection breaks | See [section 8](#8-competitive-integrity) | Quick Play: bot. Ranked: the round goes on, the match waits before the next one |
 | Somebody is missing when a Ranked match should start | "Dana is not here. You keep your place" | The lobby closes (M96) |
 | Two answers at the same moment | One of them wins | The service handles one message after another. A check has exactly one outcome |
-| The same result arrives twice | Nothing | `matchId` is already stored; it is confirmed again |
+| The same result or the same closed lobby arrives twice | Nothing | `matchId` is already stored; it is confirmed again (M176) |
+| The service restarts between a closed lobby and its confirmation | The missing player has one cooldown step | Stored before the restart: the repeat changes nothing. Not stored: the repeat is the first one |
 | New version is installed | "Please reload" when no match runs | Old router finishes its matches and gets no new ones |
 
 ## 13. Worked examples
 
 **1. A Ranked match out of three activities.** Six people look for Ranked, all "Either", ratings from 1430 to 1590, all under 50 ms. Ada, Ben and Cem play Quick Play together against three others. Dana reads about Ysmeer. Eli trains. Finn has waited longest, 3:12.
-At 0 s the search around Finn finds a 3v3: E 0.51, largest difference 160. The service reserves a room, and six plates appear with a sound. Ada accepts in the middle of a fight with one key. At 9 s the sixth accept arrives. The room opens. Three bots take over in the Quick Play match, and its other three players read why. At 12 s all six are in the lobby. Team 1 removes The Meridian at once, three of three. Team 2 votes two against one for Quarry Court. The Lockworks is left. After the selection, both teams are shown for 5 s, then the countdown. The seats in the Quick Play match are given free, and two people who search get two of them, because the score is 1:1.
+At 0 s the search around Finn finds a 3v3: E 0.51, largest difference 160. The service reserves a room, and six plates appear with a sound. Ada accepts in the middle of a fight with one key. At 9 s the sixth accept arrives. The room opens. Three bots take over in the Quick Play match, and its other three players read why. At 12 s all six are in the lobby. Team 1 removes The Meridian at once, three of three. Team 2 votes two against one for Quarry Court. The Lockworks is left. After the selection, both teams are shown for 5 s, then the countdown. The seats in the Quick Play match are given free. Its teams now have no person and three. Two people who search get two of the free seats, one after the other: the score is 1:1, and each time the team with fewer people gets the player (M51). Then it is two people and a bot against three.
 
 **2. Three friends on a Tuesday.** Gil searches for Quick Play at 20:00:00, alone. The line says "only you. Practise meanwhile". Hana enters at 20:00:20. At 20:00:30 the search around Gil is at its widest: no four people, so a 2v2 with one bot in each team. Ira enters at 20:01:00. No fresh match is possible. At 20:01:30 the running match stands at 1:0, the bot in Hana's team plays Durnhal, and Ira wants Wrenna, who is free there. Ira enters as dead, watches the end of the round with Hana's sight, and starts as Wrenna in round 3. Now it is two people against one with a bot. The match does not count for hidden ratings. All three also look for Ranked. The line says "3 looking", and nothing more happens, because Ranked needs four.
 
@@ -895,7 +986,7 @@ Two 2v2 matches would have given all eight a full match without bots. This desig
 
 **4. A failed ready check.** Four people get a check for a 2v2. Jo, Kim and Lea accept. Max is at the door. At 30 s the check ends. Max is no longer searching and reads "You missed a Ranked match. No penalty", with one key to look again. The others read "Not this time" for 4 s, still in what they were doing. Their waiting times stand at 2:40, 1:15 and 0:50 and go on. Nia entered during the check. 10 s later the next check goes to Jo, Kim, Lea and Nia.
 
-**5. The lobby cannot open.** Six accept, the router does not answer for 5 s. Nobody has left their match yet. The plate says "The lobby could not open. Our fault." If instead the room opens and one page crashes on the way, the lobby closes after 15 s: Ada, Ben and Cem return to their Quick Play match with the held seats, where bots have played for 20 s, and all but the crashed player still look for Ranked with their old place.
+**5. The lobby cannot open.** Six accept, the router does not answer for 5 s. Nobody has left their match yet. The plate says "The lobby could not open. Our fault." If instead the room opens and one page crashes on the way, the lobby closes after 15 s: Ada, Ben and Cem get their held seats back, each with a new pass, in a match where bots have played for 20 s. All but the crashed player still look for Ranked with their old place.
 Or all six are in the lobby, and Dana's connection breaks during the champion selection. No clock stops. When the match should start, Dana is still gone. The lobby closes, the other five are back where they were and look on with their old waiting times. Dana cannot play Ranked for 5 minutes. No rating changes.
 
 **6. Disconnects.** Ranked 3v3, 1:1. In round 3 Mika's connection breaks. The fight goes on, and Mika's champion stands still. After 8 s Mika is back, the champion still lives, and Mika plays on. The round is lost, 1:2. In round 4 Jonna's page crashes 20 s before the end. The two others win the round without Jonna, 2:2. When the next countdown should begin, Jonna has been away for 23 s, and the match waits. After 19 s Jonna is back. 3, 2, 1, and all six play round 5. The team keeps 41 s. No cooldown for anybody.
@@ -904,6 +995,12 @@ In another match a team has already used 50 s. Ruben is lost 15 s before round 2
 **7. An abandonment.** Ranked 3v3. Ole and Pia are a party, Quin is alone with them. At 1:1, in round 3, Ole leaves for good. Nobody waits. Ole's champion stands still and falls, and the round is lost. In round 4 it is two against three. Pia and Quin read "Ole left the match". Quin asks to surrender, Pia says "Play on". They lose 1:3. Example values as in [Rating](#rating): Ole loses 17 and cannot play Ranked for 5 minutes. Quin loses 9. Pia loses 17, because Ole was in Pia's party. The winners gain 17 each. Ole has now one step. Three completed Ranked matches later it is gone. If Ole leaves again before that, it is 30 minutes and at least 15 points.
 
 **8. The server breaks.** The computer of the region stops during a Ranked match. All six lose the connection at the same moment. The router does not come back within 10 minutes: void. No rating, no cooldown, and "This match does not count". Whoever looks again within 5 minutes has the old priority.
+
+**9. A server with one room.** The host of #521 runs one room. Jo, Kim, Lea and Max play a Quick Play 2v2 on it, and all four look for Ranked. The search finds them. No room is free, but all people of the one room belong to the group, so it is reserved by change-over. All four accept. The room child prepares the lobby, the four seats are held, and the Quick Play match stands still at 1:1, 40 s into round 3. Two seconds later all four are in the lobby with their passes. Veto, selection, both teams. When the first countdown begins, the Quick Play match ends without a result. One room ran the whole time.
+On another evening Kim's page crashes during the champion selection. When the match should start, Kim is not connected. The lobby is thrown away, and Kim cannot play Ranked for 5 minutes. Jo, Lea and Max get passes for their old seats and are back after 3 s. 3, 2, 1, and the match goes on at 1:1, 40 s into round 3, with a bot in Kim's seat. Half a minute later Kim is back and takes the seat from the bot. Jo, Lea and Max still look for Ranked with their old waiting times.
+
+**10. Whose seat it is.** Ranked 2v2. Nia plays at the desk, and the page hangs. Nia opens the game on a laptop that is signed in with the same account and presses "Return to your match". The room refuses, because the seat still has a living connection, and the laptop asks: "Play here instead?" Nia presses "Not now" by mistake. Nothing was sent, and the desk still has the seat. Nia asks again and says yes. The laptop gets the match as it stands, and the page at the desk reads "This match is now played somewhere else". The champion never stood without a player, and nothing counts as an absence.
+Otto saw Nia's screen in a call and copied what was there: the address and a seat pass. The pass was used once, so the room refuses it. A token does not exist in this room. Otto's own session is not the account of the seat, so the service gives Otto no pass. Nia notices nothing.
 
 ## Tuning values
 
@@ -933,6 +1030,9 @@ Proposed first values. Changing one of them changes data, not code and not this 
 | Quick Play: wait after leaving again within 24 h | 2, 5, 10 min | |
 | Gap between checks; failed checks; wait | 10 s; 3 in 30 min; 5 min | |
 | Reservation, answer of the router, arrival, held seat, seat pass | 45, 5, 15, 90, 30 s | |
+| A match that stood still waits for its people | 15 s | |
+| A page that just had the seat tries again before it asks to take over | 5 s | |
+| Service away: time after its return that does not count yet; longest wait without budget | 10 s; 60 s | |
 | Lobby: arena shown, teams shown, loading at most | 3, 5, 20 s | |
 | Lost after | 3 s | |
 | Abandonment in one go, in total, without input | 60, 120, 60 s (warning at 30 s) | |
@@ -944,20 +1044,20 @@ Proposed first values. Changing one of them changes data, not code and not this 
 | Old priority when looking again after a void match or without a party member who was missing; result screen before a managed room closes | 5 min; 60 s | |
 | Away, "Still looking?" | 2 min, 20 min | |
 | Ticket survives a lost connection; age of a signed copy | 30 s; 10 min | |
-| Measuring regions; router's value replaces the client's | 5 trips, every 10 min; from 30 ms difference, for 24 h | |
+| Measuring regions; a note for it lasts; the delay of a Ranked match counts for | 5 questions, every 10 min; 30 s; 30 min | |
 | Notices: Quick Play found; failed check; second sound of a check | 3 s; 4 s; after 15 s | |
 | Numbers shown: exact count up to; usual wait from | 50; the last 20 matches, at least 5 in two hours | |
 | Conduct record keeps | the last 10 events | |
 
-**Fixed**, and not to be tuned without a new decision: 2v2, 3v3 and Either with Either preset; 3v3 first; parties never split; hard limits exist and never widen in Ranked; no bots and no replacements in Ranked; the same number of people in both teams at the start of a Quick Play match; no joining when a team is one round from winning; 30 s ready check; three arenas, 10 s, one removal per team; 30 s blind selection; no pause in a running round; 60 s of waiting per team and match, only between rounds, and then the normal countdown of 3 s; a Ranked lobby only with two full teams and without a way out; a cooldown step for whoever is missing at the start; return until the end unless left on purpose; half loss for abandoned teammates outside the party; surrender only after an abandonment and only unanimous; no penalty for server failures or for moving to Ranked.
+**Fixed**, and not to be tuned without a new decision: 2v2, 3v3 and Either with Either preset; 3v3 first; parties never split; hard limits exist and never widen in Ranked; the limit for the difference in skill counts between all people of a match, in both queues; no bots and no replacements in Ranked; the same number of people in both teams at the start of a Quick Play match; no joining when a team is one round from winning; 30 s ready check; three arenas, 10 s, one removal per team; 30 s blind selection; no pause in a running round; 60 s of waiting per team and match, only between rounds, and then the normal countdown of 3 s; a countdown that has begun is never stopped, and nothing waits before round 1; a Ranked lobby only with two full teams and without a way out; a cooldown step for whoever is missing at the start; return until the end unless left on purpose; half loss for abandoned teammates outside the party; surrender only after an abandonment and only unanimous; no penalty for server failures or for moving to Ranked; a seat in a managed room opens only for a pass of its account; a seat with a living connection changes hands only after a yes; one account has one active seat; a router never runs more rooms than it may; each match has its consequences once; only a delay that a router measured counts for Ranked.
 
 ## Dependencies
 
 | Issue | This design needs from it | It gets from this design |
 | --- | --- | --- |
-| **#521** Hosting | A public address, HTTPS, access control, and the measured cost of a room | The number of rooms: about half as many as people online at most (2v2 with bots uses one room for two people). With one room: a single match at a time, and Ranked only through M68. The service connection keeps a sleeping host awake (M16) |
+| **#521** Hosting | A public address, HTTPS, access control, and the measured cost of a room | The number of rooms: about half as many as people online at most (2v2 with bots uses one room for two people). With one room: a single match at a time. People who play Quick Play on it get their Ranked match by change-over (M68, M169), which never starts a second room. The service connection keeps a sleeping host awake (M16) |
 | **#522** Prediction | A new measurement of what delay feels like | The two latency limits it may move, and three ways to check them |
-| **#523** Accounts | A session that a WebSocket can present; a stable account id; a name; a place for the conduct record; what happens to it when an account is deleted | What is stored and for how long |
+| **#523** Accounts | A session that a WebSocket can present and that the service can check each time it gives a pass; a stable account id; a name; a place for the conduct record; what happens to it when an account is deleted | What is stored and for how long. How a managed seat is owned, entered and taken over (M171 to M175): this is #523's rule of the confirmed take-over and of the one active seat, for managed rooms. Seats in private rooms are #523's own work |
 | **#524** Ranked 2v2 | `expect(teamA, teamB)`; rating and RD per account, size and queue; taking a `MatchResult` exactly once | The queue, the check, the lobby and the integrity rules, which replace parts of #524: [next section](#where-this-differs-from-524) |
 | **#526** Seasons | What a new season does to ratings and RD; whether placement matches need wider limits | Results with everything a history needs; higher RD already widens nothing but lowers certainty in E |
 | **#532** Parties | Inviting, accepting, seeing who is online | The rules for parties in queues (section 3) |
@@ -990,6 +1090,7 @@ What stays exactly as in #524: the individual rating, the start values, one upda
 | Is #524 built as written and changed later, or does it start on packages A to D of this design? | Thomas, before #524 starts | The second. Otherwise a queue, a check and a bot takeover are built to be thrown away |
 | How many rooms can run at the same time, and what may they cost? | #521 (measured memory and CPU) | Two rooms are the least for Ranked beside Quick Play. More than one room for every two people online is never needed |
 | Can guests play Quick Play? | #523 | Yes, with a hidden rating that lives as long as the session |
+| Does a private room count as the one active seat of an account? | #523, which owns seats in private rooms | Yes. This design only stops the searches there (M12) |
 | How are 3v3 ratings and parties rated? | #524 names 3v3 a separate issue | Same formula, own numbers, with the party bonus in `expect` |
 | Do parties need their own ladder? | #526 | No, while the group is small |
 | What does a new season reset? | #526 | Not the conduct record |
@@ -1004,7 +1105,11 @@ Decisions that the issue leaves open, or that can be read in two ways. Please lo
 - **"See and change each other's voting intentions."** Everybody sees all votes of the team live and can change **their own** at any time. Nobody can move the vote of a teammate, since one player could then decide alone. Thomas confirmed this reading on 2026-12-31.
 - **Eight people get a 3v3 and two wait**, instead of two 2v2 matches for everybody. The issue prefers 3v3 when there are enough people. Two 2v2 would be a one-line change.
 - **A missing Ranked champion is not there in the rounds that start without its player.** The issue decides only the running round, where it stands still. One that stands still for whole rounds would be free energy for the others.
-- **A connection lost during the countdown makes the match wait too**, and the countdown begins again. The issue speaks of the moment when the next round should start; I count the three seconds before it as part of that moment.
+- **A countdown that has begun is never stopped.** The issue speaks of the moment when the next round should start. I take the beginning of the countdown as that moment. A loss one second later is a loss in a running round. The first version restarted the countdown; then no budget could limit the time.
+- **Friends who are more than 700 points apart cannot search Quick Play together.** The issue wants a hard maximum for the individual difference. A limit that leaves out the own party lets a match through that it should stop. Private rooms have no such limit.
+- **A Quick Play match that all its people left for a Ranked lobby stands still.** The issue says that bots replace them. They do. But nobody is in the match, and it is better to find it as it was than to find what bots made of it. It is also what lets one room carry both.
+- **A token is no key in a managed room.** Also a reload needs a new pass from the service. The price: while the service is away, nobody comes back into a match. I pay it with M175: that time does not count against the player.
+- **A bad delay in a Ranked match closes Ranked for 30 minutes and voids nothing.** The first version looked at it for 24 hours, but only above a difference of 30 ms.
 - **During a round only the teammates are told that somebody is missing.** The others would get a hint whom to hit first.
 - **A network failure that hits half of the players stops no round either.** It uses no budget, counts for no abandonment, and after 60 s the match is void.
 - **Coming back after an abandonment gives the normal rating result**, with the cooldown staying. Otherwise nobody would have a reason to come back.
@@ -1046,17 +1151,17 @@ flowchart LR
 
 | | Package | Boundary | Done when | Needs |
 | --- | --- | --- | --- | --- |
-| **A** | `packages/matchmaking`: tickets, limits, search, ready check as pure code | Imports nothing outside itself, and a lint block says so. No network, no clock, no randomness of its own. No screen | Every table row of [How it behaves](#how-it-behaves) is a test; a hard limit is never broken in 10 000 random queues; same input, same output | |
+| **A** | `packages/matchmaking`: tickets, limits, search, ready check as pure code | Imports nothing outside itself, and a lint block says so. No network, no clock, no randomness of its own. No screen | Every table row of [How it behaves](#how-it-behaves) is a test, and so is "The hold at work"; a hard limit is never broken in 10 000 random queues with parties, between any two people of a match; a party of 1100 and 1900 gets no Quick Play ticket; same input, same output | |
 | **B** | Line-up change in the sim (M168) | `sim` only. No server, no client | A seat changes champion or is out at a round reset; a match without line-up changes is bit for bit what it was; replay of a recorded match with changes gives the same checksums | |
-| **C** | Managed rooms: router registers, reserves, opens; seat passes; results until confirmed | `server`, `protocol`. Private rooms do not change | A test service opens a match for four clients and gets one result, also after its own restart; a used, foreign or old pass is refused; all existing room tests pass unchanged | #521 |
-| **D** | `packages/service`: process, sessions, tickets, reservations, conduct record | Imports `matchmaking` and `protocol`, never `sim`, `bots`, `server` or `client`. Quick search without a screen | Four scripted clients get a match; a restart keeps their waiting time; one account has one ticket; no secrets in logs | A, C, #523 |
+| **C** | Managed rooms: router registers, reserves, opens; seat passes; results until confirmed | `server`, `protocol`. Private rooms do not change | A test service opens a match for four clients and gets one result, also after its own restart. A used, foreign or old pass is refused, and so is a pass of another account for the seat, a token, and `reconnect`. A held seat lets nobody in. A claim on a living seat is refused and changes nothing; with a take-over pass the new connection has the seat before the old one is closed; a take-over that breaks before that leaves the old one in control. A change-over runs a Ranked match in the room of a Quick Play match without a second child, and gives the match back unchanged if the Ranked one does not start. All existing room tests pass unchanged | #521 |
+| **D** | `packages/service`: process, sessions, tickets, reservations, conduct record | Imports `matchmaking` and `protocol`, never `sim`, `bots`, `server` or `client`. Quick search without a screen | Four scripted clients get a match; a restart keeps their waiting time; one account has one ticket; a session gets a pass only for the seat of its account, and never for two seats at one time, also during a move and after a restart; a `closed` that is sent twice, or again after a restart, gives one cooldown step; no secrets in logs | A, C, #523 |
 | **E** | Client: service connection, "Find a match", queue screen, indicator, cancel | No match yet: against a test service | Sheets 1 to 4 at both sizes; cancel from every screen; without a service the start screen is as before; keyboard only works | D |
 | **F** | Quick Play goes live: placing, bots, arenas, hidden rating, leaving | No joining, no parties, no Ranked | 1, 2, 4 and 6 real browsers get what the table says; a match with a bot changes no rating; leaving works as in section 5 | E, #524 rating function |
 | **G** | Joining running matches | Quick Play only | Joining at 1:1 works and at 2:1 is refused; the player sees only what the team sees; the setting is respected; a score that changes on the way is handled | B, F |
-| **H** | Ranked search, ready check in every place, held seats, moving over | Ends in an empty lobby | Accept in a fight without losing control of the champion; decline, miss and failed lobby bring everybody back; priority is unchanged; sound and plate as in section 10 | E, F, #524 rating |
-| **I** | Ranked lobby: veto, selection, reveal, loading | No rules yet for a connection lost in the match; not public | Every row of the veto table is a test; nothing about the other team is in any message before the reveal; two locks at the same moment give one owner; no message leaves the lobby; with one player missing at the start it closes, the others have their place and activity back, and the missing one is reported | C, H |
-| **J** | Waiting between rounds | Room and client. Ranked only | A lost connection stops no running round; who is back while the champion lives plays on at once; the budget runs only between rounds and is exact to 0.1 s; every round starts after a full countdown; a match with waits has the same checksums as without | C |
-| **K** | Abandonment, cooldowns, surrender, server failures, what goes to the rating | No new screens besides sheets 13 to 15 | Every row of the rating table is a test; steps go up and down as described, also for somebody missing at the start; a killed room gives void and nothing else | B, J, #524 rating |
+| **H** | Ranked search, ready check in every place, held seats, moving over | Ends in an empty lobby | Accept in a fight without losing control of the champion; decline, miss and failed lobby bring everybody back; priority is unchanged; sound and plate as in section 10. The table "With one room, and with a spare one" is four tests: start and way back, each with one room and with two. The router never runs more rooms than its limit | E, F, #524 rating |
+| **I** | Ranked lobby: veto, selection, reveal, loading | No rules yet for a connection lost in the match; not public | Every row of the veto table is a test, and so are the ties 1 to 1 and 1 to 1 to 1 inside a team; before the reveal no message says what the other team voted or chose, only how many of them have locked a champion (M90); two locks at the same moment give one owner; no message leaves the lobby; with one player missing at the start it closes, the others have their place and activity back, and the missing one is reported | C, H |
+| **J** | Waiting between rounds | Room and client. Ranked only | A lost connection stops no running round and no countdown; who is back while the champion lives plays on at once; the budget runs only in a wait and is exact to 0.1 s; a team with 59 s used that drops out again and again never passes 60 s, and a team at zero gets no wait; nothing waits before round 1; every round starts after one full countdown; a match with waits has the same checksums as without | C |
+| **K** | Abandonment, cooldowns, surrender, server failures, what goes to the rating | No new screens besides sheets 13 to 15 | Every row of the rating table is a test; steps go up and down as described, also for somebody missing at the start; of two players who were away for ten seconds each, only the one who was there at the end has a completed match; a killed room gives void and nothing else | B, J, #524 rating |
 | **L** | Parties in queues | Rules only; inviting is #532 | A party is never split in 10 000 random queues; one decline ends the search for all; no half loss inside the party | F, #532 |
 | **M** | More than one region: measuring, choosing, excluding | One new region as a test | With two regions the group gets the better one for its worst-placed player; an excluded region is never used | D, a second region |
 | **N** | Ranked opens for players: 2v2 and 3v3, Either | Joins H to K; replaces the parts of #524 named above | Six people play a Ranked 3v3 from three different activities to a rating change; four a 2v2 | I, K, 3v3 ratings |
