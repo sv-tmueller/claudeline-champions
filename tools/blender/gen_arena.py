@@ -9,8 +9,9 @@ client mapping (x, 0, -y), so no axis conversion happens here.
 The visual pass lives inside the existing nodes, so the node set is the
 validator's: the Floor mesh holds a trim border, the spawn discs and the
 field, plus the floor inlays (the end circle, the centre line, the orb mark
-and, in an arena of `PLATEAUS`, the plateau and its ramps), and each Wall_* mesh holds the wall and its trim cap. Each `Obstacle_i`
-mesh holds the profile its kind names (issue #237): a blocking rect is a wall
+and, in an arena of `PLATEAUS`, the plateau and its ramps), and each Wall_*
+mesh holds the wall and its trim cap. Each `Obstacle_i` mesh holds the profile
+its kind names (issue #237): a blocking rect is a wall
 segment, a blocking circle a column, a non-blocking rect a crate and a
 non-blocking circle a barrel. Every added shape is built from explicit
 vertices and faces (or `create_cone`, the op main's discs used), never from an
