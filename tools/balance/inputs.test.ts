@@ -50,10 +50,10 @@ describe('the harness roster', () => {
     }
   });
 
-  it('plays the small test arenas, sorted by id and without a list, for the pinned matches', () => {
+  it('loads the test arenas, sorted by id and without a list', () => {
     const { arenas, orbs } = loadInputs(ROOT, 'test');
-    expect(arenas.map((arena) => arena.id)).toEqual(['arena01', 'arena02', 'arena03']);
-    expect([...orbs.keys()].sort()).toEqual(['arena01', 'arena02', 'arena03']);
+    expect(arenas.map((arena) => arena.id)).toEqual(['arena01', 'arena02', 'arena03', 'highcourt']);
+    expect([...orbs.keys()].sort()).toEqual(['arena01', 'arena02', 'arena03', 'highcourt']);
   });
 
   it('loads the orb point of every arena from data/orbs.json', () => {

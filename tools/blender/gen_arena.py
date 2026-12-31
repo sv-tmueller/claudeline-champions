@@ -8,9 +8,10 @@ client mapping (x, 0, -y), so no axis conversion happens here.
 
 The visual pass lives inside the existing nodes, so the node set is the
 validator's: the Floor mesh holds a trim border, the spawn discs and the
-field, plus the floor inlays (the end circle, the centre line and the orb
-mark), and each Wall_* mesh holds the wall and its trim cap. Each `Obstacle_i`
-mesh holds the profile its kind names (issue #237): a blocking rect is a wall
+field, plus the floor inlays (the end circle, the centre line, the orb mark
+and, in an arena of `PLATEAUS`, the plateau and its ramps), and each Wall_*
+mesh holds the wall and its trim cap. Each `Obstacle_i` mesh holds the profile
+its kind names (issue #237): a blocking rect is a wall
 segment, a blocking circle a column, a non-blocking rect a crate and a
 non-blocking circle a barrel. Every added shape is built from explicit
 vertices and faces (or `create_cone`, the op main's discs used), never from an
@@ -41,6 +42,15 @@ RING_INLAY_WIDTH = 0.1  # the end circle's band, centred on ring.endRadius
 LINE_WIDTH = 0.1  # the centre line's width, matching the ring's band
 LINE_HEIGHT = 0.008  # the line's top, under DISC_HEIGHT so no faces are coplanar
 MARK_RADIUS = 0.3  # the orb mark's radius
+# The arenas with a marked high ground, by id. It is a picture on the flat
+# floor (issue #550), so it is not in the definition, which holds the rules
+# alone. The plateau is a trim sheet. Each ramp is a flight of RAMP_STEPS
+# steps up to the plateau's edge at x = +-`half_width`, every step a dark band
+# and then a trim one, and the trim gets wider step by step on the way up.
+PLATEAUS = {
+    "highcourt": {"half_width": 7.75, "south": 7.25, "north": 14.0, "ramp_south": 12.0, "ramp_length": 2.0},
+}
+RAMP_STEPS = 4
 # The four obstacle profiles: a blocking rect is a wall segment, a blocking
 # circle a column, a non-blocking rect a crate and a non-blocking circle a
 # barrel. Each is stacked convex bands from the base to the height, so every
@@ -308,6 +318,31 @@ def add_centre_line(bm, half_d, material_index):
     common.add_box(bm, (0.0, 0.0, LINE_HEIGHT / 2), (LINE_WIDTH, 2 * half_d, LINE_HEIGHT), material_index)
 
 
+def add_sheet(bm, x0, x1, y0, y1, material_index):
+    """A flat rectangle on the floor, as high as a disc.
+
+    add_solid and not common.add_box, which takes the last faces of `bm` for
+    its own: after the discs that is wrong (see add_disc).
+    """
+    points = [(x, y, z) for z in (0.0, DISC_HEIGHT) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    add_solid(bm, points, [(0, 1, 2, 3), (4, 5, 6, 7)] + ring_faces(0, 4, 4), material_index)
+
+
+def add_plateau(bm, plateau, trim_index, dark_index):
+    """The plateau and its two ramps, side by side and never overlapping."""
+    edge, north = plateau["half_width"], plateau["north"]
+    add_sheet(bm, -edge, edge, plateau["south"], north, trim_index)
+    step = plateau["ramp_length"] / RAMP_STEPS
+    for side in (-1, 1):
+        for k in range(RAMP_STEPS):
+            # Step k counts from the plateau outwards.
+            inner = edge + k * step
+            dark = step * (k + 1) / (RAMP_STEPS + 1)
+            for near, far, index in ((inner, inner + dark, dark_index), (inner + dark, inner + step, trim_index)):
+                x0, x1 = sorted((side * near, side * far))
+                add_sheet(bm, x0, x1, plateau["ramp_south"], north, index)
+
+
 def build_floor(arena, materials, orbs):
     half_w = arena["size"]["width"] / 2
     half_d = arena["size"]["height"] / 2
@@ -349,7 +384,12 @@ def build_floor(arena, materials, orbs):
         assert abs(orb["y"]) + MARK_RADIUS <= half_d - TRIM_WIDTH, "the orb mark leaves the field"
         assert abs(orb["y"]) + MARK_RADIUS <= end_radius - RING_INLAY_WIDTH / 2, "the orb mark meets the end circle"
         add_disc(bm, orb["x"], orb["y"], 1, MARK_RADIUS)
-    common.new_object("Floor", bm, [materials["floor"], materials["trim"]])
+    slots = [materials["floor"], materials["trim"]]
+    plateau = PLATEAUS.get(arena["id"])
+    if plateau is not None:
+        slots.append(materials["wall"])
+        add_plateau(bm, plateau, 1, 2)
+    common.new_object("Floor", bm, slots)
 
 
 def build_wall(name, centre, size, materials):
