@@ -521,7 +521,7 @@ Four people play a Quick Play 2v2 with each other and look for Ranked. All four 
 | `moving`, `held` | All four seats are held. Nobody is left, so the match stands still (M170) | The same |
 | Seat passes | Four new connections, to the new room | Four new connections, to the same room, for the Ranked seats |
 | **It works:** the first countdown begins | `started`. The holds end, the Quick Play match ends without a result, and its room is free | `started`. The Quick Play match ends without a result. The room runs one match, the Ranked one |
-| **It does not:** Dana is not connected at the start (M96) | The Ranked room closes. `closed`: Dana gets a cooldown step. `restore`, and a pass for the old seat for each of the four | The lobby is thrown away, the room child stays. `closed`, `restore`, and four passes for the old seats in the same room |
+| **It does not:** Dana is not connected at the start (M96) | The Ranked room closes. `closed`: Dana gets a cooldown step. `restore`, and a pass for the old seat for Ada, Ben and Cem. Dana gets one when Dana's page asks (M130) | The lobby is thrown away, the room child stays. `closed`, `restore`, and the same passes, for the old seats in the same room |
 | After that | Ada, Ben and Cem enter. 3, 2, 1, and the match goes on from the tick where it stood, with a bot in Dana's seat until Dana is back (M57). The three still look for Ranked with their old priority | The same |
 | Rooms in use at the most | 2 | 1 |
 
@@ -713,6 +713,7 @@ An example with plain Glicko-2, all six players at 1500 with RD 80: a defeat cos
 - **M173.** **The take-over is one step in the room.** First the new connection has the seat and the state of the match. Then the old one is told "This match is now played somewhere else" and is closed. If the pass is refused or too old, or the new connection breaks before that step, the old connection keeps the seat and nothing has changed. So a champion never stands without a player because of a take-over. Input starts from "nothing pressed" (M105). A take-over is no absence and costs nothing.
 - **M174.** **One account, one active seat.** For each account the service knows the one seat that it gives passes for. From the moment a Quick Play seat is held (M76), this is the Ranked seat. It is the old seat again only when the router has confirmed that the Ranked room is closed (M83). A held seat is not active: a bot has it, and the room lets nobody in (M77). So the two seats of a player who moves are never open at the same time, in either direction. After a restart the service learns from each router which seats and holds exist, before it gives any pass.
 - **M175.** **While the service is away, nobody can enter a managed room on a new connection**, because nobody can check whose seat it is. For a Ranked player who is lost in that time, the time until *10 s* after the service is back does not count towards abandonment (M110), and a wait before the next round uses no budget. Such a wait lasts *60 s* at most; then the round starts without the player. The router knows the time exactly, because it is its own connection to the service that is gone. This is a failure of ours: no step, no cooldown (M113).
+
 ```mermaid
 sequenceDiagram
   participant N as New device
