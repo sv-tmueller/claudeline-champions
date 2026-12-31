@@ -5,13 +5,14 @@ import { DIFFICULTIES, opensSelect, parseLaunch, relaunch, selectLaunch } from '
 
 const KITS = ['hargrim', 'quillon'];
 const ARENAS = ['arena01', 'arena02'];
-const SETUP = { champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize: 2 } as const;
+const SETUP = { champion: 'hargrim', opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize: 2 } as const;
 
 describe('parseLaunch', () => {
   it('starts the match as hargrim on normal by default', () => {
     expect(parseLaunch('', KITS, ARENAS, false)).toEqual({
       scene: 'match',
       champion: 'hargrim',
+      opponent: 'hargrim',
       difficulty: 'normal',
       allyDifficulty: 'normal',
       arena: 'arena01',
@@ -134,6 +135,7 @@ describe('parseLaunch: the arena', () => {
     expect(parseLaunch('?champion=quillon&difficulty=hard&arena=arena02', KITS, ARENAS, false)).toEqual({
       scene: 'match',
       champion: 'quillon',
+      opponent: 'hargrim',
       difficulty: 'hard',
       allyDifficulty: 'hard',
       arena: 'arena02',
@@ -143,13 +145,12 @@ describe('parseLaunch: the arena', () => {
 });
 
 describe('parseLaunch: the team size', () => {
-  it('reads ?teamsize=3 as 3 and ?teamsize=2 as 2', () => {
-    expect(parseLaunch('?teamsize=3', KITS, ARENAS, false).teamSize).toBe(3);
-    expect(parseLaunch('?teamsize=2', KITS, ARENAS, false).teamSize).toBe(2);
+  it('reads ?teamsize=1, 2 and 3 as these sizes', () => {
+    for (const size of [1, 2, 3]) expect(parseLaunch(`?teamsize=${size}`, KITS, ARENAS, false).teamSize).toBe(size);
   });
 
   it('reads any other value as 2', () => {
-    for (const bad of ['', '4', '1', '0', '3v3', '03', '3.0', ' 3', 'constructor', '__proto__']) {
+    for (const bad of ['', '4', '0', '1v1', '01', '-1', '3v3', '03', '3.0', ' 3', 'constructor', '__proto__']) {
       expect(parseLaunch(`?teamsize=${bad}`, KITS, ARENAS, false).teamSize, bad).toBe(2);
     }
   });
@@ -158,6 +159,7 @@ describe('parseLaunch: the team size', () => {
     expect(parseLaunch('?champion=quillon&difficulty=hard&arena=arena02&teamsize=3', KITS, ARENAS, false)).toEqual({
       scene: 'match',
       champion: 'quillon',
+      opponent: 'hargrim',
       difficulty: 'hard',
       allyDifficulty: 'hard',
       arena: 'arena02',
@@ -166,7 +168,20 @@ describe('parseLaunch: the team size', () => {
   });
 
   it('reads 2 in the sandbox whatever the address asks, because its roster is four champions', () => {
-    expect(parseLaunch('?scene=sandbox&teamsize=3', KITS, ARENAS, true).teamSize).toBe(2);
+    for (const size of [1, 3]) expect(parseLaunch(`?scene=sandbox&teamsize=${size}`, KITS, ARENAS, true).teamSize).toBe(2);
+  });
+});
+
+describe('parseLaunch: the opponent of a 1v1', () => {
+  it('reads any loaded kit, the same one as the champion included', () => {
+    expect(parseLaunch('?champion=hargrim&teamsize=1&opponent=quillon', KITS, ARENAS, false)).toMatchObject({ champion: 'hargrim', opponent: 'quillon', teamSize: 1 });
+    expect(parseLaunch('?champion=quillon&teamsize=1&opponent=quillon', KITS, ARENAS, false)).toMatchObject({ champion: 'quillon', opponent: 'quillon' });
+  });
+
+  it('reads a missing or unknown one as the first kit of the roster, whatever the champion is', () => {
+    for (const bad of ['', '&opponent=', '&opponent=lumeth', '&opponent=nobody', '&opponent=constructor', '&opponent=Quillon']) {
+      expect(parseLaunch(`?champion=quillon&teamsize=1${bad}`, KITS, ARENAS, false).opponent, bad).toBe('hargrim');
+    }
   });
 });
 
@@ -184,8 +199,8 @@ describe('opensSelect', () => {
     }
   });
 
-  it('skips the screen when any of the five keys is present, whatever the value', () => {
-    for (const key of ['champion', 'difficulty', 'allydifficulty', 'arena', 'teamsize']) {
+  it('skips the screen when any of the six keys is present, whatever the value', () => {
+    for (const key of ['champion', 'difficulty', 'allydifficulty', 'arena', 'teamsize', 'opponent']) {
       for (const value of ['', 'hargrim', 'brutal', '4', 'constructor']) {
         expect(opensSelect(`?${key}=${value}`, []), `${key}=${value}`).toBe(false);
       }
@@ -216,8 +231,8 @@ describe('relaunch', () => {
       for (const difficulty of DIFFICULTIES) {
         for (const allyDifficulty of DIFFICULTIES) {
           for (const arena of ARENAS) {
-            for (const teamSize of [2, 3] as const) {
-              const setup = { champion, difficulty, allyDifficulty, arena, teamSize };
+            for (const [teamSize, opponent] of [[1, 'hargrim'], [1, 'quillon'], [2, 'hargrim'], [3, 'hargrim']] as const) {
+              const setup = { champion, opponent, difficulty, allyDifficulty, arena, teamSize };
               const query = relaunch(setup);
               expect(query.startsWith('?'), query).toBe(true);
               expect(parseLaunch(query, KITS, ARENAS, false), query).toEqual({ scene: 'match', ...setup });
@@ -232,6 +247,15 @@ describe('relaunch', () => {
 
   it('writes the four keys in a fixed order', () => {
     expect(relaunch(SETUP)).toBe('?champion=hargrim&difficulty=normal&arena=arena01&teamsize=2');
+  });
+
+  it('writes the opponent for a 1v1 only', () => {
+    expect(relaunch({ ...SETUP, teamSize: 1, opponent: 'quillon' })).toBe(
+      '?champion=hargrim&difficulty=normal&arena=arena01&teamsize=1&opponent=quillon',
+    );
+    for (const teamSize of [2, 3] as const) {
+      expect(relaunch({ ...SETUP, teamSize, opponent: 'quillon' })).toBe(relaunch({ ...SETUP, teamSize }));
+    }
   });
 
   it('writes the ally difficulty only when it is not the enemy difficulty', () => {

@@ -25,7 +25,7 @@ export function createMatch(
   kits: readonly KitDef[] = [],
 ): GameState {
   const { teamSize, players, roundsToWin, energyOrb } = config;
-  if (teamSize !== 2 && teamSize !== 3) fail('teamSize must be 2 or 3');
+  if (teamSize !== 1 && teamSize !== 2 && teamSize !== 3) fail('teamSize must be 1, 2 or 3');
   if (players.length !== 2 * teamSize) {
     fail(`expected ${2 * teamSize} players, got ${players.length}`);
   }
