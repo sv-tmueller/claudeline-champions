@@ -35,10 +35,15 @@ running match while looking for Ranked, and what a lost connection does there.
   queue over a restart of the service.
 - A player who moves from Quick Play to Ranked leaves a held seat that a bot
   plays. It can be taken back until the Ranked match has started.
-- **Ranked pauses.** A lost connection stops the match, up to 60 s per team.
-  This narrows the rule "online play never pauses" of ADR-006 to private rooms
-  and Quick Play. The room does not step the sim during a pause, so the sim
-  knows nothing about it.
+- **Ranked waits between rounds, never in one.** A lost connection stops no
+  running round. Before the next countdown the match waits for the missing
+  player, up to 60 s per team and match. The rule "online play never pauses" of
+  ADR-006 stays true for every running round. The room does not step the sim
+  while it waits, so the sim knows nothing about it.
+- **A Ranked lobby is full or it does not exist.** It opens with two full teams
+  after the ready check and offers no way to leave. If somebody is not connected
+  when the match should start, it closes: the others return with their place in
+  the queue, the missing player gets a cooldown step.
 - The sim gets one new input at a round reset: a seat changes its champion or
   is out.
 - A server without a service offers no matchmaking and works as today.
@@ -52,6 +57,8 @@ Alternatives rejected:
 - Moving players out of their match before the ready check. Every failed check
   would cost people their match.
 - Bots for missing players in Ranked. Excluded by #525.
+- A pause in the middle of a Ranked round, the first version of this design. One
+  lost connection would freeze a fight for five others.
 - A queue in the database, or a message broker. One process with a few hundred
   tickets needs neither.
 

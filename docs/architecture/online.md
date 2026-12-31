@@ -67,8 +67,9 @@ listed in
 - **No pause online.** Escape opens the menu over the running match, and the
   menu offers Leave where a local match offers Restart
   ([section 9](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering)).
-  Built in the online start (P4b, below). Ranked will be the exception: a
-  technical pause when a connection is lost ([Ladder](#ladder), not built).
+  Built in the online start (P4b, below). A Ranked match will wait
+  between two rounds for a missing player, never in a running one
+  ([Ladder](#ladder), not built).
 
 `sim` knows nothing about networking.
 
@@ -427,10 +428,12 @@ and [ADR-007](decisions/ADR-007-matchmaking-service.md). Nothing is built.
   both teams after a wait, joining running matches at a round reset
   ([section 5](../superpowers/specs/2026-12-29-matchmaking.md#5-quick-play)).
 - **Ranked.** People only. A ready check while other matches go on, held seats
-  for the way back, arena veto, blind champion selection
+  for the way back, a lobby only with two full teams, arena veto, blind champion
+  selection
   ([sections 6 and 7](../superpowers/specs/2026-12-29-matchmaking.md#6-ranked-from-the-search-to-the-lobby)).
-- **Integrity.** A technical pause of 60 s per team and match, abandonment,
-  cooldowns, surrender, void matches
+- **Integrity.** A running round never pauses. Between rounds the match waits for
+  a missing player, up to 60 s per team and match. Abandonment, cooldowns,
+  surrender, void matches
   ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#8-competitive-integrity)).
 - Private rooms and servers without a service do not change.
 

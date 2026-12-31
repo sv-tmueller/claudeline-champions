@@ -36,9 +36,9 @@ protocol tests and the checks on untrusted messages need a real codec.
   `server`. This amends design spec sections 3.2 and 7.
 - Online play never pauses. Escape opens the menu over the running match and
   the menu offers Leave in place of Restart. Amended 2026-12-29 by
-  [ADR-007](ADR-007-matchmaking-service.md): Ranked matches will have a
-  technical pause when a connection is lost. Private rooms and Quick Play never
-  pause.
+  [ADR-007](ADR-007-matchmaking-service.md): a Ranked match will wait between
+  two rounds for a player whose connection is lost. A running round never
+  pauses, in any mode.
 
 Alternatives rejected:
 
