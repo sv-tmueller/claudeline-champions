@@ -17,7 +17,22 @@ function config3v3(): MatchConfig {
   };
 }
 
+function config1v1(a = 'a1', b = 'b1'): MatchConfig {
+  return { teamSize: 1, players: [{ championId: a, team: 'A' }, { championId: b, team: 'B' }] };
+}
+
 describe('createMatch', () => {
+  it('places a 1v1 on the first spawn of each team, a mirror match included', () => {
+    for (const config of [config1v1(), config1v1('a1', 'a1')]) {
+      const state = createMatch(config, arena01, 1337);
+      expect(state.champions.map((c) => [c.id, c.championId, c.team, c.x, c.y])).toEqual([
+        [0, 'a1', 'A', -12, 2],
+        [1, config.players[1]?.championId, 'B', 12, 2],
+      ]);
+      expect(state.nextEntityId).toBe(2);
+    }
+  });
+
   it('places a 2v2 on the first two spawns of each team in slot order', () => {
     const state = createMatch(config2v2(), arena01, 1337);
     expect(state.champions.map((c) => [c.id, c.team, c.x, c.y])).toEqual([
@@ -91,14 +106,20 @@ describe('createMatch', () => {
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
   });
 
-  it('rejects a team size other than 2 or 3', () => {
-    const bad = { ...config2v2(), teamSize: 4 } as unknown as MatchConfig;
-    expect(() => createMatch(bad, arena01, 1)).toThrow('teamSize must be 2 or 3');
+  it('rejects a team size other than 1, 2 or 3', () => {
+    for (const teamSize of [0, 4, 1.5, -1, '1', undefined]) {
+      const bad = { ...config2v2(), teamSize } as unknown as MatchConfig;
+      expect(() => createMatch(bad, arena01, 1), String(teamSize)).toThrow('teamSize must be 1, 2 or 3');
+    }
   });
 
   it('rejects a player count that does not match the team size', () => {
     const bad = { ...config2v2(), players: config2v2().players.slice(0, 3) };
     expect(() => createMatch(bad, arena01, 1)).toThrow('expected 4 players, got 3');
+    const { players } = config2v2();
+    expect(() => createMatch({ teamSize: 1, players }, arena01, 1)).toThrow('expected 2 players, got 4');
+    expect(() => createMatch({ teamSize: 1, players: players.slice(0, 1) }, arena01, 1)).toThrow('expected 2 players, got 1');
+    expect(() => createMatch({ ...config1v1(), teamSize: 2 }, arena01, 1)).toThrow('expected 4 players, got 2');
   });
 
   it('rejects uneven teams', () => {
@@ -106,11 +127,16 @@ describe('createMatch', () => {
     expect(() => createMatch({ teamSize: 2, players }, arena01, 1)).toThrow(
       'team A has 4 players, expected 2',
     );
+    expect(() => createMatch({ teamSize: 1, players: players.slice(0, 2) }, arena01, 1)).toThrow(
+      'team A has 2 players, expected 1',
+    );
   });
 
   it('rejects a team with fewer spawns than the team size', () => {
     const arena = { ...arena01, spawns: { ...arena01.spawns, teamB: [[12, 0]] as [number, number][] } };
     expect(() => createMatch(config2v2(), arena, 1)).toThrow('team B has 1 spawns, needs 2');
+    const none = { ...arena01, spawns: { ...arena01.spawns, teamB: [] } };
+    expect(() => createMatch(config1v1(), none, 1)).toThrow('team B has 0 spawns, needs 1');
   });
 
   it('rejects a seed that is not an integer', () => {

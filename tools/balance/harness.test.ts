@@ -43,7 +43,12 @@ const KIT_IDS = DATA.kits.map((kit) => kit.id);
 // The runs below play the four v1 kits whatever HARNESS_KITS holds, so their cost does not grow when
 // the roster does (the six-kit shape is the cell plan test, which plays nothing).
 const V1_IDS = ['hargrim', 'lumeth', 'quillon', 'skerrow'];
-const V1 = { kits: DATA.kits.filter((kit) => V1_IDS.includes(kit.id)), arenas: DATA.arenas, orbs: DATA.orbs };
+// They play the three small arenas: High Court has its own matches below.
+const V1 = {
+  kits: DATA.kits.filter((kit) => V1_IDS.includes(kit.id)),
+  arenas: DATA.arenas.filter((arena) => arena.id !== 'highcourt'),
+  orbs: DATA.orbs,
+};
 function arenaOf(id: string): ArenaDef {
   const arena = DATA.arenas.find((a) => a.id === id);
   if (arena === undefined) throw new Error(`no arena ${id}`);
@@ -125,14 +130,14 @@ describe('the shipped data', () => {
       'wrenna',
       'ysmeer',
     ]);
-    expect(DATA.arenas.map((a) => a.id)).toEqual(['arena01', 'arena02', 'arena03']);
+    expect(DATA.arenas.map((a) => a.id)).toEqual(['arena01', 'arena02', 'arena03', 'highcourt']);
     expect(pairings(KIT_IDS)).toHaveLength(36);
     // 7 fills in each 2v2 pairing and 42 in each 3v3 pairing.
     expect(configs(KIT_IDS)).toHaveLength(36 * (7 + 42));
   });
 
   it('loads the orb point of every arena, so each cell plays the standard match', () => {
-    expect([...DATA.orbs.keys()].sort()).toEqual(['arena01', 'arena02', 'arena03']);
+    expect([...DATA.orbs.keys()].sort()).toEqual(['arena01', 'arena02', 'arena03', 'highcourt']);
     for (const arena of DATA.arenas) expect(DATA.orbs.get(arena.id)).toBeDefined();
   });
 });
@@ -437,6 +442,17 @@ describe('playMatch', () => {
     const record = playMatch(config, arenaOf('arena01'), DATA.kits, 1);
     expect(record.budgetHit).toBe(false);
     expect(record.winner).not.toBeNull();
+  });
+
+  // High Court (#550), with its orb and the sight of each team, as the dev server plays it.
+  it.each([
+    { name: 'a 2v2', config: { mode: '2v2', x: 'hargrim', y: 'quillon', fill: ['lumeth'] } as Config },
+    { name: 'a 3v3', config: { mode: '3v3', x: 'hargrim', y: 'quillon', fill: ['lumeth', 'skerrow'] } as Config },
+  ])('ends every round of $name on High Court', ({ config }) => {
+    const record = playMatch(config, arenaOf('highcourt'), DATA.kits, 1, MATCH_BUDGET_TICKS, DATA.orbs.get('highcourt'));
+    expect(record.budgetHit).toBe(false);
+    expect(record.winner).not.toBeNull();
+    expect(record.rounds.length).toBeGreaterThan(0);
   });
 
   // The runs of packages/bots/test/lumeth.test.ts, with its configs, bot seeds 101 and up by champion

@@ -143,6 +143,9 @@ server-side bots P2; Docker image P8; first deployment P9 (parked).
   [the matchmaking design](superpowers/specs/2026-12-29-matchmaking.md) (#525),
   with its build order, packages A to O. Nothing is built.
 - Glicko-2 ratings, seasons, leaderboard, match history.
+- Account level, champion mastery, titles, borders and achievements: designed in
+  [the progression design](superpowers/specs/2026-12-29-player-progression.md)
+  (#536), with its build order, packages A to I. Nothing is built.
 
 ### 8. Steam
 
@@ -156,3 +159,7 @@ server-side bots P2; Docker image P8; first deployment P9 (parked).
 - Replays from input streams, spectating.
 - Telemetry, balance tooling.
 - More champions and arenas, additional modes such as 1v1.
+- After progression, each with its own design first: ability sidegrades, champion
+  recolours, weapon variants, champion skins, victory animations, optional weekly
+  challenges. Purpose, prerequisites and costs are in
+  [section 9 of the progression design](superpowers/specs/2026-12-29-player-progression.md#9-roadmap-after-the-mvp).

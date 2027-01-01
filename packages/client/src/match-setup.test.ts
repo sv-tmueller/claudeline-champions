@@ -1,8 +1,10 @@
 import {
   DEFAULT_ROUNDS_TO_WIN,
+  createTeamSight,
   orbPointFor,
   parseArenaDef,
   step,
+  teamSight,
   type ArenaDef,
   type GameState,
   type KitDef,
@@ -10,14 +12,28 @@ import {
   type PlayerInput,
 } from '@claudeline/sim';
 import { describe, expect, it } from 'vitest';
+import lockworksJson from '../../../data/arenas/lockworks.json';
+import meridianJson from '../../../data/arenas/meridian.json';
+import quarryJson from '../../../data/arenas/quarry.json';
 import arena01Json from '../../../data/test-arenas/arena01.json';
 import arena02Json from '../../../data/test-arenas/arena02.json';
 import arena03Json from '../../../data/test-arenas/arena03.json';
 import orbsJson from '../../../data/orbs.json';
-import { createBotDriver } from './bot-driver';
+import { createBotDriver, createBotSights, updateBotSights } from './bot-driver';
 import type { Launch } from './launch';
 import { LOCAL_SEED, createLocalMatch, playableTeamSize } from './match-setup';
-import { HARGRIM_KIT, LUMETH_KIT, QUILLON_KIT, SKERROW_KIT, TEST_KITS, WRENNA_KIT, YSMEER_KIT } from './test-kits';
+import {
+  BRIMWICK_KIT,
+  DURNHAL_KIT,
+  HARGRIM_KIT,
+  LUMETH_KIT,
+  ONDREL_KIT,
+  QUILLON_KIT,
+  SKERROW_KIT,
+  TEST_KITS,
+  WRENNA_KIT,
+  YSMEER_KIT,
+} from './test-kits';
 
 const arena = parseArenaDef(arena01Json);
 const arena02 = parseArenaDef(arena02Json);
@@ -26,11 +42,11 @@ const arena02 = parseArenaDef(arena02Json);
 const MATCH_END_BUDGET_TICKS = 15_000;
 
 function launch(champion: string, scene: Launch['scene'] = 'match'): Launch {
-  return { scene, champion, difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize: 2 };
+  return { scene, champion, opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: 'arena01', teamSize: 2 };
 }
 
 function launch3(champion: string, arenaId = 'arena01'): Launch {
-  return { scene: 'match', champion, difficulty: 'normal', allyDifficulty: 'normal', arena: arenaId, teamSize: 3 };
+  return { scene: 'match', champion, opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arenaId, teamSize: 3 };
 }
 
 // The kits of the 3v3 roster: Lumeth is in it, and `createMatch` accepts a champion with no kit, so a
@@ -229,8 +245,8 @@ describe('createLocalMatch', () => {
       expect(state.champions.map((c) => c.maxHealth)).toEqual([160, 120, 120, 120]);
     });
 
-    it('stays 2v2 when the launch asks for 3v3', () => {
-      const asked: Launch = { ...launch('hargrim', 'sandbox'), teamSize: 3 };
+    it.each([1, 3] as const)('stays 2v2 when the launch asks for a team size of %i', (teamSize) => {
+      const asked: Launch = { ...launch('hargrim', 'sandbox'), teamSize };
       const { state, botIds } = createLocalMatch(asked, arena, TEST_KITS);
       expect(state.champions).toHaveLength(4);
       expect(botIds).toEqual([3]);
@@ -487,6 +503,59 @@ describe('a Ysmeer pick on the shipped kits', () => {
   });
 });
 
+// The 1v1 (#535) as the page starts it, on the offered arenas and with all nine shipped kits.
+describe('a 1v1', () => {
+  const ARENAS = [quarryJson, lockworksJson, meridianJson].map((json) => parseArenaDef(json));
+  const KITS_NINE = [HARGRIM_KIT, QUILLON_KIT, LUMETH_KIT, SKERROW_KIT, ONDREL_KIT, BRIMWICK_KIT, DURNHAL_KIT, WRENNA_KIT, YSMEER_KIT];
+  const IDS = KITS_NINE.map((kit) => kit.id);
+  const start = (champion: string, opponent: string, played: ArenaDef) =>
+    createLocalMatch(
+      { ...launch(champion), opponent, arena: played.id, teamSize: 1 },
+      played,
+      KITS_NINE,
+      DEFAULT_ROUNDS_TO_WIN,
+      orbPointFor(orbsJson, played),
+    );
+
+  it('puts any pick against any opponent, a mirror match included, with the opponent as the only bot', () => {
+    for (const champion of IDS) {
+      for (const opponent of IDS) {
+        const { state, botIds } = start(champion, opponent, ARENAS[0]!);
+        expect(state.champions.map((c) => [c.championId, c.team])).toEqual([[champion, 'A'], [opponent, 'B']]);
+        expect(state.champions.map((c) => c.maxHealth)).toEqual([champion, opponent].map((id) => KITS_NINE.find((kit) => kit.id === id)!.maxHealth));
+        expect(botIds).toEqual([1]);
+      }
+    }
+  });
+
+  // The human sends no input, so the bot has to find and kill her alone, with only what its team sees, as on the page.
+  describe.each(ARENAS)('on $id', (played) => {
+    it.each(IDS)('starts at the first spawns, and the bot takes three rounds as %s', { timeout: 30_000 }, (opponent) => {
+      const { state, botIds } = start('hargrim', opponent, played);
+      const spawns = [played.spawns.teamA[0], played.spawns.teamB[0]];
+      expect(state.match).toMatchObject({ phase: 'warmup', roundsToWin: 3, orb: { taken: false } });
+      const driver = createBotDriver(botIds, 'normal', LOCAL_SEED);
+      const sights = createBotSights('A', createTeamSight());
+      const inputs: (PlayerInput | undefined)[] = [undefined, undefined];
+      const rounds: number[] = [];
+      let winner: string | undefined;
+      while (state.match!.phase !== 'matchEnd' && state.tick < 20_000) {
+        if (state.match!.phase === 'warmup') expect(state.champions.map((c) => [c.x, c.y])).toEqual(spawns);
+        teamSight(state, 'A', sights.A);
+        updateBotSights(state, sights, 'A');
+        driver.think(state, inputs, sights);
+        step(state, inputs);
+        for (const event of state.events) {
+          if (event.type === 'roundStarted') rounds.push(event.round);
+          if (event.type === 'matchEnded') winner = event.winner;
+        }
+      }
+      expect(rounds).toEqual([1, 2, 3]);
+      expect([winner, state.match!.score]).toEqual(['B', { A: 0, B: 3 }]);
+    });
+  });
+});
+
 describe('playableTeamSize', () => {
   const spawns3 = { teamA: [[0, 0], [0, 1], [0, 2]], teamB: [[1, 0], [1, 1], [1, 2]] } as ArenaDef['spawns'];
 
@@ -498,6 +567,11 @@ describe('playableTeamSize', () => {
 
   it('plays 2v2 when asked, whatever the arena has', () => {
     expect(playableTeamSize(2, { spawns: spawns3 })).toBe(2);
+  });
+
+  it('plays 1v1 when asked, whatever the arena has', () => {
+    expect(playableTeamSize(1, { spawns: spawns3 })).toBe(1);
+    expect(playableTeamSize(1, { spawns: { teamA: [[0, 0]], teamB: [[1, 0]] } })).toBe(1);
   });
 
   it('plays 2v2 when either team has two spawns', () => {

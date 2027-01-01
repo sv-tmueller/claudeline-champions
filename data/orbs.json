@@ -2,6 +2,7 @@
   "arena01": { "x": 0, "y": 2.5 },
   "arena02": { "x": 0, "y": 0 },
   "arena03": { "x": 0, "y": 2.5 },
+  "highcourt": { "x": 0, "y": 0 },
   "quarry": { "x": 0, "y": 2.5 },
   "lockworks": { "x": 0, "y": 0 },
   "meridian": { "x": 0, "y": 2.5 }

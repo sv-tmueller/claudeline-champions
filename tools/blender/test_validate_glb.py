@@ -16,10 +16,10 @@ from unittest import mock
 import validate_glb
 
 REPO = Path(__file__).resolve().parents[2]
-# The small arenas are for tests only (data/test-arenas). The game offers the large ones (data/arenas).
-SMALL_ARENA_IDS = ("arena01", "arena02", "arena03")
-LARGE_ARENA_IDS = ("lockworks", "meridian", "quarry")
-ARENA_IDS = SMALL_ARENA_IDS + LARGE_ARENA_IDS
+# The test arenas (data/test-arenas) are for tests and the dev server only. The game offers the others (data/arenas).
+TEST_ARENA_IDS = ("arena01", "arena02", "arena03", "highcourt")
+OFFERED_ARENA_IDS = ("lockworks", "meridian", "quarry")
+ARENA_IDS = TEST_ARENA_IDS + OFFERED_ARENA_IDS
 ARENA_DATA_DIRS = (REPO / "data" / "arenas", REPO / "data" / "test-arenas")
 ARENAS_DIR = REPO / "assets" / "models" / "arenas"
 ARENA_GLB = ARENAS_DIR / "arena01.glb"
@@ -1001,7 +1001,7 @@ class CommittedModelTests(unittest.TestCase):
 
     def test_a_definition_is_in_one_folder_only(self):
         offered, test = ({p.stem for p in folder.glob("*.json")} for folder in ARENA_DATA_DIRS)
-        self.assertEqual((offered, test), (set(LARGE_ARENA_IDS), set(SMALL_ARENA_IDS)))
+        self.assertEqual((offered, test), (set(OFFERED_ARENA_IDS), set(TEST_ARENA_IDS)))
 
     def test_committed_arena_glbs_pass(self):
         for arena_id in ARENA_IDS:

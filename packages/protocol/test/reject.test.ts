@@ -286,6 +286,7 @@ for (const you of [-1, 6, 1.5, '2', null, undefined]) {
 }
 bad('matchStart: config missing', 'server', edit(matchStart, ['config', undefined]), 'badMessage', 'config');
 bad('matchStart: config an array', 'server', edit(matchStart, ['config', []]), 'badMessage', 'config');
+bad('matchStart: teamSize 1', 'server', edit(matchStart, ['config.teamSize', 1]), 'badMessage', 'config.teamSize');
 bad('matchStart: teamSize 4', 'server', edit(matchStart, ['config.teamSize', 4]), 'badMessage', 'config.teamSize');
 bad('matchStart: teamSize "2"', 'server', edit(matchStart, ['config.teamSize', '2']), 'badMessage', 'config.teamSize');
 bad('matchStart: players not an array', 'server', edit(matchStart, ['config.players', {}]), 'badMessage', 'config.players');
