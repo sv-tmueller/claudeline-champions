@@ -3,7 +3,7 @@ import { SLOTS } from '@claudeline/sim';
 import { abilityGlyph } from '../packages/client/src/ability-glyphs';
 import { ABILITY_TEXT } from '../packages/client/src/ability-text';
 import { GLYPH_BADGES, GLYPH_PRIMARIES } from '../packages/client/src/glyph-svg';
-import { DEFAULT_MATCH, FOG_OFF, orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems, readSetup } from './support';
+import { DEFAULT_MATCH, FOG_OFF, HOSTED, orFail, readKit, waitForPhase, WHOLE_ARENA_MATCH, watchProblems, readSetup } from './support';
 
 // The slots in the order of SLOTS in the sim, which is the order on screen.
 const SLOT_NAMES = ['M1', 'M2', 'SPACE', 'Q', 'E', 'R', 'F'];
@@ -424,6 +424,43 @@ test('opens the small arena03 from its address and lists it nowhere', async ({ p
   }
 });
 
+// High Court (#550): the whole arena in a 2v2, and in a 3v3 the view a match starts with.
+for (const { teamSize, address, last, zoom, picture } of [
+  { teamSize: '2', address: `/?arena=highcourt&teamsize=2&zoom=1${FOG_OFF}`, last: 3, zoom: '1', picture: 'scene-highcourt.png' },
+  { teamSize: '3', address: `/?arena=highcourt&teamsize=3${FOG_OFF}`, last: 5, zoom: '0.12', picture: 'scene-highcourt-start.png' },
+]) {
+  test(`opens the test arena High Court in a ${teamSize}v${teamSize} from its address and lists it nowhere`, async ({ page }, testInfo) => {
+    const { problems, failed } = watchProblems(page);
+    try {
+      await page.goto(address);
+      await orFail(page.waitForSelector(`canvas[data-arena="highcourt"][data-bar${last}]`), failed);
+      const canvas = page.locator('canvas');
+      await expect(canvas).toHaveAttribute('data-zoom', zoom);
+      expect([await canvas.getAttribute('data-p0x'), await canvas.getAttribute('data-p0y')]).toEqual(['-1700', '200']);
+      await page.screenshot({ path: testInfo.outputPath(picture) });
+      expect(await readSetup(page)).toMatchObject({ arenas: ['quarry', 'lockworks', 'meridian'], arena: 'quarry', teamSize });
+    } finally {
+      expect(problems).toEqual([]);
+    }
+  });
+}
+
+test('leaves High Court out of the production build', async ({ page }) => {
+  const { problems, failed } = watchProblems(page);
+  try {
+    await page.goto(`http://${HOSTED}/?arena=highcourt`);
+    await orFail(page.waitForSelector('canvas[data-arena="quarry"]'), failed);
+    const script = await page.locator('script[type="module"]').getAttribute('src');
+    const built = await page.request.get(new URL(script ?? '', page.url()).href);
+    expect(built.ok()).toBe(true);
+    expect(await built.text()).not.toContain('highcourt');
+    const model = (id: string) => page.request.get(`http://${HOSTED}/models/arenas/${id}.glb`);
+    expect([(await model('quarry')).status(), (await model('highcourt')).status()]).toEqual([200, 404]);
+  } finally {
+    expect(problems).toEqual([]);
+  }
+});
+
 test('starts a 3v3 from the launch address', async ({ page }) => {
   const { problems, failed } = watchProblems(page);
   try {
@@ -490,12 +527,12 @@ for (const [id, spawnX] of OFFERED) {
   });
 }
 
-test('starts Quarry Court on the start view: zoom 0.24, the camera on the champion', async ({ page }, testInfo) => {
+test('starts Quarry Court on the start view: zoom 0.12, the camera on the champion', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
     await page.goto(`${DEFAULT_MATCH}${FOG_OFF}`);
     await orFail(page.waitForSelector('canvas[data-arena="quarry"][data-bar3]'), failed);
-    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.24');
+    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.12');
     await page.screenshot({ path: testInfo.outputPath('scene-quarry-start.png') });
   } finally {
     expect(problems).toEqual([]);

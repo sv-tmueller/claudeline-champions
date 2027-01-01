@@ -18,7 +18,8 @@ This document defines how a match plays and how it is controlled. The sim, the c
   champion screen offers the three tiers as "Ally bots" and as "Enemy bots",
   both normal by default, and the address picks them (`?difficulty=` for the
   enemy bots, `?allydifficulty=` for the ally bots, which play the enemy tier
-  without it) `[tuned]`. A room has one tier for all its bots.
+  without it) `[tuned]`. In a 1v1 (section 9) there are no ally bots, so "Ally
+  bots" is greyed. A room has one tier for all its bots.
 
 ## 1. Match and round flow
 
@@ -390,7 +391,8 @@ Default controls `[spec]`:
     included: they show "–" until the first round has ended, and then the totals up to the end of the last round.
 - In local matches the menu pauses the sim `[tuned]`. It opens in every phase
   and has these actions: Resume (Escape again does the same), Restart the
-  match with the same champion, difficulty, arena and team size, change
+  match with the same champion, difficulty, arena, team size and, in a 1v1,
+  opponent, change
   champion or arena, settings and leave the match `[tuned]`. Online play never
   pauses: Escape opens the menu over the running match, and the menu offers
   Leave the room in place of Restart
@@ -405,7 +407,7 @@ Default controls `[spec]`:
 - The camera follows the local champion `[spec]` (amended 2026-12-07 by #336). There is no rotation and no free panning `[spec]`.
 - It is tilted about 55 degrees from horizontal, with a vertical field of view of 40 degrees, at every zoom `[spec]`.
 - Zoom is a number from 0 to 1. At 1 the camera is the former fixed one, placed so the whole arena fits the viewport with margin. At 0 it is 12 m from its look-at point, which is the champion's drawn position. In between, the look-at point is her position times (1 - zoom) and the distance runs linearly between the two `[spec]`.
-- A match and every round of it start at zoom 0.24 `[spec]`, about 25 m of ground across at 16:9 on a 42 x 28 m arena `[tuned]`, or at the default zoom of the settings, which is 0.24 until the player sets another `[tuned]` (amended 2026-12-12 by #344, and 2026-12-26, larger arenas: 0.4 before, the same camera distance on 30 x 20 m). A default zoom saved before that reads multiplied by 0.6, the same view, except 1, the whole arena `[tuned]`. The small test arenas start at the zoom divided by 0.6, at most 1, the same view there `[tuned]`. The settings have a slider for the zoom at the start of a round, next to the volume slider, from 0 to 1, saved with the bindings, the mute and the volume when it is released and read back on the next launch `[tuned]`. It applies from the next countdown and does not move the zoom of the round that is running `[tuned]`. The address parameter `zoom` (0 to 1) overrides the start zoom of every round of that match, whatever the settings hold `[spec]`. The wheel and the zoom keys change the zoom until the next countdown begins, where it is the start zoom again; a change made in a countdown stays for its round. Nothing stores it `[tuned]`.
+- A match and every round of it start at zoom 0.12 `[spec]`, the camera about 15.7 m from the champion and about 20 m of ground across at 16:9 on a 42 x 28 m arena `[tuned]`, or at the default zoom of the settings, which is 0.12 until the player sets another `[tuned]` (amended 2026-12-12 by #344, 2026-12-26, larger arenas: 0.4 before, the same camera distance on 30 x 20 m, and 2027-01-01 by #552, closer: 0.24 before, about 19.4 m and about 25 m). A default zoom saved before the larger arenas reads multiplied by 0.6, the same view, except 1, the whole arena, and exactly 0.4, the default then, which reads as 0.12 `[tuned]`. One saved after them and before #552 (version 5 of the settings) reads as it is, except exactly 0.24, the default then, which reads as 0.12; one saved since (version 6) reads as it is, 0.24 too `[tuned]`. The small test arenas start at the zoom divided by 0.6, at most 1, the same view there `[tuned]`. The settings have a slider for the zoom at the start of a round, next to the volume slider, from 0 to 1, saved with the bindings, the mute and the volume when it is released and read back on the next launch `[tuned]`. It applies from the next countdown and does not move the zoom of the round that is running `[tuned]`. The address parameter `zoom` (0 to 1) overrides the start zoom of every round of that match, whatever the settings hold `[spec]`. The wheel and the zoom keys change the zoom until the next countdown begins, where it is the start zoom again; a change made in a countdown stays for its round. Nothing stores it `[tuned]`.
 - The mouse wheel steps the zoom by 0.1 per event, clamped to 0 and 1, whatever the size of the wheel's delta, and does nothing while a screen is open `[tuned]`. A wheel with Ctrl or Cmd held is the browser's own zoom `[tuned]`.
 - The zoom keys step the zoom as one wheel event does: the zoom-in key as wheel up, the zoom-out key as wheel down, clamped to 0 and 1, and nothing while a screen is open `[tuned]`. They are = and - until rebound (section 6). With Ctrl or Cmd held the key is the browser's own zoom, and with Alt held it is ignored `[tuned]`. A key held down repeats its step as the system repeats the key `[tuned]`.
 - While the local champion is dead the view is the whole arena `[spec]`, and the zoom is back from the countdown that revives her `[tuned]`. The fog of war is drawn from her living allies then, so the dead player sees what the team sees, and a dead champion adds no sight (amended 2026-12-14 by #410) `[spec]`.
@@ -435,18 +437,30 @@ The floor the local team does not see is darkened (amended 2026-12-14 by #412): 
 
 Every champion also carries a world-space health bar above its model. It is green for allies and red for enemies `[tuned]`. A champion whose kit declares an on-hit counter (section 2.6) shows that counter as a row of pips under the same bar, one slot per point of the cap, the first `count` filled. The row follows the bar: it shows while the champion is alive and hides, with the bar, when the champion dies. The HUD health bar is the detailed view of the local champion only.
 
-## 9. 2v2 and 3v3
+## 9. 1v1, 2v2 and 3v3
 
-`MatchConfig` sets the team size to 2 or 3 `[spec]`. Both teams always have the same size `[tuned]`.
+`MatchConfig` sets the team size to 1, 2 or 3 `[spec]` (1 added 2026-12-29 by #535). Both teams always have the same size `[tuned]`.
 
-| Aspect | 2v2 | 3v3 |
-|--------|-----|-----|
-| Champions per team | 2 | 3 |
-| Spawn points used | The first two of the team's spawn points | All three of the team's spawn points |
-| Spawn assignment | Players take spawn points in team order | Players take spawn points in team order |
-| Everything else | Same | Same |
+| Aspect | 1v1 | 2v2 | 3v3 |
+|--------|-----|-----|-----|
+| Champions per team | 1 | 2 | 3 |
+| Spawn points used | The first of the team's spawn points | The first two of the team's spawn points | All three of the team's spawn points |
+| Spawn assignment | The one player takes it | Players take spawn points in team order | Players take spawn points in team order |
+| Where it is offered | Local matches only | Local matches and rooms | Local matches and rooms |
+| Everything else | Same | Same | Same |
 
-- Arena definitions list up to three spawn points per team, and a 2v2 uses the first two `[spec]`.
-- The round and ring timings, energy values, health values and status rules are the same in both modes.
-- The scoreboard shows more entries in 3v3. The kill feed keeps its five lines and the HUD layout is the same `[tuned]`.
-- Local matches offer both sizes on the champion screen and in the address (`?teamsize=`), and the default is 2v2 `[tuned]`. A 3v3 is the human with two ally bots against three enemy bots, so five bots play. An arena with two spawn points per team plays 2v2, and its 3v3 choice is greyed `[tuned]`.
+- Arena definitions list up to three spawn points per team; a 2v2 uses the first two `[spec]` and a 1v1 the first `[tuned]`.
+- The round and ring timings, the win conditions and draws, the energy orb, the fog of war, energy values, health values and status rules are the same in all three.
+- The scoreboard shows one entry per champion. The kill feed keeps its five lines and the HUD layout is the same `[tuned]`.
+- Local matches offer the three sizes on the champion screen and in the address (`?teamsize=`), and the default is 2v2 `[tuned]`. A 3v3 is the human with two ally bots against three enemy bots, so five bots play. An arena with two spawn points per team plays 2v2, and its 3v3 choice is greyed `[tuned]`.
+
+### 9.1 Local 1v1 `[tuned]`
+
+A 1v1 is the human against one bot. It differs from the larger sizes in this only:
+
+- The player picks both champions, each from the whole roster, so both may play the same one. In a 2v2 and a 3v3 the game picks the bots' champions.
+- "Enemy bots" sets the opponent's tier. "Ally bots" has no effect and is greyed.
+- The address names the opponent too: `?teamsize=1&opponent=<champion>`. Without a known one it is Hargrim. The larger sizes ignore `opponent`.
+- The first death ends the round, since it eliminates a team. If both die on the same tick, the round is a draw (section 1.3).
+- Nobody else gives a team sight, so each champion sees only what she sees herself (section 1.4).
+- An ability that needs an ally keeps its rules and finds none: an effect on allies reaches the caster only where its own rule includes her, as in the self-cast rule (section 2.5), and healing yourself gives no energy (section 3.1).

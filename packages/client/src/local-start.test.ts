@@ -57,6 +57,7 @@ const ANIM_HOOKS = ['data-anim0', 'data-anim1', 'data-anim2', 'data-anim3'];
 
 describe('the bots of a local match', () => {
   it.each([
+    [1, ['easy']],
     [2, ['hard', 'easy', 'easy']],
     [3, ['hard', 'hard', 'easy', 'easy', 'easy']],
   ] as const)('play with the difficulty of their team in a match of %i a team', async (teamSize, difficulties) => {
@@ -65,7 +66,7 @@ describe('the bots of a local match', () => {
     fake.page.loadViews = (_arena, ids) =>
       Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'easy', allyDifficulty: 'hard', arena: quarryJson.id, teamSize },
+      launch: { scene: 'match', champion: 'hargrim', opponent: 'hargrim', difficulty: 'easy', allyDifficulty: 'hard', arena: quarryJson.id, teamSize },
       arena: parseArenaDef(quarryJson),
       kits: TEST_KITS,
       orb: undefined,
@@ -80,8 +81,8 @@ describe('the bots of a local match', () => {
 
 describe('the countdown of a local match', () => {
   it.each([
-    ['a small arena', arena01Json, Number.NaN, 0.4],
-    ['a large arena', quarryJson, Number.NaN, 0.24],
+    ['a small arena', arena01Json, Number.NaN, 0.2],
+    ['a large arena', quarryJson, Number.NaN, 0.12],
     ['a small arena with a zoom in the address', arena01Json, 0.3, 0.3],
     ['a large arena with a zoom in the address', quarryJson, 0.3, 0.3],
   ])('has everyone up and the start zoom from its first step, and from the first of round 1, on %s', { timeout: 60_000 }, async (_name, arenaJson, addressZoom, start) => {
@@ -91,7 +92,7 @@ describe('the countdown of a local match', () => {
     fake.page.loadViews = (_arena, ids) =>
       Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arenaJson.id, teamSize: 2 },
+      launch: { scene: 'match', champion: 'hargrim', opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arenaJson.id, teamSize: 2 },
       arena: parseArenaDef(arenaJson),
       kits: TEST_KITS,
       orb: undefined,
@@ -125,7 +126,7 @@ describe('the countdown of a local match', () => {
       Promise.resolve({ champions: ids.map(() => new Group()), rigs: ids.map(() => null) });
     const arena = parseArenaDef(quarryJson);
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arena.id, teamSize: 2 },
+      launch: { scene: 'match', champion: 'hargrim', opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arena.id, teamSize: 2 },
       arena,
       kits: TEST_KITS,
       orb: undefined,
@@ -193,7 +194,7 @@ describe('the scoreboard of a local match', () => {
   it("changes the enemies' numbers only when a round ends, and ends on the totals of all", { timeout: 60_000 }, async () => {
     const fake = fakePage();
     await startLocal(fake.page, {
-      launch: { scene: 'match', champion: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arena01Json.id, teamSize: 2 },
+      launch: { scene: 'match', champion: 'hargrim', opponent: 'hargrim', difficulty: 'normal', allyDifficulty: 'normal', arena: arena01Json.id, teamSize: 2 },
       arena: parseArenaDef(arena01Json),
       kits: TEST_KITS,
       orb: undefined,

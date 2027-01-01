@@ -334,9 +334,9 @@ test('an enemy behind a wall is not drawn online, and a ring marks where one was
     await waitForPhase(page, 'round', host.failed);
     await waitForPhase(guest, 'round', joined.failed);
 
-    // Zoom 1, so the pictures show the whole arena: eight notches of the wheel out from the default.
+    // Zoom 1, so the pictures show the whole arena: nine notches of the wheel out from the default.
     for (const player of [page, guest]) {
-      for (let i = 0; i < 8; i++) await player.mouse.wheel(0, 100);
+      for (let i = 0; i < 9; i++) await player.mouse.wheel(0, 100);
       await expect(player.locator('canvas')).toHaveAttribute('data-zoom', '1', SLOW);
     }
 
@@ -1159,7 +1159,7 @@ test('friends open the hosted page, play a match by the copied link, and play a 
         expect([note.anims, note.bars, note.zoom, note.timer]).toEqual([
           ['Idle', 'Idle', 'Idle', 'Idle'],
           ['100', '100', '100', '100'],
-          '0.24',
+          '0.12',
           '1:30',
         ]);
       }

@@ -743,7 +743,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     await page.reload();
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]'), failed);
     const saved = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
-    expect(saved, 'the settings were saved at version 5 with the mute').toMatchObject({ version: 5, muted: true, volume: 1, zoom: 0.24 });
+    expect(saved, 'the settings were saved at version 6 with the mute').toMatchObject({ version: 6, muted: true, volume: 1, zoom: 0.12 });
     await page.keyboard.press('KeyW');
     expect((await readAudio(page)).contexts, 'the gesture made the context of the new page').toBe(1);
     await runFramesUntil(page, 'round 1 to begin after the reload', (read) => read.phase === 'round');
@@ -763,7 +763,7 @@ test('plays the sounds on their events, and the mute survives a reload', async (
     expect(after[3], 'the next round start plays once').toBe(1);
     expect(after[4], 'and so did the round end before it').toBe(1);
     const saved2 = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY)) ?? 'null') as unknown;
-    expect(saved2, 'the unmute is saved').toMatchObject({ version: 5, muted: false, volume: 1, zoom: 0.24 });
+    expect(saved2, 'the unmute is saved').toMatchObject({ version: 6, muted: false, volume: 1, zoom: 0.12 });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -812,21 +812,21 @@ test('sets the volume from the menu slider at once, saves it on release, and kee
     expect((await readAudio(page)).master, 'and follows it again').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
     expect(await readSaved(page), 'nothing saved while the slider moves').toBeNull();
     await releaseSlider(page);
-    expect(await readSaved(page), 'saved on the release').toMatchObject({ version: 5, muted: false, volume: 0.25, zoom: 0.24 });
+    expect(await readSaved(page), 'saved on the release').toMatchObject({ version: 6, muted: false, volume: 0.25, zoom: 0.12 });
 
     // The mute is a separate switch: it keeps the volume in the store and in the slider, and the
     // unmute returns to it.
     await sound('off').click();
-    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 5, muted: true, volume: 0.25 });
+    expect(await readSaved(page), 'the mute save carries the volume').toMatchObject({ version: 6, muted: true, volume: 0.25 });
     await expect(slider).toHaveValue('0.25');
     await sound('on').click();
-    expect(await readSaved(page)).toMatchObject({ version: 5, muted: false, volume: 0.25 });
+    expect(await readSaved(page)).toMatchObject({ version: 6, muted: false, volume: 0.25 });
     expect((await readAudio(page)).master, 'the unmute returns to the slider volume').toBeCloseTo(MASTER_AT_1 * 0.25, 6);
 
     // A rebind does not reset the volume.
     await rebind(page, 'right').click();
     await page.keyboard.press('KeyL');
-    expect(await readSaved(page), 'the rebind save carries the volume').toMatchObject({ version: 5, volume: 0.25 });
+    expect(await readSaved(page), 'the rebind save carries the volume').toMatchObject({ version: 6, volume: 0.25 });
 
     // A new page reads the volume back: the slider shows it, and the first gesture builds the sound at it.
     await page.reload();
@@ -870,10 +870,10 @@ test('migrates a stored version 2 text: the rebind and the mute survive, the vol
     await expect(slider).toHaveValue('1');
     await expect(keyOf(page, 'right')).toHaveText('L');
 
-    // The first save writes version 5 with what was stored, the new volume and the default zoom.
+    // The first save writes version 6 with what was stored, the new volume and the default zoom.
     await dragSlider(page, '0.6');
     await releaseSlider(page);
-    expect(await readSaved(page)).toMatchObject({ version: 5, muted: true, volume: 0.6, zoom: 0.24, bindings: { right: 'KeyL' } });
+    expect(await readSaved(page)).toMatchObject({ version: 6, muted: true, volume: 0.6, zoom: 0.12, bindings: { right: 'KeyL' } });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -890,9 +890,9 @@ test('sets the default zoom from the menu, saves it on release, and a new match 
   const slider = inSettings(page, '[data-action="zoom"]');
   try {
     await open(page, DEFAULT_MATCH, failed);
-    expect(await sessionZoom(page), 'the match starts on the default zoom of the settings').toBe('0.24');
+    expect(await sessionZoom(page), 'the match starts on the default zoom of the settings').toBe('0.12');
     await openSettings(page);
-    await expect(slider).toHaveValue('0.24');
+    await expect(slider).toHaveValue('0.12');
     await expect(inSettings(page, '.dial:has([data-action="zoom"]) > span').first()).toHaveText('Zoom at the start of a round');
 
     // The store is written on the release, and the zoom of this session stays where it is.
@@ -901,17 +901,17 @@ test('sets the default zoom from the menu, saves it on release, and a new match 
     expect(await readSaved(page), 'nothing saved while the slider moves').toBeNull();
     await releaseSlider(page, 'zoom');
     expect(await readSaved(page), 'saved on the release, with the volume and the mute').toMatchObject({
-      version: 5,
+      version: 6,
       muted: false,
       volume: 1,
       zoom: 0.7,
     });
-    expect(await sessionZoom(page), 'the session keeps its zoom').toBe('0.24');
+    expect(await sessionZoom(page), 'the session keeps its zoom').toBe('0.12');
 
     // The wheel changes the session only: closing the menus and wheeling does not touch the store.
     await closeSettings(page);
     await page.mouse.wheel(0, 100);
-    await orFail(page.waitForSelector('canvas[data-zoom="0.34"]'), failed);
+    await orFail(page.waitForSelector('canvas[data-zoom="0.22"]'), failed);
     expect(await readSaved(page)).toMatchObject({ zoom: 0.7 });
 
     // A new match starts on the stored zoom, and the slider shows it.
@@ -943,7 +943,7 @@ test('saves the default zoom when the settings close before the slider is releas
     expect(await readSaved(page)).toBeNull();
     await page.keyboard.press('Escape');
     await expect(page.locator(SETTINGS)).toBeHidden();
-    expect(await readSaved(page), 'the close commits the move').toMatchObject({ version: 5, zoom: 0.2 });
+    expect(await readSaved(page), 'the close commits the move').toMatchObject({ version: 6, zoom: 0.2 });
   } finally {
     expect(problems).toEqual([]);
   }
@@ -972,22 +972,22 @@ test('migrates a stored version 3 text: the rebind, the mute and the volume surv
     // The settings of a player of version 3: ten actions, no zoom keys and no zoom.
     await seedSettings(page, { version: 3, bindings: TEN_ACTIONS, muted: true, volume: 0.3 });
     await open(page, DEFAULT_MATCH, failed);
-    expect(await sessionZoom(page), 'the match starts on the default zoom').toBe('0.24');
+    expect(await sessionZoom(page), 'the match starts on the default zoom').toBe('0.12');
     await openSettings(page);
     await expect(inSettings(page, '[data-sound="off"]')).toHaveAttribute('aria-checked', 'true');
     await expect(inSettings(page, '[data-action="volume"]')).toHaveValue('0.3');
-    await expect(inSettings(page, '[data-action="zoom"]')).toHaveValue('0.24');
+    await expect(inSettings(page, '[data-action="zoom"]')).toHaveValue('0.12');
     await expect(keyOf(page, 'right')).toHaveText('L');
     await expect(keyOf(page, 'zoomIn')).toHaveText('=');
     await expect(keyOf(page, 'zoomOut')).toHaveText('-');
     // V is free in this set, so the preview key gains it.
     await expect(keyOf(page, 'preview')).toHaveText('V');
 
-    // The first save writes version 5 with all of it.
+    // The first save writes version 6 with all of it.
     await dragSlider(page, '0.55', 'zoom');
     await releaseSlider(page, 'zoom');
     expect(await readSaved(page)).toMatchObject({
-      version: 5,
+      version: 6,
       muted: true,
       volume: 0.3,
       zoom: 0.55,
@@ -1037,7 +1037,7 @@ test('starts the preview key unbound when a saved set binds V to another action,
     await expect(says(page)).toHaveClass(/error/);
     await page.keyboard.press('KeyB');
     await expect(keyOf(page, 'preview')).toHaveText('B');
-    expect(await readSaved(page)).toMatchObject({ version: 5, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
+    expect(await readSaved(page)).toMatchObject({ version: 6, bindings: { up: 'KeyV', right: 'KeyL', preview: 'KeyB' } });
 
     // The saved key is read back.
     await page.reload();

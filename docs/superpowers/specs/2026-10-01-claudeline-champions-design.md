@@ -411,6 +411,8 @@ Amended 2026-12-26 by the larger arenas design (`2026-12-24-larger-arenas.md`): 
 
 Amended 2026-10-17 by [batch #134 decision 1](https://github.com/sv-tmueller/claudeline-champions/issues/134#issuecomment-6232034441): the first online cut is designed in [the online design](2026-10-17-online-design.md). A router process owns the one port and forks one process per room, so each match still runs in its own process. `protocol` holds a pure codec as well as the message types (see section 3.2). Online play never pauses.
 
+Amended 2026-12-29 by [#525](https://github.com/sv-tmueller/claudeline-champions/issues/525): the matchmaking service, Quick Play and Ranked are designed in [the matchmaking design](2026-12-29-matchmaking.md). A Ranked match waits between two rounds for a player whose connection is lost; a running round never pauses, in any mode.
+
 ## 8. Asset pipeline (`tools/blender`)
 
 - Blender runs locally in background mode: `tools/blender/run.sh <script.py> -- <args>`

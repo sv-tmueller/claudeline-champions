@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import orbsJson from '../../../data/orbs.json';
 import arena02Json from '../../../data/test-arenas/arena02.json';
 import arena03Json from '../../../data/test-arenas/arena03.json';
+import highcourtJson from '../../../data/test-arenas/highcourt.json';
 import lockworksJson from '../../../data/arenas/lockworks.json';
 import meridianJson from '../../../data/arenas/meridian.json';
 import quarryJson from '../../../data/arenas/quarry.json';
@@ -15,6 +16,7 @@ import { arena01, champion, config2v2, openArena, place } from './helpers';
 
 const arena02 = parseArenaDef(arena02Json);
 const arena03 = parseArenaDef(arena03Json);
+const highcourt = parseArenaDef(highcourtJson);
 const POINT = { x: 0, y: 2.5 };
 
 function orbConfig(extra: Partial<MatchConfig> = {}): MatchConfig {
@@ -389,7 +391,7 @@ describe('the orb point', () => {
 describe('data/orbs.json and orbPointFor', () => {
   it('holds a row that passes for every arena file, and nothing else', () => {
     const [lockworks, meridian, quarry] = [lockworksJson, meridianJson, quarryJson].map((json) => parseArenaDef(json)) as [ArenaDef, ArenaDef, ArenaDef];
-    const arenas = [arena01, arena02, arena03, lockworks, meridian, quarry];
+    const arenas = [arena01, arena02, arena03, highcourt, lockworks, meridian, quarry];
     expect(Object.keys(orbsJson).sort()).toEqual(arenas.map((arena) => arena.id));
     for (const arena of arenas) {
       const point = orbPointFor(orbsJson, arena);
@@ -401,6 +403,7 @@ describe('data/orbs.json and orbPointFor', () => {
     expect(orbPointFor(orbsJson, arena01)).toEqual({ x: 0, y: 2.5 });
     expect(orbPointFor(orbsJson, arena02)).toEqual({ x: 0, y: 0 });
     expect(orbPointFor(orbsJson, arena03)).toEqual({ x: 0, y: 2.5 });
+    expect(orbPointFor(orbsJson, highcourt)).toEqual({ x: 0, y: 0 });
     expect(orbPointFor(orbsJson, quarry)).toEqual({ x: 0, y: 2.5 });
     expect(orbPointFor(orbsJson, lockworks)).toEqual({ x: 0, y: 0 });
     expect(orbPointFor(orbsJson, meridian)).toEqual({ x: 0, y: 2.5 });

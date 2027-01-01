@@ -426,12 +426,12 @@ describe('the follow camera', () => {
     return out;
   }
 
-  it('the start zoom of a small arena shows about 25 m of ground across at 16:9', () => {
+  it('the start zoom of a small arena shows about 20 m of ground across at 16:9', () => {
     const { camera, rig } = rigged(1280, 720, startZoom(START_ZOOM, arena.size.width));
     followCamera(camera, rig, { x: 0, y: 0 }, true);
     const across = (aimAt(camera, 1280, 360).x - aimAt(camera, 0, 360).x) / 100;
-    expect(across).toBeGreaterThan(24);
-    expect(across).toBeLessThan(26);
+    expect(across).toBeGreaterThan(19);
+    expect(across).toBeLessThan(21);
   });
 
   it('the view moves with the champion, so a resting pointer aims at the ground of that frame', () => {
@@ -511,8 +511,8 @@ describe('the wheel', () => {
 });
 
 describe('startZoom', () => {
-  it('starts a match at 0.24 on an arena 42 m wide or wider, and leaves a stored zoom as it is there', () => {
-    expect(START_ZOOM).toBe(0.24);
+  it('starts a match at 0.12 on an arena 42 m wide or wider, and leaves a stored zoom as it is there', () => {
+    expect(START_ZOOM).toBe(0.12);
     for (const width of [42, 60]) {
       for (const zoom of [0, START_ZOOM, 0.42, 0.9, 1]) expect(startZoom(zoom, width), `${zoom} on ${width}`).toBe(zoom);
     }
@@ -533,7 +533,7 @@ describe('startZoom', () => {
   });
 
   // The same view as before the larger arenas (design): the camera distance at the start on 42 x 28 m is the
-  // one 30 x 20 m had, for the default (0.4 then) and for a zoom saved then, which reads as 0.6 of it now.
+  // one 30 x 20 m had, for the default of then (0.4) and for a zoom saved then, which reads as 0.6 of it now.
   it.each([
     ['16:9', 1600, 900],
     ['16:10', 1440, 900],
@@ -550,7 +550,7 @@ describe('startZoom', () => {
     const large = parseArenaDef(quarryJson);
     expect([large.size.width, large.size.height]).toEqual([42, 28]);
     expect([small.size.width, small.size.height]).toEqual([30, 20]);
-    for (const [before, now] of [[0.4, START_ZOOM], [0.2, 0.12], [0.5, 0.3], [0.7, 0.42], [0.9, 0.54]] as const) {
+    for (const [before, now] of [[0.4, 0.24], [0.2, START_ZOOM], [0.5, 0.3], [0.7, 0.42], [0.9, 0.54]] as const) {
       const ratio = distance(large, now) / distance(small, before);
       expect(Math.abs(ratio - 1), `a zoom of ${before}, now ${now}: ratio ${ratio}`).toBeLessThanOrEqual(0.02);
     }
@@ -568,7 +568,7 @@ describe('parseZoom', () => {
 
   const unusable = ['', '?', '?zoom=', '?zoom=2', '?zoom=-0.5', '?zoom=abc', '?zoom=1e0', '?zoom=0.5x', '?zoom=Infinity', '?zoom=%201'];
 
-  it('starts at 0.24 without a usable value and without a stored zoom', () => {
+  it('starts at 0.12 without a usable value and without a stored zoom', () => {
     for (const search of unusable) expect(parseZoom(search), search).toBe(START_ZOOM);
   });
 

@@ -107,6 +107,10 @@ test('against bots, every control is reached by keys and every screen fits every
   await click('champions', 'numbers');
   await check(page, 'numbers', 'numbers', testInfo);
   await page.keyboard.press('Escape');
+  await screen(page, 'champions').locator('[data-team-size="1"]').click();
+  await screen(page, 'champions').locator('[data-side="opponent"]').click();
+  await check(page, 'champions', 'champions of a 1v1', testInfo);
+  await screen(page, 'champions').locator('[data-team-size="2"]').click();
 
   await screen(page, 'champions').locator('[data-action="start"]').click();
   await orFail(page.waitForSelector('canvas[data-bar3]', SLOW), failed);

@@ -243,6 +243,72 @@ test('Back and Escape keep the picks', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('a 1v1 picks both champions, and the link, Restart and the setup keep them', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { problems, failed } = watchProblems(page);
+  const side = (value: string) => on(page, `[data-side="${value}"]`);
+  const allies = on(page, '[data-ally-difficulty]');
+  const search = '?champion=wrenna&difficulty=hard&allydifficulty=normal&arena=meridian&teamsize=1&opponent=brimwick';
+  await openChampions(page);
+  await expect(on(page, '[data-team-size]')).toHaveText(['1v1', '2v2', '3v3']);
+  await expect(side('you')).toBeHidden();
+  await on(page, '[data-team-size="1"]').click();
+  await expect(side('you')).toHaveAttribute('aria-checked', 'true');
+  for (const tier of await allies.all()) await expect(tier).toBeDisabled();
+
+  // Each side takes any of the nine, and leaves the other side's pick alone.
+  await champion(page, 'wrenna').click();
+  await side('opponent').click();
+  await expect(on(page, 'h1')).toHaveText('Choose your opponent');
+  await expect(champion(page, 'hargrim')).toHaveAttribute('aria-checked', 'true');
+  for (const id of ROSTER) {
+    await champion(page, id).click();
+    await expect(on(page, '.figure').filter({ visible: true }).locator('img')).toHaveAttribute('src', `menus/${id}-stand.webp`);
+    await expect(start(page)).toHaveAttribute('href', `?champion=wrenna&difficulty=normal&arena=quarry&teamsize=1&opponent=${id}`);
+  }
+  await champion(page, 'brimwick').click();
+  await expect(side('you')).toHaveText('You: Wrenna');
+  await expect(side('opponent')).toHaveText('Opponent: Brimwick');
+  await expectUncut(page);
+
+  // A larger team has no such choice: the gallery is the player's again, and the opponent comes back with the 1v1.
+  await on(page, '[data-team-size="2"]').click();
+  await expect(side('you')).toBeHidden();
+  await expect(on(page, 'h1')).toHaveText('Choose your champion');
+  await expect(champion(page, 'wrenna')).toHaveAttribute('aria-checked', 'true');
+  await expect(allies.first()).toBeEnabled();
+  await expect(start(page)).toHaveAttribute('href', '?champion=wrenna&difficulty=normal&arena=quarry&teamsize=2');
+  await on(page, '[data-team-size="1"]').click();
+  await on(page, '[data-arena-id="meridian"]').click();
+  await on(page, '[data-difficulty="hard"]').click();
+  await expect(start(page)).toHaveAttribute('href', search);
+
+  const expectMatch = async () => {
+    await orFail(page.waitForSelector('canvas[data-arena="meridian"][data-bar1]', { timeout: 60_000 }), failed);
+    await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe(search);
+    await expect(page.locator('canvas[data-bar2]')).toHaveCount(0);
+    const board = page.locator('[data-hud="scoreboard"]');
+    await expect(board.locator('[data-team="ally"] [data-part="name"]')).toHaveText(['Wrenna']);
+    await expect(board.locator('[data-team="enemy"] [data-part="name"]')).toHaveText(['Brimwick']);
+  };
+  await start(page).click();
+  await expectMatch();
+  await page.evaluate(() => {
+    (window as unknown as { __old: true }).__old = true;
+  });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-screen="pause"] [data-action="change"]').click();
+  await expect(side('you')).toHaveText('You: Wrenna');
+  await expect(side('opponent')).toHaveText('Opponent: Brimwick');
+  expect(await chosen(page)).toEqual(['wrenna', 'meridian', '1', 'normal', 'hard', 'classic']);
+  await on(page, '[data-action="back"]').click();
+  await page.locator('[data-screen="pause"] [data-action="restart"]').click();
+  await orFail(page.waitForFunction(() => (window as unknown as { __old?: true }).__old !== true), failed);
+  await expectMatch();
+  expect(problems).toEqual([]);
+});
+
 test('Start match is a link', async ({ page, context }) => {
   // The new tab loads a whole match, beside whatever else the computer is doing.
   test.setTimeout(120_000);

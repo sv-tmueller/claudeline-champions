@@ -201,8 +201,10 @@ Topics:
 - [Menus](menus.md): the screens before, over and after a match.
 - [Bots](bots.md): navigation, decisions, aim, difficulty tiers.
 - [Online](online.md): the milestone 6 netcode design, its packages and tests,
-  and the ladder principles. The approved source is the
-  [online design](../superpowers/specs/2026-10-17-online-design.md).
+  and the ladder: matchmaking, Quick Play and Ranked (designed, not built). The
+  approved sources are the
+  [online design](../superpowers/specs/2026-10-17-online-design.md) and the
+  [matchmaking design](../superpowers/specs/2026-12-29-matchmaking.md).
 - [Assets](assets.md): Blender pipeline, node naming, arena definition, the
   champion rig and clips.
 - [Testing](testing.md): check suite, test types, the heap probe and the
@@ -218,6 +220,7 @@ Decisions:
 - [ADR-004: script-driven Blender assets](decisions/ADR-004-script-driven-blender-assets.md)
 - [ADR-005: original content](decisions/ADR-005-original-content.md)
 - [ADR-006: the first online cut](decisions/ADR-006-online-first-cut.md)
+- [ADR-007: the matchmaking service](decisions/ADR-007-matchmaking-service.md)
 
 Batch decisions that shaped the structure (none of them is a new ADR):
 
