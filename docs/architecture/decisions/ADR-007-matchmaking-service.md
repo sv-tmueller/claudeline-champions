@@ -65,7 +65,8 @@ running match while looking for Ranked, and what a lost connection does there.
   is out.
 - Each `matchId` has its consequences once: the service stores it in the same
   database step as the rating change or the cooldown step, and confirms a
-  repeat without doing anything.
+  repeat without doing anything. A stored id stays for ever, in a row that
+  names nobody, because nobody can say how long a router repeats.
 - For Ranked only a delay that a router measured counts.
 - A server without a service offers no matchmaking and works as today.
 
