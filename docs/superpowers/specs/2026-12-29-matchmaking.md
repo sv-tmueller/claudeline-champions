@@ -705,7 +705,14 @@ sequenceDiagram
 | 5 and more | *24 h* | *30* |
 
 - **M115.** Every *3* completed Ranked matches take one step away. Completed means: **connected at the moment the match ended**, won or lost, a surrender included. The result says this for each player in a field of its own (`atEnd`, section 11). Somebody whose connection was gone at that moment has not completed the match, also when it was no abandonment and the rating counts it as usual. Somebody who was away for a while and is back at the end has completed it. Waiting alone takes nothing away.
-- **M116.** The time starts when the match ends, or at once for somebody who left on purpose or was missing at the start. It is counted from that moment also when the news reaches the service late (M176). It closes Ranked only. The indicator shows the time left.
+- **M116.** The time starts when the match ends. For somebody who left on purpose it starts at the moment of leaving, and for somebody who was missing at the start when the lobby closes. The service computes the end of the cooldown from what the message says, never from when it arrives: `result` and `closed` say how long ago it happened, and the `result` says for each player who left how long before the end of the match that was (`leftBeforeEndMs`, section 11). The total time away cannot say it, because earlier breaks are in it too. Until the `result` arrives, the match still runs, and the account searches for nothing (M12). The cooldown closes Ranked only. The indicator shows the time left. Two players on step 1 (5 min), both away for 50 s in the last round:
+
+| | Ranked is closed, from the end of the match | If the `result` arrives 40 s late, from then on |
+| --- | --- | --- |
+| Left for good 50 s before the end | 250 s | 210 s |
+| Lost the connection for 20 s, came back, left for good 30 s before the end | 270 s | 230 s |
+
+Every other field of the two results is the same. If the time is over before the `result` arrives, there is nothing left to wait for, but the step counts.
 - **M117.** A party cannot look for Ranked while one member has a cooldown. The cooldown belongs to the one who left, never to the party.
 
 ### Rating
@@ -872,7 +879,7 @@ The value of the last match counts in the same way against the limits of Quick P
 
 ## 11. Interfaces
 
-Names are proposals; what is said is the decision. Times on the wire are always "milliseconds left", never clock times, because the clocks of two computers differ.
+Names are proposals; what is said is the decision. Times on the wire are always durations (how long is left, how long ago), never clock times, because the clocks of two computers differ.
 
 ### Client and service
 
@@ -918,7 +925,7 @@ One WebSocket per router, opened by the router, with the region's key.
 | `moved` | Service | matchId, accounts, the Ranked match that started: give the seats free. Ends only a hold for that match |
 | `status` | Router | matchId: score, seats, who is away. For M50 and for coming back |
 | `closed` → `confirmed` | Router | A lobby that became no match (M81, M96), also because its room broke: matchId, the reason, the accounts that were missing and who of them gets no step (M96), how long ago. Repeated until confirmed, counted once (M176) |
-| `result` → `confirmed` | Router | `MatchResult` and how long ago. Repeated until confirmed, counted once (M176) |
+| `result` → `confirmed` | Router | `MatchResult` and how long ago the match ended. Repeated until confirmed, counted once (M176) |
 
 ```ts
 interface MatchSpec {
@@ -941,12 +948,13 @@ interface MatchResult {
              status: 'finished' | 'abandoned' | 'left' | 'moved' | 'joined';
                                  // finished: also with the connection gone at the end, if it was no abandonment
              atEnd: boolean;     // connected at the moment the match ended. Alone decides "completed" (M115)
+             leftBeforeEndMs: number | null;  // only for 'left': how long before the end of the match (M116)
              marked: boolean;    // abandoned at some time, also if back at the end
              roundsMissed: number; awayMs: number; rtt: [median: number, worst: number] }[];
 }
 ```
 
-The rating module gets the `MatchResult` as it is and decides from `status`, `marked`, `roundsMissed` and `party` by the table in [Rating](#rating). `finished` with `marked` is "came back". The conduct record reads `atEnd` and nothing else for M115: `awayMs` says how long somebody was away, not when. Two players with ten seconds away each can differ in the one thing that counts, whether they were there when it ended.
+The rating module gets the `MatchResult` as it is and decides from `status`, `marked`, `roundsMissed` and `party` by the table in [Rating](#rating). `finished` with `marked` is "came back". The conduct record reads `atEnd` and nothing else for M115: `awayMs` says how long somebody was away, not when. Two players with ten seconds away each can differ in the one thing that counts, whether they were there when it ended. For the same reason a cooldown starts from `leftBeforeEndMs` and not from `awayMs` (M116). Both are real time, with the waits between rounds in it, and not ticks of the sim.
 
 ### Client and room
 
@@ -995,7 +1003,7 @@ Measured delays are kept with the result as numbers. No IP address is stored.
 | What | Players notice | What happens |
 | --- | --- | --- |
 | Service restarts | "Reconnecting, your place is kept" | Clients return with signed tickets. A running ready check counts as failed for nobody. Matches go on |
-| Service away for long | The same line. Private rooms and local matches work | Results wait in the router |
+| Service away for long | The same line. Private rooms and local matches work | Results wait in the router. No cooldown gets longer by that (M116) |
 | Router or its computer breaks | The match ends: "does not count" | Void (M126). Tickets of its players start again with old priority |
 | One room breaks | The same, for one match | As above, other rooms go on |
 | Room does not open in 5 s | "The lobby could not open. Our fault" | M81 |
@@ -1209,7 +1217,7 @@ flowchart LR
 | **H** | Ranked search, ready check in every place, held seats, moving over | Ends in an empty lobby | Accept in a fight without losing control of the champion; decline, miss and failed lobby bring everybody back; priority is unchanged; sound and plate as in section 10. The table "With one room, and with a spare one" is eight tests: start and way back, each with one room and with two, and each with the service there and with the service away. Example 11 is two more, with a part of a match moving. The router never runs more rooms than its limit | E, F, #524 rating |
 | **I** | Ranked lobby: veto, selection, reveal, loading | No rules yet for a connection lost in the match; not public | Every row of the veto table is a test, and so are the ties 1 to 1 and 1 to 1 to 1 inside a team; before the reveal no message says what the other team voted or chose, only how many of them have locked a champion (M90); two locks at the same moment give one owner; no message leaves the lobby; with one player missing at the start it closes, the others have their place and activity back, and the missing one is reported | C, H |
 | **J** | Waiting between rounds | Room and client. Ranked only | A lost connection stops no running round and no countdown; who is back while the champion lives plays on at once; the budget runs only in a wait and is exact to 0.1 s; a team with 59 s used that drops out again and again never passes 60 s, and a team at zero gets no wait; nothing waits before round 1; every round starts after one full countdown; a match with waits has the same checksums as without | C |
-| **K** | Abandonment, cooldowns, surrender, server failures, what goes to the rating | No new screens besides sheets 13 to 15 | Every row of the rating table is a test; steps go up and down as described, also for somebody missing at the start, but not if the service was away while they were missing; of two players who were away for ten seconds each, only the one who was there at the end has a completed match; a killed room gives void and nothing else | B, J, #524 rating |
+| **K** | Abandonment, cooldowns, surrender, server failures, what goes to the rating | No new screens besides sheets 13 to 15 | Every row of the rating table is a test; steps go up and down as described, also for somebody missing at the start, but not if the service was away while they were missing; of two players who were away for ten seconds each, only the one who was there at the end has a completed match; the two players of the table of M116 have 250 s and 270 s left when the match ends, 210 s and 230 s if the result arrives 40 s late, and only the step if it arrives 10 min late; a killed room gives void and nothing else | B, J, #524 rating |
 | **L** | Parties in queues | Rules only; inviting is #532 | A party is never split in 10 000 random queues; one decline ends the search for all; no half loss inside the party | F, #532 |
 | **M** | More than one region: measuring, choosing, excluding | One new region as a test | With two regions the group gets the better one for its worst-placed player; an excluded region is never used | D, a second region |
 | **N** | Ranked opens for players: 2v2 and 3v3, Either | Joins H to K; replaces the parts of #524 named above | Six people play a Ranked 3v3 from three different activities to a rating change; four a 2v2 | I, K, 3v3 ratings |
