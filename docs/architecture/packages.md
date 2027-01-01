@@ -13,6 +13,8 @@ packages/bots/              depends on sim only
 packages/client/            Vite + Three.js, depends on sim, bots and (milestone 6) protocol
 packages/server/            Node authoritative match room (lobby, loop, bots, snapshots) and the router that forks one child per room over ws (milestone 6)
 packages/protocol/          shared network message types and pure codec, depends on sim (types only)
+packages/matchmaking/       pure rules of the search, parties and ready check, no I/O (milestone 7, designed)
+packages/service/           Node process with accounts, matchmaking, ratings and the database (milestone 7, designed)
 packages/desktop/           Electron shell + Steamworks (milestone 8)
 tools/blender/              Python scripts run via Blender in background mode
 tools/balance/              bot-versus-bot win-rate harness, `npm run balance`
