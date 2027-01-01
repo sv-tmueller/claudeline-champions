@@ -47,6 +47,10 @@ running match while looking for Ranked, and what a lost connection does there.
   seat back. After an outage the service hears from the routers which holds
   exist and what became of their matches, and settles them before it gives any
   pass.
+- **A router that is cut off ends its managed matches by itself**, 9 minutes
+  after it sent the last beat that the service answered. The service calls them
+  void after 10 minutes, and only then their players may play elsewhere. So one
+  account never plays in two rooms, also when the two cannot reach each other.
 - **A router never runs more rooms than it may.** If none is free and all
   people of a Quick Play room move, the same room child carries the Ranked
   lobby and match (change-over). A Quick Play match that all its people left
@@ -85,6 +89,8 @@ Alternatives rejected:
   leaves nothing to go back to.
 - Giving a held seat back after some time without news, the version before. The
   Ranked match may be running, and then one account has two open seats.
+- Letting the matches of a cut-off router go on, and ending them when it is
+  back, the version before. Until then one account could play in two rooms.
 - Bots for missing players in Ranked. Excluded by #525.
 - A pause in the middle of a Ranked round, the first version of this design. One
   lost connection would freeze a fight for five others.
@@ -95,8 +101,9 @@ Alternatives rejected:
 
 - Two packages more, `matchmaking` and `service`, and a database.
 - `PROTOCOL_VERSION` goes up when managed rooms are built.
-- A crash of the service stops the search and not the matches. A crash of the
-  router voids its matches.
+- A crash of the service stops the search and not the matches, as long as it is
+  back within 9 minutes. After that the managed matches end as void. A crash of
+  the router voids its matches.
 - Some rules of #524 are replaced later. The design lists them
   ([Where this differs from #524](../../superpowers/specs/2026-12-29-matchmaking.md#where-this-differs-from-524)).
 - The hosting of #521 with one room allows one match at a time. People who
