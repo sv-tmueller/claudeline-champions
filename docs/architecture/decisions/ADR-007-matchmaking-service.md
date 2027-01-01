@@ -108,5 +108,7 @@ Alternatives rejected:
   ([Where this differs from #524](../../superpowers/specs/2026-12-29-matchmaking.md#where-this-differs-from-524)).
 - The hosting of #521 with one room allows one match at a time. People who
   play Quick Play on it reach Ranked by change-over.
-- While the service is away, nobody can come back into a managed match or its
-  lobby, and held seats stay held. That time does not count against the player.
+- While the service is away or gives no passes yet, nobody can come back into a
+  managed match or its lobby, and held seats stay held. That time does not count
+  against the player. The service tells each router whether it gives passes, so
+  the room does not guess it from the connection.

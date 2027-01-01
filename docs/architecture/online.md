@@ -441,6 +441,11 @@ and [ADR-007](decisions/ADR-007-matchmaking-service.md). Nothing is built.
   is never stopped. Abandonment, cooldowns,
   surrender, void matches
   ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#8-competitive-integrity)).
+- **Cut off.** A router that hears nothing from the service for 9 minutes ends its
+  managed matches as void. Only after 10 minutes their players may play
+  elsewhere. Time in which the service gives no passes never counts against a
+  missing player
+  ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#server-failures)).
 - Private rooms and servers without a service do not change.
 
 ## Anti-cheat
