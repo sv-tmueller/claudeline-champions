@@ -427,7 +427,7 @@ test('opens the small arena03 from its address and lists it nowhere', async ({ p
 // High Court (#550): the whole arena in a 2v2, and in a 3v3 the view a match starts with.
 for (const { teamSize, address, last, zoom, picture } of [
   { teamSize: '2', address: `/?arena=highcourt&teamsize=2&zoom=1${FOG_OFF}`, last: 3, zoom: '1', picture: 'scene-highcourt.png' },
-  { teamSize: '3', address: `/?arena=highcourt&teamsize=3${FOG_OFF}`, last: 5, zoom: '0.24', picture: 'scene-highcourt-start.png' },
+  { teamSize: '3', address: `/?arena=highcourt&teamsize=3${FOG_OFF}`, last: 5, zoom: '0.12', picture: 'scene-highcourt-start.png' },
 ]) {
   test(`opens the test arena High Court in a ${teamSize}v${teamSize} from its address and lists it nowhere`, async ({ page }, testInfo) => {
     const { problems, failed } = watchProblems(page);
@@ -527,12 +527,12 @@ for (const [id, spawnX] of OFFERED) {
   });
 }
 
-test('starts Quarry Court on the start view: zoom 0.24, the camera on the champion', async ({ page }, testInfo) => {
+test('starts Quarry Court on the start view: zoom 0.12, the camera on the champion', async ({ page }, testInfo) => {
   const { problems, failed } = watchProblems(page);
   try {
     await page.goto(`${DEFAULT_MATCH}${FOG_OFF}`);
     await orFail(page.waitForSelector('canvas[data-arena="quarry"][data-bar3]'), failed);
-    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.24');
+    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.12');
     await page.screenshot({ path: testInfo.outputPath('scene-quarry-start.png') });
   } finally {
     expect(problems).toEqual([]);

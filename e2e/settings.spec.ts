@@ -51,7 +51,7 @@ test('changes a key, the volume and the zoom before a match', async ({ page }) =
   await expect(slider(page, 'volume')).toHaveValue('0.9');
   await press('Tab', slider(page, 'zoom'));
   for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
-  await expect(slider(page, 'zoom')).toHaveValue('0.34');
+  await expect(slider(page, 'zoom')).toHaveValue('0.22');
   await press('Tab', on(page, '[data-action="reset"]'));
   await press('Tab', binding(page, 'up'));
   for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown');
@@ -76,7 +76,7 @@ test('changes a key, the volume and the zoom before a match', async ({ page }) =
   await press('ArrowLeft', on(page, '[data-sound="on"]'));
   await page.keyboard.press('Enter');
   await expect(on(page, '[data-sound="on"]')).toHaveAttribute('aria-checked', 'true');
-  expect(await saved(page)).toMatchObject({ muted: false, volume: 0.9, zoom: 0.34, bindings: { E: 'KeyT' } });
+  expect(await saved(page)).toMatchObject({ muted: false, volume: 0.9, zoom: 0.22, bindings: { E: 'KeyT' } });
 
   await page.keyboard.press('Escape');
   await expect(page.locator(SETTINGS)).toBeHidden();
@@ -93,7 +93,7 @@ test('changes a key, the volume and the zoom before a match', async ({ page }) =
     await orFail(page.waitForSelector('canvas[data-arena][data-tick]', SLOW), failed);
     await expect(page.locator('#menus [data-screen][data-visible="true"]')).toHaveCount(0, SLOW);
     await expect(page.locator('[data-slot="E"] [data-part="key"]')).toHaveText('T');
-    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.34');
+    await expect(page.locator('canvas')).toHaveAttribute('data-zoom', '0.22');
     await orFail(expect(page.locator('canvas')).toHaveAttribute('data-phase', 'round', SLOW), failed);
     await page.keyboard.press('t');
     expect((await readAudio(page)).master).toBeCloseTo(MASTER_AT_1 * 0.9, 6);
@@ -108,7 +108,7 @@ test('changes a key, the volume and the zoom before a match', async ({ page }) =
   await openSettings(page);
   await expect(key(page, 'E')).toHaveText('T');
   await expect(slider(page, 'volume')).toHaveValue('0.9');
-  await expect(slider(page, 'zoom')).toHaveValue('0.34');
+  await expect(slider(page, 'zoom')).toHaveValue('0.22');
   await expect(on(page, '[data-sound="on"]')).toHaveAttribute('aria-checked', 'true');
   expect(problems).toEqual([]);
 });

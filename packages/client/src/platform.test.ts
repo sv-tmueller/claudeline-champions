@@ -11,8 +11,8 @@ const CUSTOM_TEN: Record<string, string> = Object.fromEntries(Object.entries(CUS
 const WITH_ZOOM_KEYS = { ...CUSTOM_TEN, zoomIn: 'Equal', zoomOut: 'Minus', preview: 'KeyV' } as Bindings;
 // What a version 4 text stored before the preview key existed: the twelve actions.
 const CUSTOM_TWELVE: Record<string, string> = Object.fromEntries(Object.entries(CUSTOM).filter(([action]) => action !== 'preview'));
-const DEFAULTS: Settings = { version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
-const MUTED: Settings = { version: 5, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 };
+const DEFAULTS: Settings = { version: 6, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
+const MUTED: Settings = { version: 6, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 };
 
 function memory(): { store: Map<string, string>; storage: { getItem(key: string): string | null; setItem(key: string, value: string): void } } {
   const store = new Map<string, string>();
@@ -36,14 +36,18 @@ function text(version: unknown, bindings: unknown, muted?: unknown, volume?: unk
 
 describe('readSettings', () => {
   it('reads what the platform writes, whole', () => {
-    expect(readSettings(text(5, CUSTOM, false, 1, START_ZOOM))).toEqual({ ...DEFAULTS, bindings: CUSTOM });
-    expect(readSettings(text(5, CUSTOM, true, 0.4, 0.7))).toEqual(MUTED);
+    expect(readSettings(text(6, CUSTOM, false, 1, START_ZOOM))).toEqual({ ...DEFAULTS, bindings: CUSTOM });
+    expect(readSettings(text(6, CUSTOM, true, 0.4, 0.7))).toEqual(MUTED);
   });
 
-  // The default view is the same camera distance on the larger arenas as 0.4 was on the old size (START_ZOOM),
-  // so a zoom saved in a version 4 text is multiplied by 0.6, once, except 1, which stays "the whole arena".
+  // A zoom saved in a version 4 text was meant for the smaller arenas, so it is multiplied by 0.6, once, except 1,
+  // which stays "the whole arena", and exactly 0.4, the default then, which reads as the default now. 0.401 rounds
+  // to the default of version 5 and is not one a browser stored as a default, so it stays there.
   it.each([
-    [0.4, 0.24],
+    [0.4, 0.12],
+    [0.401, 0.24],
+    [0.39, 0.23],
+    [0.24, 0.14],
     [0.7, 0.42],
     [0, 0],
     [1, 1],
@@ -61,18 +65,18 @@ describe('readSettings', () => {
     expect(first.zoom).toBe(0.42);
     expect(await platform.loadSettings()).toEqual(first);
     expect(store.get(SETTINGS_KEY)).toBe(old);
-    // Saved, it is a version 5 text, which reads as it is.
+    // Saved, it is a version 6 text, which reads as it is.
     await platform.saveSettings(first);
     expect(await platform.loadSettings()).toEqual(first);
   });
 
   // The hard constraint of #339 and #344: what a player stored before the volume and the zoom existed survives the migration.
   it('migrates a version 1 text, keeping its bindings, reading sound as on, the volume as 1 and the zoom as the default', () => {
-    expect(readSettings(text(1, CUSTOM_TEN))).toEqual({ version: 5, bindings: WITH_ZOOM_KEYS, muted: false, volume: 1, zoom: START_ZOOM });
+    expect(readSettings(text(1, CUSTOM_TEN))).toEqual({ version: 6, bindings: WITH_ZOOM_KEYS, muted: false, volume: 1, zoom: START_ZOOM });
   });
 
   it.each([true, false])('migrates a version 2 text, keeping its bindings and its mute %j, with the volume 1 and the default zoom', (muted) => {
-    expect(readSettings(text(2, CUSTOM_TEN, muted))).toEqual({ version: 5, bindings: WITH_ZOOM_KEYS, muted, volume: 1, zoom: START_ZOOM });
+    expect(readSettings(text(2, CUSTOM_TEN, muted))).toEqual({ version: 6, bindings: WITH_ZOOM_KEYS, muted, volume: 1, zoom: START_ZOOM });
   });
 
   it.each([
@@ -80,7 +84,7 @@ describe('readSettings', () => {
     [false, 0],
     [true, 1],
   ])('migrates a version 3 text, keeping its bindings, its mute %j and its volume %j, with the default zoom', (muted, volume) => {
-    expect(readSettings(text(3, CUSTOM_TEN, muted, volume))).toEqual({ version: 5, bindings: WITH_ZOOM_KEYS, muted, volume, zoom: START_ZOOM });
+    expect(readSettings(text(3, CUSTOM_TEN, muted, volume))).toEqual({ version: 6, bindings: WITH_ZOOM_KEYS, muted, volume, zoom: START_ZOOM });
   });
 
   it('gives a version 1, 2 and 3 text the same bindings, mute and volume they stored', () => {
@@ -137,27 +141,56 @@ describe('readSettings', () => {
     expect(readSettings(text(3, CUSTOM_TEN, true, 0.3, 'wide')).zoom).toBe(START_ZOOM);
   });
 
-  it.each([0, 0.25, 1])('reads the volume %j of a version 5 text', (volume) => {
+  it.each([0, 0.25, 1])('reads the volume %j of a version 5 or 6 text', (volume) => {
     expect(readSettings(text(5, CUSTOM, false, volume, 0.5)).volume).toBe(volume);
+    expect(readSettings(text(6, CUSTOM, false, volume, 0.5)).volume).toBe(volume);
   });
 
-  it.each([0, 0.25, 0.4, 1])('reads the zoom %j of a version 5 text', (zoom) => {
-    expect(readSettings(text(5, CUSTOM, false, 1, zoom)).zoom).toBe(zoom);
+  // 0.24 was the default of version 5, so a browser that stored it gets the new one (#552).
+  it.each([
+    [0.24, 0.12],
+    [0, 0],
+    [0.12, 0.12],
+    [0.23, 0.23],
+    [0.241, 0.241],
+    [0.25, 0.25],
+    [0.4, 0.4],
+    [1, 1],
+  ])('reads the zoom %j of a version 5 text as %j, keeping its keys, its mute and its volume', (stored, read) => {
+    expect(readSettings(text(5, CUSTOM, true, 0.4, stored))).toEqual({ ...MUTED, zoom: read });
+  });
+
+  it.each([0, 0.12, 0.24, 0.4, 1])('reads the zoom %j of a version 6 text as it is', (zoom) => {
+    expect(readSettings(text(6, CUSTOM, true, 0.4, zoom))).toEqual({ ...MUTED, zoom });
+  });
+
+  it('reads the old default of a version 5 text without writing, and keeps 0.24 when the player sets it after that', async () => {
+    const { store, storage } = memory();
+    const old = text(5, CUSTOM, true, 0.4, 0.24);
+    store.set(SETTINGS_KEY, old);
+    const platform = createBrowserPlatform(storage);
+    const read = await platform.loadSettings();
+    expect(read.zoom).toBe(0.12);
+    expect(store.get(SETTINGS_KEY)).toBe(old);
+    await platform.saveSettings({ ...read, zoom: 0.24 });
+    expect((await platform.loadSettings()).zoom).toBe(0.24);
   });
 
   it.each([undefined, '0.5', '1', true, null, [], [0.5], {}, -0.01, 1.01, 2, -1])(
-    'reads the defaults, whole, for a version 4 or 5 text with the volume %j',
+    'reads the defaults, whole, for a version 4, 5 or 6 text with the volume %j',
     (volume) => {
       expect(readSettings(text(4, CUSTOM, true, volume, 0.5))).toEqual(DEFAULTS);
       expect(readSettings(text(5, CUSTOM, true, volume, 0.5))).toEqual(DEFAULTS);
+      expect(readSettings(text(6, CUSTOM, true, volume, 0.5))).toEqual(DEFAULTS);
     },
   );
 
   it.each([undefined, '0.5', '1', true, null, [], [0.5], {}, -0.01, 1.01, 2, -1])(
-    'reads the defaults, whole, for a version 4 or 5 text with the zoom %j',
+    'reads the defaults, whole, for a version 4, 5 or 6 text with the zoom %j',
     (zoom) => {
       expect(readSettings(text(4, CUSTOM, true, 0.5, zoom))).toEqual(DEFAULTS);
       expect(readSettings(text(5, CUSTOM, true, 0.5, zoom))).toEqual(DEFAULTS);
+      expect(readSettings(text(6, CUSTOM, true, 0.5, zoom))).toEqual(DEFAULTS);
     },
   );
 
@@ -166,6 +199,7 @@ describe('readSettings', () => {
     const bindings = JSON.stringify(CUSTOM);
     expect(readSettings(`{"version":4,"muted":true,"volume":${literal},"zoom":0.5,"bindings":${bindings}}`)).toEqual(DEFAULTS);
     expect(readSettings(`{"version":4,"muted":true,"volume":0.5,"zoom":${literal},"bindings":${bindings}}`)).toEqual(DEFAULTS);
+    expect(readSettings(`{"version":6,"muted":true,"volume":0.5,"zoom":${literal},"bindings":${bindings}}`)).toEqual(DEFAULTS);
     expect(readSettings(`{"version":5,"muted":true,"volume":0.5,"zoom":${literal},"bindings":${bindings}}`)).toEqual(DEFAULTS);
   });
 
@@ -197,7 +231,7 @@ describe('readSettings', () => {
     expect(readSettings(bad)).toEqual(DEFAULTS);
   });
 
-  it.each([0, 6, '1', '2', '3', '4', '5', null, true, 1.5])('reads the defaults for the version %j', (version) => {
+  it.each([0, 7, '1', '2', '3', '4', '5', '6', null, true, 1.5])('reads the defaults for the version %j', (version) => {
     expect(readSettings(text(version, CUSTOM, true, 0.5, 0.5))).toEqual(DEFAULTS);
   });
 
@@ -222,7 +256,7 @@ describe('readSettings', () => {
     expect(readSettings(text(3, nine, true, 0.5))).toEqual(DEFAULTS);
     expect(readSettings(text(2, nine, true))).toEqual(DEFAULTS);
     expect(readSettings(text(1, nine))).toEqual(DEFAULTS);
-    expect(DEFAULTS.version).toBe(5);
+    expect(DEFAULTS.version).toBe(6);
   });
 
   it('reads the defaults when the bindings are not an object', () => {
@@ -275,22 +309,22 @@ describe('the browser platform', () => {
     expect(await createBrowserPlatform(storage).loadSettings()).toEqual(MUTED);
   });
 
-  it('saves under the settings key, as JSON carrying schema version 5, the bindings, muted, the volume and the zoom', async () => {
+  it('saves under the settings key, as JSON carrying schema version 6, the bindings, muted, the volume and the zoom', async () => {
     const { store, storage } = memory();
     await createBrowserPlatform(storage).saveSettings(MUTED);
     expect([...store.keys()]).toEqual([SETTINGS_KEY]);
     expect(SETTINGS_KEY).toBe('claudeline-champions.settings');
-    expect(JSON.parse(store.get(SETTINGS_KEY) ?? 'null')).toEqual({ version: 5, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 });
+    expect(JSON.parse(store.get(SETTINGS_KEY) ?? 'null')).toEqual({ version: 6, bindings: CUSTOM, muted: true, volume: 0.4, zoom: 0.7 });
   });
 
   it.each([
     ['version 1', text(1, CUSTOM_TEN), false, 1],
     ['version 2', text(2, CUSTOM_TEN, true), true, 1],
     ['version 3', text(3, CUSTOM_TEN, true, 0.6), true, 0.6],
-  ])('loads a %s text as version 5 and writes nothing until the next change', async (_name, old, muted, volume) => {
+  ])('loads a %s text as version 6 and writes nothing until the next change', async (_name, old, muted, volume) => {
     const { store, storage } = memory();
     store.set(SETTINGS_KEY, old);
-    expect(await createBrowserPlatform(storage).loadSettings()).toEqual({ version: 5, bindings: WITH_ZOOM_KEYS, muted, volume, zoom: START_ZOOM });
+    expect(await createBrowserPlatform(storage).loadSettings()).toEqual({ version: 6, bindings: WITH_ZOOM_KEYS, muted, volume, zoom: START_ZOOM });
     expect(store.get(SETTINGS_KEY)).toBe(old);
   });
 
@@ -302,7 +336,7 @@ describe('the browser platform', () => {
 
   it('loads the defaults when the stored text is unusable', async () => {
     const { store, storage } = memory();
-    store.set(SETTINGS_KEY, text(6, CUSTOM, true, 0.5, 0.5));
+    store.set(SETTINGS_KEY, text(7, CUSTOM, true, 0.5, 0.5));
     expect(await createBrowserPlatform(storage).loadSettings()).toEqual(DEFAULTS);
   });
 

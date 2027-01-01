@@ -81,8 +81,8 @@ describe('the bots of a local match', () => {
 
 describe('the countdown of a local match', () => {
   it.each([
-    ['a small arena', arena01Json, Number.NaN, 0.4],
-    ['a large arena', quarryJson, Number.NaN, 0.24],
+    ['a small arena', arena01Json, Number.NaN, 0.2],
+    ['a large arena', quarryJson, Number.NaN, 0.12],
     ['a small arena with a zoom in the address', arena01Json, 0.3, 0.3],
     ['a large arena with a zoom in the address', quarryJson, 0.3, 0.3],
   ])('has everyone up and the start zoom from its first step, and from the first of round 1, on %s', { timeout: 60_000 }, async (_name, arenaJson, addressZoom, start) => {

@@ -84,12 +84,12 @@ test('every round starts with 3, 2, 1', async ({ page }, testInfo) => {
     await page.mouse.wheel(0, 100);
     await page.mouse.wheel(0, 100);
     await page.clock.runFor(FRAME_MS);
-    expect((await readHooks(page)).zoom, 'two wheel steps out').toBe('0.44');
+    expect((await readHooks(page)).zoom, 'two wheel steps out').toBe('0.32');
 
     // The first frame of the countdown after round 1.
     const countdown = await stepUntil(page, 'the countdown after round 1', ROUND_FRAMES, (h) => h.phase === 'warmup');
     expect([countdown.round, countdown.visible, countdown.number, countdown.timer]).toEqual(['1', 'true', '3', '1:30']);
-    expect(countdown.zoom, 'the start zoom').toBe('0.24');
+    expect(countdown.zoom, 'the start zoom').toBe('0.12');
     expect(countdown.bars).toEqual(all('100'));
     expect(countdown.anims).toEqual(all('Idle'));
     expect(countdown.position, 'at her spawn').toEqual(start.position);
@@ -113,7 +113,7 @@ test('every round starts with 3, 2, 1', async ({ page }, testInfo) => {
       held = await readHooks(page);
     }
     expect([held.phase, held.round, held.visible]).toEqual(['round', '2', 'false']);
-    expect(held.zoom, 'the wheel step of the countdown').toBe('0.14');
+    expect(held.zoom, 'the wheel step of the countdown').toBe('0.02');
     await stepUntil(page, 'the champion moving in round 2', 10, (h) => h.position[0] !== start.position[0]);
     await page.mouse.up();
     await page.keyboard.up('KeyD');

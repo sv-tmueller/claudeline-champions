@@ -30,8 +30,8 @@ const PAUSE_AT_MS = 60_000;
 const FRAME_MS = 17;
 // The warmup is 180 ticks, WARMUP_TICKS in the sim.
 const WARMUP_BUDGET_FRAMES = 240;
-// Wheel steps of 0.1 from zoom 1 to the start zoom 0.4 (packages/client/src/camera.ts, START_ZOOM).
-const ZOOM_STEPS = 6;
+// Wheel steps of 0.1 from zoom 1 to the start zoom 0.2 of a small arena (packages/client/src/camera.ts, START_ZOOM).
+const ZOOM_STEPS = 8;
 const AIM_PIXEL = { x: 70, y: 90 };
 // As many windows as the sandbox warms up on (combat.spec.ts), so V8 is past its lower tiers.
 const WARM_UP_WINDOWS = 24;
@@ -87,7 +87,7 @@ for (const scene of SCENES) test(`the realistic player walks and strikes under i
     await page.clock.runFor(FRAME_MS);
   }
   for (let step = 0; step < ZOOM_STEPS; step++) await page.mouse.wheel(0, -100);
-  expect(await canvas.getAttribute('data-zoom')).toBe('0.4');
+  expect(await canvas.getAttribute('data-zoom')).toBe('0.2');
   await page.mouse.move(AIM_PIXEL.x, AIM_PIXEL.y);
   await page.mouse.down();
 

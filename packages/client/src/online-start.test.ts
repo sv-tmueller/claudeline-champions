@@ -1057,7 +1057,7 @@ describe('the fog of an online match', () => {
     run.fake.page.cameraRig.zoom = 1;
     run.show(213);
     expect(anims(run)).toEqual(IDLE);
-    expect([run.fake.page.cameraRig.zoom, hook(run, 'data-zoom')]).toEqual([0.4, '0.4']);
+    expect([run.fake.page.cameraRig.zoom, hook(run, 'data-zoom')]).toEqual([0.2, '0.2']);
     run.fake.page.cameraRig.zoom = 0.7;
     run.show(399);
     expect(run.fake.page.cameraRig.zoom).toBe(0.7);
@@ -1072,7 +1072,7 @@ describe('the fog of an online match', () => {
     expect(run.session.scene.frame.state.match?.phase).toBe('warmup');
     expect(run.session.scene.feedback.deaths).toBe(1);
     expect(anims(run)).toEqual(IDLE);
-    expect(run.fake.page.cameraRig.zoom).toBe(0.4);
+    expect(run.fake.page.cameraRig.zoom).toBe(0.2);
   });
 
   it('a page loaded in the middle of a later countdown shows everyone standing', async () => {
