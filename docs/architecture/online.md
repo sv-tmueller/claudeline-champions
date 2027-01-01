@@ -67,7 +67,9 @@ listed in
 - **No pause online.** Escape opens the menu over the running match, and the
   menu offers Leave where a local match offers Restart
   ([section 9](../superpowers/specs/2026-10-17-online-design.md#9-client-rendering)).
-  Built in the online start (P4b, below).
+  Built in the online start (P4b, below). A Ranked match will wait
+  between two rounds for a missing player, never in a running one
+  ([Ladder](#ladder), not built).
 
 `sim` knows nothing about networking.
 
@@ -408,9 +410,46 @@ One line a layer
 
 ## Ladder
 
-- A separate matchmaking service owns accounts, queues and ratings. Casual and
-  ranked queues share one matchmaker. Only ranked updates the visible Glicko-2
-  rating; casual uses a hidden rating for fairness.
+Designed in the [matchmaking design](../superpowers/specs/2026-12-29-matchmaking.md)
+and [ADR-007](decisions/ADR-007-matchmaking-service.md). Nothing is built.
+
+- A separate matchmaking service owns accounts, queues and ratings. Casual
+  (Quick Play) and ranked queues share one matchmaker. Only ranked updates the
+  visible Glicko-2 rating; casual uses a hidden rating for fairness.
+- **Service, router, room.** The service searches and asks the players. The
+  router registers with it, reserves and opens managed rooms, and repeats each
+  result until it is confirmed. The room child runs the Ranked lobby and the
+  match, and alone decides the result
+  ([sections 2 and 11](../superpowers/specs/2026-12-29-matchmaking.md#2-parts-and-responsibilities)).
+- **Search.** Every second, around the player who waited longest. 3v3 before
+  2v2. Limits for skill, balance and latency widen with the waiting time up to
+  hard limits ([section 4](../superpowers/specs/2026-12-29-matchmaking.md#4-the-search)).
+- **Quick Play.** Champion first, no ready check, the same number of bots in
+  both teams after a wait, joining running matches at a round reset
+  ([section 5](../superpowers/specs/2026-12-29-matchmaking.md#5-quick-play)).
+- **Ranked.** People only. A ready check while other matches go on, held seats
+  for the way back, a lobby only with two full teams, arena veto, blind champion
+  selection. A server with one room carries the Ranked match in the room of the
+  Quick Play match that its people left
+  ([sections 6 and 7](../superpowers/specs/2026-12-29-matchmaking.md#6-ranked-from-the-search-to-the-lobby)).
+- **Seats in managed rooms.** No token: every entry, also a reload, needs a
+  seat pass that the service signs for the account of the seat. A seat with a
+  living connection changes hands only after a yes on the new device
+  ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#coming-back-and-the-end-of-a-match)).
+- **Integrity.** A running round never pauses. Between rounds the match waits for
+  a missing player, up to 60 s per team and match. A countdown that has begun
+  is never stopped. Abandonment, cooldowns,
+  surrender, void matches
+  ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#8-competitive-integrity)).
+- **Cut off.** A router that hears nothing from the service for 9 minutes ends its
+  managed matches as void. Only after 10 minutes their players may play
+  elsewhere. Time in which the service gives no passes never counts against a
+  missing player: only time that the service has confirmed counts, and an
+  absence decides nothing before that. The service writes each match down
+  before it orders the room, so a restart can void a match whose router stays
+  away
+  ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#server-failures)).
+- Private rooms and servers without a service do not change.
 
 ## Anti-cheat
 
@@ -424,6 +463,8 @@ deployment
 
 - [Online design](../superpowers/specs/2026-10-17-online-design.md) and
   [ADR-006](decisions/ADR-006-online-first-cut.md).
+- [Matchmaking design](../superpowers/specs/2026-12-29-matchmaking.md) and
+  [ADR-007](decisions/ADR-007-matchmaking-service.md).
 - [Simulation](simulation.md) for `PlayerInput`, `GameState` and the event
   table.
 - [Packages](packages.md) for where `server` and `protocol` sit.

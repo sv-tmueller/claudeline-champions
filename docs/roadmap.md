@@ -139,7 +139,9 @@ server-side bots P2; Docker image P8; first deployment P9 (parked).
 ### 7. Ladder
 
 - Accounts and sessions, profiles.
-- Matchmaking service, casual and ranked queues.
+- Matchmaking service, casual and ranked queues: designed in
+  [the matchmaking design](superpowers/specs/2026-12-29-matchmaking.md) (#525),
+  with its build order, packages A to O. Nothing is built.
 - Glicko-2 ratings, seasons, leaderboard, match history.
 - Account level, champion mastery, titles, borders and achievements: designed in
   [the progression design](superpowers/specs/2026-12-29-player-progression.md)
