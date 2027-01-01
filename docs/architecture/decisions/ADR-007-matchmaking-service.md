@@ -41,8 +41,12 @@ running match while looking for Ranked, and what a lost connection does there.
 - Tickets live in memory. A signed copy at the client keeps the place in the
   queue over a restart of the service.
 - A player who moves from Quick Play to Ranked leaves a held seat that a bot
-  plays and nobody can enter. The service gives it back if the Ranked match
-  does not start, and only after the Ranked room is closed.
+  plays and nobody can enter. The hold names the Ranked match and ends only
+  with what became of it: the seat is given free when the match has started,
+  and given back when its room is closed for certain. Time alone never gives a
+  seat back. After an outage the service hears from the routers which holds
+  exist and what became of their matches, and settles them before it gives any
+  pass.
 - **A router never runs more rooms than it may.** If none is free and all
   people of a Quick Play room move, the same room child carries the Ranked
   lobby and match (change-over). A Quick Play match that all its people left
@@ -78,6 +82,8 @@ Alternatives rejected:
 - A second room for the Ranked match on a server that may run one, or closing
   the Quick Play match first. The first breaks the limit of #521, the second
   leaves nothing to go back to.
+- Giving a held seat back after some time without news, the version before. The
+  Ranked match may be running, and then one account has two open seats.
 - Bots for missing players in Ranked. Excluded by #525.
 - A pause in the middle of a Ranked round, the first version of this design. One
   lost connection would freeze a fight for five others.
@@ -94,5 +100,5 @@ Alternatives rejected:
   ([Where this differs from #524](../../superpowers/specs/2026-12-29-matchmaking.md#where-this-differs-from-524)).
 - The hosting of #521 with one room allows one match at a time. People who
   play Quick Play on it reach Ranked by change-over.
-- While the service is away, nobody can come back into a managed match. That
-  time does not count against the player.
+- While the service is away, nobody can come back into a managed match or its
+  lobby, and held seats stay held. That time does not count against the player.
