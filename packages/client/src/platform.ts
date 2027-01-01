@@ -4,7 +4,7 @@ import { LARGE_ZOOM_SCALE, START_ZOOM } from './camera';
 
 /** What the platform stores: the key bindings, the sound mute, the volume and the default zoom. `version` is the schema. */
 export interface Settings {
-  version: 5;
+  version: 6;
   bindings: Bindings;
   /** Whether the sound is off. */
   muted: boolean;
@@ -36,25 +36,32 @@ export interface SettingsStorage {
 
 export const SETTINGS_KEY = 'claudeline-champions.settings';
 
+/** The default zoom of version 4 and of version 5. A text of that version with exactly this one reads the default of today. */
+const VERSION_4_START_ZOOM = 0.4;
+const VERSION_5_START_ZOOM = 0.24;
+
 function defaults(): Settings {
-  return { version: 5, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
+  return { version: 6, bindings: DEFAULT_BINDINGS, muted: false, volume: 1, zoom: START_ZOOM };
 }
 
 /**
  * Reads the stored text. Anything unusable reads as the defaults, whole: no text,
- * bad JSON, a version other than exactly the number 1, 2, 3, 4 or 5, bindings that
+ * bad JSON, a version other than exactly the number 1, 2, 3, 4, 5 or 6, bindings that
  * `parseBindings` refuses, a version 2 or newer text whose `muted` is not a boolean,
  * a version 3 or newer text whose `volume` is not a number from 0 to 1, or a version 4
- * or 5 text whose `zoom` is not (NaN and the infinities are not). A version 1 text
+ * or newer text whose `zoom` is not (NaN and the infinities are not). A version 1 text
  * (bindings only) migrates: its bindings stay, `muted` is false and the volume is 1.
  * A version 2 text migrates with its bindings and its mute, and the volume 1. A
  * version 3 text migrates with its bindings, its mute and its volume. Every text
  * older than 4 reads the default zoom, and the bindings it lacks the zoom keys of
  * gain them (`parseBindings`). A version 4 zoom was saved for the 30 x 20 m arenas:
  * it reads multiplied by 0.6, the same view on a large one, except 1, which stays
- * the whole arena. Reading never writes, so the store becomes version 5 on its first
- * change, and until then the factor applies on every read. JSON.parse makes
- * `__proto__` an own property, so no inherited key can stand in for a field.
+ * the whole arena, and exactly 0.4, the default of version 4, which reads the default
+ * zoom. A version 5 zoom reads as it is, except exactly 0.24, the default of version 5,
+ * which reads the default zoom too. A version 6 zoom reads as it is. Reading never
+ * writes, so the store becomes version 6 on its first change, and until then these
+ * rules apply on every read. JSON.parse makes `__proto__` an own property, so no
+ * inherited key can stand in for a field.
  */
 export function readSettings(text: string | null): Settings {
   if (text === null) return defaults();
@@ -66,22 +73,29 @@ export function readSettings(text: string | null): Settings {
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return defaults();
   const { version, muted, volume, zoom } = value as { version: unknown; muted: unknown; volume: unknown; zoom: unknown };
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) return defaults();
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6) return defaults();
   if (version !== 1 && typeof muted !== 'boolean') return defaults();
   if (version >= 3 && !isUnit(volume)) return defaults();
   if (version >= 4 && !isUnit(zoom)) return defaults();
   const bindings = parseBindings((value as { bindings: unknown }).bindings);
   if (bindings === undefined) return defaults();
   return {
-    version: 5,
+    version: 6,
     bindings,
     muted: version !== 1 && muted === true,
     volume: version >= 3 ? (volume as number) : 1,
-    zoom: version === 5 ? (zoom as number) : version === 4 ? largeZoom(zoom as number) : START_ZOOM,
+    zoom: version >= 4 ? readZoom(version, zoom as number) : START_ZOOM,
   };
 }
 
-/** A version 4 zoom as the version 5 one with the same view, to two decimals. 1 stays the whole arena. */
+/** The zoom of a version 4, 5 or 6 text as the version 6 one. */
+function readZoom(version: number, zoom: number): number {
+  if (version === 4) return zoom === VERSION_4_START_ZOOM ? START_ZOOM : largeZoom(zoom);
+  if (version === 5) return zoom === VERSION_5_START_ZOOM ? START_ZOOM : zoom;
+  return zoom;
+}
+
+/** A version 4 zoom as the one of a large arena with the same view, to two decimals. 1 stays the whole arena. */
 function largeZoom(zoom: number): number {
   return zoom === 1 ? 1 : Math.round(zoom * LARGE_ZOOM_SCALE * 100) / 100;
 }

@@ -125,8 +125,8 @@ const WARM_UP_VOLLEYS = 4;
 // Hargrim's M1 recasts every 36 ticks, its cooldown (data/kits/hargrim.json), so a held M1 draws a preview
 // within this many frames.
 const M1_PERIOD_TICKS = 40;
-// Wheel steps of 0.1 from zoom 1 to the start zoom 0.4 (packages/client/src/camera.ts, START_ZOOM).
-const PROBE_ZOOM_STEPS = 6;
+// Wheel steps of 0.1 from zoom 1 to the start zoom 0.2 of a small arena (packages/client/src/camera.ts, START_ZOOM).
+const PROBE_ZOOM_STEPS = 8;
 // Five windows measured right after the volley, with no settle window: 150 ticks, all
 // of them before the first shot ends (162). The asserted figure is the second-lowest of
 // windows 1 to 4 (#378, see testing.md; it was the median of five before): window 0 holds
@@ -171,13 +171,13 @@ async function fireVolley(page: Page): Promise<void> {
 
 /**
  * The picture above is the whole arena, so the page opens at zoom 1. The probe then zooms in, by
- * wheel steps, to the start zoom of a match (0.4): the windows run the follow update on a zoomed camera,
+ * wheel steps, to the start zoom of a match there (0.2): the windows run the follow update on a zoomed camera,
  * which is the one a player has, and the camera module must still read 0 B (client.md, Camera).
  */
 async function zoomInForTheProbe(page: Page): Promise<void> {
   for (let step = 0; step < PROBE_ZOOM_STEPS; step++) await page.mouse.wheel(0, -100);
   const zoom = await page.evaluate(() => document.querySelector('canvas')?.getAttribute('data-zoom'));
-  expect(zoom, 'the wheel zoomed in to the start zoom').toBe('0.4');
+  expect(zoom, 'the wheel zoomed in to the start zoom').toBe('0.2');
 }
 
 test('the F4 debug shot hits, flashes, rings, kills and leaves no views behind', async ({ page }) => {

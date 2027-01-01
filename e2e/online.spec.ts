@@ -1159,7 +1159,7 @@ test('friends open the hosted page, play a match by the copied link, and play a 
         expect([note.anims, note.bars, note.zoom, note.timer]).toEqual([
           ['Idle', 'Idle', 'Idle', 'Idle'],
           ['100', '100', '100', '100'],
-          '0.24',
+          '0.12',
           '1:30',
         ]);
       }

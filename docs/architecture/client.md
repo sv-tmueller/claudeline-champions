@@ -454,11 +454,15 @@ rotation and no free panning. The view has one number, the zoom, from 0 to 1:
   to the last bit (`camera.test.ts` compares them with `Object.is`, and keeps the
   old aim functions as the oracle above it).
 - A match and every round of it start on the default zoom of the settings
-  (`Settings.zoom`, `START_ZOOM` 0.24 until the player sets another: about 25 m
-  of ground across at 16:9 on 42 x 28 m). The stored zoom is meant for an arena
+  (`Settings.zoom`, `START_ZOOM` 0.12 until the player sets another: the camera
+  about 15.7 m from the champion and about 20 m of ground across at 16:9 on
+  42 x 28 m; #552, 0.24 before). The stored zoom is meant for an arena
   42 m wide or wider; `startZoom(zoom, arenaWidth)` divides it by 0.6 (two
-  decimals, at most 1) on a narrower one, which only tests play, so 0.24 is 0.4
-  there and the camera distance at the start is the same on both sizes. The address parameter `zoom` (0 to 1, a plain
+  decimals, at most 1) on a narrower one, which only tests play, so 0.12 is 0.2
+  there and the camera distance at the start is the same on both sizes. A
+  version 5 settings text with exactly 0.24 and a version 4 one with exactly 0.4,
+  the defaults then, read as 0.12; a version 6 text reads its zoom with no change
+  (see [Platform interface](#platform-interface)). The address parameter `zoom` (0 to 1, a plain
   decimal; anything else reads as absent, so the stored zoom stands) overrides
   it for that match (`parseZoom(search, stored)`), and the e2e specs that map
   pixels to ground points launch with `zoom=1`, which is never divided. `main.ts`
@@ -1570,7 +1574,7 @@ settings methods return Promises, so an Electron renderer reaches files over IPC
 with no change of signature. `sound` is a sub-object, `SoundOutput` (see Audio),
 so a desktop build can swap it; it is an amendment under spec section 5, and
 `createBrowserPlatform(storage, makeContext = browserAudioContext)` builds the
-browser one. `Settings` is `{ version: 5, bindings, muted, volume, zoom }`, `volume` a number from 0 to 1 (the master volume, 1 by default) and `zoom` a number from 0 to 1 (the default zoom a match starts on, `START_ZOOM` 0.24 by default, #344).
+browser one. `Settings` is `{ version: 6, bindings, muted, volume, zoom }`, `volume` a number from 0 to 1 (the master volume, 1 by default) and `zoom` a number from 0 to 1 (the default zoom a match starts on, `START_ZOOM` 0.12 by default, #344 and #552).
 `createBrowserPlatform` takes an injected `getItem`/`setItem` pair (`main.ts`
 passes `window.localStorage` from inside a try, since reading it can throw) and
 keeps one JSON text under the key `claudeline-champions.settings`. The store is
@@ -1580,12 +1584,12 @@ slider move that was not released, and `main.ts` awaits `loadSettings` before it
 camera rig and applies the bindings, the mute and the volume before it binds the
 input; the rig starts on the stored zoom unless the `zoom` address parameter
 overrides it, and so does every round start.
-`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`, `zoom: 0.24`), when the
+`readSettings` reads the defaults, whole (`muted: false`, `volume: 1`, `zoom: 0.12`), when the
 stored text is unusable, since a per-field merge could create a duplicate: no
-text, bad JSON, a version other than the numbers 1 to 5, a version 2 or newer
+text, bad JSON, a version other than the numbers 1 to 6, a version 2 or newer
 text whose `muted` is not a boolean (`"true"` and `1` are refused), a version 3
 or newer text whose `volume` is not a number from 0 to 1 (a string, `null`, a value out of
-range and an overflowing literal such as `1e999` are refused), a version 4 or 5 text
+range and an overflowing literal such as `1e999` are refused), a version 4 or newer text
 whose `zoom` is not one either, a missing action (the two zoom actions and the preview
 action apart, which are filled), or a code that is not a string, is reserved or is shared (the
 preview action alone may be the empty code, unbound). A
@@ -1595,7 +1599,10 @@ bindings and its mute, and `volume` is 1 and `zoom` the default. A version 3 tex
 migrates with its bindings, its mute and its volume, and `zoom` is the default.
 A version 4 text keeps everything, and its `zoom`, saved for the 30 x 20 m
 arenas, reads multiplied by 0.6 (two decimals), except 1, which stays the whole
-arena.
+arena, and exactly 0.4, the default of version 4, which reads as 0.12. A version 5
+text keeps everything, except a `zoom` of exactly 0.24, the default of version 5,
+which reads as 0.12. A version 6 text reads as it is, so a player can set 0.24 and
+keep it.
 A `zoom` in a version 1, 2 or 3 text is ignored, as a `volume` in a version 2
 one is. A text older than 4 holds ten actions, and gains the zoom keys (`Equal`
 and `Minus`), or reads the defaults whole when it binds one of them to another
@@ -1605,8 +1612,8 @@ gains `KeyV` for it, or leaves it unbound when another action holds `KeyV` (see 
 before the self-cast key (nine actions) has a missing action, so it loads as
 the defaults whole and `muted` resets to false too, with no version bump
 (`platform.test.ts` pins it); a saved rebinding is lost once. Loading never
-writes, so a version 1 to 4 store becomes version 5 on its first change, and
-until then the factor 0.6 applies on every read of a version 4 text. A throwing
+writes, so a version 1 to 5 store becomes version 6 on its first change, and
+until then the zoom rules of version 4 and 5 apply on every read. A throwing
 `getItem` reads the defaults, and a throwing `setItem` resolves after a
 `console.warn`, because a console error fails every e2e.
 
