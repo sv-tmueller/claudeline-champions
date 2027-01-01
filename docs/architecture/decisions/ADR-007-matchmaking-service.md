@@ -35,7 +35,10 @@ running match while looking for Ranked, and what a lost connection does there.
   for.
 - Ranked veto, champion selection and match run in the same room child. The
   child alone decides the result; the router repeats it until the service has
-  confirmed it; the service counts each `matchId` once.
+  confirmed it; the service counts each `matchId` once. It writes each match
+  down before it orders the room, with the router process that runs it, so a
+  restart knows which matches are open and can store one as void when its
+  router stays away.
 - The client has a second connection, to the service. The room connection and
   the messages of private rooms stay as they are.
 - Tickets live in memory. A signed copy at the client keeps the place in the
@@ -110,5 +113,9 @@ Alternatives rejected:
   play Quick Play on it reach Ranked by change-over.
 - While the service is away or gives no passes yet, nobody can come back into a
   managed match or its lobby, and held seats stay held. That time does not count
-  against the player. The service tells each router whether it gives passes, so
-  the room does not guess it from the connection.
+  against the player. The service tells each router for how long it has given
+  passes without a break, so the room does not guess it from the connection.
+  Only time that an answer has confirmed counts, and an absence decides nothing
+  (an abandonment, a budget at zero, a step for the lobby) before the service
+  has confirmed its last moment. So nothing that was decided is taken back.
+- Without the database the service orders no room, also for Quick Play.

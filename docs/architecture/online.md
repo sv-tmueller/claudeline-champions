@@ -444,7 +444,10 @@ and [ADR-007](decisions/ADR-007-matchmaking-service.md). Nothing is built.
 - **Cut off.** A router that hears nothing from the service for 9 minutes ends its
   managed matches as void. Only after 10 minutes their players may play
   elsewhere. Time in which the service gives no passes never counts against a
-  missing player
+  missing player: only time that the service has confirmed counts, and an
+  absence decides nothing before that. The service writes each match down
+  before it orders the room, so a restart can void a match whose router stays
+  away
   ([section 8](../superpowers/specs/2026-12-29-matchmaking.md#server-failures)).
 - Private rooms and servers without a service do not change.
 
