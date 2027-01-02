@@ -9,8 +9,10 @@ What Railway does is taken from its documentation of 2026-12-29 (links below). I
 
 ## The first deployment
 
-You need a Railway account on the [Free plan](https://docs.railway.com/reference/pricing/free-trial). A new account starts
-with a trial: choose Free on the [plans page](https://railway.com/workspace/plans), and add no credit card.
+You need a Railway account. Add no credit card. A new account starts with a
+[trial](https://docs.railway.com/reference/pricing/free-trial): $5 once, for 30 days. The steps are the same, but by Railway's
+documentation a server on the trial does not sleep. When the trial ends, Railway stops the server and waits for you: choose
+Free on the [plans page](https://railway.com/workspace/plans), then `railway up`.
 
 1. Install the command line tool and sign in: `brew install railway`, then `railway login`.
 2. In a clean checkout of `main`: `railway init` makes a project, `railway add --service game` a service in it and
@@ -62,9 +64,14 @@ Measured on 2026-12-29 with the image on an Apple M5 Pro, held to Free's 0.5 GB 
 **$5 are about 70 hours a month** of full 3v3. The network is nearly all of it and goes with the number of people, not of
 bots: two people have about three times as long. The first visit of a browser loads the page once more on top, a few MB.
 
-To measure the real server: `INVITE_CODE=<code> npm run measure:hosted -- https://example.up.railway.app 60` plays a 3v3 with six
-players and prints the traffic and the ping. Memory and processor for the same minute are in the service's Metrics. It needs
-the one room to be free.
+To measure the real server, give the code to `read`, so that the shell does not keep it, and play a 3v3 with six scripted
+players. It prints the traffic and the ping. Memory and processor for the same minute are in the service's Metrics. It needs
+the one room to be free, which is a minute after the last person has left a match.
+
+```bash
+read -rs INVITE_CODE && export INVITE_CODE   # paste the code, then Enter: nothing is shown
+npm run measure:hosted -- https://example.up.railway.app 60
+```
 
 - **Watch:** the workspace's Usage page shows what is left of the $5, and Metrics shows memory, processor and traffic.
 - **Used up:** Railway stops the server until the next month. It buys nothing, as long as you add no card and no plan.
