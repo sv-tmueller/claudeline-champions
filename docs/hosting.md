@@ -10,9 +10,9 @@ What Railway does is taken from its documentation of 2026-12-29 (links below). I
 ## The first deployment
 
 You need a Railway account. Add no credit card. A new account starts with a
-[trial](https://docs.railway.com/reference/pricing/free-trial): $5 once, for 30 days. The steps are the same, but by Railway's
-documentation a server on the trial does not sleep. When the trial ends, Railway stops the server and waits for you: choose
-Free on the [plans page](https://railway.com/workspace/plans), then `railway up`.
+[trial](https://docs.railway.com/reference/pricing/free-trial): $5 once, for 30 days. The steps are the same. When the trial
+ends, Railway stops the server and waits for you: choose Free on the [plans page](https://railway.com/workspace/plans), then
+`railway up`.
 
 1. Install the command line tool and sign in: `brew install railway`, then `railway login`.
 2. In a clean checkout of `main`: `railway init` makes a project, `railway add --service game` a service in it and
