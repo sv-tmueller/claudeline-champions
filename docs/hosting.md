@@ -74,8 +74,9 @@ read -rs INVITE_CODE && export INVITE_CODE   # paste the code, then Enter: nothi
 npm run measure:hosted -- https://example.up.railway.app 60
 ```
 
-- **Watch:** the workspace's Usage page shows what is left of the $5, and Metrics shows memory and processor. The traffic in
-  Metrics left out the matches when this was measured, so go by the Usage page.
+- **Watch:** the workspace's Usage page shows what is used of the $5, and the service's Metrics shows memory and processor.
+  Minutes after the measurement neither had counted its traffic. The hours above take it at the full price, so they are the
+  cautious figure.
 - **Used up:** Railway stops the server until the next month. It buys nothing, as long as you add no card and no plan.
 - **Sleep:** after 5 to 10 minutes in which the server sends nothing, it sleeps and costs nothing. An open room keeps it awake,
   the open start screen does not. The next visit wakes it. The first try can fail with "502": load the page again.
