@@ -56,13 +56,14 @@ A deployment that fails leaves the old one running. After you take an invitation
 
 | | Price | One 3v3 with six players, one hour |
 |---|---|---|
-| Network, server to players | $0.05 a GB | 1.31 GB, $0.066 |
-| Memory | $10 a GB and month | 0.13 GB, $0.002 |
-| Processor | $20 a vCPU and month | 0.1 vCPU, $0.003 |
+| Network, server to players | $0.05 a GB | 1.36 GB, $0.068 |
+| Memory | $10 a GB and month | 0.27 GB, $0.004 |
+| Processor | $20 a vCPU and month | 0.15 vCPU, $0.004 |
 
-Measured on 2026-12-29 with the image on an Apple M5 Pro, held to Free's 0.5 GB and 1 vCPU. That is about $0.07 an hour, so
-**$5 are about 70 hours a month** of full 3v3. The network is nearly all of it and goes with the number of people, not of
-bots: two people have about three times as long. The first visit of a browser loads the page once more on top, a few MB.
+Measured on 2027-01-02 on the real server in Amsterdam, on Railway's trial, with six scripted players for 60 s. From a home
+network the ping was 42 ms in the median and 49 ms at the 95th percentile. That is about $0.08 an hour, so **$5 are about 65
+hours a month** of full 3v3. The network is nearly all of it and goes with the number of people, not of bots: two people have
+about three times as long. The first visit of a browser loads the page once more on top, a few MB.
 
 To measure the real server, give the code to `read`, so that the shell does not keep it, and play a 3v3 with six scripted
 players. It prints the traffic and the ping. Memory and processor for the same minute are in the service's Metrics. It needs
@@ -73,7 +74,8 @@ read -rs INVITE_CODE && export INVITE_CODE   # paste the code, then Enter: nothi
 npm run measure:hosted -- https://example.up.railway.app 60
 ```
 
-- **Watch:** the workspace's Usage page shows what is left of the $5, and Metrics shows memory, processor and traffic.
+- **Watch:** the workspace's Usage page shows what is left of the $5, and Metrics shows memory and processor. The traffic in
+  Metrics left out the matches when this was measured, so go by the Usage page.
 - **Used up:** Railway stops the server until the next month. It buys nothing, as long as you add no card and no plan.
 - **Sleep:** after 5 to 10 minutes in which the server sends nothing, it sleeps and costs nothing. An open room keeps it awake,
   the open start screen does not. The next visit wakes it. The first try can fail with "502": load the page again.
