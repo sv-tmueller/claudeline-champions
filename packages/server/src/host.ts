@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import type { Gate } from './gate';
 import { loadPage, networkAddresses } from './page-files';
 import type { PageFile } from './page-files';
 import { DEFAULT_PORT, startRouter } from './router';
@@ -14,11 +15,15 @@ export const ONLINE_HOST = '0.0.0.0';
 export const NO_BUILD = 'Run npm run online, which builds the page first.';
 /** How long a client may take to send its request. */
 const REQUEST_MS = 10_000;
+/** The connections at once of a server with a gate. A page that loads takes a few dozen. */
+const GATED_CONNECTIONS = 512;
 
 export interface HostOptions extends RouterOptions {
   /** The folder of the build. */
   root: string;
   requestMs?: number;
+  /** For a server on the internet: who gets the page and a WebSocket. Without it everyone in the network does. */
+  gate?: Gate;
 }
 
 /** The addresses to give out: each network of the computer, or the one host that was asked for. */
@@ -95,7 +100,7 @@ function answer(response: ServerResponse, status: number, headers: Record<string
 
 function serve(
   page: ReadonlyMap<string, PageFile>,
-  addresses: () => string[],
+  addresses: (() => string[]) | null,
   request: IncomingMessage,
   response: ServerResponse,
 ): void {
@@ -105,7 +110,7 @@ function serve(
     return;
   }
   const path = pathOf(request.url ?? '');
-  if (path === '/addresses.json' && fromHere(request)) {
+  if (path === '/addresses.json' && addresses !== null && fromHere(request)) {
     answer(response, 200, { 'Content-Type': 'application/json' }, Buffer.from(JSON.stringify(addresses())));
     return;
   }
@@ -132,7 +137,7 @@ function buildIn(root: string): ReadonlyMap<string, PageFile> {
 
 /** Reads the build, starts the router behind it and resolves once it listens. */
 export async function startHost(options: HostOptions): Promise<Router> {
-  const { root, requestMs = REQUEST_MS, ...router } = options;
+  const { root, requestMs = REQUEST_MS, gate, ...router } = options;
   const host = router.host ?? ONLINE_HOST;
   const page = buildIn(root);
   const server = createServer(
@@ -143,11 +148,16 @@ export async function startHost(options: HostOptions): Promise<Router> {
       connectionsCheckingInterval: Math.min(requestMs, 1000),
     },
     (request, response) => {
-      // The port it listens on, which port 0 does not say.
-      serve(page, () => addressesFor(host, request.socket.localPort!), request, response);
+      if (gate?.handle(request, response)) return;
+      // The port it listens on, which port 0 does not say. Behind a gate the address is the host's, and a proxy on
+      // the same computer would pass for this one.
+      const addresses = gate ? null : () => addressesFor(host, request.socket.localPort!);
+      serve(page, addresses, request, response);
     },
   );
   // A client that stops reading its answer. `ws` takes this off the sockets it upgrades.
   server.setTimeout(3 * requestMs);
-  return startRouter({ ...router, host, port: router.port ?? DEFAULT_PORT, server, accept: samePage });
+  if (gate) server.maxConnections = GATED_CONNECTIONS;
+  const accept = gate ? (request: IncomingMessage) => gate.accept(request) : samePage;
+  return startRouter({ ...router, host, port: router.port ?? DEFAULT_PORT, server, accept });
 }

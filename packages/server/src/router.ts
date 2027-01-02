@@ -15,6 +15,8 @@ import type { RawData, WebSocket } from 'ws';
 import { parseToRouter } from './ipc';
 import type { ToChild } from './ipc';
 import { drawRoomCode } from './room-code';
+import { TokenBucket } from './token-bucket';
+import type { Rate } from './token-bucket';
 
 // The router of online design section 4: it owns the one public WebSocket port and the table of
 // room codes, forks one child process per room, and relays each connection's text between its
@@ -65,6 +67,8 @@ export interface RouterOptions {
   firstMessageMs?: number;
   idleMs?: number;
   pingMs?: number;
+  /** How many messages a socket may send, its pings included. One that sends more is cut off. No limit without it. */
+  messageRate?: Rate;
   /** `CONGESTION_BYTES` unless a test lowers it (-1 marks every socket congested). */
   congestionBytes?: number;
   /** The production entry, `room-child-main.ts`, unless a test starts its own. */
@@ -304,8 +308,18 @@ export async function startRouter(options: RouterOptions = {}): Promise<Router> 
       congested: false,
     };
     clients.set(client.id, client);
+    const { messageRate } = options;
+    const budget = messageRate && new TokenBucket(messageRate, performance.now());
+    /** Whether the socket may send this one. */
+    const allowed = (): boolean => {
+      if (budget === undefined || budget.take(performance.now())) return true;
+      ws.terminate();
+      return false;
+    };
 
+    ws.on('ping', allowed);
     ws.on('message', (data: RawData, isBinary: boolean) => {
+      if (!allowed()) return;
       const text = isBinary ? NOT_TEXT : textOf(data);
       const room = client.room;
       if (room === null) {

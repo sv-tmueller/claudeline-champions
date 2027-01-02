@@ -83,6 +83,8 @@ npm run server                   # the online router on ws://127.0.0.1:8787 (POR
 npm run online                   # play with friends: builds the page, then page and router on one port (8787)
                                  # of EVERY network of the computer (PORT and HOST override); accepts a
                                  # WebSocket only from its own page (docs/online-with-friends.md)
+npm run invite -- <name>         # a new invitation code for the hosted game and its variable (docs/hosting.md)
+npm run measure:hosted -- <address> [seconds]  # six players in one 3v3 on a hosted game: traffic and ping; INVITE_CODE holds the code
 npm run fixtures:search -- <kit>   # rebuild a kit's scripted roster fixture; Node 22.15+
 npm run pictures                 # draws the menus' pictures into assets/menus from the game's models, with the
                                  # Chromium of the browser tests; only the missing ones and those whose model

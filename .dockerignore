@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/.env*
+docs
+e2e
+# The client's build reads its port from here.
+!e2e/port.ts
+test-results
+playwright-report
+blob-report
